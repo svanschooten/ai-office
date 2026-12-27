@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SearchServiceId } from '@ai-office/core/config/web-search';
+import type { SearchServiceId } from '@svanschooten/ai-office-core/config/web-search';
 import { createWebSearchTool } from '../../src/tools/builtin/webTools';
 import { WebSearch, WebSearchDeps } from '../../src/tools/web-search';
 

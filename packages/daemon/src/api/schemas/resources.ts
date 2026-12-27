@@ -2,20 +2,20 @@
  * What the API shows of each resource. A field that isn't named here never
  * leaves the office, whatever the internal object holds.
  */
-import { BENCHMARK_TESTS } from '@ai-office/core/benchmarks';
-import { SEARCH_SERVICE_IDS } from '@ai-office/core/config/web-search';
+import { BENCHMARK_TESTS } from '@svanschooten/ai-office-core/benchmarks';
+import { SEARCH_SERVICE_IDS } from '@svanschooten/ai-office-core/config/web-search';
 import { z } from 'zod';
-import { SCOPES } from '@ai-office/core/auth';
-import { CHECK_OUTCOMES } from '@ai-office/core/checks';
+import { SCOPES } from '@svanschooten/ai-office-core/auth';
+import { CHECK_OUTCOMES } from '@svanschooten/ai-office-core/checks';
 import {
   GlobalConfigSchema,
   PositionSchema,
-} from '@ai-office/core/config/schemas';
-import { CHECK_STATUSES } from '@ai-office/core/diagnosis';
-import { EVENT_TYPES } from '@ai-office/core/events';
-import { TEAM_STATES } from '@ai-office/core/lifecycle';
-import { POSITION_ROLES } from '@ai-office/core/roles';
-import { TASK_STATUSES } from '@ai-office/core/tasks';
+} from '@svanschooten/ai-office-core/config/schemas';
+import { CHECK_STATUSES } from '@svanschooten/ai-office-core/diagnosis';
+import { EVENT_TYPES } from '@svanschooten/ai-office-core/events';
+import { TEAM_STATES } from '@svanschooten/ai-office-core/lifecycle';
+import { POSITION_ROLES } from '@svanschooten/ai-office-core/roles';
+import { TASK_STATUSES } from '@svanschooten/ai-office-core/tasks';
 
 const PROJECT_STATES = [
   'draft',

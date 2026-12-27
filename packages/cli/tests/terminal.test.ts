@@ -5,7 +5,10 @@ import * as http from 'http';
 import * as os from 'os';
 import * as path from 'path';
 import chalk from 'chalk';
-import { escapeJson, terminalSafe } from '@ai-office/core/terminal';
+import {
+  escapeJson,
+  terminalSafe,
+} from '@svanschooten/ai-office-core/terminal';
 import { table } from '../src/format';
 import { runCli } from '../../../tests/helpers/cli';
 

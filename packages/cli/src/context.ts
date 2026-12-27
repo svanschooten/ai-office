@@ -2,11 +2,14 @@
 import confirm from '@inquirer/confirm';
 import * as readline from 'readline/promises';
 import { ApiClient, clientOptionsFromEnv } from './api/client';
-import { getAIOfficeHome } from '@ai-office/core/paths';
+import { getAIOfficeHome } from '@svanschooten/ai-office-core/paths';
 import { UsageError } from './errors';
 import type { Outcome } from './action';
 import { findProject, FolderProject } from './project-folder';
-import { escapeJson, terminalSafe } from '@ai-office/core/terminal';
+import {
+  escapeJson,
+  terminalSafe,
+} from '@svanschooten/ai-office-core/terminal';
 import { printable } from './format';
 
 /** The flags every command takes. */

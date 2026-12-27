@@ -1,4 +1,4 @@
-import type { Backend, Provider } from '@ai-office/contract';
+import type { Backend, Provider } from '@svanschooten/ai-office-contract';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

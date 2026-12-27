@@ -1,5 +1,8 @@
-import { fenced } from '@ai-office/core/checks';
-import type { Address, StoredMessage } from '@ai-office/core/message';
+import { fenced } from '@svanschooten/ai-office-core/checks';
+import type {
+  Address,
+  StoredMessage,
+} from '@svanschooten/ai-office-core/message';
 import type { Database, Executor } from '../store/database';
 import {
   MessageLeases,
@@ -9,9 +12,13 @@ import {
 import { MessageRepository } from '../store/repositories/messages';
 import { ConversationRepository } from '../store/repositories/conversations';
 import { WaitRepository } from '../store/repositories/waits';
-import { DeadMessageCause, EventSink, NO_EVENTS } from '@ai-office/core/events';
-import { newId } from '@ai-office/core/ids';
-import { Logger } from '@ai-office/core/logger';
+import {
+  DeadMessageCause,
+  EventSink,
+  NO_EVENTS,
+} from '@svanschooten/ai-office-core/events';
+import { newId } from '@svanschooten/ai-office-core/ids';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import { emitSafely } from './event-bus';
 import { notifyUser, UserNotice } from './user-notices';
 import { BackendUnavailableError, ModelCallError } from './model-errors';
@@ -23,7 +30,7 @@ import {
   TurnSelection,
   TurnSelectionOptions,
 } from './turn-input';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** Who an agent's events are attributed to. */
 export interface EventScope {

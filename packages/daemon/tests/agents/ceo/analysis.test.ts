@@ -9,8 +9,8 @@ import * as path from 'path';
 import {
   ParsedDocument,
   ProjectDocument,
-} from '@ai-office/core/project-document';
-import { BackendLimiters } from '@ai-office/daemon/runtime/backend-limiter';
+} from '@svanschooten/ai-office-core/project-document';
+import { BackendLimiters } from '@svanschooten/ai-office-daemon/runtime/backend-limiter';
 import { Scheduler } from '../../../src/runtime/scheduler';
 import {
   createTestCEO,

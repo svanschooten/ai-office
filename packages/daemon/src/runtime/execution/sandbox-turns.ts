@@ -1,6 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { Logger } from '@ai-office/core/logger';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import { findProtectedPaths, type ProtectedPath } from './protected-paths';
 import { turnSlot, type TurnWait } from '../turn-slot';
 import type { RunResult } from './types';

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The meters: how much of its budget each project used, and what one may spend. */
-import type { Project } from '@ai-office/contract';
+import type { Project } from '@svanschooten/ai-office-contract';
 import { Pause } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { useUsages } from '@/api/queries';

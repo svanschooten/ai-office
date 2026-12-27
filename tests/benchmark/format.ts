@@ -2,7 +2,7 @@
 import type {
   BenchmarkResult,
   BenchmarkTest,
-} from '@ai-office/core/benchmarks';
+} from '@svanschooten/ai-office-core/benchmarks';
 
 export const TEST_NAMES: Record<BenchmarkTest, string> = {
   haiku: 'Haiku',

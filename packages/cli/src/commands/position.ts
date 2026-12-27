@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { validatePositionFiles } from '@ai-office/core/config/template-validation';
+import { validatePositionFiles } from '@svanschooten/ai-office-core/config/template-validation';
 import { allPages, ApiClient, InvalidTemplate } from '../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';

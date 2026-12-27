@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
-import { DefaultMessageBus, MessageBus } from '@ai-office/core/message-bus';
-import type { Address, Message } from '@ai-office/core/message';
+import {
+  DefaultMessageBus,
+  MessageBus,
+} from '@svanschooten/ai-office-core/message-bus';
+import type { Address, Message } from '@svanschooten/ai-office-core/message';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import type { TurnOptions } from '../../../src/runtime/turn-runner';

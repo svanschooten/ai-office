@@ -4,7 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import type { AddressInfo } from 'net';
 import { HttpServer } from '../../src/api/http-server';
-import { MessageTemplates } from '@ai-office/core/config/message-templates';
+import { MessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
 import { testApiDeps } from '../../../../tests/helpers/api-deps';
 

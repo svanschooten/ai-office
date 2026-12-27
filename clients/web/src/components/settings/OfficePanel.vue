@@ -4,7 +4,7 @@
  * change: checked as a whole, written with its comments kept, and applied
  * at once where the office can; the rest waits for a restart.
  */
-import { ApiRequestError } from '@ai-office/contract';
+import { ApiRequestError } from '@svanschooten/ai-office-contract';
 import { RotateCw, Save, Undo2 } from '@lucide/vue';
 import { computed, onBeforeUnmount, onUnmounted, provide, ref, watch } from 'vue';
 import { api } from '@/api/client';

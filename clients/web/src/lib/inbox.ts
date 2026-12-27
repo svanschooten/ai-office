@@ -1,5 +1,5 @@
 /** What the inbox holds besides messages that can be answered. Pure. */
-import type { InboxItem, Project, StaffRequest } from '@ai-office/contract';
+import type { InboxItem, Project, StaffRequest } from '@svanschooten/ai-office-contract';
 import { AWAITS_USER } from './states';
 
 /**

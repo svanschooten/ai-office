@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The benches: what the checks found of each project's handed-in work. */
-import type { Project } from '@ai-office/contract';
+import type { Project } from '@svanschooten/ai-office-contract';
 import { computed, ref, watch } from 'vue';
 import { useTasksOf } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';

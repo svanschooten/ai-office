@@ -3,7 +3,7 @@ import chalk from 'chalk';
 import {
   isPlaybookFile,
   validatePlaybookFiles,
-} from '@ai-office/core/config/playbooks';
+} from '@svanschooten/ai-office-core/config/playbooks';
 import {
   allPages,
   ApiClient,

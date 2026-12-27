@@ -5,7 +5,7 @@ import {
   type BenchmarkSummary,
   type BenchmarkTest,
   summarizeBenchmark,
-} from '@ai-office/core/benchmarks';
+} from '@svanschooten/ai-office-core/benchmarks';
 import { duration, madeOn, money, TEST_NAMES } from './format';
 
 type Mode = 'light' | 'dark';

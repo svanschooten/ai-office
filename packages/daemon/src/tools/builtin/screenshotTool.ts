@@ -2,14 +2,14 @@ import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
-import { AIOfficeError } from '@ai-office/core/errors';
+import { AIOfficeError } from '@svanschooten/ai-office-core/errors';
 import {
   DEFAULT_MAX_FILE_BYTES,
   FsPolicy,
   assertNotOfficeWritten,
   assertWriteAllowed,
   resolveInside,
-} from '@ai-office/core/fs-guard';
+} from '@svanschooten/ai-office-core/fs-guard';
 import type { RunResult } from '../../runtime/execution/types';
 import { ExecutionToolOptions, sandboxRequest } from './codeTools';
 import { MAX_IMAGE_BYTES, type ImageViewer } from './fileTools';

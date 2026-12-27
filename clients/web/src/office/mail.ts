@@ -1,5 +1,5 @@
 /** What the building says of a message: who wrote to whom, what about, and how far it has come. */
-import type { Message } from '@ai-office/contract';
+import type { Message } from '@svanschooten/ai-office-contract';
 import { computed } from 'vue';
 import { useSnapshot } from '@/api/queries';
 import type { Tone } from '@/lib/states';

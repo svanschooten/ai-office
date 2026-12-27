@@ -3,7 +3,7 @@
  * remembered, so nothing is missed or shown twice.
  */
 import { ApiClient, ApiEvent, ApiRequestError } from './api/client';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 export interface FollowQuery {
   project?: string | undefined;

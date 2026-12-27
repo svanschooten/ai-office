@@ -1,12 +1,15 @@
 import * as fs from 'fs';
-import { Logger } from '@ai-office/core/logger';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import {
   loadOfficeConfig,
   serverSettings,
   type OfficeConfig,
-} from '@ai-office/core/config';
-import { ConflictError, errorMessage } from '@ai-office/core/errors';
-import type { EventDataMap } from '@ai-office/core/events';
+} from '@svanschooten/ai-office-core/config';
+import {
+  ConflictError,
+  errorMessage,
+} from '@svanschooten/ai-office-core/errors';
+import type { EventDataMap } from '@svanschooten/ai-office-core/events';
 import { createOffice, CreateOfficeOptions, OfficeApp } from './composition';
 import type { DaemonInterface } from './api/types';
 import {

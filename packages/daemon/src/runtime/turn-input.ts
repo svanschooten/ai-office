@@ -1,7 +1,7 @@
-import type { StoredMessage } from '@ai-office/core/message';
-import { shortId } from '@ai-office/core/ids';
-import { wrapExternal } from '@ai-office/core/external-content';
-import { nonEmpty } from '@ai-office/core/text';
+import type { StoredMessage } from '@svanschooten/ai-office-core/message';
+import { shortId } from '@svanschooten/ai-office-core/ids';
+import { wrapExternal } from '@svanschooten/ai-office-core/external-content';
+import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import { isAsleep } from '../store/repositories/message-leases';
 import { INTERRUPTED } from './interrupts';
 

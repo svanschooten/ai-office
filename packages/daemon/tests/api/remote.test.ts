@@ -7,18 +7,24 @@ import * as http from 'http';
 import * as https from 'https';
 import { EventEmitter } from 'events';
 import * as yaml from 'yaml';
-import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
+import {
+  loadOfficeConfig,
+  OfficeConfig,
+} from '@svanschooten/ai-office-core/config';
 import { createOffice, OfficeApp } from '../../src/composition';
-import { ApiClient } from '@ai-office/cli/api/client';
+import { ApiClient } from '@svanschooten/ai-office-cli/api/client';
 import { HttpServer, HttpServerOptions } from '../../src/api/http-server';
 import { assertSafeBinding } from '../../src/api/remote';
 import { proxyOnly } from '../../src/api/security';
-import { resolveTarget } from '@ai-office/cli/api/target';
+import { resolveTarget } from '@svanschooten/ai-office-cli/api/target';
 import { loadTls } from '../../src/api/tls';
-import { waitForStart } from '@ai-office/cli/commands/office';
-import { BackendsStore } from '@ai-office/core/config/backends';
-import { ContextStore } from '@ai-office/core/contexts';
-import { readEndpoint, writeEndpoint } from '@ai-office/core/endpoint';
+import { waitForStart } from '@svanschooten/ai-office-cli/commands/office';
+import { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
+import { ContextStore } from '@svanschooten/ai-office-core/contexts';
+import {
+  readEndpoint,
+  writeEndpoint,
+} from '@svanschooten/ai-office-core/endpoint';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { ExecutionService } from '../../src/runtime/execution/service';
 import { stubEmbedder } from '../../../../tests/helpers/office';

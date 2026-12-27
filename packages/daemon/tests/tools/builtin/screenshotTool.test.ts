@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { readImage } from '@ai-office/core/images';
+import { readImage } from '@svanschooten/ai-office-core/images';
 import { createScreenshotTool } from '../../../src/tools/builtin/screenshotTool';
 import { spawnBounded } from '../../../src/runtime/execution/process';
 import { ContainerRunner } from '../../../src/runtime/execution/container-runner';

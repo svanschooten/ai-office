@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SnapshotWorker } from '@ai-office/contract';
+import type { SnapshotWorker } from '@svanschooten/ai-office-contract';
 import { CircleOff, Pause, Play, RefreshCw } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { api, may } from '@/api/client';

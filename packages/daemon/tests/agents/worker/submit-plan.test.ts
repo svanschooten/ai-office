@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { DEFAULT_PLAN, ParsedDocument } from '@ai-office/core/project-document';
+import {
+  DEFAULT_PLAN,
+  ParsedDocument,
+} from '@svanschooten/ai-office-core/project-document';
 import {
   createMessagingTools,
   type MessagingToolsContext,

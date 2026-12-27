@@ -1,6 +1,6 @@
 import { pipeline, env } from '@huggingface/transformers';
-import { Logger } from '@ai-office/core/logger';
-import { errorMessage } from '@ai-office/core/errors';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** What a feature-extraction pipeline is used as here. */
 type Extractor = (

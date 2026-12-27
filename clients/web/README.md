@@ -1,6 +1,6 @@
 # AI.Office web UI
 
-The office in a browser: what waits for you, your projects and their teams, and everything that happens, live. A Vue app that speaks to the daemon only through the API ([`@ai-office/contract`](../../packages/contract)), styled with the tokens of [the design language](../../design/DESIGN.md).
+The office in a browser: what waits for you, your projects and their teams, and everything that happens, live. A Vue app that speaks to the daemon only through the API ([`@svanschooten/ai-office-contract`](../../packages/contract)), styled with the tokens of [the design language](../../design/DESIGN.md).
 
 | View | What it shows |
 |---|---|

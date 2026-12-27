@@ -3,8 +3,8 @@ import type { AddressInfo } from 'net';
 import type { Server } from 'http';
 import { HttpServer } from '../../src/api/http-server';
 import { allRoutes } from '../../src/api/openapi';
-import { BackendsStore } from '@ai-office/core/config/backends';
-import type { Scope } from '@ai-office/core/auth';
+import { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
+import type { Scope } from '@svanschooten/ai-office-core/auth';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
 import { testApiDeps } from '../../../../tests/helpers/api-deps';
 

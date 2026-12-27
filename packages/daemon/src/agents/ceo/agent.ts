@@ -7,26 +7,26 @@
  * and `inbox`. How it answers is in `CeoRequests`.
  */
 
-import { newId } from '@ai-office/core/ids';
+import { newId } from '@svanschooten/ai-office-core/ids';
 import {
   ConflictError,
   UnavailableError,
   errorMessage,
-} from '@ai-office/core/errors';
+} from '@svanschooten/ai-office-core/errors';
 import {
   ProjectId,
   AgentMessage,
   AgentMessageType,
   MessagePriority,
-} from '@ai-office/core/types';
+} from '@svanschooten/ai-office-core/types';
 import {
   MessageBus,
   Address,
   Message,
   InboxMessage,
-} from '@ai-office/core/message-bus';
+} from '@svanschooten/ai-office-core/message-bus';
 import { BaseAgent } from '../base-agent';
-import { type StoredMessage } from '@ai-office/core/message';
+import { type StoredMessage } from '@svanschooten/ai-office-core/message';
 import { allDone, runStopSteps } from '../../runtime/stop-steps';
 import { Scheduler, SchedulerSnapshot } from '../../runtime/scheduler';
 import { BackendUnavailableError } from '../../runtime/model-errors';
@@ -42,10 +42,10 @@ import {
 } from '../../runtime/turn-runner';
 import { toAgentMessage } from '../../store/repositories/agent-queue';
 import { Office } from '../office';
-import { Logger } from '@ai-office/core/logger';
-import { ProjectDocument } from '@ai-office/core/project-document';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
 import { ProjectManager } from './project-manager';
-import type { PositionCatalog } from '@ai-office/core/config/positions';
+import type { PositionCatalog } from '@svanschooten/ai-office-core/config/positions';
 import { type PlaybookCatalog } from '../worker/playbook-pins';
 import { WorkerInstance } from '../worker/instance';
 import { WorkerSpawner } from '../worker/spawner';
@@ -56,18 +56,18 @@ import type {
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
 import type { WebSearcher } from '../../tools/web-search';
-import type { EventSink } from '@ai-office/core/events';
+import type { EventSink } from '@svanschooten/ai-office-core/events';
 import type { EventScope } from '../base-agent';
-import { NameAllocator } from '@ai-office/core/names';
-import { renderTemplate } from '@ai-office/core/template-renderer';
+import { NameAllocator } from '@svanschooten/ai-office-core/names';
+import { renderTemplate } from '@svanschooten/ai-office-core/template-renderer';
 import { Oversight } from './oversight';
-import type { MessageRenderer } from '@ai-office/core/message-templates';
-import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
-import type { LessonBook } from '@ai-office/core/config/lessons';
+import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templates';
+import { builtinMessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
+import type { LessonBook } from '@svanschooten/ai-office-core/config/lessons';
 import { LessonDrafter } from './draft-lessons';
 import { TaskBoardService } from '../../runtime/task-board';
 import { TaskChecks } from '../../runtime/task-checks';
-import { isProjectManager } from '@ai-office/core/roles';
+import { isProjectManager } from '@svanschooten/ai-office-core/roles';
 import {
   CeoContext,
   FINAL_PROJECT_STATES,

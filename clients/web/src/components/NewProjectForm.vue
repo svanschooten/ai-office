@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Describes a project and starts it. What is typed stays until it is sent (lib/drafts.ts). */
-import { ApiRequestError } from '@ai-office/contract';
+import { ApiRequestError } from '@svanschooten/ai-office-contract';
 import { TriangleAlert } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { api } from '@/api/client';

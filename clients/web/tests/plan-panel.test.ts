@@ -1,4 +1,4 @@
-import type { Plan } from '@ai-office/contract';
+import type { Plan } from '@svanschooten/ai-office-contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, expect, it, vi } from 'vitest';

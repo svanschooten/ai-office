@@ -5,25 +5,28 @@ import {
   ProjectId,
   ProjectStatus,
   TeamId,
-} from '@ai-office/core/types';
+} from '@svanschooten/ai-office-core/types';
 import {
   ACTIVE_PROJECT_STATES,
   TEAM_PROJECT_STATES,
-} from '@ai-office/core/lifecycle';
+} from '@svanschooten/ai-office-core/lifecycle';
 import { allDone, runStopSteps } from '../runtime/stop-steps';
 import type { Admission } from '../runtime/scheduler';
-import { MessageBus } from '@ai-office/core/message-bus';
-import { NotFoundError, errorMessage } from '@ai-office/core/errors';
+import { MessageBus } from '@svanschooten/ai-office-core/message-bus';
+import {
+  NotFoundError,
+  errorMessage,
+} from '@svanschooten/ai-office-core/errors';
 import { WorkerInstance } from './worker/instance';
 import { ProjectAnalysis } from './ceo/types';
 import { OfficeDatabase } from '../store/office-database';
-import { Logger } from '@ai-office/core/logger';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import type { Embedder } from '../runtime/embedding-service';
 import { SyncEngine } from '../runtime/sync-engine';
 import type { TeamRecord } from '../store/repositories/teams';
 import { ProjectRepository } from '../store/repositories/projects';
 import { WorkerRepository } from '../store/repositories/workers';
-import { EventSink, NO_EVENTS } from '@ai-office/core/events';
+import { EventSink, NO_EVENTS } from '@svanschooten/ai-office-core/events';
 import { LifecycleService } from '../store/lifecycle-service';
 
 /** A team proposal and its state. */

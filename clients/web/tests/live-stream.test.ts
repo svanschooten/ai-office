@@ -1,4 +1,4 @@
-import { ApiRequestError, type ApiEvent } from '@ai-office/contract';
+import { ApiRequestError, type ApiEvent } from '@svanschooten/ai-office-contract';
 import { QueryClient } from '@tanstack/vue-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { keys } from '@/api/keys';

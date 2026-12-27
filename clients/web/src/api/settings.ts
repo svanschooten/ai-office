@@ -4,7 +4,7 @@
  * Things that can be changed come with their version, to change them with
  * `ifMatch`.
  */
-import { allPages } from '@ai-office/contract';
+import { allPages } from '@svanschooten/ai-office-contract';
 import { useQuery } from '@tanstack/vue-query';
 import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { api } from './client';

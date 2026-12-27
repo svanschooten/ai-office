@@ -8,7 +8,7 @@ import {
   BENCHMARK_VERSION,
   PUBLISHED_BENCHMARKS_DIR,
   readBenchmarks,
-} from '@ai-office/core/benchmarks';
+} from '@svanschooten/ai-office-core/benchmarks';
 import { comparisonChart } from '../tests/benchmark/chart';
 import { comparisonPage } from '../tests/benchmark/report';
 import { apiReference, cliReference } from './reference-docs';

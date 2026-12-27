@@ -1,7 +1,10 @@
 import { z } from 'zod';
-import { LOG_CURSOR, readLog } from '@ai-office/core/log-files';
-import { ConfigurationError, ConflictError } from '@ai-office/core/errors';
-import { Logger } from '@ai-office/core/logger';
+import { LOG_CURSOR, readLog } from '@svanschooten/ai-office-core/log-files';
+import {
+  ConfigurationError,
+  ConflictError,
+} from '@svanschooten/ai-office-core/errors';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
 import {

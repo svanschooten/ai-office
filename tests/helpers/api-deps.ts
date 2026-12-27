@@ -1,5 +1,5 @@
-import { BackendsStore } from '@ai-office/core/config/backends';
-import type { HttpServerDeps } from '@ai-office/daemon/api/http-server';
+import { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
+import type { HttpServerDeps } from '@svanschooten/ai-office-daemon/api/http-server';
 
 /**
  * A service a test didn't set up: any use of it fails and says which, so

@@ -5,7 +5,7 @@
  * has to. Saving a shipped one makes your own copy in ~/.ai-office/positions;
  * workers already hired move to it with a reload.
  */
-import { ApiRequestError } from '@ai-office/contract';
+import { ApiRequestError } from '@svanschooten/ai-office-contract';
 import { RotateCcw } from '@lucide/vue';
 import { computed, provide, reactive, ref, toRef, watch } from 'vue';
 import { api } from '@/api/client';

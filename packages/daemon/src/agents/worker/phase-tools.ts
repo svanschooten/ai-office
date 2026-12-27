@@ -1,4 +1,4 @@
-import type { ProjectStatus } from '@ai-office/core/types';
+import type { ProjectStatus } from '@svanschooten/ai-office-core/types';
 
 /**
  * Closing the project waits for an approved plan. The board's other tools

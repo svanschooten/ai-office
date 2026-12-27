@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Changes what a project may spend. Limits left as they are are not sent. */
-import type { Project, ProjectBudget } from '@ai-office/contract';
+import type { Project, ProjectBudget } from '@svanschooten/ai-office-contract';
 import { computed, ref } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';

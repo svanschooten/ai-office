@@ -5,7 +5,7 @@ async function page() {
   vi.resetModules();
   const client = await import('@/api/client');
   // The page's own copies of the classes, as `instanceof` compares them
-  const errors = await import('@ai-office/contract');
+  const errors = await import('@svanschooten/ai-office-contract');
   return {
     ...client,
     refuse: (status: number, message = 'no') => new errors.ApiRequestError(message, status),

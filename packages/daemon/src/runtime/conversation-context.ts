@@ -3,8 +3,8 @@ import type {
   ConversationRepository,
   ThreadSummary,
 } from '../store/repositories/conversations';
-import { Logger } from '@ai-office/core/logger';
-import { errorMessage } from '@ai-office/core/errors';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** A message as the model sees it. */
 export type ContextMessage = ({ role: 'user' } | { role: 'assistant' }) & {

@@ -10,7 +10,7 @@ import {
   SEARCH_SERVICES,
   type FoundSearchKey,
   type SearchServiceId,
-} from '@ai-office/core/config/web-search';
+} from '@svanschooten/ai-office-core/config/web-search';
 import { stripTags } from './html-text';
 import { readTextLimited } from './web-guard';
 

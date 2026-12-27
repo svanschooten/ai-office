@@ -1,7 +1,7 @@
 import { createClient, Client, InStatement, ResultSet } from '@libsql/client';
 import * as fs from 'fs';
 import * as path from 'path';
-import { DatabaseError } from '@ai-office/core/errors';
+import { DatabaseError } from '@svanschooten/ai-office-core/errors';
 import { MIGRATIONS, Migration } from './migrations';
 
 /** How long a statement waits for a lock another process holds. */

@@ -2,7 +2,7 @@ import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
-import { AIOfficeError } from '@ai-office/core/errors';
+import { AIOfficeError } from '@svanschooten/ai-office-core/errors';
 import {
   FsPolicy,
   assertWriteAllowed,
@@ -11,9 +11,9 @@ import {
   resolveInside,
   writeFileGuarded,
   assertNotOfficeWritten,
-} from '@ai-office/core/fs-guard';
-import { imageType, readImage } from '@ai-office/core/images';
-import { ProjectDocument } from '@ai-office/core/project-document';
+} from '@svanschooten/ai-office-core/fs-guard';
+import { imageType, readImage } from '@svanschooten/ai-office-core/images';
+import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
 
 /** Whether, and how often, a worker can be shown images. */
 export interface ImageViewer {

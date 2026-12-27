@@ -8,10 +8,10 @@ import { TaskRepository } from '../../src/store/repositories/tasks';
 import { MessageLeases } from '../../src/store/repositories/message-leases';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { MessageService } from '../../src/runtime/message-service';
-import { ProjectDocument } from '@ai-office/core/project-document';
-import { renderBoard } from '@ai-office/core/tasks';
-import type { Project } from '@ai-office/core/types';
-import { NO_EVENTS } from '@ai-office/core/events';
+import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
+import { renderBoard } from '@svanschooten/ai-office-core/tasks';
+import type { Project } from '@svanschooten/ai-office-core/types';
+import { NO_EVENTS } from '@svanschooten/ai-office-core/events';
 
 describe('task board', () => {
   let database: OfficeDatabase;

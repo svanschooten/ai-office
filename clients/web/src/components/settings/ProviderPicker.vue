@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The first step of connecting a provider: which one. */
-import type { Provider } from '@ai-office/contract';
+import type { Provider } from '@svanschooten/ai-office-contract';
 import { PlugZap, Server } from '@lucide/vue';
 import { computed } from 'vue';
 

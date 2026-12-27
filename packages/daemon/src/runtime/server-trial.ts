@@ -7,16 +7,16 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import type { GlobalConfig } from '@ai-office/core/config';
-import { ServerConfigSchema } from '@ai-office/core/config/schemas';
+import type { GlobalConfig } from '@svanschooten/ai-office-core/config';
+import { ServerConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
 import {
   documentData,
   parseYamlDocument,
   readYamlSource,
   replaceInDocument,
   writeFileAtomic,
-} from '@ai-office/core/config/yaml-edit';
-import { canonicalJson } from '@ai-office/core/events';
+} from '@svanschooten/ai-office-core/config/yaml-edit';
+import { canonicalJson } from '@svanschooten/ai-office-core/events';
 
 export type ServerSettings = GlobalConfig['server'];
 

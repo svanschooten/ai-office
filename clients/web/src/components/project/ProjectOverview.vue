@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The first tab of a project: what waits for the user, its brief and questions, and what it used. */
-import type { Project, SnapshotWorker } from '@ai-office/contract';
+import type { Project, SnapshotWorker } from '@svanschooten/ai-office-contract';
 import { usePendingStaff, useUsage } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import MarkdownText from '@/components/MarkdownText.vue';

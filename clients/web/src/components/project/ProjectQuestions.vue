@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** What the CEO's analysis asks the user or finds unclear, to answer or dismiss here, and what was written down elsewhere. */
 import { MessageCircleQuestion, Pencil, RefreshCw, Send, X } from '@lucide/vue';
-import type { Project, ProjectAnswers } from '@ai-office/contract';
+import type { Project, ProjectAnswers } from '@svanschooten/ai-office-contract';
 import { computed, ref, watch } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';

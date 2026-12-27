@@ -3,8 +3,11 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
-import type { ProjectStatus } from '@ai-office/core/types';
+import {
+  loadOfficeConfig,
+  OfficeConfig,
+} from '@svanschooten/ai-office-core/config';
+import type { ProjectStatus } from '@svanschooten/ai-office-core/types';
 import { createOffice, OfficeApp } from '../../../src/composition';
 import { diagnose } from '../../../src/doctor';
 import { ExecutionService } from '../../../src/runtime/execution/service';

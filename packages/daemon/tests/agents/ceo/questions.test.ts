@@ -3,9 +3,15 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { loadOfficeConfig } from '@ai-office/core/config';
-import { ConflictError, ValidationError } from '@ai-office/core/errors';
-import { ProjectDocument, planVersion } from '@ai-office/core/project-document';
+import { loadOfficeConfig } from '@svanschooten/ai-office-core/config';
+import {
+  ConflictError,
+  ValidationError,
+} from '@svanschooten/ai-office-core/errors';
+import {
+  ProjectDocument,
+  planVersion,
+} from '@svanschooten/ai-office-core/project-document';
 import { createOffice, OfficeApp } from '../../../src/composition';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { ExecutionService } from '../../../src/runtime/execution/service';

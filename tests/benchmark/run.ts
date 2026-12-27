@@ -18,8 +18,11 @@ import {
   type BenchmarkRun,
   type BenchmarkTest,
   getBenchmarksDir,
-} from '@ai-office/core/benchmarks';
-import { PROVIDERS, findProvider } from '@ai-office/core/config/providers';
+} from '@svanschooten/ai-office-core/benchmarks';
+import {
+  PROVIDERS,
+  findProvider,
+} from '@svanschooten/ai-office-core/config/providers';
 import type { RealModel } from '../e2e/harness';
 import { commit } from '../eval/measure';
 import { duration, TEST_NAMES } from './format';

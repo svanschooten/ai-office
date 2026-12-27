@@ -2,7 +2,7 @@
  * What the views read. Each query is refreshed by the live stream when an
  * event makes it stale (keys.ts), so none of them polls.
  */
-import { allPages, ApiRequestError, type Position } from '@ai-office/contract';
+import { allPages, ApiRequestError, type Position } from '@svanschooten/ai-office-contract';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/vue-query';
 import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import { api } from './client';

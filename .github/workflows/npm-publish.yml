@@ -7,6 +7,12 @@ on:
 jobs:
   publish:
     runs-on: ubuntu-latest
+    # Trusted publishing: npm knows this repository and workflow, so there is
+    # no token to keep. Each package needs it set up on npmjs.com, which can
+    # only be done after its first version was published by hand
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -16,8 +22,8 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - run: npm run build
+      # Trusted publishing needs npm 11.5.1 or later; Node.js 22 comes with 10
+      - run: npm install -g npm@^11.5.1
       # In dependency order, so a failure never leaves the CLI pointing at
-      # packages that are not on npm; needs the @ai-office scope on npm
+      # packages that are not on npm; skips what is already there
       - run: .github/scripts/publish.sh
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

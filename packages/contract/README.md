@@ -1,4 +1,4 @@
-# @ai-office/contract
+# @svanschooten/ai-office-contract
 
 The HTTP API of [AI.Office](https://github.com/svanschooten/ai-office) as data and types: everything a client needs to talk to the daemon, whatever it runs on. It has no dependencies and uses no Node modules, so it works in a browser as well as in Node.
 
@@ -14,7 +14,7 @@ The HTTP API of [AI.Office](https://github.com/svanschooten/ai-office) as data a
 In a browser served by the daemon, signed in with its session cookie:
 
 ```ts
-import { allPages, FetchApiClient } from '@ai-office/contract';
+import { allPages, FetchApiClient } from '@svanschooten/ai-office-contract';
 
 const api = new FetchApiClient({
   headers: () => ({ 'x-requested-with': 'ai-office-web' }),

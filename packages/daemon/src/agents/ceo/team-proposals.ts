@@ -3,31 +3,34 @@
  * and keeping the template versions it shows, so the team is hired from what
  * the user reviewed.
  */
-import { opensNetwork } from '@ai-office/core/config/positions';
+import { opensNetwork } from '@svanschooten/ai-office-core/config/positions';
 import {
   AIOfficeError,
   NotFoundError,
   errorMessage,
-} from '@ai-office/core/errors';
-import { InvalidTransition, nextProjectState } from '@ai-office/core/lifecycle';
-import { Logger } from '@ai-office/core/logger';
-import { ProjectDocument } from '@ai-office/core/project-document';
-import type { Template } from '@ai-office/core/config/positions';
-import { templateVersion } from '@ai-office/core/config/positions';
-import { parseTemplate } from '@ai-office/core/config/template-validation';
+} from '@svanschooten/ai-office-core/errors';
+import {
+  InvalidTransition,
+  nextProjectState,
+} from '@svanschooten/ai-office-core/lifecycle';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
+import type { Template } from '@svanschooten/ai-office-core/config/positions';
+import { templateVersion } from '@svanschooten/ai-office-core/config/positions';
+import { parseTemplate } from '@svanschooten/ai-office-core/config/template-validation';
 import type {
   ProposalOperation,
   ProposalService,
   ProposalState,
   TeamProposal,
   TeamSlot,
-} from '@ai-office/core/team-proposal';
+} from '@svanschooten/ai-office-core/team-proposal';
 import type {
   Project,
   ProjectBudget,
   ProjectId,
   TeamId,
-} from '@ai-office/core/types';
+} from '@svanschooten/ai-office-core/types';
 import type { PendingTeam } from '../office';
 import type { CeoContext, ProposalSteps } from './context';
 import { ProposalContext, applyOperations, slotsOf } from './proposals';

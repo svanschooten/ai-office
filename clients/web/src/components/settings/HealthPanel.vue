@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** What `ai-office doctor` and `ai-office logs` show, and restarting the office. */
-import type { Diagnosis } from '@ai-office/contract';
+import type { Diagnosis } from '@svanschooten/ai-office-contract';
 import { Stethoscope } from '@lucide/vue';
 import { nextTick, ref, watch } from 'vue';
 import { LOG_LINES, useDaemonLog, useDoctor } from '@/api/settings';

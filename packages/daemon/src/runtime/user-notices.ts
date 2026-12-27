@@ -1,9 +1,9 @@
-import { newId } from '@ai-office/core/ids';
-import type { EventInput } from '@ai-office/core/events';
-import type { Message } from '@ai-office/core/message';
-import { Logger } from '@ai-office/core/logger';
+import { newId } from '@svanschooten/ai-office-core/ids';
+import type { EventInput } from '@svanschooten/ai-office-core/events';
+import type { Message } from '@svanschooten/ai-office-core/message';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import type { MessageRepository } from '../store/repositories/messages';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** A notification from the office. */
 export interface UserNotice {

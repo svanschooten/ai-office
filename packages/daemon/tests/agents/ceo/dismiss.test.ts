@@ -4,7 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { CEOWorker } from '../../../src/agents/ceo/agent';
 import { Office } from '../../../src/agents/office';
-import { DefaultMessageBus } from '@ai-office/core/message-bus';
+import { DefaultMessageBus } from '@svanschooten/ai-office-core/message-bus';
 import {
   createTestCEO,
   createTestOffice,

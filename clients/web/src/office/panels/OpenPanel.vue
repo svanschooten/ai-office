@@ -8,7 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import ProjectMessages from '@/components/project/ProjectMessages.vue';
 import StateBadge from '@/components/StateBadge.vue';
 import { workerLook } from '@/lib/states';
-import type { Project } from '@ai-office/contract';
+import type { Project } from '@svanschooten/ai-office-contract';
 import AuditLog from '@/components/AuditLog.vue';
 import InboxList from '@/components/InboxList.vue';
 import NewProjectForm from '@/components/NewProjectForm.vue';

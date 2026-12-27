@@ -10,9 +10,9 @@ import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
 import * as yaml from 'yaml';
-import { ApiClient } from '@ai-office/cli/api/client';
-import type { OfficeEvent } from '@ai-office/core/events';
-import type { FakeCall } from '@ai-office/daemon/runtime/backends/fake/model';
+import { ApiClient } from '@svanschooten/ai-office-cli/api/client';
+import type { OfficeEvent } from '@svanschooten/ai-office-core/events';
+import type { FakeCall } from '@svanschooten/ai-office-daemon/runtime/backends/fake/model';
 
 const ROOT = path.resolve(__dirname, '../..');
 const CLI = path.join(ROOT, 'packages/cli/dist/index.js');

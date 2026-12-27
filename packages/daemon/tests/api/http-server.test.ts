@@ -4,9 +4,12 @@ import type { Server } from 'http';
 import * as http from 'http';
 import * as net from 'net';
 import { HttpServer, HttpServerOptions } from '../../src/api/http-server';
-import { InvalidTransition } from '@ai-office/core/lifecycle';
-import { UnknownAddressError, ValidationError } from '@ai-office/core/errors';
-import { BackendsStore } from '@ai-office/core/config/backends';
+import { InvalidTransition } from '@svanschooten/ai-office-core/lifecycle';
+import {
+  UnknownAddressError,
+  ValidationError,
+} from '@svanschooten/ai-office-core/errors';
+import { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
 import { BackendService } from '../../src/runtime/backends/backend-service';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
 import { testApiDeps } from '../../../../tests/helpers/api-deps';

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Logger } from '@ai-office/core/logger';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import {
   errorDetails,
   wrapTools,

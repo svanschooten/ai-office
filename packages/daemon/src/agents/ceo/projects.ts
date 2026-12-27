@@ -5,7 +5,7 @@
  */
 import { statSync } from 'fs';
 import * as path from 'path';
-import { newId } from '@ai-office/core/ids';
+import { newId } from '@svanschooten/ai-office-core/ids';
 import {
   ConfirmationRequiredError,
   ConflictError,
@@ -13,7 +13,7 @@ import {
   NotFoundError,
   ValidationError,
   errorMessage,
-} from '@ai-office/core/errors';
+} from '@svanschooten/ai-office-core/errors';
 import {
   ENDED_PROJECT_STATES,
   ACTIVE_PROJECT_STATES,
@@ -22,23 +22,23 @@ import {
   TEAM_STATES,
   TeamState,
   nextProjectState,
-} from '@ai-office/core/lifecycle';
-import { Logger } from '@ai-office/core/logger';
-import { trustedOfficeFiles } from '@ai-office/core/config/office-files';
-import { ProjectDocument } from '@ai-office/core/project-document';
+} from '@svanschooten/ai-office-core/lifecycle';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { trustedOfficeFiles } from '@svanschooten/ai-office-core/config/office-files';
+import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
 import {
   answerTo,
   askedOf,
   renderQuestions,
   tickedIn,
-} from '@ai-office/core/project-questions';
-import { isProjectManager } from '@ai-office/core/roles';
-import { nonEmpty } from '@ai-office/core/text';
+} from '@svanschooten/ai-office-core/project-questions';
+import { isProjectManager } from '@svanschooten/ai-office-core/roles';
+import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import {
   PATCHABLE_TEAM_FIELDS,
   type ProjectService,
   type SubmitProjectParams,
-} from '@ai-office/core/services';
+} from '@svanschooten/ai-office-core/services';
 import {
   AgentMessageType,
   MessagePriority,
@@ -46,7 +46,7 @@ import {
   type ProjectBudget,
   type ProjectId,
   type TeamId,
-} from '@ai-office/core/types';
+} from '@svanschooten/ai-office-core/types';
 import {
   CASE_INSENSITIVE_RISK,
   isCaseInsensitive,

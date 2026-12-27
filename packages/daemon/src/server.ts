@@ -1,13 +1,22 @@
 import type { LoggingSettings } from './composition';
 import { Daemon } from './daemon';
 import { previousConfig, type RefusedSettings } from './runtime/last-settings';
-import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
+import {
+  loadOfficeConfig,
+  OfficeConfig,
+} from '@svanschooten/ai-office-core/config';
 import { diagnose } from './doctor';
-import { writeLogLocation } from '@ai-office/core/endpoint';
-import { ConfigurationError, errorMessage } from '@ai-office/core/errors';
-import { LogWriter, makeLogFolder } from '@ai-office/core/log-files';
-import { Logger } from '@ai-office/core/logger';
-import { getAIOfficeHome } from '@ai-office/core/paths';
+import { writeLogLocation } from '@svanschooten/ai-office-core/endpoint';
+import {
+  ConfigurationError,
+  errorMessage,
+} from '@svanschooten/ai-office-core/errors';
+import {
+  LogWriter,
+  makeLogFolder,
+} from '@svanschooten/ai-office-core/log-files';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { getAIOfficeHome } from '@svanschooten/ai-office-core/paths';
 
 let writer: LogWriter | undefined;
 

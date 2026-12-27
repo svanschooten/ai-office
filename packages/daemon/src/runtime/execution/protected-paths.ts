@@ -4,7 +4,7 @@ import { setImmediate as nextTurn } from 'node:timers/promises';
 import {
   DEFAULT_FORBIDDEN_PATHS,
   matchesForbidden,
-} from '@ai-office/core/fs-guard';
+} from '@svanschooten/ai-office-core/fs-guard';
 import { assertMountablePath, UnprotectablePathError } from './types';
 
 /**

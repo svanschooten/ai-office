@@ -2,8 +2,8 @@ import { z } from 'zod';
 import {
   missingPlaybooks,
   type PlaybookEntry,
-} from '@ai-office/core/config/playbooks';
-import { NotFoundError } from '@ai-office/core/errors';
+} from '@svanschooten/ai-office-core/config/playbooks';
+import { NotFoundError } from '@svanschooten/ai-office-core/errors';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
 import {

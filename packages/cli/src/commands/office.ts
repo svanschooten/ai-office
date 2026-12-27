@@ -1,11 +1,17 @@
 import { Command, InvalidArgumentError } from 'commander';
 import chalk from 'chalk';
 import * as path from 'path';
-import { ContextStore, LOCAL_CONTEXT } from '@ai-office/core/contexts';
-import { readLog } from '@ai-office/core/log-files';
+import {
+  ContextStore,
+  LOCAL_CONTEXT,
+} from '@svanschooten/ai-office-core/contexts';
+import { readLog } from '@svanschooten/ai-office-core/log-files';
 import * as fs from 'fs';
 import { ChildProcess, spawn } from 'child_process';
-import { readEndpoint, readLogLocation } from '@ai-office/core/endpoint';
+import {
+  readEndpoint,
+  readLogLocation,
+} from '@svanschooten/ai-office-core/endpoint';
 import {
   ApiClient,
   ApiRequestError,
@@ -13,7 +19,7 @@ import {
   OfficeStatus,
   UnreachableError,
 } from '../api/client';
-import { getLogsDir } from '@ai-office/core/paths';
+import { getLogsDir } from '@svanschooten/ai-office-core/paths';
 import { Outcome, Runner } from '../action';
 import { CommandContext } from '../context';
 import { doctor } from './doctor';

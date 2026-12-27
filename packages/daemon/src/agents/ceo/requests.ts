@@ -4,15 +4,18 @@
  */
 import type { Agent } from '@mastra/core/agent';
 import { z } from 'zod';
-import type { EventSink } from '@ai-office/core/events';
-import { newId } from '@ai-office/core/ids';
-import { ENDED_PROJECT_STATES } from '@ai-office/core/lifecycle';
-import { Logger } from '@ai-office/core/logger';
-import { replySubject, type Message } from '@ai-office/core/message';
-import type { MessageBus } from '@ai-office/core/message-bus';
-import { isProjectManager } from '@ai-office/core/roles';
-import type { TaskBoard } from '@ai-office/core/tasks';
-import type { Project } from '@ai-office/core/types';
+import type { EventSink } from '@svanschooten/ai-office-core/events';
+import { newId } from '@svanschooten/ai-office-core/ids';
+import { ENDED_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import {
+  replySubject,
+  type Message,
+} from '@svanschooten/ai-office-core/message';
+import type { MessageBus } from '@svanschooten/ai-office-core/message-bus';
+import { isProjectManager } from '@svanschooten/ai-office-core/roles';
+import type { TaskBoard } from '@svanschooten/ai-office-core/tasks';
+import type { Project } from '@svanschooten/ai-office-core/types';
 import { InvalidOutputError } from '../../runtime/model-call';
 import { answerByTool, answersByTool } from '../answer-tool';
 import type { CallMeter, ModelCallOptions } from '../base-agent';

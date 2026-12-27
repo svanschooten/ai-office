@@ -3,11 +3,11 @@ import type {
   EventSink,
   EventType,
   OfficeEvent,
-} from '@ai-office/core/events';
-import { Logger } from '@ai-office/core/logger';
+} from '@svanschooten/ai-office-core/events';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import type { EventRepository } from '../store/repositories/events';
 import type { Executor } from '../store/database';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 export type EventListener = (event: OfficeEvent) => void | Promise<void>;
 

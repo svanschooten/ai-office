@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** A project whose team or plan waits for the user's decision, in the inbox. */
-import type { Project } from '@ai-office/contract';
+import type { Project } from '@svanschooten/ai-office-contract';
 import { ArrowRight } from '@lucide/vue';
 import { RouterLink } from 'vue-router';
 import StateBadge from '@/components/StateBadge.vue';

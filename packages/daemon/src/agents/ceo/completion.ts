@@ -4,10 +4,10 @@ import {
   renderChecks,
   type CheckResult,
   type CheckRun,
-} from '@ai-office/core/checks';
-import { CHECKS_FILE } from '@ai-office/core/config/checks';
-import type { Task } from '@ai-office/core/tasks';
-import type { Project } from '@ai-office/core/types';
+} from '@svanschooten/ai-office-core/checks';
+import { CHECKS_FILE } from '@svanschooten/ai-office-core/config/checks';
+import type { Task } from '@svanschooten/ai-office-core/tasks';
+import type { Project } from '@svanschooten/ai-office-core/types';
 
 /** The required checks, run on the result before a project is completed. */
 export interface FinalChecks {

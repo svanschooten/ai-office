@@ -15,7 +15,7 @@ import { useInbox, useSnapshot, useTasks } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import WorkerCard from '@/components/WorkerCard.vue';
 import { TASK_COLUMNS } from '@/lib/states';
-import type { Project, Task } from '@ai-office/contract';
+import type { Project, Task } from '@svanschooten/ai-office-contract';
 import type { Opened } from '../things';
 import CeoPanel from './CeoPanel.vue';
 import ChatPanel from './ChatPanel.vue';

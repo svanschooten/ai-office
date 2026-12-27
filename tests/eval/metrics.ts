@@ -3,7 +3,10 @@
  * and the workers' stored answers: the same numbers come out of any office,
  * kept or replayed.
  */
-import type { OfficeEvent, TaskChecksEventData } from '@ai-office/core/events';
+import type {
+  OfficeEvent,
+  TaskChecksEventData,
+} from '@svanschooten/ai-office-core/events';
 
 export interface Tokens {
   input: number;

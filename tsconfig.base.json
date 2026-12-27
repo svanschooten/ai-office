@@ -29,15 +29,15 @@
     "noUnusedParameters": true,
     "types": ["node"],
     "composite": true,
-    // @ai-office/cli is a name for the cli package's source within this
+    // @svanschooten/ai-office-cli is a name for the cli package's source within this
     // repository only (tests and scripts); it is published as ai-office
     "paths": {
-      "@ai-office/core": ["./packages/core/src/index.ts"],
-      "@ai-office/core/*": ["./packages/core/src/*"],
-      "@ai-office/contract": ["./packages/contract/src/index.ts"],
-      "@ai-office/contract/*": ["./packages/contract/src/*"],
-      "@ai-office/daemon/*": ["./packages/daemon/src/*"],
-      "@ai-office/cli/*": ["./packages/cli/src/*"]
+      "@svanschooten/ai-office-core": ["./packages/core/src/index.ts"],
+      "@svanschooten/ai-office-core/*": ["./packages/core/src/*"],
+      "@svanschooten/ai-office-contract": ["./packages/contract/src/index.ts"],
+      "@svanschooten/ai-office-contract/*": ["./packages/contract/src/*"],
+      "@svanschooten/ai-office-daemon/*": ["./packages/daemon/src/*"],
+      "@svanschooten/ai-office-cli/*": ["./packages/cli/src/*"]
     }
   }
 }

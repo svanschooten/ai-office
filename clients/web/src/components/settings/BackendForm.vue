@@ -3,7 +3,7 @@
  * Add a backend, or change one. A key typed here is kept in secrets.yaml,
  * readable by the office's user alone, and never shown again.
  */
-import type { Backend } from '@ai-office/contract';
+import type { Backend } from '@svanschooten/ai-office-contract';
 import { computed, reactive, watch } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';

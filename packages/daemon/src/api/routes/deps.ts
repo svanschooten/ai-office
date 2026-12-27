@@ -1,21 +1,21 @@
-import type { listBenchmarks } from '@ai-office/core/benchmarks';
-import type { Check } from '@ai-office/core/diagnosis';
-import type { BackendsStore } from '@ai-office/core/config/backends';
-import type { SecretStore } from '@ai-office/core/config/secret-store';
-import type { LessonBook } from '@ai-office/core/config/lessons';
-import type { PlaybookRegistry } from '@ai-office/core/config/playbooks';
-import type { TemplateRegistry } from '@ai-office/core/config/template-registry';
-import type { EventSink } from '@ai-office/core/events';
+import type { listBenchmarks } from '@svanschooten/ai-office-core/benchmarks';
+import type { Check } from '@svanschooten/ai-office-core/diagnosis';
+import type { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
+import type { SecretStore } from '@svanschooten/ai-office-core/config/secret-store';
+import type { LessonBook } from '@svanschooten/ai-office-core/config/lessons';
+import type { PlaybookRegistry } from '@svanschooten/ai-office-core/config/playbooks';
+import type { TemplateRegistry } from '@svanschooten/ai-office-core/config/template-registry';
+import type { EventSink } from '@svanschooten/ai-office-core/events';
 import type { LessonProposalRepository } from '../../store/repositories/lesson-proposals';
-import type { MessageBus } from '@ai-office/core/message-bus';
+import type { MessageBus } from '@svanschooten/ai-office-core/message-bus';
 import type {
   HiringService,
   InboxService,
   ProjectService,
-} from '@ai-office/core/services';
-import type { Task, TaskBoard } from '@ai-office/core/tasks';
-import type { ProposalService } from '@ai-office/core/team-proposal';
-import type { AgentMessage } from '@ai-office/core/types';
+} from '@svanschooten/ai-office-core/services';
+import type { Task, TaskBoard } from '@svanschooten/ai-office-core/tasks';
+import type { ProposalService } from '@svanschooten/ai-office-core/team-proposal';
+import type { AgentMessage } from '@svanschooten/ai-office-core/types';
 import type { CEOState } from '../../agents/ceo/agent';
 import type { Reloaded } from '../../agents/ceo/reload-worker';
 import type { Office } from '../../agents/office';
@@ -27,7 +27,7 @@ import type { ExecutionStatus } from '../../runtime/execution/service';
 import type { WebSearcher } from '../../tools/web-search';
 import type { Scheduler } from '../../runtime/scheduler';
 import type { EventRepository } from '../../store/repositories/events';
-import type { MessageTemplates } from '@ai-office/core/config/message-templates';
+import type { MessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
 import type { MessageRepository } from '../../store/repositories/messages';
 import type { WorkerRepository } from '../../store/repositories/workers';
 import type { Authenticator } from '../auth/authenticator';

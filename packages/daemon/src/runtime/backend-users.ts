@@ -3,8 +3,8 @@
  * setting pointing at nothing (ADR-027).
  */
 
-import type { GlobalConfig } from '@ai-office/core/config';
-import type { Template } from '@ai-office/core/config/positions';
+import type { GlobalConfig } from '@svanschooten/ai-office-core/config';
+import type { Template } from '@svanschooten/ai-office-core/config/positions';
 
 /** One thing that uses a backend, as an API error detail shows it. */
 export interface BackendUse {

@@ -1,8 +1,14 @@
-import { checkLine } from '@ai-office/core/checks';
-import { CLOSED_TASK_STATUSES, type Task } from '@ai-office/core/tasks';
-import { openQuestions } from '@ai-office/core/project-questions';
-import type { Project, ProjectStatus } from '@ai-office/core/types';
-import { ENDED_PROJECT_STATES } from '@ai-office/core/lifecycle';
+import { checkLine } from '@svanschooten/ai-office-core/checks';
+import {
+  CLOSED_TASK_STATUSES,
+  type Task,
+} from '@svanschooten/ai-office-core/tasks';
+import { openQuestions } from '@svanschooten/ai-office-core/project-questions';
+import type {
+  Project,
+  ProjectStatus,
+} from '@svanschooten/ai-office-core/types';
+import { ENDED_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
 
 /** Most tasks of a project the CEO is shown; open ones come first. */
 const MAX_TASKS = 40;

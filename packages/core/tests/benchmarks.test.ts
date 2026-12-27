@@ -9,7 +9,7 @@ import {
   PUBLISHED_BENCHMARKS_DIR,
   readBenchmarks,
   summarizeBenchmark,
-} from '@ai-office/core/benchmarks';
+} from '@svanschooten/ai-office-core/benchmarks';
 
 const run = (over: Partial<BenchmarkRun> = {}): BenchmarkRun => ({
   test: 'haiku',

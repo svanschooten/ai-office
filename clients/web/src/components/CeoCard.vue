@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { OfficeStatus } from '@ai-office/contract';
+import type { OfficeStatus } from '@svanschooten/ai-office-contract';
 import { computed } from 'vue';
 import { workerLook } from '@/lib/states';
 import RoleBadge from './RoleBadge.vue';

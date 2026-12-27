@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** A lesson workers get: where it is from, and what the user can do with it. */
-import type { Lesson } from '@ai-office/contract';
+import type { Lesson } from '@svanschooten/ai-office-contract';
 import { Pencil } from '@lucide/vue';
 import { may } from '@/api/client';
 import ActionDialog from '@/components/ActionDialog.vue';

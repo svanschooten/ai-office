@@ -5,15 +5,15 @@
  * waits for it before it ends, and a result from outside the office is
  * marked as data (ADR-024).
  */
-import { Logger } from '@ai-office/core/logger';
-import { externalSource } from '@ai-office/core/tool-catalog';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { externalSource } from '@svanschooten/ai-office-core/tool-catalog';
 import {
   markExternal,
   newMarkId,
   refOf,
   unmarkExternal,
-} from '@ai-office/core/external-content';
-import { errorMessage } from '@ai-office/core/errors';
+} from '@svanschooten/ai-office-core/external-content';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** How many marks a worker remembers, to take them out of its arguments. */
 const MAX_MARKS = 1000;

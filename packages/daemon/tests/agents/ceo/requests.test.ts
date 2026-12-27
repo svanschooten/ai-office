@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { CEOWorker } from '../../../src/agents/ceo/agent';
 import type { Office } from '../../../src/agents/office';
-import type { Message, StoredMessage } from '@ai-office/core/message';
+import type {
+  Message,
+  StoredMessage,
+} from '@svanschooten/ai-office-core/message';
 import {
   createTestCEO,
   createTestOffice,

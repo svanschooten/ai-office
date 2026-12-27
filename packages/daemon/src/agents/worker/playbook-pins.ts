@@ -3,12 +3,12 @@
  * template, a worker keeps the versions it was hired with until it is
  * reloaded, and the office keeps each version's content.
  */
-import { Logger } from '@ai-office/core/logger';
-import { ValidationError } from '@ai-office/core/errors';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { ValidationError } from '@svanschooten/ai-office-core/errors';
 import {
   RETIRED_PLAYBOOKS,
   type Playbook,
-} from '@ai-office/core/config/playbooks';
+} from '@svanschooten/ai-office-core/config/playbooks';
 
 /** The playbooks the office has now; `projectRoot` adds a project's. */
 export interface PlaybookCatalog {

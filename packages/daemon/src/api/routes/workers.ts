@@ -3,8 +3,8 @@ import type { Office } from '../../agents/office';
 import type { WorkerInstance } from '../../agents/worker/instance';
 import type { ConversationEntry } from '../../store/repositories/conversations';
 import { actionsOf } from '../../runtime/conversation-context';
-import { NotFoundError } from '@ai-office/core/errors';
-import { roleOf } from '@ai-office/core/roles';
+import { NotFoundError } from '@svanschooten/ai-office-core/errors';
+import { roleOf } from '@svanschooten/ai-office-core/roles';
 import { PageQuery, pageOf, paginate, seqCursor, toPage } from '../pagination';
 import { Route, route } from '../route';
 import {

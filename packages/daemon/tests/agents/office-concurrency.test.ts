@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Office } from '../../src/agents/office';
 import { createTestOffice } from '../../../../tests/helpers/office';
 import { Project } from '../../src/agents/ceo/types';
-import { Logger } from '@ai-office/core/logger';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';

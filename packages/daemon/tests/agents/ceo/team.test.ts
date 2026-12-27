@@ -10,11 +10,11 @@ import {
   ProjectAnalysisSchema,
   type ProjectAnalysis,
 } from '../../../src/agents/ceo/types';
-import { loadPositionConfig } from '@ai-office/core/config/loader';
-import { UnprocessableError } from '@ai-office/core/errors';
+import { loadPositionConfig } from '@svanschooten/ai-office-core/config/loader';
+import { UnprocessableError } from '@svanschooten/ai-office-core/errors';
 import { validateSlots } from '../../../src/agents/ceo/proposals';
-import { PositionRole, roleOf } from '@ai-office/core/roles';
-import { validatePositionTools } from '@ai-office/core/position-tools';
+import { PositionRole, roleOf } from '@svanschooten/ai-office-core/roles';
+import { validatePositionTools } from '@svanschooten/ai-office-core/position-tools';
 
 const shipped = (id: string) =>
   loadPositionConfig(path.join(process.cwd(), 'packages/core/positions', `${id}.yaml`));

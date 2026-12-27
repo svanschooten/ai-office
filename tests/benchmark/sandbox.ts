@@ -7,13 +7,13 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
-import { ExecutionConfigSchema } from '@ai-office/core/config/schemas';
-import { hostToolEnv } from '@ai-office/daemon/runtime/execution/process';
-import { detectRunner } from '@ai-office/daemon/runtime/execution/service';
+import { ExecutionConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
+import { hostToolEnv } from '@svanschooten/ai-office-daemon/runtime/execution/process';
+import { detectRunner } from '@svanschooten/ai-office-daemon/runtime/execution/service';
 import {
   SCREENSHOT_SCRIPT,
   type ScreenshotOrder,
-} from '@ai-office/daemon/tools/builtin/screenshot-script';
+} from '@svanschooten/ai-office-daemon/tools/builtin/screenshot-script';
 import { type NodeRun, nodeRunner, withCopy } from '../eval/sandbox';
 import { BROWSER_IMAGE } from './tests';
 

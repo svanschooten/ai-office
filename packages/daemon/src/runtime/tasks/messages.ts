@@ -3,19 +3,19 @@
  * needs to know, taking that back, and telling the project manager.
  */
 
-import { newId } from '@ai-office/core/ids';
-import { Logger } from '@ai-office/core/logger';
-import type { Address, Message } from '@ai-office/core/message';
-import type { MessageBus } from '@ai-office/core/message-bus';
-import { Task, noteForModel } from '@ai-office/core/tasks';
-import type { Project, ProjectId } from '@ai-office/core/types';
+import { newId } from '@svanschooten/ai-office-core/ids';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import type { Address, Message } from '@svanschooten/ai-office-core/message';
+import type { MessageBus } from '@svanschooten/ai-office-core/message-bus';
+import { Task, noteForModel } from '@svanschooten/ai-office-core/tasks';
+import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
 import type { OfficeDatabase } from '../../store/office-database';
 import type { TaskRecord } from '../../store/repositories/tasks';
 import type { BoardChecks } from './checks';
 import type { TaskCounts } from './counts';
 import { failures } from './reviews';
 import type { TaskTeam } from './team';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** What earlier reviews taught a position, in a project's folder. */
 export type LessonsFor = (position: string, projectRoot: string) => string[];

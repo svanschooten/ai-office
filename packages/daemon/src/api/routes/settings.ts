@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { ConflictError } from '@ai-office/core/errors';
-import { settingsPatchSchema } from '@ai-office/core/config/settings';
+import { ConflictError } from '@svanschooten/ai-office-core/errors';
+import { settingsPatchSchema } from '@svanschooten/ai-office-core/config/settings';
 import { Route, route, Versioned } from '../route';
 import { NamesResource, SettingsResource } from '../schemas/resources';
 import type { ApiDeps } from './deps';

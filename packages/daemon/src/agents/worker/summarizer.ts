@@ -1,7 +1,7 @@
 /** Folds a worker's older conversation into a summary. */
 import { Agent } from '@mastra/core/agent';
 import { z } from 'zod';
-import type { WorkerSchema } from '@ai-office/core/config/schemas';
+import type { WorkerSchema } from '@svanschooten/ai-office-core/config/schemas';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import { summaryPrompt } from '../../runtime/conversation-context';
 import type { ConversationEntry } from '../../store/repositories/conversations';

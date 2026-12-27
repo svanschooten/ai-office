@@ -9,15 +9,18 @@ import * as http from 'http';
 import * as os from 'os';
 import * as path from 'path';
 import * as yaml from 'yaml';
-import { allRoutes } from '@ai-office/daemon/api/openapi';
-import { pathParams, Route } from '@ai-office/daemon/api/route';
-import { createOffice, OfficeApp } from '@ai-office/daemon/composition';
-import { loadOfficeConfig } from '@ai-office/core/config';
-import { readCredentials } from '@ai-office/core/credentials';
-import { readEndpoint } from '@ai-office/core/endpoint';
-import { notesPath } from '@ai-office/daemon/runtime/worker-notes';
-import { ExecutionService } from '@ai-office/daemon/runtime/execution/service';
-import { notifyUser } from '@ai-office/daemon/runtime/user-notices';
+import { allRoutes } from '@svanschooten/ai-office-daemon/api/openapi';
+import { pathParams, Route } from '@svanschooten/ai-office-daemon/api/route';
+import {
+  createOffice,
+  OfficeApp,
+} from '@svanschooten/ai-office-daemon/composition';
+import { loadOfficeConfig } from '@svanschooten/ai-office-core/config';
+import { readCredentials } from '@svanschooten/ai-office-core/credentials';
+import { readEndpoint } from '@svanschooten/ai-office-core/endpoint';
+import { notesPath } from '@svanschooten/ai-office-daemon/runtime/worker-notes';
+import { ExecutionService } from '@svanschooten/ai-office-daemon/runtime/execution/service';
+import { notifyUser } from '@svanschooten/ai-office-daemon/runtime/user-notices';
 import { bearer } from '../helpers/auth';
 import { stubEmbedder } from '../helpers/office';
 import { eventually } from '../helpers/eventually';

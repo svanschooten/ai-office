@@ -1,4 +1,4 @@
-import type { Playbook } from '@ai-office/core/config/playbooks';
+import type { Playbook } from '@svanschooten/ai-office-core/config/playbooks';
 import type { Executor } from '../database';
 import { json, now } from './rows';
 

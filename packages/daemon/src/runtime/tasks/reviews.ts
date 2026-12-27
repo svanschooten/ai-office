@@ -3,16 +3,20 @@
  * is refused, when it is refused too often, and what is kept of a review.
  */
 
-import { checkLine, failedChecks, renderChecks } from '@ai-office/core/checks';
-import { CHECKS_FILE } from '@ai-office/core/config/checks';
-import { Logger } from '@ai-office/core/logger';
-import type { Task, TaskChanges } from '@ai-office/core/tasks';
+import {
+  checkLine,
+  failedChecks,
+  renderChecks,
+} from '@svanschooten/ai-office-core/checks';
+import { CHECKS_FILE } from '@svanschooten/ai-office-core/config/checks';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import type { Task, TaskChanges } from '@svanschooten/ai-office-core/tasks';
 import type { OfficeDatabase } from '../../store/office-database';
 import type { TaskRecord } from '../../store/repositories/tasks';
 import { notifyUser } from '../user-notices';
 import { MAX_HAND_BACKS, TaskCounts } from './counts';
 import type { TaskTeam } from './team';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** What a manager can do with a blocked task that can't go back again. */
 export const INSTEAD_OF_HAND_BACK =

@@ -1,7 +1,10 @@
 import * as fs from 'fs';
-import { DatabaseError } from '@ai-office/core/errors';
-import type { AgentMessage } from '@ai-office/core/types';
-import type { InboxMessage, MessageStatus } from '@ai-office/core/message';
+import { DatabaseError } from '@svanschooten/ai-office-core/errors';
+import type { AgentMessage } from '@svanschooten/ai-office-core/types';
+import type {
+  InboxMessage,
+  MessageStatus,
+} from '@svanschooten/ai-office-core/message';
 import { Database } from './database';
 import { ProjectRepository } from './repositories/projects';
 import { TeamRepository } from './repositories/teams';

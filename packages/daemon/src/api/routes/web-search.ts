@@ -1,11 +1,14 @@
 import { z } from 'zod';
-import { checkSearchKeyVariable } from '@ai-office/core/config/key-variables';
+import { checkSearchKeyVariable } from '@svanschooten/ai-office-core/config/key-variables';
 import {
   findSearchKey,
   SEARCH_SERVICE_IDS,
   SEARCH_SERVICES,
-} from '@ai-office/core/config/web-search';
-import { ValidationError, errorMessage } from '@ai-office/core/errors';
+} from '@svanschooten/ai-office-core/config/web-search';
+import {
+  ValidationError,
+  errorMessage,
+} from '@svanschooten/ai-office-core/errors';
 import { Route, route } from '../route';
 import { WebSearchResource } from '../schemas/resources';
 import type { ApiDeps } from './deps';

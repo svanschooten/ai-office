@@ -7,7 +7,7 @@ import {
   type BenchmarkSummary,
   type BenchmarkTest,
   summarizeBenchmark,
-} from '@ai-office/core/benchmarks';
+} from '@svanschooten/ai-office-core/benchmarks';
 import { ranked, share } from './chart';
 import { duration, madeOn, money, TEST_NAMES, thousands } from './format';
 

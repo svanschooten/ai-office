@@ -14,7 +14,7 @@ import {
   createWriteFileTool,
   createListFilesTool,
   createProjectDocTool,
-} from '@ai-office/daemon/tools/builtin/fileTools';
+} from '@svanschooten/ai-office-daemon/tools/builtin/fileTools';
 
 describe('fs-guard', () => {
   let base: string;

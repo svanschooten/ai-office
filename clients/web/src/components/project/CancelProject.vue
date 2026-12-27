@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Calls a project off, once the user confirms it. Shows only while there is something to call off. */
 import { CircleX } from '@lucide/vue';
-import type { Project } from '@ai-office/contract';
+import type { Project } from '@svanschooten/ai-office-contract';
 import { useQueryClient } from '@tanstack/vue-query';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';

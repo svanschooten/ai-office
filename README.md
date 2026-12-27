@@ -23,7 +23,7 @@ You need Node.js 22.22 or later (22.x), a model backend ([LM Studio](https://lms
 Install it:
 
 ```bash
-npm install -g ai-office
+npm install -g @svanschooten/ai-office
 ```
 
 Or from the source, which the [web UI](#web-ui) needs for now:

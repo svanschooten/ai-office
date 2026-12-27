@@ -3,15 +3,18 @@
  * for the whole result, and keeping what came of them.
  */
 
-import { AIOfficeError } from '@ai-office/core/errors';
+import { AIOfficeError } from '@svanschooten/ai-office-core/errors';
 import {
   CheckResult,
   NO_CHECKS,
   renderDefinitions,
-} from '@ai-office/core/checks';
-import type { CheckEventResult, EventSink } from '@ai-office/core/events';
-import type { Task } from '@ai-office/core/tasks';
-import type { Project, ProjectId } from '@ai-office/core/types';
+} from '@svanschooten/ai-office-core/checks';
+import type {
+  CheckEventResult,
+  EventSink,
+} from '@svanschooten/ai-office-core/events';
+import type { Task } from '@svanschooten/ai-office-core/tasks';
+import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
 import type { TaskRecord } from '../../store/repositories/tasks';
 import { emitSafely } from '../event-bus';
 import type { TaskChecks } from '../task-checks';

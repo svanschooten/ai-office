@@ -2,10 +2,13 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import * as path from 'path';
 import { ApiClient, allPages, Project } from '../api/client';
-import { ApiRequestError, type ProjectAnswers } from '@ai-office/contract';
-import { readManifest } from '@ai-office/core/project-document';
-import { shownQuestions } from '@ai-office/core/project-questions';
-import { ConflictError } from '@ai-office/core/errors';
+import {
+  ApiRequestError,
+  type ProjectAnswers,
+} from '@svanschooten/ai-office-contract';
+import { readManifest } from '@svanschooten/ai-office-core/project-document';
+import { shownQuestions } from '@svanschooten/ai-office-core/project-questions';
+import { ConflictError } from '@svanschooten/ai-office-core/errors';
 import { Outcome, Runner } from '../action';
 import { budgetOf, budgetOptions, spendLines } from '../budget';
 import { CommandContext } from '../context';

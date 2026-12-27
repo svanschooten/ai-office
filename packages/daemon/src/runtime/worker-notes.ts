@@ -1,7 +1,10 @@
 /** What workers wrote down for later with `write_note`, in their project's folder. */
 import * as fs from 'fs';
 import * as path from 'path';
-import { readFileGuarded, resolveInside } from '@ai-office/core/fs-guard';
+import {
+  readFileGuarded,
+  resolveInside,
+} from '@svanschooten/ai-office-core/fs-guard';
 
 const FOLDER = '.ai-office/notes';
 /** As much as is read back of one worker's notes, in characters: the last ones. */

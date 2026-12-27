@@ -1,10 +1,10 @@
 import { describe, it, expect, vi } from 'vitest';
-import { PositionSchema } from '@ai-office/core/config/schemas';
+import { PositionSchema } from '@svanschooten/ai-office-core/config/schemas';
 import {
   ALWAYS_GRANTED_TOOL_IDS,
   TOOL_CATALOG,
   TOOL_IDS,
-} from '@ai-office/core/tool-catalog';
+} from '@svanschooten/ai-office-core/tool-catalog';
 import {
   TOOL_FACTORIES,
   ToolContext,
@@ -15,7 +15,7 @@ import {
   resolveToolIds,
   validatePositionTools,
 } from '../../src/tools/registry';
-import { validatePositionFiles } from '@ai-office/core/config/template-validation';
+import { validatePositionFiles } from '@svanschooten/ai-office-core/config/template-validation';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';

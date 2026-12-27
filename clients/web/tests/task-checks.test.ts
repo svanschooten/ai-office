@@ -1,4 +1,4 @@
-import type { Task } from '@ai-office/contract';
+import type { Task } from '@svanschooten/ai-office-contract';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import TaskChecks from '@/components/project/TaskChecks.vue';

@@ -2,16 +2,19 @@
  * The user's inbox: questions and notices from the office, and what waits
  * for a decision, gathered in one list.
  */
-import { newId } from '@ai-office/core/ids';
-import { ConflictError, NotFoundError } from '@ai-office/core/errors';
-import { TEAM_PROJECT_STATES } from '@ai-office/core/lifecycle';
-import { Logger } from '@ai-office/core/logger';
-import { replySubject } from '@ai-office/core/message';
-import { openQuestions } from '@ai-office/core/project-questions';
-import type { InboxService } from '@ai-office/core/services';
-import type { InboxMessage } from '@ai-office/core/message-bus';
-import { nonEmpty } from '@ai-office/core/text';
-import type { InboxItem, Project } from '@ai-office/core/types';
+import { newId } from '@svanschooten/ai-office-core/ids';
+import {
+  ConflictError,
+  NotFoundError,
+} from '@svanschooten/ai-office-core/errors';
+import { TEAM_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { replySubject } from '@svanschooten/ai-office-core/message';
+import { openQuestions } from '@svanschooten/ai-office-core/project-questions';
+import type { InboxService } from '@svanschooten/ai-office-core/services';
+import type { InboxMessage } from '@svanschooten/ai-office-core/message-bus';
+import { nonEmpty } from '@svanschooten/ai-office-core/text';
+import type { InboxItem, Project } from '@svanschooten/ai-office-core/types';
 import { closedMessage } from '../../runtime/user-notices';
 import type { CeoContext } from './context';
 

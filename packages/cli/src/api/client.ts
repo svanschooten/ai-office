@@ -1,16 +1,16 @@
 /** The client of the daemon's API, and how the environment configures it. */
-import { getAIOfficeHome } from '@ai-office/core/paths';
-import { nonEmpty } from '@ai-office/core/text';
+import { getAIOfficeHome } from '@svanschooten/ai-office-core/paths';
+import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import type { DaemonClientOptions } from './target';
 
 export { DaemonApiClient as ApiClient } from './transport';
-export type * from '@ai-office/contract/client';
+export type * from '@svanschooten/ai-office-contract/client';
 export {
   allPages,
   ApiRequestError,
   UnreachableError,
   type RequestOptions,
-} from '@ai-office/contract';
+} from '@svanschooten/ai-office-contract';
 export type { DaemonClientOptions } from './target';
 
 /**

@@ -4,7 +4,7 @@
  */
 import { execFileSync } from 'child_process';
 import * as path from 'path';
-import type { OfficeEvent } from '@ai-office/core/events';
+import type { OfficeEvent } from '@svanschooten/ai-office-core/events';
 import { matching, type TestOffice } from '../e2e/harness';
 import { type Answer, metrics, type Notice, type RunMetrics } from './metrics';
 

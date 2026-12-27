@@ -5,9 +5,12 @@ import type { Server } from 'http';
 import type { AddressInfo } from 'net';
 import * as os from 'os';
 import * as path from 'path';
-import { ConfigurationError, ConflictError } from '@ai-office/core/errors';
-import { LogWriter } from '@ai-office/core/log-files';
-import type { Scope } from '@ai-office/core/auth';
+import {
+  ConfigurationError,
+  ConflictError,
+} from '@svanschooten/ai-office-core/errors';
+import { LogWriter } from '@svanschooten/ai-office-core/log-files';
+import type { Scope } from '@svanschooten/ai-office-core/auth';
 import { HttpServer } from '../../src/api/http-server';
 import type { HttpServerDeps } from '../../src/api/http-server';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';

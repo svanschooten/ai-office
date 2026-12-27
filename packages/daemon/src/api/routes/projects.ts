@@ -3,16 +3,16 @@ import {
   NotFoundError,
   ValidationError,
   errorMessage,
-} from '@ai-office/core/errors';
+} from '@svanschooten/ai-office-core/errors';
 import {
   ParsedDocument,
   ProjectDocument,
   hasPlan,
   planVersion,
-} from '@ai-office/core/project-document';
-import { shownQuestions } from '@ai-office/core/project-questions';
-import { ProposalPatchSchema } from '@ai-office/core/team-proposal';
-import type { Project, ProjectId } from '@ai-office/core/types';
+} from '@svanschooten/ai-office-core/project-document';
+import { shownQuestions } from '@svanschooten/ai-office-core/project-questions';
+import { ProposalPatchSchema } from '@svanschooten/ai-office-core/team-proposal';
+import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
 import { ApiError } from '../errors';
 import { validateRootDirectory } from '../guards';
 import { PageQuery, byAge, pageOf, paginate } from '../pagination';

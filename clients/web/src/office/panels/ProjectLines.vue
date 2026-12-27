@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** A line per project, which folds out. */
-import type { Project } from '@ai-office/contract';
+import type { Project } from '@svanschooten/ai-office-contract';
 import { projectName } from '../model';
 import FoldLines from './FoldLines.vue';
 

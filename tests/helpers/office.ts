@@ -1,17 +1,23 @@
 import * as path from 'path';
 import { vi } from 'vitest';
-import { Office } from '@ai-office/daemon/agents/office';
-import { OfficeDatabase } from '@ai-office/daemon/store/office-database';
-import { DefaultMessageBus, MessageBus } from '@ai-office/core/message-bus';
-import type { Embedder } from '@ai-office/daemon/runtime/embedding-service';
-import type { ModelResolver } from '@ai-office/daemon/runtime/backends/backend-service';
-import { CEOWorker, CEODeps } from '@ai-office/daemon/agents/ceo/agent';
+import { Office } from '@svanschooten/ai-office-daemon/agents/office';
+import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-database';
+import {
+  DefaultMessageBus,
+  MessageBus,
+} from '@svanschooten/ai-office-core/message-bus';
+import type { Embedder } from '@svanschooten/ai-office-daemon/runtime/embedding-service';
+import type { ModelResolver } from '@svanschooten/ai-office-daemon/runtime/backends/backend-service';
+import {
+  CEOWorker,
+  CEODeps,
+} from '@svanschooten/ai-office-daemon/agents/ceo/agent';
 import {
   StaticPositionCatalog,
   PositionConfig,
-} from '@ai-office/core/config/positions';
-import type { WorkerDeps } from '@ai-office/daemon/agents/worker/instance';
-import { EventSink, NO_EVENTS } from '@ai-office/core/events';
+} from '@svanschooten/ai-office-core/config/positions';
+import type { WorkerDeps } from '@svanschooten/ai-office-daemon/agents/worker/instance';
+import { EventSink, NO_EVENTS } from '@svanschooten/ai-office-core/events';
 
 /** Embeddings that are all zeros. */
 export function stubEmbedder(): Embedder {

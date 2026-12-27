@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Lesson } from '@ai-office/core/config/lessons';
-import type { Project } from '@ai-office/core/types';
-import { LessonDrafter } from '@ai-office/daemon/agents/ceo/draft-lessons';
-import { CallMeter } from '@ai-office/daemon/agents/base-agent';
-import { HashEmbedder } from '@ai-office/daemon/runtime/hash-embedder';
-import { OfficeDatabase } from '@ai-office/daemon/store/office-database';
+import type { Lesson } from '@svanschooten/ai-office-core/config/lessons';
+import type { Project } from '@svanschooten/ai-office-core/types';
+import { LessonDrafter } from '@svanschooten/ai-office-daemon/agents/ceo/draft-lessons';
+import { CallMeter } from '@svanschooten/ai-office-daemon/agents/base-agent';
+import { HashEmbedder } from '@svanschooten/ai-office-daemon/runtime/hash-embedder';
+import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-database';
 import {
   FakeBackend,
   fakeBackend,

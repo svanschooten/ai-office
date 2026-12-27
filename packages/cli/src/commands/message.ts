@@ -1,8 +1,8 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { allPages, Message, PostMessagesBody } from '../api/client';
-import { ConflictError } from '@ai-office/core/errors';
-import { replySubject } from '@ai-office/core/message';
+import { ConflictError } from '@svanschooten/ai-office-core/errors';
+import { replySubject } from '@svanschooten/ai-office-core/message';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';

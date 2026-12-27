@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** What each model got right, its time and its cost, stacked by test. The tables have the same numbers. */
-import type { Benchmark } from '@ai-office/contract';
+import type { Benchmark } from '@svanschooten/ai-office-contract';
 import { computed } from 'vue';
 import { chartOf, ranOn, TESTS, type Bar } from '@/lib/benchmarks';
 

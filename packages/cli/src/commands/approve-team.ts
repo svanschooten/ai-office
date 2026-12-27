@@ -8,7 +8,7 @@ import type {
   ProposalOperation,
   TeamProposal,
   TeamSlot,
-} from '@ai-office/core/team-proposal';
+} from '@svanschooten/ai-office-core/team-proposal';
 import { Runner } from '../action';
 import { budgetOf, budgetOptions, positive } from '../budget';
 import { CommandContext } from '../context';

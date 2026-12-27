@@ -6,14 +6,14 @@ import type { z } from 'zod';
 import type {
   PositionSchema,
   WorkerSchema,
-} from '@ai-office/core/config/schemas';
-import type { Playbook } from '@ai-office/core/config/playbooks';
-import { wrapExternal } from '@ai-office/core/external-content';
-import { shortId } from '@ai-office/core/ids';
-import type { StoredMessage } from '@ai-office/core/message';
-import { isProjectManager } from '@ai-office/core/roles';
-import { renderTemplate } from '@ai-office/core/template-renderer';
-import type { Project } from '@ai-office/core/types';
+} from '@svanschooten/ai-office-core/config/schemas';
+import type { Playbook } from '@svanschooten/ai-office-core/config/playbooks';
+import { wrapExternal } from '@svanschooten/ai-office-core/external-content';
+import { shortId } from '@svanschooten/ai-office-core/ids';
+import type { StoredMessage } from '@svanschooten/ai-office-core/message';
+import { isProjectManager } from '@svanschooten/ai-office-core/roles';
+import { renderTemplate } from '@svanschooten/ai-office-core/template-renderer';
+import type { Project } from '@svanschooten/ai-office-core/types';
 import { retryNote, writtenByStaff } from '../../runtime/turn-input';
 import type { Turn } from '../../runtime/turn-runner';
 import { playbookIndex } from './playbook-tools';

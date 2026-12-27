@@ -1,5 +1,5 @@
 /** How near a project is to what it may spend. Pure. */
-import type { Project, Usage } from '@ai-office/contract';
+import type { Project, Usage } from '@svanschooten/ai-office-contract';
 import { cost, tokens } from './format';
 
 export type Spend = NonNullable<Usage['budget']>['spent'][number];

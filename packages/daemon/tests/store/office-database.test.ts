@@ -5,7 +5,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { WorkerStore } from '../../src/store/worker-store';
-import type { Project } from '@ai-office/core/types';
+import type { Project } from '@svanschooten/ai-office-core/types';
 
 const project = (over: Partial<Project> = {}): Project => ({
   id: 'p1',

@@ -4,30 +4,33 @@
  * replacement takes over. Changes to teams run one after the other, so the
  * worker limits hold.
  */
-import { newId } from '@ai-office/core/ids';
+import { newId } from '@svanschooten/ai-office-core/ids';
 import {
   AIOfficeError,
   LimitExceededError,
   NotFoundError,
   errorMessage,
-} from '@ai-office/core/errors';
-import { InvalidTransition, nextProjectState } from '@ai-office/core/lifecycle';
-import { Logger } from '@ai-office/core/logger';
-import type { Address } from '@ai-office/core/message-bus';
-import { ProjectDocument } from '@ai-office/core/project-document';
-import { answersBrief } from '@ai-office/core/project-questions';
-import { roleOf } from '@ai-office/core/roles';
-import type { HiringService } from '@ai-office/core/services';
-import type { TeamSlot } from '@ai-office/core/team-proposal';
-import { nonEmpty } from '@ai-office/core/text';
+} from '@svanschooten/ai-office-core/errors';
+import {
+  InvalidTransition,
+  nextProjectState,
+} from '@svanschooten/ai-office-core/lifecycle';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import type { Address } from '@svanschooten/ai-office-core/message-bus';
+import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
+import { answersBrief } from '@svanschooten/ai-office-core/project-questions';
+import { roleOf } from '@svanschooten/ai-office-core/roles';
+import type { HiringService } from '@svanschooten/ai-office-core/services';
+import type { TeamSlot } from '@svanschooten/ai-office-core/team-proposal';
+import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import {
   MessagePriority,
   type Project,
   type ProjectBudget,
   type TeamId,
-} from '@ai-office/core/types';
-import { isProjectManager } from '@ai-office/core/roles';
-import type { Template } from '@ai-office/core/config/positions';
+} from '@svanschooten/ai-office-core/types';
+import { isProjectManager } from '@svanschooten/ai-office-core/roles';
+import type { Template } from '@svanschooten/ai-office-core/config/positions';
 import type { Workstream } from '../../store/repositories/teams';
 import type { StaffRequest } from '../../store/repositories/staff-requests';
 import type { PendingTeam } from '../office';

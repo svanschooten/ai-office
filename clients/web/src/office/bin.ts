@@ -3,7 +3,7 @@
  * keeps them for good, so each browser remembers which the user looked at;
  * the bin holds the others.
  */
-import type { Message } from '@ai-office/contract';
+import type { Message } from '@svanschooten/ai-office-contract';
 import { computed, shallowRef, type MaybeRefOrGetter } from 'vue';
 import { useMail } from '@/api/queries';
 import { remember, remembered } from '@/lib/storage';

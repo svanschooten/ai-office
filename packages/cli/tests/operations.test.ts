@@ -7,9 +7,9 @@ import * as path from 'path';
 import * as yaml from 'yaml';
 import { systemdUnit } from '../src/commands/service';
 import { EXIT } from '../src/errors';
-import { loadOfficeConfig } from '@ai-office/core/config';
-import { checkDisk, diagnose } from '@ai-office/daemon/doctor';
-import { OfficeDatabase } from '@ai-office/daemon/store/office-database';
+import { loadOfficeConfig } from '@svanschooten/ai-office-core/config';
+import { checkDisk, diagnose } from '@svanschooten/ai-office-daemon/doctor';
+import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-database';
 import { runCli } from '../../../tests/helpers/cli';
 
 let home: string;

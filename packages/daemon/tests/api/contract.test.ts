@@ -7,8 +7,8 @@ import { z } from 'zod';
 import { HttpServer } from '../../src/api/http-server';
 import { allRoutes, buildOpenApi, openApiText } from '../../src/api/openapi';
 import { DECLARED, pathParams, Route } from '../../src/api/route';
-import { BackendsStore } from '@ai-office/core/config/backends';
-import { SCOPES } from '@ai-office/core/auth';
+import { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
+import { SCOPES } from '@svanschooten/ai-office-core/auth';
 import { resolve as resolvePath } from 'path';
 import { testApiDeps } from '../../../../tests/helpers/api-deps';
 

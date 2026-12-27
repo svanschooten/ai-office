@@ -6,7 +6,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import type { BenchmarkTest } from '@ai-office/core/benchmarks';
+import type { BenchmarkTest } from '@svanschooten/ai-office-core/benchmarks';
 import { SMALL_PROJECT_CONFIG } from '../e2e/real-model';
 import { type Check, PROJECTS } from '../eval/projects';
 import type { SandboxRun } from './sandbox';

@@ -1,8 +1,8 @@
 import type { Row } from '@libsql/client';
-import type { ProjectId, TeamId } from '@ai-office/core/types';
+import type { ProjectId, TeamId } from '@svanschooten/ai-office-core/types';
 import type { Database, Executor } from '../database';
-import type { TeamState } from '@ai-office/core/lifecycle/team';
-import type { ProposalState } from '@ai-office/core/team-proposal';
+import type { TeamState } from '@svanschooten/ai-office-core/lifecycle/team';
+import type { ProposalState } from '@svanschooten/ai-office-core/team-proposal';
 import { json, now, str, toJson } from './rows';
 
 /** A team proposal and its state, as the CEO tracks it. */

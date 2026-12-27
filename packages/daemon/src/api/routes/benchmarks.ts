@@ -5,7 +5,7 @@ import {
   type BenchmarkEntry,
   type BenchmarkRun,
   summarizeBenchmark,
-} from '@ai-office/core/benchmarks';
+} from '@svanschooten/ai-office-core/benchmarks';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
 import { BenchmarkResource } from '../schemas/resources';

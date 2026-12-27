@@ -3,15 +3,22 @@
  * move a task where, and what a task may depend on.
  */
 
-import { AIOfficeError, NotFoundError } from '@ai-office/core/errors';
-import { CheckResult, CheckRun, failedChecks } from '@ai-office/core/checks';
+import {
+  AIOfficeError,
+  NotFoundError,
+} from '@svanschooten/ai-office-core/errors';
+import {
+  CheckResult,
+  CheckRun,
+  failedChecks,
+} from '@svanschooten/ai-office-core/checks';
 import {
   CLOSED_TASK_STATUSES,
   Task,
   TaskActor,
   TaskChanges,
   TaskStatus,
-} from '@ai-office/core/tasks';
+} from '@svanschooten/ai-office-core/tasks';
 import type { TaskRecord } from '../../store/repositories/tasks';
 
 /** What a worker may do with its task, by the status the task is in. */

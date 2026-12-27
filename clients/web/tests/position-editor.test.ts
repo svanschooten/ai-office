@@ -1,4 +1,4 @@
-import { ApiRequestError } from '@ai-office/contract';
+import { ApiRequestError } from '@svanschooten/ai-office-contract';
 import { flushPromises, mount } from '@vue/test-utils';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -5,7 +5,7 @@ import {
   GENESIS_HASH,
   OfficeEvent,
   hashEvent,
-} from '@ai-office/core/events';
+} from '@svanschooten/ai-office-core/events';
 import type { Database, Executor } from '../database';
 import { optStr, str } from './rows';
 

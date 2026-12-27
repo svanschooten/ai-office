@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import type { AddressInfo } from 'net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BackendsStore } from '@ai-office/core/config/backends';
+import { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
 import { HttpServer } from '../../src/api/http-server';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';

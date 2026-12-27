@@ -5,7 +5,7 @@
  */
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import type { Playbook } from '@ai-office/core/config/playbooks';
+import type { Playbook } from '@svanschooten/ai-office-core/config/playbooks';
 
 /** The lines a prompt carries for the playbooks; empty without any. */
 export function playbookIndex(playbooks: readonly Playbook[]): string {

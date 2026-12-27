@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
-import { DefaultMessageBus } from '@ai-office/core/message-bus';
+import { DefaultMessageBus } from '@svanschooten/ai-office-core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { BackendLimiters } from '../../../src/runtime/backend-limiter';

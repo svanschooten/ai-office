@@ -2,7 +2,7 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import { ApiClient, SnapshotWorker, Task } from '../api/client';
 import { listTasks } from '../api/lists';
-import { renderBoard } from '@ai-office/core/tasks';
+import { renderBoard } from '@svanschooten/ai-office-core/tasks';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { showOnChange } from '../watch';

@@ -3,7 +3,7 @@
  * office's messages. Pure. It is mail, not instant messaging: the worker
  * reads it in a turn of its own (design/GAME.md, "Chat").
  */
-import type { Message } from '@ai-office/contract';
+import type { Message } from '@svanschooten/ai-office-contract';
 import type { Tone } from './states';
 
 /** A worker's question to the user, which goes through the CEO. */

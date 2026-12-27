@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as http from 'http';
 import * as os from 'os';
 import * as path from 'path';
-import { DefaultMessageBus } from '@ai-office/core/message-bus';
+import { DefaultMessageBus } from '@svanschooten/ai-office-core/message-bus';
 import { WorkerInstance } from '../../src/agents/worker/instance';
 import { BackendService } from '../../src/runtime/backends/backend-service';
 import { Scheduler } from '../../src/runtime/scheduler';

@@ -1,4 +1,4 @@
-import type { ApiEvent, Project, SnapshotWorker } from '@ai-office/contract';
+import type { ApiEvent, Project, SnapshotWorker } from '@svanschooten/ai-office-contract';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';

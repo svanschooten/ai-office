@@ -1,18 +1,18 @@
-import { BackendId, ModelInfo } from '@ai-office/core/types';
+import { BackendId, ModelInfo } from '@svanschooten/ai-office-core/types';
 import {
   BackendError,
   NotFoundError,
   errorMessage,
-} from '@ai-office/core/errors';
-import type { BackendConfig } from '@ai-office/core/config/backends';
+} from '@svanschooten/ai-office-core/errors';
+import type { BackendConfig } from '@svanschooten/ai-office-core/config/backends';
 import {
   cacheRates,
   longPromptRates,
   DEFAULT_URLS,
   seesImages,
-} from '@ai-office/core/config/providers';
-import { resolveApiKey } from '@ai-office/core/config/secrets';
-import { nonEmpty } from '@ai-office/core/text';
+} from '@svanschooten/ai-office-core/config/providers';
+import { resolveApiKey } from '@svanschooten/ai-office-core/config/secrets';
+import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import { fakeModel, FakeProvider } from './fake/model';
 import { loadFakeScript, ScriptPlayer } from './fake/script';
 

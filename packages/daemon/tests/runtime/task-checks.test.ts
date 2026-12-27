@@ -10,11 +10,11 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { CheckResult } from '@ai-office/core/checks';
-import { loadProjectChecks } from '@ai-office/core/config/checks';
-import type { PositionConfig } from '@ai-office/core/config/positions';
-import type { EventInput } from '@ai-office/core/events';
-import type { Project } from '@ai-office/core/types';
+import type { CheckResult } from '@svanschooten/ai-office-core/checks';
+import { loadProjectChecks } from '@svanschooten/ai-office-core/config/checks';
+import type { PositionConfig } from '@svanschooten/ai-office-core/config/positions';
+import type { EventInput } from '@svanschooten/ai-office-core/events';
+import type { Project } from '@svanschooten/ai-office-core/types';
 import { ContainerRunner } from '../../src/runtime/execution/container-runner';
 import { spawnBounded } from '../../src/runtime/execution/process';
 import type {

@@ -8,20 +8,23 @@ import {
   WorkerSpawner,
 } from '../../../src/agents/worker/spawner';
 import type { WorkerInstance } from '../../../src/agents/worker/instance';
-import { DefaultMessageBus } from '@ai-office/core/message-bus';
+import { DefaultMessageBus } from '@svanschooten/ai-office-core/message-bus';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { Scheduler } from '../../../src/runtime/scheduler';
 import { EventBus } from '../../../src/runtime/event-bus';
-import { StaticPositionCatalog } from '@ai-office/core/config/positions';
-import { loadPositionConfig } from '@ai-office/core/config/loader';
-import { BackendError, UnprocessableError } from '@ai-office/core/errors';
-import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
+import { StaticPositionCatalog } from '@svanschooten/ai-office-core/config/positions';
+import { loadPositionConfig } from '@svanschooten/ai-office-core/config/loader';
+import {
+  BackendError,
+  UnprocessableError,
+} from '@svanschooten/ai-office-core/errors';
+import { GlobalConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
 import {
   parsePlaybook,
   playbookVersion,
   type Playbook,
-} from '@ai-office/core/config/playbooks';
-import { ValidationError } from '@ai-office/core/errors';
+} from '@svanschooten/ai-office-core/config/playbooks';
+import { ValidationError } from '@svanschooten/ai-office-core/errors';
 import type { PlaybookCatalog } from '../../../src/agents/worker/playbook-pins';
 import { stubEmbedder } from '../../../../../tests/helpers/office';
 import { eventually } from '../../../../../tests/helpers/eventually';

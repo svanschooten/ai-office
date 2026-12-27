@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Playbook } from '@ai-office/core/config/playbooks';
-import { ValidationError } from '@ai-office/core/errors';
+import type { Playbook } from '@svanschooten/ai-office-core/config/playbooks';
+import { ValidationError } from '@svanschooten/ai-office-core/errors';
 import {
   createReadPlaybookTool,
   playbookIndex,

@@ -3,9 +3,12 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
-import { MessageBus, DefaultMessageBus } from '@ai-office/core/message-bus';
-import type { Message } from '@ai-office/core/message';
-import { MessagePriority } from '@ai-office/core/types';
+import {
+  MessageBus,
+  DefaultMessageBus,
+} from '@svanschooten/ai-office-core/message-bus';
+import type { Message } from '@svanschooten/ai-office-core/message';
+import { MessagePriority } from '@svanschooten/ai-office-core/types';
 import { ExecutionService } from '../../../src/runtime/execution/service';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';

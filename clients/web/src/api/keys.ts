@@ -3,7 +3,7 @@
  * is a path: invalidating `['projects', id]` also refreshes its tasks, team
  * and messages.
  */
-import type { ApiEvent } from '@ai-office/contract';
+import type { ApiEvent } from '@svanschooten/ai-office-contract';
 
 export const keys = {
   status: ['office', 'status'] as const,

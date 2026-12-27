@@ -5,7 +5,7 @@
  * sets up the backend, tests it and lists its models. Then, optionally, the CEO
  * moves to it; new hires whose position names no backend follow the CEO.
  */
-import type { PostProvidersByIdConnectResponse, Provider } from '@ai-office/contract';
+import type { PostProvidersByIdConnectResponse, Provider } from '@svanschooten/ai-office-contract';
 import { CircleX } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { api } from '@/api/client';

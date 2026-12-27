@@ -1,12 +1,12 @@
 import { z } from 'zod';
-import type { Principal } from '@ai-office/core/auth';
-import type { Lesson } from '@ai-office/core/config/lessons';
+import type { Principal } from '@svanschooten/ai-office-core/auth';
+import type { Lesson } from '@svanschooten/ai-office-core/config/lessons';
 import {
   ConflictError,
   NotFoundError,
   ValidationError,
-} from '@ai-office/core/errors';
-import type { EventDataMap } from '@ai-office/core/events';
+} from '@svanschooten/ai-office-core/errors';
+import type { EventDataMap } from '@svanschooten/ai-office-core/events';
 import { resolveNotices } from '../../runtime/user-notices';
 import type { LessonProposal } from '../../store/repositories/lesson-proposals';
 import { ApiError } from '../errors';

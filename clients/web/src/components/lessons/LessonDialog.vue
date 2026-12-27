@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Write a lesson: a new one, another text for one, or one text for several. */
-import type { Lesson } from '@ai-office/contract';
+import type { Lesson } from '@svanschooten/ai-office-contract';
 import { ref, watch } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';

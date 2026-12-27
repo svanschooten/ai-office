@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Task } from '@ai-office/core/tasks';
-import type { Project } from '@ai-office/core/types';
-import type { Message, StoredMessage } from '@ai-office/core/message';
+import type { Task } from '@svanschooten/ai-office-core/tasks';
+import type { Project } from '@svanschooten/ai-office-core/types';
+import type {
+  Message,
+  StoredMessage,
+} from '@svanschooten/ai-office-core/message';
 import type { Office } from '../../../src/agents/office';
 import {
   officeProgress,

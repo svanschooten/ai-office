@@ -1,16 +1,19 @@
-import { newId } from '@ai-office/core/ids';
-import { InvalidTransition, WorkerEvent } from '@ai-office/core/lifecycle';
+import { newId } from '@svanschooten/ai-office-core/ids';
+import {
+  InvalidTransition,
+  WorkerEvent,
+} from '@svanschooten/ai-office-core/lifecycle';
 import { z } from 'zod';
 import {
   DEFAULT_MESSAGE_STEPS,
   DEFAULT_TASK_STEPS,
   WorkerSchema,
   PositionSchema,
-} from '@ai-office/core/config/schemas';
+} from '@svanschooten/ai-office-core/config/schemas';
 import { WorkerStore } from '../../store/worker-store';
 import type { DocSearch } from '../../tools/builtin/wikiTools';
-import { policyFromWorkspace } from '@ai-office/core/fs-guard';
-import { ToolId } from '@ai-office/core/tool-catalog';
+import { policyFromWorkspace } from '@svanschooten/ai-office-core/fs-guard';
+import { ToolId } from '@svanschooten/ai-office-core/tool-catalog';
 import {
   EXECUTION_TOOL_IDS,
   ExecutionContext,
@@ -20,9 +23,17 @@ import {
 import type { WebPolicy } from '../../tools/web-guard';
 import type { WebSearcher } from '../../tools/web-search';
 import type { ExecutionService } from '../../runtime/execution/service';
-import { AgentMessage, Project, WorkerStatus } from '@ai-office/core/types';
-import { MessageBus, Address, Message } from '@ai-office/core/message-bus';
-import type { StoredMessage } from '@ai-office/core/message';
+import {
+  AgentMessage,
+  Project,
+  WorkerStatus,
+} from '@svanschooten/ai-office-core/types';
+import {
+  MessageBus,
+  Address,
+  Message,
+} from '@svanschooten/ai-office-core/message-bus';
+import type { StoredMessage } from '@svanschooten/ai-office-core/message';
 import { BaseAgent, EventScope } from '../base-agent';
 import {
   Turn,
@@ -31,7 +42,7 @@ import {
   TurnRunner,
 } from '../../runtime/turn-runner';
 import type { Scheduler, TurnWaitReason } from '../../runtime/scheduler';
-import type { MessageIntent } from '@ai-office/core/message';
+import type { MessageIntent } from '@svanschooten/ai-office-core/message';
 import { mailDigest, urgentNote } from '../../runtime/turn-input';
 import { BudgetExhaustedError } from '../../runtime/budget-service';
 import { TurnInterrupted } from '../../runtime/interrupts';
@@ -40,29 +51,29 @@ import {
   DEFAULT_MAX_SUMMARY_CHARS,
   type ContextMessage,
 } from '../../runtime/conversation-context';
-import { type EventSink } from '@ai-office/core/events';
+import { type EventSink } from '@svanschooten/ai-office-core/events';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
-import { Logger } from '@ai-office/core/logger';
-import { isProjectManager, roleOf } from '@ai-office/core/roles';
-import type { ProjectOversight } from '@ai-office/core/services';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { isProjectManager, roleOf } from '@svanschooten/ai-office-core/roles';
+import type { ProjectOversight } from '@svanschooten/ai-office-core/services';
 import { checkClaims, claimNote, claimsTooMuch } from './claims';
 import { createManagerTools } from './manager-tools';
 import { createTaskTools } from './task-tools';
 import { phaseTools } from './phase-tools';
 import { TurnNotes } from '../turn-notes';
-import type { MessageRenderer } from '@ai-office/core/message-templates';
-import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
-import type { TaskBoard } from '@ai-office/core/tasks';
-import { nonEmpty } from '@ai-office/core/text';
+import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templates';
+import { builtinMessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
+import type { TaskBoard } from '@svanschooten/ai-office-core/tasks';
+import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import { TurnLedger } from './turn-ledger';
 import {
   createMessagingTools,
   type MessagingToolsContext,
 } from './messaging-tools';
 import { answerMetadata, describeAction, isAction } from './turn-actions';
-import { newMarkId } from '@ai-office/core/external-content';
-import type { Playbook } from '@ai-office/core/config/playbooks';
+import { newMarkId } from '@svanschooten/ai-office-core/external-content';
+import type { Playbook } from '@svanschooten/ai-office-core/config/playbooks';
 import { createReadPlaybookTool } from './playbook-tools';
 import {
   rememberMark,
@@ -93,7 +104,7 @@ import {
   submissionsIn,
   type TurnState,
 } from './turn-state';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /**
  * Type for worker configuration

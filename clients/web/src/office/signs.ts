@@ -2,7 +2,7 @@
  * What the things on the floors show of the office: how full
  * the tray is, whether a lamp is on. Pure.
  */
-import type { Backend, Notes, OfficeStatus, Playbook, Position, Project, Task, Usage } from '@ai-office/contract';
+import type { Backend, Notes, OfficeStatus, Playbook, Position, Project, Task, Usage } from '@svanschooten/ai-office-contract';
 import { faultOf } from '@/lib/backends';
 import { ENDED } from '@/lib/states';
 import { projectLevel, shareOf, tightest, type Level } from '@/lib/budget';

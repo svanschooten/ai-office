@@ -5,7 +5,7 @@
 import * as fs from 'fs';
 import * as yaml from 'yaml';
 import { z } from 'zod';
-import { ConfigurationError } from '@ai-office/core/errors';
+import { ConfigurationError } from '@svanschooten/ai-office-core/errors';
 
 const pattern = z.string().refine(
   source => {

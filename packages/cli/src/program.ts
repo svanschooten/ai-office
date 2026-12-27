@@ -25,7 +25,6 @@ import { EXAMPLES } from './examples';
 // The CLI package's own manifest: next to `src/` and to `dist/`
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const packageInfo = require('../package.json') as {
-  name: string;
   description: string;
   version: string;
 };
@@ -71,7 +70,8 @@ export function buildCli(
   const { io } = environment;
 
   program
-    .name(packageInfo.name)
+    // The command, not the package, which is @svanschooten/ai-office
+    .name('ai-office')
     .description(packageInfo.description)
     .version(packageInfo.version)
     .configureOutput({ writeOut: io.out, writeErr: io.err });

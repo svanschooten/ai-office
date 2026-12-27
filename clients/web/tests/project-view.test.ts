@@ -1,4 +1,4 @@
-import type { Project, SnapshotWorker, StaffRequest, Usage } from '@ai-office/contract';
+import type { Project, SnapshotWorker, StaffRequest, Usage } from '@svanschooten/ai-office-contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

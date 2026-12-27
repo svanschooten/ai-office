@@ -21,7 +21,7 @@
     "jsx": "preserve",
     "paths": {
       "@/*": ["./src/*"],
-      "@ai-office/contract": ["../../packages/contract/src/index.ts"]
+      "@svanschooten/ai-office-contract": ["../../packages/contract/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.vue", "tests/**/*.ts", "vite.config.ts"]

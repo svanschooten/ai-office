@@ -2,12 +2,12 @@ import { z } from 'zod';
 import {
   BackendSchema,
   PROVIDER_BACKEND_TYPES,
-} from '@ai-office/core/config/schemas';
+} from '@svanschooten/ai-office-core/config/schemas';
 import {
   NotFoundError,
   UpstreamError,
   errorMessage,
-} from '@ai-office/core/errors';
+} from '@svanschooten/ai-office-core/errors';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { ApiError } from '../errors';
 import { Route, route, Versioned } from '../route';

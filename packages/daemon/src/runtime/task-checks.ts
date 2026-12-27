@@ -5,18 +5,24 @@
  * board's to decide.
  */
 
-import { fenced } from '@ai-office/core/checks';
-import type { CheckDefinition, CheckResult } from '@ai-office/core/checks';
-import { CHECKS_FILE, loadProjectChecks } from '@ai-office/core/config/checks';
-import type { PositionConfig } from '@ai-office/core/config/positions';
-import { Logger } from '@ai-office/core/logger';
-import type { Project } from '@ai-office/core/types';
+import { fenced } from '@svanschooten/ai-office-core/checks';
+import type {
+  CheckDefinition,
+  CheckResult,
+} from '@svanschooten/ai-office-core/checks';
+import {
+  CHECKS_FILE,
+  loadProjectChecks,
+} from '@svanschooten/ai-office-core/config/checks';
+import type { PositionConfig } from '@svanschooten/ai-office-core/config/positions';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import type { Project } from '@svanschooten/ai-office-core/types';
 import type { OfficeDatabase } from '../store/office-database';
 import type { WorkerRecord } from '../store/repositories/workers';
 import type { ExecutionRunner, RunResult } from './execution/types';
 import type { ExecutionService } from './execution/service';
 import { notifyUser } from './user-notices';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** How much of a check's output is kept, from its end. */
 const FAILED_OUTPUT_CHARS = 4096;

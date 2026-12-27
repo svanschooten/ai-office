@@ -6,9 +6,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { TLSSocket } from 'tls';
 import { WebSocket } from 'ws';
-import { buildCli } from '@ai-office/cli/program';
-import { readEndpoint } from '@ai-office/core/endpoint';
-import { OfficeDatabase } from '@ai-office/daemon/store/office-database';
+import { buildCli } from '@svanschooten/ai-office-cli/program';
+import { readEndpoint } from '@svanschooten/ai-office-core/endpoint';
+import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-database';
 import { TestOffice } from './harness';
 
 /** Every command that can be run, as the CLI declares them. */

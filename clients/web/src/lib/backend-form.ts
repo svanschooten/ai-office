@@ -1,5 +1,5 @@
 /** The form of a backend: what it starts with, and what it sends. Pure. */
-import type { Backend, PatchBackendsByIdBody, PostBackendsBody } from '@ai-office/contract';
+import type { Backend, PatchBackendsByIdBody, PostBackendsBody } from '@svanschooten/ai-office-contract';
 import { modelList, type ProviderType } from './backends';
 
 export const LIMITS = [

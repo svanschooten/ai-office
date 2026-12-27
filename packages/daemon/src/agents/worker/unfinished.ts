@@ -4,11 +4,11 @@
  * without a word, and nothing would wake it again.
  */
 import type { z } from 'zod';
-import type { WorkerSchema } from '@ai-office/core/config/schemas';
-import { Logger } from '@ai-office/core/logger';
-import type { StoredMessage } from '@ai-office/core/message';
-import type { ProjectOversight } from '@ai-office/core/services';
-import type { TaskBoard } from '@ai-office/core/tasks';
+import type { WorkerSchema } from '@svanschooten/ai-office-core/config/schemas';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import type { StoredMessage } from '@svanschooten/ai-office-core/message';
+import type { ProjectOversight } from '@svanschooten/ai-office-core/services';
+import type { TaskBoard } from '@svanschooten/ai-office-core/tasks';
 import type { TurnResult } from '../../runtime/turn-runner';
 import type { WorkerStore } from '../../store/worker-store';
 import { boardTaskOf } from './prompt';
@@ -18,7 +18,7 @@ import {
   type Decision,
   type TurnState,
 } from './turn-state';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 export interface UnfinishedDeps {
   config: () => z.infer<typeof WorkerSchema>;

@@ -4,10 +4,13 @@
  */
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
 import * as fs from 'fs';
-import { ApiToken, Scope, SCOPES } from '@ai-office/core/auth';
-import { newId } from '@ai-office/core/ids';
-import { Logger } from '@ai-office/core/logger';
-import { readCredentials, writeCredentials } from '@ai-office/core/credentials';
+import { ApiToken, Scope, SCOPES } from '@svanschooten/ai-office-core/auth';
+import { newId } from '@svanschooten/ai-office-core/ids';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import {
+  readCredentials,
+  writeCredentials,
+} from '@svanschooten/ai-office-core/credentials';
 import type { ApiTokenRepository } from '../../store/repositories/api-tokens';
 
 const TOKEN_PREFIX = 'aio_';

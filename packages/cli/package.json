@@ -1,5 +1,5 @@
 {
-  "name": "ai-office",
+  "name": "@svanschooten/ai-office",
   "description": "A 'company' modeled multi-agent orchestration system that manages LLM workers through a hierarchal governance model",
   "keywords": [
     "ai",
@@ -27,9 +27,9 @@
     "commander": "^15.1.0",
     "undici": "^8.14.1",
     "yaml": "^2.5.0",
-    "@ai-office/core": "0.3.0",
-    "@ai-office/contract": "0.3.0",
-    "@ai-office/daemon": "0.3.0"
+    "@svanschooten/ai-office-core": "0.3.0",
+    "@svanschooten/ai-office-contract": "0.3.0",
+    "@svanschooten/ai-office-daemon": "0.3.0"
   },
   "repository": {
     "type": "git",

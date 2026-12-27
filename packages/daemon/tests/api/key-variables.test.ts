@@ -2,7 +2,10 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
+import {
+  loadOfficeConfig,
+  OfficeConfig,
+} from '@svanschooten/ai-office-core/config';
 import { createOffice, OfficeApp } from '../../src/composition';
 import { officeHeaders } from '../../../../tests/helpers/auth';
 import { OfficeDatabase } from '../../src/store/office-database';

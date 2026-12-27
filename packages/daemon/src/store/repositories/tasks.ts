@@ -1,7 +1,7 @@
 import type { Row } from '@libsql/client';
-import type { CheckRun } from '@ai-office/core/checks';
-import type { Task, TaskStatus } from '@ai-office/core/tasks';
-import type { ProjectId } from '@ai-office/core/types';
+import type { CheckRun } from '@svanschooten/ai-office-core/checks';
+import type { Task, TaskStatus } from '@svanschooten/ai-office-core/tasks';
+import type { ProjectId } from '@svanschooten/ai-office-core/types';
 import type { Executor } from '../database';
 import { json, optStr, str } from './rows';
 

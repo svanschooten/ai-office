@@ -1,4 +1,4 @@
-import type { OfficeEvent } from '@ai-office/core/events';
+import type { OfficeEvent } from '@svanschooten/ai-office-core/events';
 import { metrics } from './metrics';
 import { NODE_18 } from './projects';
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { OfficeDatabase } from '../../src/store/office-database';
-import { GENESIS_HASH } from '@ai-office/core/events';
+import { GENESIS_HASH } from '@svanschooten/ai-office-core/events';
 
 describe('EventRepository', () => {
   let store: OfficeDatabase;

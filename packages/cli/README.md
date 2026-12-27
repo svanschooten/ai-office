@@ -1,4 +1,4 @@
-# ai-office
+# @svanschooten/ai-office
 
 The command line of [AI.Office](https://github.com/svanschooten/ai-office): run a small company of LLM agents on your own machine. A CEO takes in your projects, project managers plan them and workers carry them out, while you approve what matters.
 
@@ -9,7 +9,7 @@ This package is the `ai-office` command. It starts the daemon on this machine an
 You need Node.js 22.22 or later (22.x), a model backend ([LM Studio](https://lmstudio.ai) is set up by default) and, for workers that run code, Docker or Podman.
 
 ```bash
-npm install -g ai-office
+npm install -g @svanschooten/ai-office
 ```
 
 ## Get started
@@ -38,7 +38,7 @@ The CLI reaches a daemon only through its API, so the daemon can run on another 
 - [Tutorial](https://github.com/svanschooten/ai-office/blob/master/docs/tutorial.md)
 - [API reference](https://github.com/svanschooten/ai-office/blob/master/docs/api.md)
 
-Installing `ai-office` also installs `@ai-office/daemon`, which `ai-office start` runs, and the packages it builds on.
+Installing `@svanschooten/ai-office` also installs `@svanschooten/ai-office-daemon`, which `ai-office start` runs, and the packages it builds on.
 
 ## License
 
