@@ -171,6 +171,7 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 #pin-post { --px: 204; --py: 360; }
 #pin-box { --px: 152; --py: 420; }
 #pin-table { --px: 428; --py: 540; }
+#pin-sign { --px: 576; --py: 346; }
 #pin-lamp { --px: 451; --py: 404; }
 #pin-tray { --px: 258; --py: 392; }
 #pin-blueprint { --px: 470; --py: 536; }
