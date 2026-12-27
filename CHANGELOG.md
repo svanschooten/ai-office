@@ -2,7 +2,7 @@
 
 ## 0.3.1 (2026-12-27)
 
-One fix; nothing to do when you upgrade from 0.3.0.
+Two fixes for small models; nothing to do when you upgrade from 0.3.0.
 
 ### Fixed
 
