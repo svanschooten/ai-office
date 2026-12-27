@@ -2,7 +2,8 @@ name: Publish to NPM
 
 on:
   release:
-    types: [created]
+    # Not `created`: GitHub does not send that for a release drafted first
+    types: [published]
 
 jobs:
   publish:
