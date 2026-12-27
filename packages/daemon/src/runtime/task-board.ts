@@ -30,6 +30,7 @@ import {
   TaskActor,
   TaskBoard,
   TaskChanges,
+  TaskRun,
   TaskStatus,
   TaskSubmission,
   renderBoard,
@@ -42,6 +43,7 @@ import type { TaskChecks } from './task-checks';
 import { BoardChecks } from './tasks/checks';
 import { MAX_HAND_BACKS, TaskCounts } from './tasks/counts';
 import { LessonsFor, TaskMessages } from './tasks/messages';
+import { lastRunLine } from './tasks/runs';
 import { TaskReviews, failures } from './tasks/reviews';
 import {
   WORKER_MOVES,
@@ -80,6 +82,8 @@ export class TaskBoardService implements TaskBoard {
   private queue: Promise<unknown> = Promise.resolve();
   /** Files written per task (`project/task`); in memory, for reviews. */
   private readonly written = new Map<string, Set<string>>();
+  /** The last command run per task, kept likewise. */
+  private readonly runs = new Map<string, TaskRun>();
 
   private readonly counts: TaskCounts;
   private readonly team: TaskTeam;
@@ -413,7 +417,13 @@ export class TaskBoardService implements TaskBoard {
     }
     const id = newId();
     this.counts.carryOn(task, id);
-    await this.messages.carryOn(task, actor.workerId, id, cutShort);
+    await this.messages.carryOn(
+      task,
+      actor.workerId,
+      id,
+      cutShort,
+      this.lastRun(task)
+    );
     await this.counts.save(task);
   }
 
@@ -442,15 +452,36 @@ export class TaskBoardService implements TaskBoard {
   }
 
   async noteWrite(actor: TaskActor, file: string): Promise<void> {
+    for (const key of await this.workedOn(actor)) {
+      this.written.set(key, (this.written.get(key) ?? new Set()).add(file));
+      const run = this.runs.get(key);
+      if (run !== undefined) run.changedSince = true;
+    }
+  }
+
+  async noteRun(
+    actor: TaskActor,
+    run: Pick<TaskRun, 'command' | 'exitCode' | 'timedOut'>
+  ): Promise<void> {
+    for (const key of await this.workedOn(actor)) {
+      const by = `worker:${actor.workerId}`;
+      this.runs.set(key, { ...run, by, changedSince: false });
+    }
+  }
+
+  /** The keys of the tasks a worker is on; a ready one only if none is started. */
+  private async workedOn(actor: TaskActor): Promise<string[]> {
     const open = (await this.mine(actor)).filter(t =>
       WORKED_ON.includes(t.status)
     );
-    // The task being worked on; a ready one only if none is started
     const started = open.filter(t => t.status === 'in_progress');
-    for (const task of started.length > 0 ? started : open) {
-      const key = `${actor.projectId}/${task.id}`;
-      this.written.set(key, (this.written.get(key) ?? new Set()).add(file));
-    }
+    return (started.length > 0 ? started : open).map(
+      task => `${actor.projectId}/${task.id}`
+    );
+  }
+
+  private lastRun(task: Task): string {
+    return lastRunLine(this.runs.get(`${task.projectId}/${task.id}`));
   }
 
   writtenFor(projectId: ProjectId, taskId: string): readonly string[] {
@@ -596,9 +627,10 @@ export class TaskBoardService implements TaskBoard {
           subject: `Task ${task.id} ${verb}: ${task.title}`,
           markdown:
             move === 'block'
-              ? `Task ${task.id} is blocked: ${said}${failures(task)}`
+              ? `Task ${task.id} is blocked: ${said}${this.lastRun(task)}${failures(task)}`
               : (submission?.render(task) ??
                   `Task ${task.id} is ready for review.\n\n${said}`) +
+                this.lastRun(task) +
                 this.reviews.findings(task),
           metadata:
             submission === undefined
@@ -690,6 +722,7 @@ export class TaskBoardService implements TaskBoard {
     }
     if (closed) {
       this.written.delete(`${task.projectId}/${task.id}`);
+      this.runs.delete(`${task.projectId}/${task.id}`);
       this.counts.close(task);
     }
     this.record(actor, task, from);
