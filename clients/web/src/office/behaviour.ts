@@ -3,7 +3,7 @@
  * "Workers" and "What events look like"). Pure. Where someone is and what
  * they say is real; only the way there is made up.
  */
-import type { ApiEvent, Project } from '@ai-office/contract';
+import type { ApiEvent, Project } from '@svanschooten/ai-office-contract';
 import { writersOf } from '@/api/keys';
 import { hashOf } from './seats';
 

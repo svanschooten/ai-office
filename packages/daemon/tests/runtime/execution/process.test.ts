@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { Logger } from '@ai-office/core/logger';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import {
   spawnBounded,
   hostToolEnv,

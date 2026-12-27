@@ -4,8 +4,8 @@ import * as os from 'os';
 import * as path from 'path';
 import type { Office } from '../../../src/agents/office';
 import type { CEOWorker, CEODeps } from '../../../src/agents/ceo/agent';
-import type { ProjectStatus } from '@ai-office/core/types';
-import { LimitExceededError } from '@ai-office/core/errors';
+import type { ProjectStatus } from '@svanschooten/ai-office-core/types';
+import { LimitExceededError } from '@svanschooten/ai-office-core/errors';
 import {
   createTestCEO,
   createTestOffice,

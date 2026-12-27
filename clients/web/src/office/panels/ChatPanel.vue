@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Writing with a worker or the CEO: what was said, how far each message has come, and the next one. */
 import { MessageCircleQuestionMark, Send } from '@lucide/vue';
-import { ApiRequestError } from '@ai-office/contract';
+import { ApiRequestError } from '@svanschooten/ai-office-contract';
 import { useQueryClient } from '@tanstack/vue-query';
 import { computed, nextTick, ref, watch } from 'vue';
 import { api, may } from '@/api/client';

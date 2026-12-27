@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
-import { isClientEmbeddingModel } from '@ai-office/core/config/settings';
+import { isClientEmbeddingModel } from '@svanschooten/ai-office-core/config/settings';
 import {
   LocalEmbeddingModel,
   ModelLoadError,

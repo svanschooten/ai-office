@@ -1,5 +1,5 @@
 import { Command, InvalidArgumentError } from 'commander';
-import type { ProjectBudget } from '@ai-office/core/types';
+import type { ProjectBudget } from '@svanschooten/ai-office-core/types';
 import type { Usage } from './api/client';
 
 /** The `--tokens`, `--cost` and `--worker-tokens` options. */

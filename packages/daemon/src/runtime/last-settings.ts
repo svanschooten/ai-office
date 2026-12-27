@@ -9,13 +9,13 @@ import {
   loadOfficeConfig,
   type GlobalConfig,
   type OfficeConfig,
-} from '@ai-office/core/config';
-import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
-import { writeFileAtomic } from '@ai-office/core/config/yaml-edit';
-import { canonicalJson } from '@ai-office/core/events';
-import { Logger } from '@ai-office/core/logger';
+} from '@svanschooten/ai-office-core/config';
+import { GlobalConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
+import { writeFileAtomic } from '@svanschooten/ai-office-core/config/yaml-edit';
+import { canonicalJson } from '@svanschooten/ai-office-core/events';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import { RESTART_SETTINGS } from './config-reload';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** Saved settings the office could not start with. */
 export interface RefusedSettings {

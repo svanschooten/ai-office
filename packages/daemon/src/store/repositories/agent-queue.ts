@@ -1,6 +1,12 @@
-import type { AgentMessage } from '@ai-office/core/types';
-import { AgentMessageType, MessagePriority } from '@ai-office/core/types';
-import type { Address, StoredMessage } from '@ai-office/core/message';
+import type { AgentMessage } from '@svanschooten/ai-office-core/types';
+import {
+  AgentMessageType,
+  MessagePriority,
+} from '@svanschooten/ai-office-core/types';
+import type {
+  Address,
+  StoredMessage,
+} from '@svanschooten/ai-office-core/message';
 import type { Executor } from '../database';
 import { MessageRepository, toMessage } from './messages';
 import { ownerAddress } from './inbox';

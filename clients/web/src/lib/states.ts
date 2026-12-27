@@ -36,7 +36,7 @@ import {
   Users,
   type LucideIcon,
 } from '@lucide/vue';
-import type { Project, Task } from '@ai-office/contract';
+import type { Project, Task } from '@svanschooten/ai-office-contract';
 
 export type Tone =
   | 'accent'

@@ -8,8 +8,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
-import { ExecutionConfigSchema } from '@ai-office/core/config/schemas';
-import { detectRunner } from '@ai-office/daemon/runtime/execution/service';
+import { ExecutionConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
+import { detectRunner } from '@svanschooten/ai-office-daemon/runtime/execution/service';
 
 const execFileAsync = promisify(execFile);
 

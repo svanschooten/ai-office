@@ -5,14 +5,17 @@ import * as os from 'os';
 import * as path from 'path';
 import { ApiClient, ApiRequestError } from '../src/api/client';
 import { UnreachableError } from '../src/api/client';
-import { FrameParser, StreamFrame } from '@ai-office/contract';
+import { FrameParser, StreamFrame } from '@svanschooten/ai-office-contract';
 import { EXIT } from '../src/errors';
 import { followEvents } from '../src/follow';
-import { createOffice, OfficeApp } from '@ai-office/daemon/composition';
-import { loadOfficeConfig } from '@ai-office/core/config';
-import { LogWriter, readLog } from '@ai-office/core/log-files';
-import { OfficeDatabase } from '@ai-office/daemon/store/office-database';
-import { ExecutionService } from '@ai-office/daemon/runtime/execution/service';
+import {
+  createOffice,
+  OfficeApp,
+} from '@svanschooten/ai-office-daemon/composition';
+import { loadOfficeConfig } from '@svanschooten/ai-office-core/config';
+import { LogWriter, readLog } from '@svanschooten/ai-office-core/log-files';
+import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-database';
+import { ExecutionService } from '@svanschooten/ai-office-daemon/runtime/execution/service';
 import { stubEmbedder } from '../../../tests/helpers/office';
 import { eventually } from '../../../tests/helpers/eventually';
 import { FakeBackend, fakeBackend } from '../../../tests/helpers/fake-backend';

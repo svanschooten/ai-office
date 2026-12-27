@@ -9,12 +9,15 @@ import {
   MAX_LESSON_CHARS,
   type Lesson,
   type LessonBook,
-} from '@ai-office/core/config/lessons';
-import type { EventDataMap, EventSink } from '@ai-office/core/events';
-import { wrapExternal } from '@ai-office/core/external-content';
-import { Logger } from '@ai-office/core/logger';
-import { isProjectManager } from '@ai-office/core/roles';
-import type { Project, ProjectId } from '@ai-office/core/types';
+} from '@svanschooten/ai-office-core/config/lessons';
+import type {
+  EventDataMap,
+  EventSink,
+} from '@svanschooten/ai-office-core/events';
+import { wrapExternal } from '@svanschooten/ai-office-core/external-content';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { isProjectManager } from '@svanschooten/ai-office-core/roles';
+import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
 import { notifyUser } from '../../runtime/user-notices';
@@ -31,7 +34,7 @@ import {
   type ModelCallOptions,
 } from '../base-agent';
 import type { GlobalConfig } from './context';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** Most lessons from one project: the user reads each of them. */
 const MAX_DRAFTS = 5;

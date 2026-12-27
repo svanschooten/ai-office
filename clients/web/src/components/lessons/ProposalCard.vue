@@ -3,7 +3,7 @@
  * A lesson the office drafted from a review: what was sent back, the text,
  * which the user may change, and where it goes.
  */
-import type { Lesson, LessonProposal } from '@ai-office/contract';
+import type { Lesson, LessonProposal } from '@svanschooten/ai-office-contract';
 import { Check, Lightbulb, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { api, may } from '@/api/client';

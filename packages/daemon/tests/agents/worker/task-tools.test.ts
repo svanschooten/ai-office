@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { Task, TaskBoard } from '@ai-office/core/tasks';
+import type { Task, TaskBoard } from '@svanschooten/ai-office-core/tasks';
 import { createTaskTools } from '../../../src/agents/worker/task-tools';
 
 /** A board holding one task, T1, in the given status. */

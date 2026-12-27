@@ -1,5 +1,5 @@
 /** How the settings pages describe backends. */
-import type { Backend, OfficeStatus, PostProvidersByIdConnectBody } from '@ai-office/contract';
+import type { Backend, OfficeStatus, PostProvidersByIdConnectBody } from '@svanschooten/ai-office-contract';
 
 export const BACKEND_TYPES = [
   { value: 'anthropic', label: 'Anthropic' },

@@ -13,7 +13,7 @@ const forbidPackages = (names, why) =>
     ? []
     : [
         {
-          regex: `^@ai-office/(${names.join('|')})(/|$)`,
+          regex: `^@svanschooten/ai-office-(${names.join('|')})(/|$)`,
           message: why,
         },
       ];
@@ -33,7 +33,7 @@ const restrict = (files, patterns, paths = []) => ({
  *   cli:      core, contract (it reaches the daemon only through the API)
  *
  * One exception: `ai-office start` runs the daemon, so the cli package depends
- * on @ai-office/daemon and finds its entry point with `require.resolve` (see
+ * on @svanschooten/ai-office-daemon and finds its entry point with `require.resolve` (see
  * packages/cli/src/daemon-entry.ts). It runs the program but imports none of
  * its code.
  */
@@ -157,7 +157,7 @@ export default tseslint.config(
         {
           selector:
             "ConditionalExpression[test.operator='instanceof'][test.right.name='Error'][consequent.property.name='message'][alternate.callee.name='String'][alternate.arguments.0.type='Identifier']",
-          message: "Use errorMessage() from @ai-office/core/errors."
+          message: "Use errorMessage() from @svanschooten/ai-office-core/errors."
         }
       ]
     }

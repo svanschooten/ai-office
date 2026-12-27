@@ -1,4 +1,4 @@
-import type { Message } from '@ai-office/contract';
+import type { Message } from '@svanschooten/ai-office-contract';
 import { describe, expect, it } from 'vitest';
 import { chatOf, openQuestion, progressOf, subjectOf, unread } from '@/lib/chat';
 

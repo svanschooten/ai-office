@@ -24,8 +24,8 @@ export default tseslint.config(
         {
           patterns: [
             {
-              regex: '^@ai-office/(?!contract$)',
-              message: 'The web UI speaks to the office through @ai-office/contract only.',
+              regex: '^@svanschooten/ai-office-(?!contract$)',
+              message: 'The web UI speaks to the office through @svanschooten/ai-office-contract only.',
             },
           ],
         },

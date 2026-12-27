@@ -1,13 +1,13 @@
 import * as fs from 'fs';
 import { z } from 'zod';
-import type { Template } from '@ai-office/core/config/positions';
-import { parseTemplate } from '@ai-office/core/config/template-validation';
+import type { Template } from '@svanschooten/ai-office-core/config/positions';
+import { parseTemplate } from '@svanschooten/ai-office-core/config/template-validation';
 import {
   ConfigurationError,
   NotFoundError,
   ValidationError,
-} from '@ai-office/core/errors';
-import { roleOf } from '@ai-office/core/roles';
+} from '@svanschooten/ai-office-core/errors';
+import { roleOf } from '@svanschooten/ai-office-core/roles';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route, Versioned } from '../route';
 import {

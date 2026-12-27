@@ -2,7 +2,7 @@
  * What happened while the user was away (design/GAME.md, "While you were
  * away"), from the event log: the note at the lobby's reception.
  */
-import { allPages, ApiRequestError, InvalidAnswerError, type ApiEvent, type Project } from '@ai-office/contract';
+import { allPages, ApiRequestError, InvalidAnswerError, type ApiEvent, type Project } from '@svanschooten/ai-office-contract';
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { api } from '@/api/client';
 import { live } from '@/api/live';

@@ -3,27 +3,30 @@
  * each time, so that a change the running daemon refused shows, and a daemon
  * that can't start can still be examined.
  */
-import { opensNetwork } from '@ai-office/core/config/positions';
-import { projectTemplatesDir } from '@ai-office/core/config/template-registry';
+import { opensNetwork } from '@svanschooten/ai-office-core/config/positions';
+import { projectTemplatesDir } from '@svanschooten/ai-office-core/config/template-registry';
 import {
   findSearchKey,
   SEARCH_SERVICES,
-} from '@ai-office/core/config/web-search';
+} from '@svanschooten/ai-office-core/config/web-search';
 import { X509Certificate } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { dataFolderClash, isLoopbackAddress } from './api/guards';
 import { selfSignedFiles } from './api/tls';
 import { TokenService } from './api/auth/tokens';
-import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
+import {
+  loadOfficeConfig,
+  OfficeConfig,
+} from '@svanschooten/ai-office-core/config';
 import { lastSettingsFile } from './runtime/last-settings';
-import { credentialsFile } from '@ai-office/core/credentials';
-import { missingPlaybooks } from '@ai-office/core/config/playbooks';
-import { loadProjectChecks } from '@ai-office/core/config/checks';
-import { getConfigDir } from '@ai-office/core/paths';
-import type { Check } from '@ai-office/core/diagnosis';
-import { ACTIVE_PROJECT_STATES } from '@ai-office/core/lifecycle';
-import type { Project } from '@ai-office/core/types';
+import { credentialsFile } from '@svanschooten/ai-office-core/credentials';
+import { missingPlaybooks } from '@svanschooten/ai-office-core/config/playbooks';
+import { loadProjectChecks } from '@svanschooten/ai-office-core/config/checks';
+import { getConfigDir } from '@svanschooten/ai-office-core/paths';
+import type { Check } from '@svanschooten/ai-office-core/diagnosis';
+import { ACTIVE_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
+import type { Project } from '@svanschooten/ai-office-core/types';
 import { BackendService } from './runtime/backends/backend-service';
 import { ExecutionService } from './runtime/execution/service';
 import type { ExecutionStatus } from './runtime/execution/service';
@@ -33,7 +36,7 @@ import {
 } from './runtime/folder-case';
 import { MIGRATIONS } from './store/migrations';
 import { cannotImport, OfficeDatabase } from './store/office-database';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 export interface DiagnoseOptions {
   home: string;

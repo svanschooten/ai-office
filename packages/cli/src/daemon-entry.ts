@@ -2,5 +2,5 @@
 
 /** The built daemon entry point, also when the CLI runs from src/ with tsx. */
 export function daemonEntry(): string {
-  return require.resolve('@ai-office/daemon/server');
+  return require.resolve('@svanschooten/ai-office-daemon/server');
 }

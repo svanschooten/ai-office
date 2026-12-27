@@ -6,7 +6,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import type { LessonProposal } from '@ai-office/contract';
+import type { LessonProposal } from '@svanschooten/ai-office-contract';
 import { TestOffice } from '../e2e/harness';
 import {
   lessons,

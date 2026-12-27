@@ -1,4 +1,4 @@
-import type { OfficeStatus } from '@ai-office/contract';
+import type { OfficeStatus } from '@svanschooten/ai-office-contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { mount } from '@vue/test-utils';
 import { expect, it, vi } from 'vitest';

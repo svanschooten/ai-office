@@ -11,7 +11,7 @@ export default defineConfig({
     alias: {
       '@': fileURLToPath(new URL('src', import.meta.url)),
       // The contract's source, so that no build of it is needed first
-      '@ai-office/contract': fileURLToPath(
+      '@svanschooten/ai-office-contract': fileURLToPath(
         new URL('../../packages/contract/src/index.ts', import.meta.url)
       ),
       // The design tokens have one home: design/sheets/tokens.css

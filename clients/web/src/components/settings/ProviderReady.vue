@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The last step of connecting a provider: it answers, and the CEO can move to one of its models. */
-import type { PostProvidersByIdConnectResponse, Provider } from '@ai-office/contract';
+import type { PostProvidersByIdConnectResponse, Provider } from '@svanschooten/ai-office-contract';
 import { CircleCheck } from '@lucide/vue';
 import { ref } from 'vue';
 import { api } from '@/api/client';

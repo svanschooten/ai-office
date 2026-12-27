@@ -4,13 +4,13 @@
  * nothing for as long again, the user is told once. Never in a loop.
  */
 
-import { newId } from '@ai-office/core/ids';
-import { Logger } from '@ai-office/core/logger';
-import type { MessageBus } from '@ai-office/core/message-bus';
-import type { Project } from '@ai-office/core/types';
+import { newId } from '@svanschooten/ai-office-core/ids';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import type { MessageBus } from '@svanschooten/ai-office-core/message-bus';
+import type { Project } from '@svanschooten/ai-office-core/types';
 import type { OfficeDatabase } from '../store/office-database';
 import { notifyUser } from './user-notices';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 export interface StallMonitorDeps {
   database: OfficeDatabase;

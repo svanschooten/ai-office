@@ -3,8 +3,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
-import { ConflictError } from '@ai-office/core/errors';
+import {
+  loadOfficeConfig,
+  OfficeConfig,
+} from '@svanschooten/ai-office-core/config';
+import { ConflictError } from '@svanschooten/ai-office-core/errors';
 import { createOffice, OfficeApp } from '../../../src/composition';
 import { ExecutionService } from '../../../src/runtime/execution/service';
 import { WorkerRepository } from '../../../src/store/repositories/workers';

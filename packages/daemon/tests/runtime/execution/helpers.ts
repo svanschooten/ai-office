@@ -3,8 +3,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { vi } from 'vitest';
-import { Logger } from '@ai-office/core/logger';
-import { ExecutionConfigSchema } from '@ai-office/core/config/schemas';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { ExecutionConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
 import { ContainerRunner } from '../../../src/runtime/execution/container-runner';
 import type {
   ExecutionConfig,

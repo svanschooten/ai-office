@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { NotFoundError } from '@ai-office/core/errors';
+import { NotFoundError } from '@svanschooten/ai-office-core/errors';
 import {
   listNotes,
   readNotes,

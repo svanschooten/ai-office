@@ -1,10 +1,10 @@
-# @ai-office/daemon
+# @svanschooten/ai-office-daemon
 
 The daemon of [AI.Office](https://github.com/svanschooten/ai-office): the long-running process that holds the office. You will not usually install it yourself; `ai-office start` runs it, and the [Docker image](https://github.com/svanschooten/ai-office/blob/master/docs/operations.md) runs nothing else.
 
 ## What it holds
 
-From lowest to highest layer; each imports only from the ones before it and from `@ai-office/core`:
+From lowest to highest layer; each imports only from the ones before it and from `@svanschooten/ai-office-core`:
 
 | Layer      | Holds                                                                                                       |
 | ---------- | ----------------------------------------------------------------------------------------------------------- |
@@ -19,15 +19,15 @@ From lowest to highest layer; each imports only from the ones before it and from
 ## Running it
 
 ```bash
-node node_modules/@ai-office/daemon/dist/server.js          # in the foreground
-node node_modules/@ai-office/daemon/dist/server.js --check  # check the configuration and exit
+node node_modules/@svanschooten/ai-office-daemon/dist/server.js          # in the foreground
+node node_modules/@svanschooten/ai-office-daemon/dist/server.js --check  # check the configuration and exit
 ```
 
 It reads its configuration from `AI_OFFICE_HOME` (default `~/.ai-office`) and listens on `127.0.0.1:5300`. The [operations guide](https://github.com/svanschooten/ai-office/blob/master/docs/operations.md) covers running it as a service, in Docker and on another machine.
 
 ## The API
 
-Clients reach the daemon only through its API, described by `openapi.json` in [`@ai-office/contract`](https://www.npmjs.com/package/@ai-office/contract), which also holds a client for it. See the [API reference](https://github.com/svanschooten/ai-office/blob/master/docs/api.md) and the [event catalogue](https://github.com/svanschooten/ai-office/blob/master/docs/events.md).
+Clients reach the daemon only through its API, described by `openapi.json` in [`@svanschooten/ai-office-contract`](https://www.npmjs.com/package/@svanschooten/ai-office-contract), which also holds a client for it. See the [API reference](https://github.com/svanschooten/ai-office/blob/master/docs/api.md) and the [event catalogue](https://github.com/svanschooten/ai-office/blob/master/docs/events.md).
 
 ## License
 

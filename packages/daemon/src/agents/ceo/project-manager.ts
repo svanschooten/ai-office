@@ -1,5 +1,5 @@
-import { fenced } from '@ai-office/core/checks';
-import { newId } from '@ai-office/core/ids';
+import { fenced } from '@svanschooten/ai-office-core/checks';
+import { newId } from '@svanschooten/ai-office-core/ids';
 import { notifyUser } from '../../runtime/user-notices';
 import * as path from 'path';
 import {
@@ -9,16 +9,20 @@ import {
   hasPlan,
   planVersion,
   sectionKey,
-} from '@ai-office/core/project-document';
-import { Logger } from '@ai-office/core/logger';
+} from '@svanschooten/ai-office-core/project-document';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import { Office } from '../office';
-import { MessageBus, Address } from '@ai-office/core/message-bus';
-import { ProjectId, Project, MessagePriority } from '@ai-office/core/types';
-import { isProjectManager, roleOf } from '@ai-office/core/roles';
+import { MessageBus, Address } from '@svanschooten/ai-office-core/message-bus';
+import {
+  ProjectId,
+  Project,
+  MessagePriority,
+} from '@svanschooten/ai-office-core/types';
+import { isProjectManager, roleOf } from '@svanschooten/ai-office-core/roles';
 import { renderExecutionKickoff, withProjectManagers } from './team';
-import type { TeamSlot } from '@ai-office/core/team-proposal';
-import type { MessageRenderer } from '@ai-office/core/message-templates';
-import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
+import type { TeamSlot } from '@svanschooten/ai-office-core/team-proposal';
+import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templates';
+import { builtinMessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
 import { ProjectAnalysis, ProjectAnalysisSchema } from './types';
 import { answerByTool, answersByTool } from '../answer-tool';
 import { analysisIn, SUBMIT_ANALYSIS } from './submit-analysis';
@@ -27,12 +31,12 @@ import {
   ConflictError,
   NotFoundError,
   errorMessage,
-} from '@ai-office/core/errors';
-import { renderTemplate } from '@ai-office/core/template-renderer';
-import { nonEmpty } from '@ai-office/core/text';
-import type { PositionCatalog } from '@ai-office/core/config/positions';
+} from '@svanschooten/ai-office-core/errors';
+import { renderTemplate } from '@svanschooten/ai-office-core/template-renderer';
+import { nonEmpty } from '@svanschooten/ai-office-core/text';
+import type { PositionCatalog } from '@svanschooten/ai-office-core/config/positions';
 import { Agent } from '@mastra/core/agent';
-import { EventSink, NO_EVENTS } from '@ai-office/core/events';
+import { EventSink, NO_EVENTS } from '@svanschooten/ai-office-core/events';
 import type { CallMeter } from '../base-agent';
 import { BackendUnavailableError } from '../../runtime/model-errors';
 import {
@@ -41,7 +45,7 @@ import {
   renderQuestions,
   takeQuestions,
   tickedIn,
-} from '@ai-office/core/project-questions';
+} from '@svanschooten/ai-office-core/project-questions';
 import { InvalidOutputError } from '../../runtime/model-call';
 
 const DEFAULT_WORKER_QUESTIONS =

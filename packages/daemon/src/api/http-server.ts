@@ -2,8 +2,8 @@ import express, { Express, NextFunction, Request, Response } from 'express';
 import * as http from 'http';
 import * as https from 'https';
 import type { AddressInfo } from 'net';
-import { Logger } from '@ai-office/core/logger';
-import { EventSink, NO_EVENTS } from '@ai-office/core/events';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { EventSink, NO_EVENTS } from '@svanschooten/ai-office-core/events';
 import { BackendService } from '../runtime/backends/backend-service';
 import { ApiError, errorBody, toApiError } from './errors';
 import {
@@ -20,7 +20,7 @@ import type { TlsMaterial } from './tls';
 import { listenOnSocket } from './unix-socket';
 import { ChangeSource, EventStreams, StreamOptions } from './stream/hub';
 import { handleUpgrades } from './stream/upgrade';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** Where every route lives. */
 const API_PREFIX = '/api/v1';

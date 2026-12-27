@@ -4,7 +4,7 @@ import { allPages, Model } from '../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { EXIT } from '../errors';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 const describe = (model: Model) =>
   `  - ${chalk.yellow(model.id)} (${model.provider})${model.description === undefined ? '' : `: ${model.description}`}`;

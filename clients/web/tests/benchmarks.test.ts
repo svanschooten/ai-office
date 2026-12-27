@@ -1,4 +1,4 @@
-import type { Benchmark } from '@ai-office/contract';
+import type { Benchmark } from '@svanschooten/ai-office-contract';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';

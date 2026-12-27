@@ -4,8 +4,8 @@ import * as os from 'os';
 import * as path from 'path';
 import type { AddressInfo } from 'net';
 import { HttpServer } from '../../src/api/http-server';
-import { BackendsStore } from '@ai-office/core/config/backends';
-import { SecretStore } from '@ai-office/core/config/secret-store';
+import { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
+import { SecretStore } from '@svanschooten/ai-office-core/config/secret-store';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
 import { testApiDeps } from '../../../../tests/helpers/api-deps';
 

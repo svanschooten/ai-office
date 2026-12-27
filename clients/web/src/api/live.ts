@@ -3,7 +3,7 @@
  * off. Each event refreshes the queries it made stale and is kept for the
  * activity view. A lost stream is taken up again where it ended.
  */
-import { ApiRequestError, type ApiEvent } from '@ai-office/contract';
+import { ApiRequestError, type ApiEvent } from '@svanschooten/ai-office-contract';
 import type { QueryClient } from '@tanstack/vue-query';
 import { reactive, readonly, shallowRef } from 'vue';
 import { api, isUnauthorized, signedOut } from './client';

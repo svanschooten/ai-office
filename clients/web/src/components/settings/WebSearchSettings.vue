@@ -4,7 +4,7 @@
  * it with one search, or turn searching off. The key goes to the daemon once
  * and is never shown again.
  */
-import type { PostWebSearchConnectResponse, WebSearch } from '@ai-office/contract';
+import type { PostWebSearchConnectResponse, WebSearch } from '@svanschooten/ai-office-contract';
 import { CircleCheck, CircleX, ExternalLink, Search } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { api, may } from '@/api/client';

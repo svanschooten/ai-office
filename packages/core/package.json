@@ -1,5 +1,5 @@
 {
-  "name": "@ai-office/core",
+  "name": "@svanschooten/ai-office-core",
   "description": "Shared kernel of AI.Office: types, errors, paths, lifecycle machines and configuration",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

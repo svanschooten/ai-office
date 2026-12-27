@@ -6,9 +6,12 @@ import {
   PROVIDERS,
   providerOf,
   providerPricing,
-} from '@ai-office/core/config/providers';
-import type { BackendsStore } from '@ai-office/core/config/backends';
-import { NotFoundError, ValidationError } from '@ai-office/core/errors';
+} from '@svanschooten/ai-office-core/config/providers';
+import type { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
+import {
+  NotFoundError,
+  ValidationError,
+} from '@svanschooten/ai-office-core/errors';
 import { Route, route } from '../route';
 import {
   BackendResource,

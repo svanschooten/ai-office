@@ -1,7 +1,10 @@
 import type { Row } from '@libsql/client';
 import { z } from 'zod';
-import type { WorkerState, WorkerStatus } from '@ai-office/core/types';
-import type { WorkerSchema } from '@ai-office/core/config/schemas';
+import type {
+  WorkerState,
+  WorkerStatus,
+} from '@svanschooten/ai-office-core/types';
+import type { WorkerSchema } from '@svanschooten/ai-office-core/config/schemas';
 import type { Executor } from '../database';
 import { now, optStr, str } from './rows';
 

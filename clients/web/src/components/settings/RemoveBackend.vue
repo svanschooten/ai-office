@@ -3,7 +3,7 @@
  * Remove a backend. While something still uses it the daemon says what:
  * the CEO and workers can be moved from here, the rest is named.
  */
-import { ApiRequestError, type ApiErrorDetail, type Backend } from '@ai-office/contract';
+import { ApiRequestError, type ApiErrorDetail, type Backend } from '@svanschooten/ai-office-contract';
 import { computed, ref, watch } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';

@@ -1,9 +1,9 @@
 /** `office logs`: what the daemon wrote. */
 import { Command, InvalidArgumentError } from 'commander';
 import { Logs, UnreachableError } from '../api/client';
-import { readLogLocation } from '@ai-office/core/endpoint';
-import { readLog } from '@ai-office/core/log-files';
-import { getLogsDir } from '@ai-office/core/paths';
+import { readLogLocation } from '@svanschooten/ai-office-core/endpoint';
+import { readLog } from '@svanschooten/ai-office-core/log-files';
+import { getLogsDir } from '@svanschooten/ai-office-core/paths';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 

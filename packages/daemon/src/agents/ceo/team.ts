@@ -9,10 +9,14 @@
 import type {
   MessageRenderer,
   MessageTemplateSet,
-} from '@ai-office/core/message-templates';
-import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
-import { PM_TEMPLATE_ID, PositionRole, roleOf } from '@ai-office/core/roles';
-import type { ToolId } from '@ai-office/core/tool-catalog';
+} from '@svanschooten/ai-office-core/message-templates';
+import { builtinMessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
+import {
+  PM_TEMPLATE_ID,
+  PositionRole,
+  roleOf,
+} from '@svanschooten/ai-office-core/roles';
+import type { ToolId } from '@svanschooten/ai-office-core/tool-catalog';
 import type { ProjectAnalysis, TeamCompositionMember } from './types';
 
 /** Tools a position needs to own the project plan. */

@@ -5,9 +5,9 @@
 import * as fs from 'fs';
 import { Command } from 'commander';
 import * as yaml from 'yaml';
-import { ACTIVE_PROJECT_STATES } from '@ai-office/core/lifecycle/project';
-import { EXIT } from '@ai-office/cli/errors';
-import { buildCli } from '@ai-office/cli/program';
+import { ACTIVE_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle/project';
+import { EXIT } from '@svanschooten/ai-office-cli/errors';
+import { buildCli } from '@svanschooten/ai-office-cli/program';
 import { inlineCommands, shellCommands, words } from './commands';
 
 const DOCUMENTS = [

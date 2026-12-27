@@ -5,7 +5,11 @@ import * as path from 'node:path';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { MessageLeases } from '../../src/store/repositories/message-leases';
 import { WaitRepository } from '../../src/store/repositories/waits';
-import type { Address, Message, StoredMessage } from '@ai-office/core/message';
+import type {
+  Address,
+  Message,
+  StoredMessage,
+} from '@svanschooten/ai-office-core/message';
 import {
   backoff,
   UnhandledMessageError,
@@ -24,7 +28,10 @@ import {
 } from '../../src/runtime/turn-input';
 import { Scheduler } from '../../src/runtime/scheduler';
 import { ModelCallError } from '../../src/runtime/model-errors';
-import type { EventInput, EventType } from '@ai-office/core/events';
+import type {
+  EventInput,
+  EventType,
+} from '@svanschooten/ai-office-core/events';
 
 const AGENT: Address = 'worker:w1';
 

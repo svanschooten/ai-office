@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { StaffRequest } from '@ai-office/contract';
+import type { StaffRequest } from '@svanschooten/ai-office-contract';
 import { Check, UserPlus, X } from '@lucide/vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';

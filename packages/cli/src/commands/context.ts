@@ -1,8 +1,11 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import * as path from 'path';
-import { ContextStore, LOCAL_CONTEXT } from '@ai-office/core/contexts';
-import { readEndpoint } from '@ai-office/core/endpoint';
+import {
+  ContextStore,
+  LOCAL_CONTEXT,
+} from '@svanschooten/ai-office-core/contexts';
+import { readEndpoint } from '@svanschooten/ai-office-core/endpoint';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';

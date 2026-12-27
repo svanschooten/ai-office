@@ -1,4 +1,4 @@
-import type { Backend, CeoState, InboxItem, Notes, OfficeStatus, Playbook, Position, Project, SnapshotWorker, StaffRequest, Task, Usage } from '@ai-office/contract';
+import type { Backend, CeoState, InboxItem, Notes, OfficeStatus, Playbook, Position, Project, SnapshotWorker, StaffRequest, Task, Usage } from '@svanschooten/ai-office-contract';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';

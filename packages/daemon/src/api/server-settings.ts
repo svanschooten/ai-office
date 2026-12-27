@@ -3,8 +3,11 @@
  * schema: what can't work, and what opens the office further, which the user
  * has to agree to (ADR-027).
  */
-import { ValidationError, errorMessage } from '@ai-office/core/errors';
-import { resolvePath } from '@ai-office/core/paths';
+import {
+  ValidationError,
+  errorMessage,
+} from '@svanschooten/ai-office-core/errors';
+import { resolvePath } from '@svanschooten/ai-office-core/paths';
 import type { ServerSettings } from '../runtime/server-trial';
 import type { Risk } from '../runtime/settings-guard';
 import { isLoopbackAddress, proxyMatcher } from './guards';

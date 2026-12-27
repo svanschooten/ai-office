@@ -5,14 +5,20 @@
 
 import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
-import type { Address, MessageIntent } from '@ai-office/core/message';
+import type {
+  Address,
+  MessageIntent,
+} from '@svanschooten/ai-office-core/message';
 import type {
   MessageRenderer,
   MessageTemplateSet,
-} from '@ai-office/core/message-templates';
+} from '@svanschooten/ai-office-core/message-templates';
 import { fieldsSchema, textFields } from './message-fields';
-import type { ManagerRef, ProjectOversight } from '@ai-office/core/services';
-import { AIOfficeError } from '@ai-office/core/errors';
+import type {
+  ManagerRef,
+  ProjectOversight,
+} from '@svanschooten/ai-office-core/services';
+import { AIOfficeError } from '@svanschooten/ai-office-core/errors';
 
 export interface ManagerToolsContext {
   config: {

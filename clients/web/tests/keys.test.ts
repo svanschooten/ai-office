@@ -1,4 +1,4 @@
-import type { ApiEvent } from '@ai-office/contract';
+import type { ApiEvent } from '@svanschooten/ai-office-contract';
 import { describe, expect, it } from 'vitest';
 import { keys, staleAfter } from '@/api/keys';
 

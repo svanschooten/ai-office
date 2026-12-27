@@ -3,7 +3,7 @@
  * What earlier reviews taught (ADR-025): the drafts that wait for the user,
  * and the lessons workers get, of the office and of one project.
  */
-import type { Lesson } from '@ai-office/contract';
+import type { Lesson } from '@svanschooten/ai-office-contract';
 import { Combine, Plus } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { api, may } from '@/api/client';

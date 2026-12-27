@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** A plaque per completed project, the latest first. An archived one has none: its floor is gone too. */
-import type { Project } from '@ai-office/contract';
+import type { Project } from '@svanschooten/ai-office-contract';
 import RelTime from '@/components/RelTime.vue';
 import { projectFloorId, projectName } from '../model';
 import ProjectLink from './ProjectLink.vue';

@@ -5,10 +5,13 @@ import * as http from 'http';
 import type { AddressInfo } from 'net';
 import * as os from 'os';
 import * as path from 'path';
-import { createOffice, OfficeApp } from '@ai-office/daemon/composition';
-import { loadOfficeConfig } from '@ai-office/core/config';
-import { OfficeDatabase } from '@ai-office/daemon/store/office-database';
-import { ExecutionService } from '@ai-office/daemon/runtime/execution/service';
+import {
+  createOffice,
+  OfficeApp,
+} from '@svanschooten/ai-office-daemon/composition';
+import { loadOfficeConfig } from '@svanschooten/ai-office-core/config';
+import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-database';
+import { ExecutionService } from '@svanschooten/ai-office-daemon/runtime/execution/service';
 import { EXIT } from '../src/errors';
 import { stubEmbedder } from '../../../tests/helpers/office';
 import { runCli } from '../../../tests/helpers/cli';

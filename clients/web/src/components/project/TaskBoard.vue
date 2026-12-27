@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Task } from '@ai-office/contract';
+import type { Task } from '@svanschooten/ai-office-contract';
 import { computed } from 'vue';
 import { LIST_CAP, useSnapshot, useTasks } from '@/api/queries';
 import { TASK_COLUMNS } from '@/lib/states';

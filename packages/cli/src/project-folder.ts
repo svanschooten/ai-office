@@ -3,11 +3,11 @@ import * as path from 'path';
 import {
   ACTIVE_PROJECT_STATES,
   type ProjectState,
-} from '@ai-office/core/lifecycle';
+} from '@svanschooten/ai-office-core/lifecycle';
 import {
   ProjectManifest,
   readManifest,
-} from '@ai-office/core/project-document';
+} from '@svanschooten/ai-office-core/project-document';
 import { ApiClient, ApiRequestError, Project } from './api/client';
 import { UsageError } from './errors';
 import { printable } from './format';

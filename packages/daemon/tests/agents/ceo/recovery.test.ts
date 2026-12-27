@@ -3,10 +3,13 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
+import {
+  loadOfficeConfig,
+  OfficeConfig,
+} from '@svanschooten/ai-office-core/config';
 import { createOffice, OfficeApp } from '../../../src/composition';
 import { ExecutionService } from '../../../src/runtime/execution/service';
-import { InvalidTransition } from '@ai-office/core/lifecycle';
+import { InvalidTransition } from '@svanschooten/ai-office-core/lifecycle';
 import { stubEmbedder } from '../../../../../tests/helpers/office';
 import { eventually } from '../../../../../tests/helpers/eventually';
 import {

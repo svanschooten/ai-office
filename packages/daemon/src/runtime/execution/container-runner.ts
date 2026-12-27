@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { failure, hostToolEnv, spawnBounded } from './process';
-import { Logger } from '@ai-office/core/logger';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import { findProtectedPaths, type ProtectedPath } from './protected-paths';
 import { withProtectedPaths } from './sandbox-turns';
 import {

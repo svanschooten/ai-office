@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Backend, BackendTest } from '@ai-office/contract';
+import type { Backend, BackendTest } from '@svanschooten/ai-office-contract';
 import { Activity, List, Pencil, PlugZap, Plus, Play, Trash2 } from '@lucide/vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';

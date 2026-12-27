@@ -7,11 +7,14 @@ import { execFileSync } from 'child_process';
 import { ApiRequestError, UnreachableError } from '../src/api/client';
 import { EXIT, exitCodeOf } from '../src/errors';
 import { completionScript } from '../src/commands/completion';
-import { createOffice, OfficeApp } from '@ai-office/daemon/composition';
-import { loadOfficeConfig } from '@ai-office/core/config';
-import { ContextStore } from '@ai-office/core/contexts';
-import { OfficeDatabase } from '@ai-office/daemon/store/office-database';
-import { ExecutionService } from '@ai-office/daemon/runtime/execution/service';
+import {
+  createOffice,
+  OfficeApp,
+} from '@svanschooten/ai-office-daemon/composition';
+import { loadOfficeConfig } from '@svanschooten/ai-office-core/config';
+import { ContextStore } from '@svanschooten/ai-office-core/contexts';
+import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-database';
+import { ExecutionService } from '@svanschooten/ai-office-daemon/runtime/execution/service';
 import { stubEmbedder } from '../../../tests/helpers/office';
 import { runCli } from '../../../tests/helpers/cli';
 

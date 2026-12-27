@@ -7,11 +7,17 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import type { GlobalConfig } from '@ai-office/core/config';
-import { ValidationError, errorMessage } from '@ai-office/core/errors';
-import { canonicalJson } from '@ai-office/core/events';
-import { isDaemonLog, makeLogFolder } from '@ai-office/core/log-files';
-import { resolvePath } from '@ai-office/core/paths';
+import type { GlobalConfig } from '@svanschooten/ai-office-core/config';
+import {
+  ValidationError,
+  errorMessage,
+} from '@svanschooten/ai-office-core/errors';
+import { canonicalJson } from '@svanschooten/ai-office-core/events';
+import {
+  isDaemonLog,
+  makeLogFolder,
+} from '@svanschooten/ai-office-core/log-files';
+import { resolvePath } from '@svanschooten/ai-office-core/paths';
 import { dataFolderClash, isInside, realpathLoose } from './data-folder';
 
 export interface Risk {

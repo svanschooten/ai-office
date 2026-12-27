@@ -12,8 +12,8 @@ import {
   ValidationError,
   AIOfficeError,
   UnknownAddressError,
-} from '@ai-office/core/errors';
-import { InvalidTransition } from '@ai-office/core/lifecycle';
+} from '@svanschooten/ai-office-core/errors';
+import { InvalidTransition } from '@svanschooten/ai-office-core/lifecycle';
 
 /** Every error code the API answers with, and its status. */
 const ERROR_CODES = {

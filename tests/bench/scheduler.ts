@@ -15,15 +15,15 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { InStatement } from '@libsql/client';
-import type { Address } from '@ai-office/core/message';
-import { Logger } from '@ai-office/core/logger';
-import { OfficeDatabase } from '@ai-office/daemon/store/office-database';
-import type { Database } from '@ai-office/daemon/store/database';
+import type { Address } from '@svanschooten/ai-office-core/message';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-database';
+import type { Database } from '@svanschooten/ai-office-daemon/store/database';
 import {
   type ScheduledAgent,
   Scheduler,
-} from '@ai-office/daemon/runtime/scheduler';
-import { TurnRunner } from '@ai-office/daemon/runtime/turn-runner';
+} from '@svanschooten/ai-office-daemon/runtime/scheduler';
+import { TurnRunner } from '@svanschooten/ai-office-daemon/runtime/turn-runner';
 
 const SIZES = [10, 50, 200];
 const ROUNDS = 20;

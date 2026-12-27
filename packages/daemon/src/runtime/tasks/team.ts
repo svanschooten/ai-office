@@ -1,10 +1,10 @@
 /** The workers of a project, as the task board needs them. */
 
-import { AIOfficeError } from '@ai-office/core/errors';
-import type { Address } from '@ai-office/core/message';
-import { isProjectManager } from '@ai-office/core/roles';
-import type { Task, TaskActor } from '@ai-office/core/tasks';
-import type { ProjectId } from '@ai-office/core/types';
+import { AIOfficeError } from '@svanschooten/ai-office-core/errors';
+import type { Address } from '@svanschooten/ai-office-core/message';
+import { isProjectManager } from '@svanschooten/ai-office-core/roles';
+import type { Task, TaskActor } from '@svanschooten/ai-office-core/tasks';
+import type { ProjectId } from '@svanschooten/ai-office-core/types';
 import type { OfficeDatabase } from '../../store/office-database';
 import type { WorkerRecord } from '../../store/repositories/workers';
 

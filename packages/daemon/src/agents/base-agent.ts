@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { Address } from '@ai-office/core/message';
+import type { Address } from '@svanschooten/ai-office-core/message';
 import { Agent, type ToolsInput } from '@mastra/core/agent';
 import { ImageMessages } from './image-messages';
 import { clearedByAnthropic, LookupFilter } from './lookup-filter';
@@ -9,7 +9,7 @@ type JSONValue =
 import type { ModelResolver } from '../runtime/backends/backend-service';
 import type { RequestTokens } from '../store/repositories/usage';
 import { emitSafely } from '../runtime/event-bus';
-import { EventSink, NO_EVENTS } from '@ai-office/core/events';
+import { EventSink, NO_EVENTS } from '@svanschooten/ai-office-core/events';
 import {
   EventScope,
   Turn,
@@ -20,13 +20,13 @@ import {
 import { Scheduler, ScheduledAgent } from '../runtime/scheduler';
 import type { CallReport, Permit } from '../runtime/backend-limiter';
 import { DEFAULT_CALL_TIMEOUT_MS, runModelCall } from '../runtime/model-call';
-import { Logger } from '@ai-office/core/logger';
-import { nonEmpty } from '@ai-office/core/text';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import {
   BackendError,
   UnprocessableError,
   errorMessage,
-} from '@ai-office/core/errors';
+} from '@svanschooten/ai-office-core/errors';
 
 export type { EventScope } from '../runtime/turn-runner';
 

@@ -1,5 +1,5 @@
 /** Benchmark results as the page shows them: by version of the tests, then by test. */
-import type { Benchmark, BenchmarkTest } from '@ai-office/contract';
+import type { Benchmark, BenchmarkTest } from '@svanschooten/ai-office-contract';
 import { cost } from './format';
 
 export const TESTS: readonly { id: BenchmarkTest['test']; name: string; what: string }[] = [

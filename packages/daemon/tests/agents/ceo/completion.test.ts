@@ -1,9 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PositionConfig } from '@ai-office/core/config/positions';
-import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
-import type { EventInput } from '@ai-office/core/events';
+import type { PositionConfig } from '@svanschooten/ai-office-core/config/positions';
+import { builtinMessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
+import type { EventInput } from '@svanschooten/ai-office-core/events';
 import { createManagerTools } from '../../../src/agents/worker/manager-tools';
 import { Oversight } from '../../../src/agents/ceo/oversight';
 import type { Office } from '../../../src/agents/office';

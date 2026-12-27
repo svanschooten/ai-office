@@ -5,9 +5,9 @@ import * as path from 'path';
 import { Daemon } from '../src/daemon';
 import { createOffice } from '../src/composition';
 import { lockHome } from '../src/home-lock';
-import { getConfigDir } from '@ai-office/core/paths';
-import { loadOfficeConfig } from '@ai-office/core/config';
-import { ServerConfigSchema } from '@ai-office/core/config/schemas';
+import { getConfigDir } from '@svanschooten/ai-office-core/paths';
+import { loadOfficeConfig } from '@svanschooten/ai-office-core/config';
+import { ServerConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
 import {
   readLastSettings,
   saveLastSettings,

@@ -1,7 +1,10 @@
 import { createTool } from '@mastra/core/tools';
-import { TOOL_CATALOG, ToolId } from '@ai-office/core/tool-catalog';
-import { ToolSettings } from '@ai-office/core/position-tools';
-import { FsPolicy } from '@ai-office/core/fs-guard';
+import {
+  TOOL_CATALOG,
+  ToolId,
+} from '@svanschooten/ai-office-core/tool-catalog';
+import { ToolSettings } from '@svanschooten/ai-office-core/position-tools';
+import { FsPolicy } from '@svanschooten/ai-office-core/fs-guard';
 import { WebPolicy } from './web-guard';
 import type { WebSearcher } from './web-search';
 import {
@@ -172,8 +175,8 @@ export {
   UnknownToolError,
   resolveToolIds,
   validatePositionTools,
-} from '@ai-office/core/position-tools';
-export type { ToolSettings } from '@ai-office/core/position-tools';
+} from '@svanschooten/ai-office-core/position-tools';
+export type { ToolSettings } from '@svanschooten/ai-office-core/position-tools';
 
 /** Build exactly the given tools (from `validatePositionTools`). */
 export function buildTools(

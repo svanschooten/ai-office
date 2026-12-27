@@ -5,20 +5,26 @@
  * `applyAll`.
  */
 import type { z } from 'zod';
-import { fenced } from '@ai-office/core/checks';
-import type { Playbook } from '@ai-office/core/config/playbooks';
-import { templateVersion } from '@ai-office/core/config/positions';
+import { fenced } from '@svanschooten/ai-office-core/checks';
+import type { Playbook } from '@svanschooten/ai-office-core/config/playbooks';
+import { templateVersion } from '@svanschooten/ai-office-core/config/positions';
 import type {
   PositionSchema,
   WorkerSchema,
-} from '@ai-office/core/config/schemas';
-import { ValidationError, errorMessage } from '@ai-office/core/errors';
-import { canonicalJson } from '@ai-office/core/events';
-import { Logger } from '@ai-office/core/logger';
-import type { Address, MessageIntent } from '@ai-office/core/message';
-import type { MessageRenderer } from '@ai-office/core/message-templates';
-import { roleOf } from '@ai-office/core/roles';
-import type { ToolId } from '@ai-office/core/tool-catalog';
+} from '@svanschooten/ai-office-core/config/schemas';
+import {
+  ValidationError,
+  errorMessage,
+} from '@svanschooten/ai-office-core/errors';
+import { canonicalJson } from '@svanschooten/ai-office-core/events';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import type {
+  Address,
+  MessageIntent,
+} from '@svanschooten/ai-office-core/message';
+import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templates';
+import { roleOf } from '@svanschooten/ai-office-core/roles';
+import type { ToolId } from '@svanschooten/ai-office-core/tool-catalog';
 import { validatePositionTools } from '../../tools/registry';
 import type { WebPolicy } from '../../tools/web-guard';
 import type { ContextSettings, LiveSettings, WorkerDeps } from './instance';

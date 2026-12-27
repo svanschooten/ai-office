@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Which project this is and how it stands, with what can be done to all of it. */
-import type { Project } from '@ai-office/contract';
+import type { Project } from '@svanschooten/ai-office-contract';
 import { Archive, FolderOpen, Pause } from '@lucide/vue';
 import { ref } from 'vue';
 import { api, may } from '@/api/client';

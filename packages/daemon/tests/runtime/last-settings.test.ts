@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { loadOfficeConfig } from '@ai-office/core/config';
-import { getConfigDir } from '@ai-office/core/paths';
+import { loadOfficeConfig } from '@svanschooten/ai-office-core/config';
+import { getConfigDir } from '@svanschooten/ai-office-core/paths';
 import {
   previousConfig,
   readLastSettings,

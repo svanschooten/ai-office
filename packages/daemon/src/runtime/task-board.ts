@@ -9,20 +9,20 @@ import {
   AIOfficeError,
   NotFoundError,
   errorMessage,
-} from '@ai-office/core/errors';
-import { InvalidTransition } from '@ai-office/core/lifecycle';
-import { newId } from '@ai-office/core/ids';
-import { wrapExternal } from '@ai-office/core/external-content';
-import { Logger } from '@ai-office/core/logger';
+} from '@svanschooten/ai-office-core/errors';
+import { InvalidTransition } from '@svanschooten/ai-office-core/lifecycle';
+import { newId } from '@svanschooten/ai-office-core/ids';
+import { wrapExternal } from '@svanschooten/ai-office-core/external-content';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import {
   CheckResult,
   MAX_CHECK_BOUNCES,
   failedChecks,
   renderChecks,
-} from '@ai-office/core/checks';
-import type { MessageBus } from '@ai-office/core/message-bus';
-import type { EventSink } from '@ai-office/core/events';
-import { ProjectDocument } from '@ai-office/core/project-document';
+} from '@svanschooten/ai-office-core/checks';
+import type { MessageBus } from '@svanschooten/ai-office-core/message-bus';
+import type { EventSink } from '@svanschooten/ai-office-core/events';
+import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
 import {
   CLOSED_TASK_STATUSES,
   NewTask,
@@ -33,8 +33,8 @@ import {
   TaskStatus,
   TaskSubmission,
   renderBoard,
-} from '@ai-office/core/tasks';
-import type { Project, ProjectId } from '@ai-office/core/types';
+} from '@svanschooten/ai-office-core/tasks';
+import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
 import { TaskRecord, TaskRepository } from '../store/repositories/tasks';
 import type { OfficeDatabase } from '../store/office-database';
 import { emitSafely } from './event-bus';

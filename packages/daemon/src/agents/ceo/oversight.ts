@@ -4,27 +4,30 @@
  * never manages a project itself.
  */
 
-import { newId } from '@ai-office/core/ids';
+import { newId } from '@svanschooten/ai-office-core/ids';
 import {
   AIOfficeError,
   NotFoundError,
   errorMessage,
-} from '@ai-office/core/errors';
-import { Logger } from '@ai-office/core/logger';
-import { ProjectDocument } from '@ai-office/core/project-document';
-import { TEAM_PROJECT_STATES } from '@ai-office/core/lifecycle';
-import { isProjectManager } from '@ai-office/core/roles';
+} from '@svanschooten/ai-office-core/errors';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
+import { TEAM_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
+import { isProjectManager } from '@svanschooten/ai-office-core/roles';
 import type {
   ManagerRef,
   ProjectOversight,
   StaffRequestInput,
-} from '@ai-office/core/services';
-import type { Project, ProjectId } from '@ai-office/core/types';
-import type { EventSink } from '@ai-office/core/events';
-import { CLOSED_TASK_STATUSES, Task } from '@ai-office/core/tasks';
-import type { MessageRenderer } from '@ai-office/core/message-templates';
-import type { PositionCatalog } from '@ai-office/core/config/positions';
-import type { MessageBus, Address } from '@ai-office/core/message-bus';
+} from '@svanschooten/ai-office-core/services';
+import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
+import type { EventSink } from '@svanschooten/ai-office-core/events';
+import { CLOSED_TASK_STATUSES, Task } from '@svanschooten/ai-office-core/tasks';
+import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templates';
+import type { PositionCatalog } from '@svanschooten/ai-office-core/config/positions';
+import type {
+  MessageBus,
+  Address,
+} from '@svanschooten/ai-office-core/message-bus';
 import { notifyUser, resolveNotices } from '../../runtime/user-notices';
 import type { StaffRequest } from '../../store/repositories/staff-requests';
 import type { WorkerRecord } from '../../store/repositories/workers';

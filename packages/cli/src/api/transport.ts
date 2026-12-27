@@ -5,7 +5,11 @@
  */
 import { buildConnector, Agent, fetch as undiciFetch } from 'undici';
 import type { TLSSocket } from 'tls';
-import { Connection, FetchAnswer, FetchApiClient } from '@ai-office/contract';
+import {
+  Connection,
+  FetchAnswer,
+  FetchApiClient,
+} from '@svanschooten/ai-office-contract';
 import { DaemonClientOptions, resolveTarget, Target } from './target';
 
 /**

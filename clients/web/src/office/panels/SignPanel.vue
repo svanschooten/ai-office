@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The sign on a project's floor: whether it goes on, and what it may spend. */
-import type { Project } from '@ai-office/contract';
+import type { Project } from '@svanschooten/ai-office-contract';
 import { Pause } from '@lucide/vue';
 import { ref, watch } from 'vue';
 import { useUsage } from '@/api/queries';

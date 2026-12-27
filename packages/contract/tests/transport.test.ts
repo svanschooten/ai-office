@@ -5,7 +5,7 @@ import {
   ApiRequestError,
   FrameParser,
   reasonFor,
-} from '@ai-office/contract';
+} from '@svanschooten/ai-office-contract';
 
 describe('FrameParser', () => {
   it('cuts frames out of text arriving in pieces', () => {

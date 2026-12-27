@@ -4,10 +4,10 @@ import * as path from 'path';
 import { createHash } from 'crypto';
 import type { Embedder } from './embedding-service';
 import type { DocRepository, StoredChunk } from '../store/repositories/docs';
-import { Logger } from '@ai-office/core/logger';
-import { readFileGuarded } from '@ai-office/core/fs-guard';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { readFileGuarded } from '@svanschooten/ai-office-core/fs-guard';
 import { chunkMarkdown } from './doc-chunker';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** Where the engine keeps file hashes and sections. */
 export type DocIndex = Pick<

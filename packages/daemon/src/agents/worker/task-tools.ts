@@ -9,21 +9,24 @@ import {
   MAX_CHECK_BOUNCES,
   failedChecks,
   renderChecks,
-} from '@ai-office/core/checks';
-import { AIOfficeError } from '@ai-office/core/errors';
+} from '@svanschooten/ai-office-core/checks';
+import { AIOfficeError } from '@svanschooten/ai-office-core/errors';
 import {
   Task,
   TaskActor,
   TaskBoard,
   noteForModel,
   renderBoard,
-} from '@ai-office/core/tasks';
+} from '@svanschooten/ai-office-core/tasks';
 import type {
   MessageRenderer,
   MessageTemplateSet,
-} from '@ai-office/core/message-templates';
+} from '@svanschooten/ai-office-core/message-templates';
 import { fieldsSchema, textFields } from './message-fields';
-import { newMarkId, wrapExternal } from '@ai-office/core/external-content';
+import {
+  newMarkId,
+  wrapExternal,
+} from '@svanschooten/ai-office-core/external-content';
 
 export interface TaskToolsContext {
   config: {

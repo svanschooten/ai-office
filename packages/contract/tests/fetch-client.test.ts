@@ -6,7 +6,7 @@ import {
   InvalidAnswerError,
   StreamFrame,
   UnreachableError,
-} from '@ai-office/contract';
+} from '@svanschooten/ai-office-contract';
 
 /** An answer as `fetch` gives it, with the body in the given pieces. */
 function answer(

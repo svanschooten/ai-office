@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Choose what a worker runs on, from its next turn on. For an `admin` only. */
-import type { SnapshotWorker } from '@ai-office/contract';
+import type { SnapshotWorker } from '@svanschooten/ai-office-contract';
 import { Cpu } from '@lucide/vue';
 import { computed, ref, useId, watch } from 'vue';
 import { api } from '@/api/client';

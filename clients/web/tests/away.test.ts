@@ -1,4 +1,4 @@
-import type { ApiEvent, Project } from '@ai-office/contract';
+import type { ApiEvent, Project } from '@svanschooten/ai-office-contract';
 import { describe, expect, it, vi } from 'vitest';
 
 const api = vi.hoisted(() => ({ getEvents: vi.fn() }));

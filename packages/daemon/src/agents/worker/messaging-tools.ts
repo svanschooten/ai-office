@@ -6,24 +6,24 @@
 import * as fs from 'fs';
 import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
-import { AIOfficeError } from '@ai-office/core/errors';
-import { resolveRef, shortId } from '@ai-office/core/ids';
+import { AIOfficeError } from '@svanschooten/ai-office-core/errors';
+import { resolveRef, shortId } from '@svanschooten/ai-office-core/ids';
 import {
   assertWriteAllowed,
   resolveInside,
   writeFileGuarded,
-} from '@ai-office/core/fs-guard';
-import { Logger } from '@ai-office/core/logger';
+} from '@svanschooten/ai-office-core/fs-guard';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import {
   hasPlan,
   ParsedDocument,
   ProjectDocument,
-} from '@ai-office/core/project-document';
+} from '@svanschooten/ai-office-core/project-document';
 import type {
   Address,
   MessageIntent,
   StoredMessage,
-} from '@ai-office/core/message';
+} from '@svanschooten/ai-office-core/message';
 import type { AskedQuestion } from '../../runtime/turn-runner';
 import { notesPath } from '../../runtime/worker-notes';
 import {

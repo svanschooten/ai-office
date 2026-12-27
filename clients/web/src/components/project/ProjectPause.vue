@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Pauses a project, or lets it go on. Shows only while there is something to pause or resume. */
-import type { Project } from '@ai-office/contract';
+import type { Project } from '@svanschooten/ai-office-contract';
 import { Pause, Play } from '@lucide/vue';
 import { computed } from 'vue';
 import { api, may } from '@/api/client';

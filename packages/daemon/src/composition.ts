@@ -3,15 +3,21 @@
  * Every dependency is created here and passed in; nothing is looked up
  * globally.
  */
-import { listBenchmarks } from '@ai-office/core/benchmarks';
-import { opensNetwork, sandboxOf } from '@ai-office/core/config/positions';
-import type { TemplateChange } from '@ai-office/core/config/template-registry';
+import { listBenchmarks } from '@svanschooten/ai-office-core/benchmarks';
+import {
+  opensNetwork,
+  sandboxOf,
+} from '@svanschooten/ai-office-core/config/positions';
+import type { TemplateChange } from '@svanschooten/ai-office-core/config/template-registry';
 import { diagnose } from './doctor';
-import { fenced } from '@ai-office/core/checks';
-import { resolvePath } from '@ai-office/core/paths';
-import { saveCEOModel, type OfficeConfig } from '@ai-office/core/config';
+import { fenced } from '@svanschooten/ai-office-core/checks';
+import { resolvePath } from '@svanschooten/ai-office-core/paths';
+import {
+  saveCEOModel,
+  type OfficeConfig,
+} from '@svanschooten/ai-office-core/config';
 import { OfficeDatabase } from './store/office-database';
-import type { MessageBus } from '@ai-office/core/message-bus';
+import type { MessageBus } from '@svanschooten/ai-office-core/message-bus';
 import { MessageService } from './runtime/message-service';
 import { EmbeddingService, Embedder } from './runtime/embedding-service';
 import { DEFAULT_EMBEDDING_MODEL } from './runtime/embedding-model';
@@ -20,7 +26,7 @@ import {
   BackendService,
   ModelResolver,
 } from './runtime/backends/backend-service';
-import { Logger } from '@ai-office/core/logger';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import { Office } from './agents/office';
 import { runStopSteps } from './runtime/stop-steps';
 import { Scheduler } from './runtime/scheduler';
@@ -30,9 +36,12 @@ import { backendUsers } from './runtime/backend-users';
 import { reportBackendFault } from './runtime/backend-notices';
 import { BudgetService, BudgetSettings } from './runtime/budget-service';
 import { ConfigReloader } from './runtime/config-reload';
-import { projectTemplatesDir } from '@ai-office/core/config/template-registry';
-import { LessonBook, LESSONS_PLAYBOOK } from '@ai-office/core/config/lessons';
-import { projectPlaybooksDir } from '@ai-office/core/config/playbooks';
+import { projectTemplatesDir } from '@svanschooten/ai-office-core/config/template-registry';
+import {
+  LessonBook,
+  LESSONS_PLAYBOOK,
+} from '@svanschooten/ai-office-core/config/lessons';
+import { projectPlaybooksDir } from '@svanschooten/ai-office-core/config/playbooks';
 import type { RefusedSettings } from './runtime/last-settings';
 import { StallMonitor } from './runtime/stall-monitor';
 import {
@@ -42,7 +51,7 @@ import {
   closedMessage,
   resolveNotices,
 } from './runtime/user-notices';
-import { findSearchKey } from '@ai-office/core/config/web-search';
+import { findSearchKey } from '@svanschooten/ai-office-core/config/web-search';
 import { WebSearch } from './tools/web-search';
 import { CEOWorker } from './agents/ceo/agent';
 import { liveSettingsOf } from './agents/worker/spawner';
@@ -52,8 +61,11 @@ import { HttpServer } from './api/http-server';
 import { checkServer, serverRisks } from './api/server-settings';
 import { Authenticator } from './api/auth/authenticator';
 import { TokenService } from './api/auth/tokens';
-import { credentialsFile } from '@ai-office/core/credentials';
-import { removeEndpoint, writeEndpoint } from '@ai-office/core/endpoint';
+import { credentialsFile } from '@svanschooten/ai-office-core/credentials';
+import {
+  removeEndpoint,
+  writeEndpoint,
+} from '@svanschooten/ai-office-core/endpoint';
 import { hostHeaderName } from './api/guards';
 import { assertSafeBinding } from './api/remote';
 import { loadTls } from './api/tls';

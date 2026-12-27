@@ -1,4 +1,4 @@
-import type { Message, Snapshot, Thread } from '@ai-office/contract';
+import type { Message, Snapshot, Thread } from '@svanschooten/ai-office-contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

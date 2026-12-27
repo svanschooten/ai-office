@@ -8,15 +8,15 @@
 import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import { fenced } from '@ai-office/core/checks';
+import { fenced } from '@svanschooten/ai-office-core/checks';
 import {
   loadBackendsConfig,
   loadGlobalConfig,
-} from '@ai-office/core/config/loader';
-import { checkSearchKeyVariable } from '@ai-office/core/config/key-variables';
-import type { BackendsStore } from '@ai-office/core/config/backends';
-import type { GlobalConfig } from '@ai-office/core/config';
-import { GlobalConfigSchema } from '@ai-office/core/config/schemas';
+} from '@svanschooten/ai-office-core/config/loader';
+import { checkSearchKeyVariable } from '@svanschooten/ai-office-core/config/key-variables';
+import type { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
+import type { GlobalConfig } from '@svanschooten/ai-office-core/config';
+import { GlobalConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
 import {
   FILE_ONLY_SETTINGS,
   fileOnlyChanges,
@@ -24,22 +24,25 @@ import {
   redactSettings,
   unknownSettings,
   withoutHidden,
-} from '@ai-office/core/config/settings';
+} from '@svanschooten/ai-office-core/config/settings';
 import {
   documentData,
   mergeIntoDocument,
   parseYamlDocument,
   readYamlSource,
   writeFileAtomic,
-} from '@ai-office/core/config/yaml-edit';
+} from '@svanschooten/ai-office-core/config/yaml-edit';
 import {
   ConfirmationRequiredError,
   ConflictError,
   ValidationError,
   errorMessage,
-} from '@ai-office/core/errors';
-import { localModels, modelsFolder } from '@ai-office/core/config/local-models';
-import { readNames } from '@ai-office/core/names';
+} from '@svanschooten/ai-office-core/errors';
+import {
+  localModels,
+  modelsFolder,
+} from '@svanschooten/ai-office-core/config/local-models';
+import { readNames } from '@svanschooten/ai-office-core/names';
 import {
   checkFolders,
   prepareLogFolder,
@@ -47,9 +50,9 @@ import {
   type Risk,
 } from './settings-guard';
 import { proposeServer, type ServerSettings } from './server-trial';
-import { canonicalJson, EventSink } from '@ai-office/core/events';
-import { Logger } from '@ai-office/core/logger';
-import { watchFolder } from '@ai-office/core/config/watch';
+import { canonicalJson, EventSink } from '@svanschooten/ai-office-core/events';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { watchFolder } from '@svanschooten/ai-office-core/config/watch';
 import { emitSafely } from './event-bus';
 
 /** Settings that are only read at startup. */

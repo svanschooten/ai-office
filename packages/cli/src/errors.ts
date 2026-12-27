@@ -4,7 +4,7 @@ import {
   ConflictError,
   NotFoundError,
   errorMessage,
-} from '@ai-office/core/errors';
+} from '@svanschooten/ai-office-core/errors';
 
 export const EXIT = {
   ok: 0,

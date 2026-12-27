@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { WebSocketServer } from 'ws';
-import type { Principal } from '@ai-office/core/auth';
-import { EVENT_TYPES } from '@ai-office/core/events';
-import { Logger } from '@ai-office/core/logger';
+import type { Principal } from '@svanschooten/ai-office-core/auth';
+import { EVENT_TYPES } from '@svanschooten/ai-office-core/events';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import { cookie, SESSION_COOKIE } from '../auth/authenticator';
 import { ApiError } from '../errors';
 import { PageQuery, pageOf, seqCursor, toPage } from '../pagination';
@@ -18,7 +18,7 @@ import { sseSink } from '../stream/sse';
 import { socketSink } from '../stream/websocket';
 import type { ApiDeps } from './deps';
 import { describeWorker } from './workers';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** `a,b` as a list of event types; `message.*` means every `message.` type. */
 const EventTypes = z.string().transform((value, context) => {

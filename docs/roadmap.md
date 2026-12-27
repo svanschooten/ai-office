@@ -629,11 +629,19 @@ The art stays as it is for now: drawn by code, in the same style on every floor
 - [ ] Run all evals once more on the code to be released.
 - [x] Set the version of every package to 0.3.0, date the changelog, and go
       through the README and the docs (2026-12-25).
-- [ ] Before the first publication to npm: an account that owns the `ai-office`
-      name and the `@ai-office` scope, and its token as the repository secret
-      `NPM_TOKEN`. Yours to do.
-- [ ] Tag it and create the GitHub release, which starts the publication to npm.
-      Yours to do or to approve.
+- [x] A name on npm: `@svanschooten/ai-office`, with `-core`, `-contract` and
+      `-daemon` beside it. The `@ai-office` scope is taken, and `ai-office` is
+      too close to another package. The product and the command keep their name
+      (decided 2026-12-27).
+- [ ] Publish 0.3.0 to npm by hand, from a clean and built checkout of master:
+      `npm login`, then `.github/scripts/publish.sh`. The first version of a
+      package can't come from GitHub. Yours to do.
+- [ ] Tag it and create the GitHub release. The workflow it starts skips what is
+      on npm already. Yours to do or to approve.
+- [ ] Right before the next release: set up
+      [trusted publishing](https://docs.npmjs.com/trusted-publishers) for each
+      of the four packages, with the workflow `npm-publish.yml` and `npm publish`
+      allowed. It lapses when nothing is published within 2 days. Yours to do.
 - [ ] **Update the [website](https://svanschooten.github.io/ai-office/)** once the
       release is out: merge #356, which publishes it. It installs from npm,
       says how to open the web UI, and shows the sign on a project's floor.

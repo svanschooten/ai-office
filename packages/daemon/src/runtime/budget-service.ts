@@ -3,10 +3,14 @@
  * reaches its budget (or one of its workers theirs) is paused and the user is
  * told; at the daily cap nobody gets a turn until the next day (UTC).
  */
-import type { EventSink } from '@ai-office/core/events';
-import { NO_EVENTS } from '@ai-office/core/events';
-import { Logger } from '@ai-office/core/logger';
-import type { Project, ProjectBudget, ProjectId } from '@ai-office/core/types';
+import type { EventSink } from '@svanschooten/ai-office-core/events';
+import { NO_EVENTS } from '@svanschooten/ai-office-core/events';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import type {
+  Project,
+  ProjectBudget,
+  ProjectId,
+} from '@svanschooten/ai-office-core/types';
 import type { MessageRepository } from '../store/repositories/messages';
 import type {
   UsageFilter,
@@ -18,8 +22,8 @@ import type {
 } from '../store/repositories/usage';
 import type { ModelPricing } from './backends/backend-service';
 import { emitSafely } from './event-bus';
-import type { MessageRenderer } from '@ai-office/core/message-templates';
-import { builtinMessageTemplates } from '@ai-office/core/config/message-templates';
+import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templates';
+import { builtinMessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
 import { notifyUser, notifyUserOnce } from './user-notices';
 
 /** Tokens (input and output) and cost in US dollars. */

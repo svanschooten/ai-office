@@ -1,6 +1,6 @@
 import type { Row } from '@libsql/client';
-import { newId } from '@ai-office/core/ids';
-import type { ProjectId } from '@ai-office/core/types';
+import { newId } from '@svanschooten/ai-office-core/ids';
+import type { ProjectId } from '@svanschooten/ai-office-core/types';
 import type { Database, Executor } from '../database';
 import { json, now, optStr, str, toJson } from './rows';
 

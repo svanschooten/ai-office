@@ -8,9 +8,12 @@
  * sent, a turn finished, a slot came free, a project changed) and on one
  * timer for the next retry, lease, rate limit or idle timeout.
  */
-import type { EventType, OfficeEvent } from '@ai-office/core/events';
-import { Logger } from '@ai-office/core/logger';
-import type { Address } from '@ai-office/core/message';
+import type {
+  EventType,
+  OfficeEvent,
+} from '@svanschooten/ai-office-core/events';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import type { Address } from '@svanschooten/ai-office-core/message';
 import { BackendLimiters, Permit } from './backend-limiter';
 import { BackendFault, BackendFaults } from './backend-faults';
 import type { RetryPolicy } from './model-call';
@@ -18,7 +21,7 @@ import type { BudgetService } from './budget-service';
 import { TurnInterrupted } from './interrupts';
 import type { TurnAgent, TurnRunner } from './turn-runner';
 import { turnSlot, type TurnSlot } from './turn-slot';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** Why a running turn stands still. */
 export type TurnWaitReason = 'sandbox' | 'capacity';

@@ -9,7 +9,7 @@ import {
   getBenchmarksDir,
   PUBLISHED_BENCHMARKS_DIR,
   readBenchmarks,
-} from '@ai-office/core/benchmarks';
+} from '@svanschooten/ai-office-core/benchmarks';
 
 const say = (text: string) => void process.stdout.write(`${text}\n`);
 const id = process.argv[2];

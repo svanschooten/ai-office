@@ -1,5 +1,5 @@
 import { turnOptions } from '../../runtime/turn-runner';
-import { newId } from '@ai-office/core/ids';
+import { newId } from '@svanschooten/ai-office-core/ids';
 import { LiveSettings, WorkerDeps, WorkerInstance } from './instance';
 import type { OfficeDatabase } from '../../store/office-database';
 import { WorkerStore } from '../../store/worker-store';
@@ -10,18 +10,18 @@ import {
   GlobalConfigSchema,
   PositionSchema,
   WorkerSchema,
-} from '@ai-office/core/config/schemas';
+} from '@svanschooten/ai-office-core/config/schemas';
 import {
   AIOfficeError,
   NotFoundError,
   errorMessage,
-} from '@ai-office/core/errors';
-import { templateVersion } from '@ai-office/core/config/positions';
-import type { PositionCatalog } from '@ai-office/core/config/positions';
+} from '@svanschooten/ai-office-core/errors';
+import { templateVersion } from '@svanschooten/ai-office-core/config/positions';
+import type { PositionCatalog } from '@svanschooten/ai-office-core/config/positions';
 import { pinPlaybooks, type PlaybookCatalog } from './playbook-pins';
-import { Logger } from '@ai-office/core/logger';
-import type { PositionRole } from '@ai-office/core/roles';
-import { nonEmpty } from '@ai-office/core/text';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import type { PositionRole } from '@svanschooten/ai-office-core/roles';
+import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import { ExecutionService } from '../../runtime/execution/service';
 
 type GlobalConfig = z.infer<typeof GlobalConfigSchema>;

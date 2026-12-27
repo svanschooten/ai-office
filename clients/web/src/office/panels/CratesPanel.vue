@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** The boxes of the archive: a project each, the last one archived first. */
-import type { Project } from '@ai-office/contract';
+import type { Project } from '@svanschooten/ai-office-contract';
 import { computed, ref, watch } from 'vue';
 import { useTasks, useUsages } from '@/api/queries';
 import { cost, dateTime, tokens } from '@/lib/format';

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { ServerConfigSchema } from '@ai-office/core/config/schemas';
+import { ServerConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
 import {
   forgetProposal,
   proposalFor,

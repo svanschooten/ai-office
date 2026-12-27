@@ -3,23 +3,29 @@
  * CEO's running state, and the queue that team changes take one at a time.
  * The CEO creates one and hands it to each of its services.
  */
-import { ENDED_PROJECT_STATES } from '@ai-office/core/lifecycle';
-import { ConflictError, UnavailableError } from '@ai-office/core/errors';
+import { ENDED_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
+import {
+  ConflictError,
+  UnavailableError,
+} from '@svanschooten/ai-office-core/errors';
 import { dataFolderClash } from '../../runtime/data-folder';
-import type { MessageBus } from '@ai-office/core/message-bus';
-import type { MessageRenderer } from '@ai-office/core/message-templates';
-import type { NameAllocator } from '@ai-office/core/names';
+import type { MessageBus } from '@svanschooten/ai-office-core/message-bus';
+import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templates';
+import type { NameAllocator } from '@svanschooten/ai-office-core/names';
 import type {
   PositionCatalog,
   Template,
-} from '@ai-office/core/config/positions';
+} from '@svanschooten/ai-office-core/config/positions';
 import type { PlaybookCatalog } from '../worker/playbook-pins';
 import type {
   CEOPositionSchema,
   GlobalConfigSchema,
-} from '@ai-office/core/config/schemas';
-import type { EventSink } from '@ai-office/core/events';
-import type { TeamSlot, ProposalState } from '@ai-office/core/team-proposal';
+} from '@svanschooten/ai-office-core/config/schemas';
+import type { EventSink } from '@svanschooten/ai-office-core/events';
+import type {
+  TeamSlot,
+  ProposalState,
+} from '@svanschooten/ai-office-core/team-proposal';
 import type {
   AgentMessage,
   Project,
@@ -27,7 +33,7 @@ import type {
   ProjectId,
   ProjectStatus,
   TeamId,
-} from '@ai-office/core/types';
+} from '@svanschooten/ai-office-core/types';
 import type { z } from 'zod';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Scheduler } from '../../runtime/scheduler';

@@ -1,10 +1,10 @@
 import { z } from 'zod';
-import { parseMessageFile } from '@ai-office/core/config/message-templates';
+import { parseMessageFile } from '@svanschooten/ai-office-core/config/message-templates';
 import {
   NotFoundError,
   ValidationError,
   errorMessage,
-} from '@ai-office/core/errors';
+} from '@svanschooten/ai-office-core/errors';
 import { Route, route, Versioned } from '../route';
 import {
   InvalidMessageTemplateResource,

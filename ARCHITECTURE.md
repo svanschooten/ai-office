@@ -24,14 +24,14 @@ One runtime, many clients. The repository is an npm workspace; each package has 
 
 | Package | Holds | May import |
 |---|---|---|
-| `packages/core` (`@ai-office/core`) | The kernel (types, errors, paths, lifecycle machines) and the configuration built on it, with the bundled `config/`, `positions/` and `templates/` | nothing |
-| `packages/contract` (`@ai-office/contract`) | The HTTP API as `openapi.json`, generated types, the generated client and `FetchApiClient`, which carries it over `fetch`. No Node modules, so a browser can use it | nothing |
-| `packages/daemon` (`@ai-office/daemon`) | The daemon: store, runtime, tools, agents and the API server | core |
+| `packages/core` (`@svanschooten/ai-office-core`) | The kernel (types, errors, paths, lifecycle machines) and the configuration built on it, with the bundled `config/`, `positions/` and `templates/` | nothing |
+| `packages/contract` (`@svanschooten/ai-office-contract`) | The HTTP API as `openapi.json`, generated types, the generated client and `FetchApiClient`, which carries it over `fetch`. No Node modules, so a browser can use it | nothing |
+| `packages/daemon` (`@svanschooten/ai-office-daemon`) | The daemon: store, runtime, tools, agents and the API server | core |
 | `packages/cli` (`ai-office`) | The commands, and how Node connects `FetchApiClient` to the daemon (pinned HTTPS, Unix socket) | core, contract |
 
 A client reaches the daemon only through the API, using the contract. The CLI is one such client, the web UI (`clients/web`) another.
 
-There is one exception, at the package level only. `ai-office start` runs the daemon on this machine, so the CLI package depends on `@ai-office/daemon` and finds its entry point with `require.resolve` (`packages/cli/src/daemon-entry.ts`). It runs that program and imports none of its code. Installing the CLI therefore installs the daemon too.
+There is one exception, at the package level only. `ai-office start` runs the daemon on this machine, so the CLI package depends on `@svanschooten/ai-office-daemon` and finds its entry point with `require.resolve` (`packages/cli/src/daemon-entry.ts`). It runs that program and imports none of its code. Installing the CLI therefore installs the daemon too.
 
 CI checks a part of the repository only when it, or what it builds on, changed (`.github/scripts/changed-areas.sh`).
 

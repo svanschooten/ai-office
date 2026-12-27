@@ -1,4 +1,4 @@
-import type { ProjectAnswers } from '@ai-office/contract';
+import type { ProjectAnswers } from '@svanschooten/ai-office-contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, expect, it, vi } from 'vitest';

@@ -24,7 +24,7 @@ JSON Schemas generated from the code (`npm run generate:schemas`) give completio
 # yaml-language-server: $schema=../packages/core/schemas/position.schema.json
 ```
 
-`backends.schema.json`, `config.schema.json`, `position.schema.json`, `checks.schema.json` and `ceo-position.schema.json` are in [`packages/core/schemas/`](packages/core/schemas) (also in the `@ai-office/core` package).
+`backends.schema.json`, `config.schema.json`, `position.schema.json`, `checks.schema.json` and `ceo-position.schema.json` are in [`packages/core/schemas/`](packages/core/schemas) (also in the `@svanschooten/ai-office-core` package).
 
 ## Backends
 

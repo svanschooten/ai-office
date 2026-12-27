@@ -1,7 +1,7 @@
 /** Moving a hired worker to the latest version of its template. */
-import type { PositionCatalog } from '@ai-office/core/config/positions';
-import { NotFoundError } from '@ai-office/core/errors';
-import type { EventSink } from '@ai-office/core/events';
+import type { PositionCatalog } from '@svanschooten/ai-office-core/config/positions';
+import { NotFoundError } from '@svanschooten/ai-office-core/errors';
+import type { EventSink } from '@svanschooten/ai-office-core/events';
 import type { Office } from '../office';
 import {
   pinPlaybooks,

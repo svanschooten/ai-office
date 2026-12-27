@@ -1,5 +1,5 @@
-import type { ApiEvent, Backend, InboxItem, LessonProposal, Message, Notes, OfficeStatus, Position, Snapshot, StaffRequest, Task, Thread, Usage, WebSearch } from '@ai-office/contract';
-import { ApiRequestError } from '@ai-office/contract';
+import type { ApiEvent, Backend, InboxItem, LessonProposal, Message, Notes, OfficeStatus, Position, Snapshot, StaffRequest, Task, Thread, Usage, WebSearch } from '@svanschooten/ai-office-contract';
+import { ApiRequestError } from '@svanschooten/ai-office-contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

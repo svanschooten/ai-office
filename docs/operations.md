@@ -35,7 +35,7 @@ cp -a ~/.ai-office ~/.ai-office-backup
 ```
 
 ```bash
-npm install -g ai-office@latest
+npm install -g @svanschooten/ai-office@latest
 ```
 
 ```bash
@@ -169,7 +169,7 @@ Save as `~/Library/LaunchAgents/com.ai-office.daemon.plist`, with your paths (`w
   <key>ProgramArguments</key>
   <array>
     <string>/usr/local/bin/node</string>
-    <string>/usr/local/lib/node_modules/ai-office/node_modules/@ai-office/daemon/dist/server.js</string>
+    <string>/usr/local/lib/node_modules/@svanschooten/ai-office/node_modules/@svanschooten/ai-office-daemon/dist/server.js</string>
   </array>
   <key>EnvironmentVariables</key>
   <dict>

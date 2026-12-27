@@ -1,8 +1,11 @@
-import type { AgentMessage, WorkerState } from '@ai-office/core/types';
+import type {
+  AgentMessage,
+  WorkerState,
+} from '@svanschooten/ai-office-core/types';
 import type {
   WorkerEvent,
   WorkerState as WorkerStatus,
-} from '@ai-office/core/lifecycle';
+} from '@svanschooten/ai-office-core/lifecycle';
 import { LifecycleService } from './lifecycle-service';
 import type {
   Address,
@@ -10,13 +13,13 @@ import type {
   Message,
   MessageStatus,
   StoredMessage,
-} from '@ai-office/core/message';
+} from '@svanschooten/ai-office-core/message';
 import { Wait, WaitRepository } from './repositories/waits';
 import { MessageLeases } from './repositories/message-leases';
 import type { ConversationRepository } from './repositories/conversations';
 import type { Database } from './database';
 import type { OfficeDatabase } from './office-database';
-import { EventSink, NO_EVENTS } from '@ai-office/core/events';
+import { EventSink, NO_EVENTS } from '@svanschooten/ai-office-core/events';
 import {
   type WorkerConfig,
   type WorkerRecord,

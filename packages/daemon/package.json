@@ -1,5 +1,5 @@
 {
-  "name": "@ai-office/daemon",
+  "name": "@svanschooten/ai-office-daemon",
   "description": "The AI.Office daemon: scheduler, agents, store and HTTP API",
   "main": "dist/server.js",
   "exports": {
@@ -31,7 +31,7 @@
     "ws": "^8.23.0",
     "yaml": "^2.5.0",
     "zod": "^4.6.6",
-    "@ai-office/core": "0.3.0"
+    "@svanschooten/ai-office-core": "0.3.0"
   },
   "repository": {
     "type": "git",

@@ -1,5 +1,5 @@
 /** What the lessons page works out from the lessons and the proposals. Pure. */
-import type { Lesson, LessonProposal } from '@ai-office/contract';
+import type { Lesson, LessonProposal } from '@svanschooten/ai-office-contract';
 
 /** The most characters a lesson has. */
 export const LESSON_LENGTH = 300;

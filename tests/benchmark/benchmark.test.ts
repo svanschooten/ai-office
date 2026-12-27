@@ -4,7 +4,7 @@ import * as path from 'path';
 import type {
   BenchmarkResult,
   BenchmarkTest,
-} from '@ai-office/core/benchmarks';
+} from '@svanschooten/ai-office-core/benchmarks';
 import { comparisonChart } from './chart';
 import { comparisonPage } from './report';
 import { answerQuestions, checksOf } from './run-project';

@@ -2,8 +2,8 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import type { BenchmarkRun } from '@ai-office/core/benchmarks';
-import type { OfficeEvent } from '@ai-office/core/events';
+import type { BenchmarkRun } from '@svanschooten/ai-office-core/benchmarks';
+import type { OfficeEvent } from '@svanschooten/ai-office-core/events';
 import { type OfficeOptions, TestOffice } from '../e2e/harness';
 import { measure } from '../eval/measure';
 import type { Check } from '../eval/projects';

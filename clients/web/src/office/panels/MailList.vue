@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Messages, the latest first; one opens to be read. What still waits for the user can be settled here. */
-import type { InboxItem, Message } from '@ai-office/contract';
+import type { InboxItem, Message } from '@svanschooten/ai-office-contract';
 import { ArrowRight, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { api, may } from '@/api/client';

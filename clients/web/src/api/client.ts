@@ -6,7 +6,7 @@ import {
   ApiRequestError,
   FetchApiClient,
   UnreachableError,
-} from '@ai-office/contract';
+} from '@svanschooten/ai-office-contract';
 import { reactive, readonly } from 'vue';
 
 export const api = new FetchApiClient({

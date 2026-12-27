@@ -3,7 +3,7 @@
  * there are, who is on each, and what on it waits for the user. Pure: the
  * view feeds it what the API says, and draws what it returns.
  */
-import type { CeoState, InboxItem, Project, SnapshotWorker, StaffRequest, Task } from '@ai-office/contract';
+import type { CeoState, InboxItem, Project, SnapshotWorker, StaffRequest, Task } from '@svanschooten/ai-office-contract';
 import { senderOf, withoutDecisions } from '@/lib/inbox';
 import { meets } from './behaviour';
 import { ROOMS, type Part, type Room, type RoomKind } from './rooms';

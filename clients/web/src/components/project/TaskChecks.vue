@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** What a task's checks found when it was last handed in. */
-import type { Task } from '@ai-office/contract';
+import type { Task } from '@svanschooten/ai-office-contract';
 import { CircleAlert, CircleCheck, CircleDashed, CircleX } from '@lucide/vue';
 import { computed } from 'vue';
 

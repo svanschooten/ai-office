@@ -6,8 +6,11 @@ import * as os from 'os';
 import * as path from 'path';
 import { Office } from '../../src/agents/office';
 import { WorkerInstance } from '../../src/agents/worker/instance';
-import { DefaultMessageBus } from '@ai-office/core/message-bus';
-import type { Project, ProjectBudget } from '@ai-office/core/types';
+import { DefaultMessageBus } from '@svanschooten/ai-office-core/message-bus';
+import type {
+  Project,
+  ProjectBudget,
+} from '@svanschooten/ai-office-core/types';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { WorkerStore } from '../../src/store/worker-store';
 import {

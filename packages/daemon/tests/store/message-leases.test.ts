@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { Address, Message } from '@ai-office/core/message';
+import type { Address, Message } from '@svanschooten/ai-office-core/message';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { MessageLeases } from '../../src/store/repositories/message-leases';
 import { MessageRepository } from '../../src/store/repositories/messages';

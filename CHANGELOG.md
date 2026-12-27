@@ -10,12 +10,12 @@ An office that checks its work and learns from it, and that you can run from the
 - **Hosted models:** long turns on Anthropic and OpenAI no longer get stuck or read the same files again and again, and their cost is estimated by what they really charge.
 - **For your own tools:** a skill lets Claude Code and other coding assistants hand work to the office, and a benchmark compares models.
 
-The web UI still runs from the source; it is not on npm.
+It is the first version on npm, as `@svanschooten/ai-office`; the command stays `ai-office`. The web UI still runs from the source.
 
 ### Upgrading from 0.2.1
 
 1. Stop the office, and copy `~/.ai-office`. Its database is changed at the first start, and 0.2.1 can't open it after that.
-2. Install 0.3.0 and start it. Projects, workers, tokens and settings stay, and projects that are under way go on.
+2. Remove the version you installed from the source with `npm uninstall -g ai-office`, as npm won't replace its command. Then `npm install -g @svanschooten/ai-office`, and start it. Projects, workers, tokens and settings stay, and projects that are under way go on.
 3. Run `ai-office office doctor`: it names what needs your attention, such as projects in a folder that can't be protected.
 
 Then, where it applies to you:

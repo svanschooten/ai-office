@@ -1,11 +1,11 @@
-import type { StoredMessage } from '@ai-office/core/message';
+import type { StoredMessage } from '@svanschooten/ai-office-core/message';
 import {
   Decision,
   MAX_UNDECIDED_TURNS,
   howToDecide,
   lastStepNote,
   stopWaking,
-} from '@ai-office/daemon/agents/worker/turn-state';
+} from '@svanschooten/ai-office-daemon/agents/worker/turn-state';
 
 const ASLEEP = '9999-12-31T00:00:00.000Z';
 const manager = { id: 'pm-1', name: 'Sam', projectId: 'p1' };

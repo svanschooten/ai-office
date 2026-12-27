@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** A message in the inbox: what it says, what helps with it, and answering or dismissing it. */
-import type { InboxItem } from '@ai-office/contract';
+import type { InboxItem } from '@svanschooten/ai-office-contract';
 import { Paperclip, PlugZap, RotateCw, Search, Send, X, type LucideIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import { api, may } from '@/api/client';

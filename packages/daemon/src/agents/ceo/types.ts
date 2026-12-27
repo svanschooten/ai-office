@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { PositionRole } from '@ai-office/core/roles';
+import type { PositionRole } from '@svanschooten/ai-office-core/roles';
 
 /**
  * Structured output for project analysis

@@ -1,6 +1,6 @@
 import * as http from 'http';
 import { createHash } from 'crypto';
-import type { ModelResolver } from '@ai-office/daemon/runtime/backends/backend-service';
+import type { ModelResolver } from '@svanschooten/ai-office-daemon/runtime/backends/backend-service';
 
 type Block = { type: string; [key: string]: unknown };
 type Message = { role: string; content: string | Block[] };

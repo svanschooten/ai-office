@@ -2,8 +2,8 @@
  * Stopping goes on when a part of it fails: what comes after must be closed
  * all the same.
  */
-import { Logger } from '@ai-office/core/logger';
-import { errorMessage } from '@ai-office/core/errors';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** What it does, as in "could not …", and how. */
 export type StopStep = readonly [what: string, run: () => unknown];

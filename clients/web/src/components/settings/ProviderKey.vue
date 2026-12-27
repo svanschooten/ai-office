@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Where the key of a provider comes from: pasted, a variable of the daemon, the one it has, or none. */
-import type { Provider } from '@ai-office/contract';
+import type { Provider } from '@svanschooten/ai-office-contract';
 import { ExternalLink } from '@lucide/vue';
 import { computed } from 'vue';
 import type { KeySource } from '@/lib/backends';

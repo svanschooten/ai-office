@@ -1,6 +1,6 @@
-import { fenced } from '@ai-office/core/checks';
-import type { EventSink } from '@ai-office/core/events';
-import { Logger } from '@ai-office/core/logger';
+import { fenced } from '@svanschooten/ai-office-core/checks';
+import type { EventSink } from '@svanschooten/ai-office-core/events';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import type { MessageRepository } from '../store/repositories/messages';
 import type { BackendFault } from './backend-faults';
 import { emitSafely } from './event-bus';

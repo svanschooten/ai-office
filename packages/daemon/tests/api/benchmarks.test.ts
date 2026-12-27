@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import type { AddressInfo } from 'net';
-import { listBenchmarks } from '@ai-office/core/benchmarks';
+import { listBenchmarks } from '@svanschooten/ai-office-core/benchmarks';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
 import { testApiDeps } from '../../../../tests/helpers/api-deps';
 import { HttpServer } from '../../src/api/http-server';

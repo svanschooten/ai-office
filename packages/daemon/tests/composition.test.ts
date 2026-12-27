@@ -3,9 +3,15 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import type { AddressInfo } from 'net';
-import { loadOfficeConfig, OfficeConfig } from '@ai-office/core/config';
-import { credentialsFile, readCredentials } from '@ai-office/core/credentials';
-import { readEndpoint } from '@ai-office/core/endpoint';
+import {
+  loadOfficeConfig,
+  OfficeConfig,
+} from '@svanschooten/ai-office-core/config';
+import {
+  credentialsFile,
+  readCredentials,
+} from '@svanschooten/ai-office-core/credentials';
+import { readEndpoint } from '@svanschooten/ai-office-core/endpoint';
 import { createOffice } from '../src/composition';
 import { notifyUser } from '../src/runtime/user-notices';
 import { OfficeDatabase } from '../src/store/office-database';

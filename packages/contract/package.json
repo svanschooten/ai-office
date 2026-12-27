@@ -1,5 +1,5 @@
 {
-  "name": "@ai-office/contract",
+  "name": "@svanschooten/ai-office-contract",
   "description": "The AI.Office HTTP API as types and a transport-agnostic client; safe for browsers",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",

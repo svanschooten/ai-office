@@ -1,5 +1,5 @@
-import { ProjectDocument } from '@ai-office/core/project-document';
-import { InvalidTransition } from '@ai-office/core/lifecycle';
+import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
+import { InvalidTransition } from '@svanschooten/ai-office-core/lifecycle';
 import {
   describe,
   it,
@@ -14,16 +14,22 @@ import * as os from 'os';
 import * as path from 'path';
 import { CEOWorker } from '../../../src/agents/ceo/agent';
 import { Office } from '../../../src/agents/office';
-import { AIOfficeError, ValidationError } from '@ai-office/core/errors';
-import { AgentMessageType, MessagePriority } from '@ai-office/core/types';
+import {
+  AIOfficeError,
+  ValidationError,
+} from '@svanschooten/ai-office-core/errors';
+import {
+  AgentMessageType,
+  MessagePriority,
+} from '@svanschooten/ai-office-core/types';
 import {
   createTestCEO,
   createTestOffice,
 } from '../../../../../tests/helpers/office';
-import type { PositionCatalog } from '@ai-office/core/config/positions';
+import type { PositionCatalog } from '@svanschooten/ai-office-core/config/positions';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { EventBus } from '../../../src/runtime/event-bus';
-import { DefaultMessageBus } from '@ai-office/core/message-bus';
+import { DefaultMessageBus } from '@svanschooten/ai-office-core/message-bus';
 import { Agent } from '@mastra/core/agent';
 
 vi.mock('@mastra/core/agent', () => {

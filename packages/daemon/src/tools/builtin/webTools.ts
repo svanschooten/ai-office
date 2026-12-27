@@ -1,6 +1,6 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import { wrapExternal } from '@ai-office/core/external-content';
+import { wrapExternal } from '@svanschooten/ai-office-core/external-content';
 import {
   DEFAULT_WEB_POLICY,
   GuardDeps,

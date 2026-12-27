@@ -4,9 +4,9 @@
  * are saved with their tasks, so a restart keeps them.
  */
 
-import { AIOfficeError } from '@ai-office/core/errors';
-import type { Task } from '@ai-office/core/tasks';
-import type { ProjectId } from '@ai-office/core/types';
+import { AIOfficeError } from '@svanschooten/ai-office-core/errors';
+import type { Task } from '@svanschooten/ai-office-core/tasks';
+import type { ProjectId } from '@svanschooten/ai-office-core/types';
 import type { OfficeDatabase } from '../../store/office-database';
 import type { LoopCounts, TaskRecord } from '../../store/repositories/tasks';
 

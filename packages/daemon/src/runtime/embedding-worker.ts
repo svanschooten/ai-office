@@ -1,7 +1,7 @@
 /** The worker thread that computes embeddings; see `EmbeddingService`. */
 import { parentPort, workerData } from 'worker_threads';
 import { LocalEmbeddingModel, ModelLoadError } from './embedding-model';
-import { errorMessage } from '@ai-office/core/errors';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 const port = parentPort!;
 const model = new LocalEmbeddingModel(

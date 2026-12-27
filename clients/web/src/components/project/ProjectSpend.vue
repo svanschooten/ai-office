@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** What a project used, how near its limits that is, and changing those. */
-import type { Project, Usage } from '@ai-office/contract';
+import type { Project, Usage } from '@svanschooten/ai-office-contract';
 import { computed } from 'vue';
 import BudgetForm from '@/components/project/BudgetForm.vue';
 import SpendMeters from '@/components/SpendMeters.vue';

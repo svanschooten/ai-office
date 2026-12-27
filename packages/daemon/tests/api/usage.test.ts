@@ -1,8 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { AddressInfo } from 'net';
 import { HttpServer } from '../../src/api/http-server';
-import { BackendsStore } from '@ai-office/core/config/backends';
-import { budgetOf } from '@ai-office/cli/budget';
+import { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
+import { budgetOf } from '@svanschooten/ai-office-cli/budget';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
 import { testApiDeps } from '../../../../tests/helpers/api-deps';
 

@@ -1,14 +1,24 @@
 import { Database } from '../store/database';
 import { MessageRepository, toMessage } from '../store/repositories/messages';
 import type { WorkerRepository } from '../store/repositories/workers';
-import type { Address, Message, StoredMessage } from '@ai-office/core/message';
-import type { MessageBus, MessageEndpoint } from '@ai-office/core/message-bus';
-import { defaultLane } from '@ai-office/core/message';
-import { EventSink, NO_EVENTS } from '@ai-office/core/events';
-import { UnknownAddressError, errorMessage } from '@ai-office/core/errors';
-import { newId } from '@ai-office/core/ids';
-import { isProjectManager } from '@ai-office/core/roles';
-import { Logger } from '@ai-office/core/logger';
+import type {
+  Address,
+  Message,
+  StoredMessage,
+} from '@svanschooten/ai-office-core/message';
+import type {
+  MessageBus,
+  MessageEndpoint,
+} from '@svanschooten/ai-office-core/message-bus';
+import { defaultLane } from '@svanschooten/ai-office-core/message';
+import { EventSink, NO_EVENTS } from '@svanschooten/ai-office-core/events';
+import {
+  UnknownAddressError,
+  errorMessage,
+} from '@svanschooten/ai-office-core/errors';
+import { newId } from '@svanschooten/ai-office-core/ids';
+import { isProjectManager } from '@svanschooten/ai-office-core/roles';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import { emitSafely } from './event-bus';
 
 export interface MessageServiceDeps {

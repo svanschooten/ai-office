@@ -2,7 +2,7 @@
  * What the things on the floor shown say about the office (signs.ts). Each
  * floor's data is asked for only while it is shown.
  */
-import type { WebSearch } from '@ai-office/contract';
+import type { WebSearch } from '@svanschooten/ai-office-contract';
 import { computed, type Ref } from 'vue';
 import { may } from '@/api/client';
 import { useLessonProposals, useNotesOf, usePositions, useSnapshot, useStatus, useTasksOf, useUsages } from '@/api/queries';
