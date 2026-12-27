@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (2026-12-25)
+## 0.3.0 (2026-12-27)
 
 An office that checks its work and learns from it, and that you can run from the browser.
 
