@@ -23,6 +23,18 @@ import {
 
 const missing = 'ai-office-no-such-binary';
 
+/**
+ * The service's runner, once the default image it pulls in the background is
+ * there: a fake engine logs that to its folder, which a test then removes.
+ */
+async function settledRunner(service: ExecutionService) {
+  const runner = await service.runner();
+  if (runner instanceof ContainerRunner) {
+    await runner.ensureImage(service.config.image);
+  }
+  return runner;
+}
+
 describe('detectRunner', () => {
   it('is unavailable when disabled', async () => {
     const { runner, status } = await detectRunner(
@@ -145,7 +157,7 @@ describe('ExecutionService', () => {
       binaries.docker = fakeEngine(dir);
       expect(await service.runner()).toBeNull();
       now = DETECTION_RETRY_MS;
-      expect((await service.runner())?.kind).toBe('docker');
+      expect((await settledRunner(service))?.kind).toBe('docker');
       expect(engineCalls(dir)[0]).toMatch(/^info/);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -163,7 +175,7 @@ describe.skipIf(process.platform === 'win32')('leftover containers', () => {
       });
       service.claim('office-a');
 
-      const runner = await service.runner();
+      const runner = await settledRunner(service);
 
       expect(engineCalls(dir).filter(c => /^(ps|rm) /.test(c))).toEqual([
         'ps --all --quiet --filter label=ai-office.execution=office-a',
@@ -189,7 +201,7 @@ describe.skipIf(process.platform === 'win32')('leftover containers', () => {
         docker: fakeEngine(dir),
       });
 
-      await service.runner();
+      await settledRunner(service);
 
       expect(engineCalls(dir).filter(c => /^(ps|rm) /.test(c))).toEqual([]);
     } finally {
