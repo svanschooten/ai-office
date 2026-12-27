@@ -1,5 +1,6 @@
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
+import { AIOfficeError } from '@svanschooten/ai-office-core/errors';
 import {
   ExecutionToolOptions,
   RunOutputSchema,
@@ -70,15 +71,8 @@ export const createExecuteCommandTool = (
       context?: { abortSignal?: AbortSignal | undefined }
     ) => {
       const asked = programAndArgs(command, args, allowedCommands);
-      if ('refused' in asked) {
-        return {
-          stdout: '',
-          stderr: asked.refused,
-          exitCode: 1,
-          truncated: false,
-          timedOut: false,
-        };
-      }
+      // An error: nothing ran, so there is no outcome to remember
+      if ('refused' in asked) throw new AIOfficeError(asked.refused);
       return options.runner.run({
         ...asked,
         ...sandboxRequest(options, context?.abortSignal),

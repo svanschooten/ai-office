@@ -381,6 +381,62 @@ describe('task board', () => {
     expect(board.writtenFor('p1', 'T1')).toEqual([]);
   });
 
+  it('tells how the last command of a task ended, whatever its summary says', async () => {
+    const said = async (who: string, subject: string) =>
+      (await mail(who)).find(m => m.subject.startsWith(subject))!.markdown;
+    const failed = { command: 'node --test', exitCode: 1, timedOut: false };
+    await create('tests', { owner: 'Ada' });
+    await create('docs', { owner: 'Bob' });
+    await board.start(ada, 'T1');
+    await board.noteRun(ada, { ...failed, command: 'ls', exitCode: 0 });
+    await board.noteRun(ada, failed);
+
+    // To the owner, who goes on after a turn that was cut off
+    await board.carryOn(ada, 'T1', true);
+    expect(await said('worker-ada', 'Task T1 (continued)')).toContain(
+      'failed (exit code 1)'
+    );
+
+    // To the manager, with a block and with a hand-in
+    await board.block(ada, 'T1', 'Stuck');
+    expect(await said('worker-lead', 'Task T1 blocked')).toMatch(
+      /last command run for this task failed \(exit code 1\): <external id="\w+" source="worker" ref="worker:worker-ada">node --test<\/external/
+    );
+    await board.submit(ada, 'T1', 'All tests pass');
+    expect(await said('worker-lead', 'Task T1 submitted')).toContain(
+      'failed (exit code 1)'
+    );
+    expect(await said('worker-lead', 'Task T1 submitted')).toContain(
+      'the task is not finished'
+    );
+    expect(await said('worker-lead', 'Task T1 submitted')).not.toContain(
+      'written after it'
+    );
+
+    // Another task's hand-in says nothing of it
+    await board.submit(bob, 'T2', 'Written');
+    expect(await said('worker-lead', 'Task T2 submitted')).not.toContain(
+      'last command'
+    );
+  });
+
+  it('says when files changed after the last command, or that it went well', async () => {
+    await create('tests', { owner: 'Ada' });
+    await board.start(ada, 'T1');
+    await board.noteRun(ada, {
+      command: `node ${'x'.repeat(500)}`,
+      exitCode: 0,
+      timedOut: false,
+    });
+    await board.noteWrite(ada, 'a.test.js');
+    await board.submit(ada, 'T1', 'All tests pass');
+    const text = (await mail('worker-lead')).at(-1)!.markdown;
+    expect(text).toContain('succeeded (exit code 0)');
+    expect(text).toContain('Files were written after it.');
+    expect(text).not.toContain('not finished');
+    expect(text).not.toContain('x'.repeat(200));
+  });
+
   it('hands an unfinished task back to its owner twice, then blocks it', async () => {
     await create('poem', { owner: 'Ada' });
     await board.start(ada, 'T1');

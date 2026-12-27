@@ -5,6 +5,7 @@
 ### Fixed
 
 - A worker's command runs also when the model gives the whole line as the command, such as `node --test a.test.js`; only the commands its position allows, as before. In the evals of 0.3.0, half of the commands of `qwen3.5-4b` were refused, mostly for this.
+- A worker that is cut off right after its tests, and the project manager that reviews them, now hear how the last command ended. Before, a small model could hand in failing tests with "all tests pass" and have them accepted.
 
 ## 0.3.0 (2026-12-27)
 
