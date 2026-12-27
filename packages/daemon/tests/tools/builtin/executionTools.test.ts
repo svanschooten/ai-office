@@ -104,6 +104,86 @@ describe('execute_command', () => {
     expect(result.stderr).toContain('Command whoami is not allowed');
     expect(run).not.toHaveBeenCalled();
   });
+
+  /** What ran for this input, with node and ls allowed; and what was said. */
+  async function given(input: { command: string; args?: string[] }) {
+    const { runner, run } = fakeRunner();
+    const tool = createExecuteCommandTool(
+      { runner, workspace: '/p', timeoutMs: 1 },
+      ['node', 'ls']
+    );
+    const { stderr, exitCode } = await tool.execute(input);
+    const request = run.mock.calls[0]?.[0];
+    return {
+      ran: request && [request.cmd, ...(request.args ?? [])],
+      stderr,
+      exitCode,
+    };
+  }
+
+  // As small models write it
+  it.each([
+    [{ command: 'node --test a.test.js' }, ['node', '--test', 'a.test.js']],
+    [{ command: ' ls  -la ' }, ['ls', '-la']],
+    [
+      { command: 'node --test', args: ['a.test.js'] },
+      ['node', '--test', 'a.test.js'],
+    ],
+    // The same arguments twice
+    [
+      { command: 'node --test a.test.js', args: ['--test', 'a.test.js'] },
+      ['node', '--test', 'a.test.js'],
+    ],
+    [
+      { command: `node -e "console.log('a; b' + \\"c\\")"` },
+      ['node', '-e', `console.log('a; b' + "c")`],
+    ],
+    [{ command: "node 'my file.js' ''" }, ['node', 'my file.js', '']],
+    // Alone in the command, args are never read as a line
+    [
+      { command: 'node', args: ['-e', 'a | b; $(c)'] },
+      ['node', '-e', 'a | b; $(c)'],
+    ],
+  ])('takes a whole line as the command: %j', async (input, ran) => {
+    expect((await given(input)).ran).toEqual(ran);
+  });
+
+  it.each([
+    'whoami --all',
+    'sh -c "node a.js"',
+    '/usr/bin/node a.js',
+    '"node a.js"',
+    'nodejs a.js',
+    '',
+  ])(
+    'still refuses a line that starts with another command: %j',
+    async line => {
+      const { ran, stderr, exitCode } = await given({ command: line });
+      expect(ran).toBeUndefined();
+      expect(exitCode).toBe(1);
+      expect(stderr).toContain('is not allowed. Allowed commands: node, ls');
+    }
+  );
+
+  it.each([
+    'node a.js && whoami',
+    'node a.js; whoami',
+    'node a.js | whoami',
+    'node a.js > out.txt',
+    'node a.js 2>&1',
+    'node $(whoami)',
+    'node "$(whoami)"',
+    'node `whoami`',
+    'ls $HOME',
+    'node a.js\nwhoami',
+    'node "a.js',
+  ])('runs nothing of a line that needs a shell: %j', async line => {
+    const { ran, stderr, exitCode } = await given({ command: line });
+    expect(ran).toBeUndefined();
+    expect(exitCode).toBe(1);
+    expect(stderr).toContain('no shell');
+    expect(stderr).toContain('args');
+  });
 });
 
 describe.skipIf(!dockerWithImage())('execution tools in docker', () => {
