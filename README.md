@@ -20,31 +20,23 @@ Workers have names, not IDs. They rest when idle. They ask questions when stuck.
 
 You need Node.js 22.22 or later (22.x), a model backend ([LM Studio](https://lmstudio.ai) is set up by default) and, for workers that run code, Docker or Podman.
 
-Install it:
-
 ```bash
 npm install -g @svanschooten/ai-office
+ai-office start --web
+ai-office open
 ```
 
-Or from the source:
+`start` creates `~/.ai-office/` with its configuration and runs the office in the background, with the web UI beside it. `open` opens that in your browser, signed in. An office without projects shows the first steps there: connect a model, check the sandbox, choose a folder, hand in a project. (The web UI is on npm from 0.4.0; 0.3.1 needs [a clone](#from-the-source).)
 
-```bash
-git clone https://github.com/svanschooten/ai-office.git
-cd ai-office
-npm ci
-npm run build && npm run build:web
-npm install -g ./packages/cli
-```
+- **On Windows**, install and start it in WSL2, then put it in the Start menu with `ai-office office shortcut` ([more](docs/operations.md#windows-wsl2)).
+- **On another machine than the one you work on**, such as a PC at home: see [Remote Setup](#remote-setup).
+- **Coming from an earlier version?** See [upgrading](docs/operations.md#upgrading).
 
-Coming from an earlier version? See [upgrading](docs/operations.md#upgrading).
+[Your first AI.Office project](docs/tutorial.md) goes from here to a finished result.
 
-Start the office. It creates `~/.ai-office/` with its configuration:
+### In the terminal
 
-```bash
-ai-office start
-```
-
-With `ai-office start --web` and then `ai-office open` you can do the rest in your browser as well: an office without projects opens on the first steps, from a model to your first project.
+Everything the browser does, the CLI does too.
 
 Point it at your models. **The shipped setup is a lightweight starting point, not a recommendation: change it before real use.** It runs everything on one small local model, `qwen3.5-4b`, in [LM Studio](https://lmstudio.ai) at `http://localhost:1234/v1`. Load the model with a context length of at least 16k tokens. LM Studio on another machine needs "Serve on Local Network" and its address:
 
@@ -86,7 +78,15 @@ ai-office approve plan
 ai-office board show
 ```
 
-[Your first AI.Office project](docs/tutorial.md) walks through this step by step.
+### From the source
+
+```bash
+git clone https://github.com/svanschooten/ai-office.git
+cd ai-office
+npm ci
+npm run build && npm run build:web
+npm install -g ./packages/cli
+```
 
 ## Core Workflow
 
@@ -118,14 +118,14 @@ Not covered: a single user, who is trusted; whoever can use your account, or the
 
 ## Remote Setup
 
-To reach the office from another machine, create a token, configure TLS and a listen address, then add a context there:
+The office can run on a PC at home while you work on a laptop. The simplest way needs only SSH: make a tunnel to the web UI, and open the link that `ai-office open` prints.
 
 ```bash
-ai-office token create --name laptop --scopes read,interact,approve --expires 90d
-ai-office context add home --url https://office:5300 --fingerprint AB:CD:… --token-env OFFICE_TOKEN
+ssh -L 5310:127.0.0.1:5310 <pc>
+ai-office open --remember      # in that SSH session; open the link on the laptop
 ```
 
-[Running the office on another machine](docs/deployment.md) has the whole guide, and [running the daemon](docs/operations.md) covers services and containers. Use a private network (Tailscale, WireGuard); don't expose the daemon to the internet.
+The CLI works in that session as well. [Reaching the office from another machine](docs/deployment.md) has this step by step, an address of its own over Tailscale, and the CLI on the laptop itself. [Running the daemon](docs/operations.md) covers services and containers. Use a private network; don't expose the office to the internet.
 
 ## CLI Reference
 
@@ -151,7 +151,8 @@ The other groups:
 | `worker`, `message` | Pause, terminate and reload workers; send and read messages |
 | `task`, `position` | Look at tasks; manage position templates |
 | `backend`, `model` | Add and test model backends; token usage |
-| `token`, `context`, `tls` | Access from other machines |
+| `folder` | See and make the folders a project can have |
+| `token`, `session`, `context`, `tls` | Access from browsers and other machines |
 | `events` | Export and verify the audit log |
 
 ### Which project a command is about
@@ -162,7 +163,7 @@ After moving a project's folder, pause the project if it is under way and send `
 
 ## Web UI
 
-A browser UI for the office: your inbox and decisions (team proposals, plans, staff requests), projects with their board and messages, workers, live activity, usage and the audit log, in the four themes of [the design language](design/DESIGN.md). It also has a preview of the office as a building, with a floor per project. It lives in [`clients/web`](clients/web) and talks to the daemon through the API only. From 0.4.0 it is installed with the CLI (0.3.1 needs [a clone](clients/web/README.md#running-it)). Start it beside the daemon:
+A browser UI for the office: your inbox and decisions (team proposals, plans, staff requests), projects with their board and messages, workers, live activity, usage and the audit log, in the four themes of [the design language](design/DESIGN.md). It also has a preview of the office as a building, with a floor per project. It lives in [`clients/web`](clients/web) and talks to the daemon through the API only. It is installed with the CLI. Start it beside the daemon:
 
 ```bash
 ai-office start --web
@@ -317,7 +318,7 @@ tools:
 - [SCHEMAS.md](SCHEMAS.md): configuration files
 - [Working with a coding assistant](docs/assistants.md): the skill, and a token for it
 - [CLI reference](docs/cli.md), [API reference](docs/api.md), [event catalogue](docs/events.md)
-- [Running the daemon](docs/operations.md) and [on another machine](docs/deployment.md)
+- [Running the daemon](docs/operations.md) and [reaching it from another machine](docs/deployment.md)
 - [ARCHITECTURE.md](ARCHITECTURE.md) and [DESIGN.md](DESIGN.md): how it is built, and why
 - [Testing](docs/testing.md), and [how models compare](docs/benchmarks.md): you can [benchmark yours](docs/testing.md#benchmark)
 - [Roadmap](docs/roadmap.md): what comes next

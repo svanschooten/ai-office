@@ -5,6 +5,8 @@ AI.Office is a daemon that runs a small company of LLM agents: a CEO that takes 
 ```mermaid
 flowchart TB
   CLI[CLI] -->|REST, SSE| API
+  Browser -->|HTTP| Web[Web UI server]
+  Web -->|passes /api/v1 on| API
   Other[Other clients] -->|REST, SSE, WebSocket| API
   subgraph Daemon
     API[HTTP API] --> Agents[CEO, project managers, workers]
@@ -27,11 +29,14 @@ One runtime, many clients. The repository is an npm workspace; each package has 
 | `packages/core` (`@svanschooten/ai-office-core`) | The kernel (types, errors, paths, lifecycle machines) and the configuration built on it, with the bundled `config/`, `positions/` and `templates/` | nothing |
 | `packages/contract` (`@svanschooten/ai-office-contract`) | The HTTP API as `openapi.json`, generated types, the generated client and `FetchApiClient`, which carries it over `fetch`. No Node modules, so a browser can use it | nothing |
 | `packages/daemon` (`@svanschooten/ai-office-daemon`) | The daemon: store, runtime, tools, agents and the API server | core |
-| `packages/cli` (`ai-office`) | The commands, and how Node connects `FetchApiClient` to the daemon (pinned HTTPS, Unix socket) | core, contract |
+| `packages/cli` (`@svanschooten/ai-office`) | The commands, and how Node connects `FetchApiClient` to the daemon (pinned HTTPS, Unix socket) | core, contract |
+| `clients/web` (`@svanschooten/ai-office-web`) | The web UI, a Vue app, and the small server that serves it | contract |
 
 A client reaches the daemon only through the API, using the contract. The CLI is one such client, the web UI (`clients/web`) another.
 
 There is one exception, at the package level only. `ai-office start` runs the daemon on this machine, so the CLI package depends on `@svanschooten/ai-office-daemon` and finds its entry point with `require.resolve` (`packages/cli/src/daemon-entry.ts`). It runs that program and imports none of its code. Installing the CLI therefore installs the daemon too.
+
+The same goes for the web UI. `ai-office start --web` runs its server (`clients/web/server/serve.mjs`) as a process of its own beside the daemon, and `stop` ends both; the CLI finds it again in `~/.ai-office/web.json`. The server has no state and no rights: it serves the built page and passes `/api/v1` on to the daemon, whose address it reads from `endpoint.json`. So the page and the API share one origin, the browser's cookie is the daemon's, and either process can restart without the other.
 
 CI checks a part of the repository only when it, or what it builds on, changed (`.github/scripts/changed-areas.sh`).
 

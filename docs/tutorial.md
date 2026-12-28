@@ -2,6 +2,8 @@
 
 You give the office a task, approve the team and the plan it proposes, answer its questions and collect the result. This takes the small example of a blog post; anything that ends in files in a folder works the same way.
 
+Each step is given for the terminal, and says where the same is **in the browser**. Use either, or both at once.
+
 You need AI.Office installed ([quick start](../README.md#quick-start)) and a model backend. For workers that run code you also need Docker or Podman; this project doesn't.
 
 ## 1. Start the office
@@ -12,7 +14,7 @@ ai-office start
 
 The daemon runs in the background and keeps everything in `~/.ai-office/`. `ai-office stop` ends it; nothing is lost.
 
-Prefer a browser? `ai-office start --web` and `ai-office open` bring you to a page with the next two steps.
+**In the browser:** `ai-office start --web` starts the web UI too, and `ai-office open` opens it, signed in. A new office shows the next two steps there.
 
 ## 2. Choose the models
 
@@ -54,6 +56,8 @@ For a hosted model, connect the provider with an API key. `--ceo` moves the CEO,
 ai-office backend connect anthropic --api-key - --ceo
 ```
 
+**In the browser:** *Connect a model* on the first page, later **Settings → Backends**. Positions are under **Settings → Templates**.
+
 ## 3. Submit the project
 
 A project lives in a folder inside your home folder (see `workspace_roots`), but not the home folder itself: a project may not contain the office's data folder. In WSL, keep it on the Linux side, not under `/mnt/c`: on a Windows drive the [sandbox can't protect](operations.md#a-project-on-a-case-insensitive-drive) files such as `.env`.
@@ -67,6 +71,8 @@ ai-office project create "Write a short blog post about offices" --name Blog
 ```
 
 The CEO analyses the task, writes `.ai-office/project.md` and proposes a team. Follow it live in a second terminal with `ai-office office watch` (Ctrl+C ends it). Commands run in the project folder know which project you mean.
+
+**In the browser:** *Choose a folder* and *Hand in a project* on the first page, later **Projects → New project**. A folder you make there gets git. Follow along under **Activity**.
 
 ## 4. Approve the team
 
@@ -92,6 +98,8 @@ ai-office approve team
 
 The command shows the proposal and asks before hiring. Every team has a project manager. You can change the proposal as you approve it, for example `--budget 5` to cap the cost, or `--set writer-1=proofreader` to fill a slot from another template.
 
+**In the browser:** the proposal is under **Inbox**, and the questions are on the project's page. Changing who fills a slot is only in the terminal yet.
+
 ## 5. Answer questions
 
 The project manager now plans. If someone needs a decision from you, it arrives in your inbox. Read it and reply; the answer goes to whoever asked.
@@ -108,6 +116,8 @@ ai-office inbox show <id>
 ai-office inbox reply <id> "Make it cheerful."
 ```
 
+**In the browser:** answer under **Inbox**.
+
 ## 6. Approve the plan
 
 When the plan is submitted, review it. It is also the Plan section of `.ai-office/project.md`.
@@ -117,6 +127,8 @@ ai-office approve plan
 ```
 
 To send it back instead: `ai-office reject plan --reason "Shorter, please"`.
+
+**In the browser:** the plan is on the project's page, with *Approve plan*, and *Reject* to send it back with a reason.
 
 ## 7. Follow the work
 
@@ -140,6 +152,8 @@ ai-office message send worker:<name> "Keep it under 200 words."
 
 `ai-office worker pause <name>` and `ai-office project pause` stop work within one step; `resume` carries on. If a budget is used up, the project pauses until you raise it with `ai-office project budget`.
 
+**In the browser:** the project's page has the board, the messages and the team, with pause and resume. **Building** shows everyone at work; click someone to talk to them.
+
 ## 8. Collect the result
 
 The project manager declares the project complete once every task is done. The deliverables are in the folder.
@@ -160,8 +174,10 @@ ai-office project archive
 ai-office stop
 ```
 
+**In the browser:** archive the project on its page. **Audit** verifies the event log.
+
 ## Next
 
 - [Position templates](../SCHEMAS.md#position-templates): hire your own kinds of worker.
-- [Running the daemon](operations.md) and [on another machine](deployment.md).
+- [Running the daemon](operations.md) and [reaching it from another machine](deployment.md).
 - [CLI reference](cli.md).

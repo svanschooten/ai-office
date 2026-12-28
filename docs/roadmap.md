@@ -827,18 +827,18 @@ Connecting a provider and the notice for it are there already; this fills the re
 Each pull request above updates the docs of what it changes, and the changelog.
 This is what goes across them.
 
-- [ ] **README:** Quick Start from install to browser in a few commands; Web UI
+- [x] **README:** Quick Start from install to browser in a few commands; Web UI
       without the clone, build and token; Remote Setup with the link.
-- [ ] **[Tutorial](tutorial.md):** each step in the CLI, with where the same is in
+- [x] **[Tutorial](tutorial.md):** each step in the CLI, with where the same is in
       the browser.
-- [ ] **[Deployment](deployment.md):** a PC at home reached from a laptop as the
+- [x] **[Deployment](deployment.md):** a PC at home reached from a laptop as the
       first guide, with the SSH tunnel and Tailscale Serve.
-- [ ] **[Operations](operations.md):** the service for both, sessions, upgrading
+- [x] **[Operations](operations.md):** the service for both, sessions, upgrading
       without building the web UI, and Windows with WSL2.
-- [ ] **[The web UI's README](../clients/web/README.md),
+- [x] **[The web UI's README](../clients/web/README.md),
       [the guide for assistants](assistants.md) and the generated CLI and API
       references:** in line with the above.
-- [ ] **[ARCHITECTURE.md](../ARCHITECTURE.md) and [DESIGN.md](../DESIGN.md):** the
+- [x] **[ARCHITECTURE.md](../ARCHITECTURE.md) and [DESIGN.md](../DESIGN.md):** the
       web UI as a process the CLI starts, and ADR-020 as amended.
 - [ ] Try it on a clean Linux machine and a clean Windows with WSL2, following only
       the docs.

@@ -645,6 +645,7 @@ Implement a persistent background daemon process that hosts the `CEOAgent`. The 
 - **Start:** `ai-office start` spawns the daemon process detached.
 - **Stop:** `ai-office stop` sends a request to the daemon to shut down gracefully.
 - **Auto-start:** Any command could potentially auto-start the daemon if it's not running (optional).
+- **Web UI** (amended 2026-12-28): `ai-office start --web` spawns the web UI's server as a process of its own, installed with the CLI in the same version, and `stop` ends both. The daemon doesn't serve the page itself: it stays an API, the web UI can also run on another machine, and either restarts without the other.
 
 ---
 

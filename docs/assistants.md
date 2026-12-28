@@ -36,6 +36,7 @@ AI_OFFICE_TOKEN="$(cat ~/.config/ai-office-assistant)" claude
 | See projects, teams, plans, tasks, messages and your inbox | Yes |
 | Pass on your answers, and write to workers | Yes |
 | Start a project | No: it gives you the command to run |
+| See and make folders for a project | No: that goes with starting one |
 | Approve, reject, pause, cancel, or change a budget | No: it gives you the command to run |
 | Change settings, positions, backends and tokens | No |
 
