@@ -46,6 +46,19 @@ export function useStatus() {
   });
 }
 
+/** A folder on the daemon's machine; without a path, the first workspace root. */
+export function useFolder(path: Ref<string | undefined>) {
+  return useQuery({
+    queryKey: computed(() => [...keys.folders, path.value ?? '']),
+    queryFn: ({ signal }) =>
+      api.getFolders(path.value === undefined ? {} : { path: path.value }, { signal }),
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+    // A path that is refused stays so
+    retry: false,
+  });
+}
+
 export function useSnapshot() {
   return useQuery({
     queryKey: keys.snapshot,

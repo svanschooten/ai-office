@@ -10,6 +10,8 @@ export const keys = {
   snapshot: ['snapshot'] as const,
   inbox: ['inbox'] as const,
   projects: ['projects'] as const,
+  /** Folders on the daemon's machine, that no event tells of. */
+  folders: ['folders'] as const,
   project: (id: string) => ['projects', id] as const,
   plan: (id: string) => ['projects', id, 'plan'] as const,
   answers: (id: string) => ['projects', id, 'answers'] as const,

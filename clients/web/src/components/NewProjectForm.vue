@@ -1,16 +1,27 @@
 <script setup lang="ts">
 /** Describes a project and starts it. What is typed stays until it is sent (lib/drafts.ts). */
-import { ApiRequestError } from '@svanschooten/ai-office-contract';
-import { TriangleAlert } from '@lucide/vue';
+import { ApiRequestError, type Folder } from '@svanschooten/ai-office-contract';
+import { FolderSearch, TriangleAlert } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useAction } from '@/lib/action';
 import { forgetNewProject, newProject as form } from '@/lib/drafts';
 import ErrorNote from './ErrorNote.vue';
+import FolderPicker from './FolderPicker.vue';
+import FolderRemarks from './FolderRemarks.vue';
 
 const emit = defineEmits<{ created: [id: string] }>();
 const { busy, error, run } = useAction();
+
+const picking = ref(false);
+/** The one that was picked: what is wrong with it stays in sight, until another is typed. */
+const picked = ref<Folder>();
+function choose(folder: Folder) {
+  picked.value = folder;
+  form.rootDirectory = folder.path;
+  picking.value = false;
+}
 
 /** The folder the last refusal was about. */
 const refused = ref('');
@@ -62,6 +73,11 @@ async function create() {
         must be inside a workspace root the daemon allows.
       </span>
     </label>
+    <FolderPicker v-if="picking" :start="form.rootDirectory.trim() || undefined" @choose="choose" @close="picking = false" />
+    <div v-else>
+      <button type="button" class="button" @click="picking = true"><FolderSearch aria-hidden="true" />Choose a folder</button>
+    </div>
+    <FolderRemarks v-if="!picking && picked?.path === form.rootDirectory.trim()" :folder="picked" />
     <div v-if="held.length > 0" class="note tone-warn" role="alert">
       <TriangleAlert aria-hidden="true" />
       <div>

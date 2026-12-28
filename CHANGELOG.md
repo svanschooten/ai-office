@@ -14,6 +14,7 @@
 - **Windows:** with the office in WSL, `ai-office office shortcut` puts it in the Start menu: it starts the office and opens it, without a window, and keeps WSL running until the office stops. With `--at-sign-in` the office also starts when you sign in to Windows.
 - `ai-office open --start` starts the office first where it doesn't run, and `start --web` uses the services you installed. `--stay`, on both, waits until the office stops.
 - `ai-office folder list` shows the folders a project can have, within `workspace_roots` and never the office's own, with a warning for a drive that ignores case and a folder without git. `ai-office folder create` makes one, as a git repository. In the API: `GET` and `POST /folders` (`approve`).
+- **New project** in the web UI and the building has *Choose a folder*: look around on the office's machine, or make a new folder there, with the same warnings.
 - **Settings → Access** in the web UI, and the control panel of the engine room, show the signed-in browsers and the access tokens (`admin`): sign a browser out, and make, limit and revoke tokens.
 
 ### Changed
