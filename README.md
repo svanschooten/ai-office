@@ -69,7 +69,7 @@ ai-office web-search connect tavily --api-key -
 
 Or do it in the web UI, under Settings → Tools.
 
-Give the office a project, in its folder. Keep it on a case-sensitive drive (in WSL the Linux side, not `/mnt/c`): elsewhere the [sandbox can't protect](docs/operations.md#a-project-on-a-case-insensitive-drive) `.env` or `.git` from code that agents run. Run `git init` there first if it isn't a git repository yet ([why](SCHEMAS.md#execution-sandbox)).
+Give the office a project, in its folder. Keep it on a case-sensitive drive (in WSL the Linux side, not `/mnt/c`): elsewhere the [sandbox can't protect](docs/operations.md#a-project-on-a-case-insensitive-drive) `.env` or `.git` from code that agents run. Run `git init` there first if it isn't a git repository yet ([why](SCHEMAS.md#execution-sandbox)). `ai-office folder create <path>` makes a folder with git, and `ai-office folder list` shows where projects can be, also from another machine.
 
 ```bash
 mkdir my-blog && cd my-blog
@@ -194,6 +194,7 @@ The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. The [AP
 |---|---|
 | Office | `/health`, `/office/status`, `/office/execution`, `/office/ceo/queue`, `/office/logs`, `/office/doctor`, `/office/stop`, `/office/restart`, `/ceo` (its backend and model, `admin`) |
 | Projects | `/projects`, `…/:id`, `…/:id/{pause,resume,cancel,archive,re-evaluate,answers,dismiss-ambiguity,plan,approve-plan,reject-plan,budget,team,tasks,messages}`, `…/:id/tasks/:taskId/cancel`, `…/:id/team-proposal`, `/staff-requests/:id`, `…/:id/{approve,reject}` |
+| Folders | `/folders` (`?path=`; those a project can have. `POST` makes one) |
 | Workers | `/workers`, `…/:id` (`PATCH` moves it to another backend or model), `…/:id/{queue,reload,pause,resume,terminate}` |
 | Messages | `/messages` (list with filters; `POST` sends as you), `/messages/board`, `/messages/:id` |
 | Inbox | `/inbox`, `…/:id`, `…/:id/{respond,dismiss}` |

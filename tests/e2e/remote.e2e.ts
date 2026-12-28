@@ -418,6 +418,15 @@ describe('the CLI against a remote office', () => {
     expect(completion.code).toBe(0);
     note(['completion']);
     await local('office', 'service', 'install', '--print');
+    // The folders of the daemon's machine, from the laptop
+    const { path: made, git } = await cli(
+      'folder',
+      'create',
+      path.join(office.work, 'fresh')
+    );
+    expect(git).toBe(true);
+    const { folders } = await cli('folder', 'list', path.dirname(made));
+    expect(folders).toContainEqual({ name: 'fresh', path: made });
     // As in WSL; without Windows it can only be shown
     const shortcut = ['office', 'shortcut', '--print'];
     note(shortcut);

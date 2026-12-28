@@ -878,6 +878,37 @@ export const TokenResource = z
   })
   .meta({ id: 'Token' });
 
+const FolderProject = z.object({ id: z.string(), name: z.string().optional() });
+
+/** A folder within the workspace roots, and those in it. */
+export const FolderResource = z
+  .object({
+    path: z.string(),
+    /** The one above, where that may be looked at too. */
+    parent: z.string().nullable(),
+    /** The workspace roots, to start from. */
+    roots: z.array(z.string()),
+    /** Without files, and without those that start with a dot. */
+    folders: z.array(
+      z.object({
+        name: z.string(),
+        path: z.string(),
+        project: FolderProject.optional(),
+      })
+    ),
+    /** There are more than are listed. */
+    truncated: z.boolean(),
+    /** Why no project can have this folder; not there when one can. */
+    refused: z.string().optional(),
+    /** The project that has it already. */
+    project: FolderProject.optional(),
+    /** Whether it is a git repository. */
+    git: z.boolean(),
+    /** Whether its drive ignores case; not there when that can't be told. */
+    caseInsensitive: z.boolean().optional(),
+  })
+  .meta({ id: 'Folder' });
+
 /** A browser that is signed in. */
 export const BrowserSessionResource = z
   .object({

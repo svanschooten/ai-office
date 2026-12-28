@@ -54,6 +54,12 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office project create "A blog with markdown support"',
     'ai-office project create "A shop" --name shop --dir ~/code/shop',
   ],
+  folder: ['ai-office folder list'],
+  'folder list': [
+    'ai-office folder list',
+    'ai-office folder list ~/code',
+  ],
+  'folder create': ['ai-office folder create ~/code/shop'],
   'project list': ['ai-office project list --json'],
   'project show': ['ai-office project show', 'ai-office project show <id>'],
   'project status': ['ai-office project status'],

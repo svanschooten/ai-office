@@ -335,6 +335,7 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /auth/sign-in-link': { remember: true },
   'post /tokens': { name: 'x', scopes: ['read'] },
   'post /projects': { description: 'x', rootDirectory: '/tmp/x' },
+  'post /folders': { path: '/tmp/x' },
   'patch /projects/:id': { name: 'x' },
   'put /projects/:id/budget': { tokens: 1 },
   'post /projects/:id/approve-plan': {},

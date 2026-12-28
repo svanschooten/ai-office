@@ -63,6 +63,7 @@ Options:
 Commands:
   office              Run and check the office
   project             Manage projects
+  folder              See and make the folders a project can have
   approve             Approve a team, a plan or proposed staff
   reject              Reject a team, a plan or proposed staff
   ceo                 Show or change the backend and model the CEO calls
@@ -646,6 +647,55 @@ Options:
 
 Examples:
   $ ai-office project budget --tokens 2000000 --cost 5
+```
+
+## ai-office folder
+
+```text
+Usage: ai-office folder [options] [command]
+
+See and make the folders a project can have
+
+Options:
+  -h, --help               display help for command
+
+Commands:
+  list [path]              List the folders in one within the workspace roots, on the
+                           daemon's machine
+  create [options] <path>  Make a folder for a project, as a git repository
+
+Examples:
+  $ ai-office folder list
+```
+
+## ai-office folder list
+
+```text
+Usage: ai-office folder list [options] [path]
+
+List the folders in one within the workspace roots, on the daemon's machine
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office folder list
+  $ ai-office folder list ~/code
+```
+
+## ai-office folder create
+
+```text
+Usage: ai-office folder create [options] <path>
+
+Make a folder for a project, as a git repository
+
+Options:
+  --no-git    Make it without git
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office folder create ~/code/shop
 ```
 
 ## ai-office approve
