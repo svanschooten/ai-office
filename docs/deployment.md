@@ -1,17 +1,63 @@
-# Running the office on another machine
+# Reaching the office from another machine
 
 See also [running the daemon](operations.md): starting it, its logs, running it as a service or in a container.
 
-The daemon runs workers and holds your project files and API keys. By default only the machine it runs on can reach it. This guide opens it to your other machines.
+The office runs workers and holds your project files and API keys, so by default only its own machine can reach it. Which way fits you:
 
-Two things are required before it listens on anything but loopback, and it refuses to start without them:
+| You want | Use | What the office's machine opens |
+|---|---|---|
+| The web UI and the CLI, now | [An SSH tunnel](#over-ssh) | Nothing: SSH only |
+| The web UI every day, also on a tablet | [Tailscale Serve](#over-tailscale-serve) | An HTTPS address within your tailnet |
+| The CLI of the laptop itself, or scripts there | [The daemon on your private network](#the-daemon-on-your-private-network) | The API, with TLS and a token |
+
+Never expose the office to the public internet. Use a private network such as Tailscale or WireGuard.
+
+## A PC at home, from your laptop
+
+On the PC, start the office with its web UI, on `http://127.0.0.1:5310`:
+
+```bash
+ai-office start --web
+```
+
+To have both back after a restart of the PC, make them [a service](operations.md#as-a-service). On Windows, use [the shortcut](operations.md#windows-wsl2) with `--at-sign-in`. A PC that sleeps can't be reached.
+
+### Over SSH
+
+You need an SSH server on the PC, in WSL2 or beside it, that you can sign in to from the laptop. From the laptop:
+
+```bash
+ssh -L 5310:127.0.0.1:5310 <pc>
+```
+
+In that session, run `ai-office open --remember`: it prints a link that signs you in once, within a minute. Open it on the laptop while the session is there. When the tunnel breaks, the page says **Offline** and goes on once the tunnel is back; you stay signed in.
+
+The session is also where the CLI is: every command works there, as on the PC itself.
+
+Is port 5310 taken on the laptop? Use another there, `ssh -L 6000:127.0.0.1:5310 <pc>`, and change the port in the link.
+
+### Over Tailscale Serve
+
+For every day: an address of its own with HTTPS, only within your tailnet, while the office stays on `127.0.0.1`. With [Tailscale](https://tailscale.com/docs/features/tailscale-serve) on both machines and HTTPS certificates turned on for your tailnet:
+
+1. On the PC, `tailscale serve --bg 5310`. It prints the address, such as `https://office.example.ts.net`, and stays after a restart.
+2. Add its name, `office.example.ts.net`, under **Settings → Office → Server** to the names the office is reached by (`server.allowed_hosts`), restart the office, and press **Keep**. Until then the page says *Unknown host*.
+3. On the PC, `ai-office open --print --remember --web https://office.example.ts.net` prints the link to open on the laptop.
+
+Never use `tailscale funnel` for it: that opens the office to the internet.
+
+### Who is signed in
+
+**Settings → Access** shows the browsers that are signed in, and `ai-office session list` does in the terminal. Lost a laptop? Sign its browser out there, or with `ai-office session end <id>`.
+
+## The daemon on your private network
+
+For the CLI on the laptop itself, and for scripts there. Two things are required before the daemon listens on anything but loopback, and it refuses to start without them:
 
 1. **Encryption**: `server.tls`, or `server.trusted_proxy` for a proxy that terminates TLS.
 2. **A token** for your client, besides the one the daemon writes for its own machine.
 
-Do not expose the daemon to the public internet. Use a private network such as Tailscale or WireGuard.
-
-## Create a token first
+### Create a token first
 
 With the daemon still on `127.0.0.1`:
 
@@ -21,7 +67,7 @@ ai-office token create --name laptop --scopes read,interact,approve --expires 90
 
 The token is shown once. Add `admin` only for a client that manages backends, templates and tokens, and `--projects <ids>` to limit it to some projects. See [Scopes](../README.md#scopes).
 
-## A home server over Tailscale or WireGuard (recommended)
+### Listen on Tailscale or WireGuard
 
 On the server, in `~/.ai-office/config/config.yaml`:
 
@@ -60,31 +106,9 @@ server:
 
 A certificate a public authority signed needs no `--fingerprint`. Restart the daemon after renewing it.
 
-### The web UI
+### `ai-office open` on the laptop
 
-On the server, `ai-office start --web` runs it on `http://127.0.0.1:5310`. From your laptop, reach it through an SSH tunnel, which needs nothing else:
-
-```bash
-ssh -L 5310:127.0.0.1:5310 <server>
-```
-
-In that session, run `ai-office open --remember`: it prints a link that signs you in once, within a minute. Open it on the laptop while the session is there. When the tunnel breaks, the page says **Offline** and goes on once the tunnel is back; you stay signed in.
-
-Is port 5310 taken on the laptop? Use another there, `ssh -L 6000:127.0.0.1:5310 <server>`, and change the port in the link.
-
-#### Over Tailscale Serve
-
-For every day: an address of its own with HTTPS, only within your tailnet, while the office stays on `127.0.0.1`. With [Tailscale](https://tailscale.com/docs/features/tailscale-serve) on both machines and HTTPS certificates turned on for your tailnet:
-
-1. On the server, `tailscale serve --bg 5310`. It prints the address, such as `https://office.example.ts.net`, and stays after a restart.
-2. Add its name, `office.example.ts.net`, under **Settings → Office → Server** to the names the office is reached by (`server.allowed_hosts`), restart the office, and press **Keep**. Until then the page says *Unknown host*.
-3. On the server, `ai-office open --print --remember --web https://office.example.ts.net` prints the link to open on the laptop.
-
-Never use `tailscale funnel` for it: that opens the office to the internet.
-
-#### From the laptop's own CLI
-
-With the web UI at an address of its own, over Tailscale Serve or [another way with HTTPS](../clients/web/README.md#reaching-it-from-another-machine), tell the context where that is. Then `ai-office open` on the laptop opens it, with the rights of the context's token:
+With the web UI at an address of its own, over [Tailscale Serve](#over-tailscale-serve) or [another way with HTTPS](../clients/web/README.md#reaching-it-from-another-machine), tell the context where that is. Then `ai-office open` on the laptop opens it, with the rights of the context's token:
 
 ```bash
 ai-office context add home --url https://office:5300 --fingerprint AB:CD:… --token-env OFFICE_TOKEN --web https://office.example.ts.net

@@ -58,9 +58,21 @@ ai-office office doctor
 The first start brings the database up to date. An older version can't open it after that: to go back, install that version and put the copy back in place. The [changelog](../CHANGELOG.md) says what each version asks of you.
 
 - The copy holds your API keys and tokens. Keep it as private as the original, and delete it when you no longer need it.
+- The web UI comes along with the CLI, in the same version. From 0.4.0 there is nothing to build; start it with `ai-office start --web`.
+- If you ran the web UI from a clone before 0.4.0, stop that one: it holds port 5310.
 - Installed from the source: `git pull`, `npm ci`, `npm run build`, `npm run build:web`, then `npm install -g ./packages/cli`.
 - With a [service](#as-a-service), stop and start that instead, and install its unit again if Node.js or the program moved.
 - From 0.1.0, start 0.2.1 once first.
+
+## Who is signed in
+
+A browser that signed in, with a link of `ai-office open` or a token, stays so for 12 hours, or with `--remember` until it is unused for 30 days, a year at most. A restart of the office doesn't end it.
+
+```bash
+ai-office session list
+```
+
+`ai-office session end <id>` signs one out; revoking its token (`ai-office token revoke <id>`) signs out every browser that used it. Both are also under **Settings → Access**.
 
 ## Logs
 
@@ -167,7 +179,9 @@ sudo "$(command -v node)" "$(command -v ai-office)" office service install --run
 
 ### Windows (WSL2)
 
-With the office installed in WSL, put it in the Start menu of Windows:
+Install [WSL2](https://learn.microsoft.com/en-us/windows/wsl/install) and, in it, Node.js and the office, as in the [quick start](../README.md#quick-start). Keep your projects in WSL too, not under `/mnt/c` ([why](#a-project-on-a-case-insensitive-drive)). For workers that run code, turn on WSL integration in Docker Desktop, or install Docker in WSL. Running the office on Windows itself is not supported yet.
+
+Then put it in the Start menu of Windows:
 
 ```bash
 ai-office office shortcut
