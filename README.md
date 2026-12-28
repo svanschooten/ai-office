@@ -26,7 +26,7 @@ ai-office start --web
 ai-office open
 ```
 
-`start` creates `~/.ai-office/` with its configuration and runs the office in the background, with the web UI beside it. `open` opens that in your browser, signed in. An office without projects shows the first steps there: connect a model, check the sandbox, choose a folder, hand in a project. (The web UI is on npm from 0.4.0; 0.3.1 needs [a clone](#from-the-source).)
+`start` creates `~/.ai-office/` with its configuration and runs the office in the background, with the web UI beside it. `open` opens that in your browser, signed in. An office without projects shows the first steps there: connect a model, check the sandbox, choose a folder, hand in a project.
 
 - **On Windows**, install and start it in WSL2, then put it in the Start menu with `ai-office office shortcut` ([more](docs/operations.md#windows-wsl2)).
 - **On another machine than the one you work on**, such as a PC at home: see [Remote Setup](#remote-setup).
@@ -325,7 +325,7 @@ tools:
 
 ## Project Status
 
-Version 0.3.1 has the daemon, the CLI and the API on npm, and the [web UI](clients/web/README.md), which runs from the source. See the [changelog](CHANGELOG.md) for what is new, and the [roadmap](docs/roadmap.md) for what comes next.
+Version 0.4.0 has the daemon, the CLI, the API and the [web UI](clients/web/README.md) on npm. See the [changelog](CHANGELOG.md) for what is new, and the [roadmap](docs/roadmap.md) for what comes next.
 
 ## License
 

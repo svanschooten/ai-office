@@ -840,10 +840,10 @@ This is what goes across them.
       references:** in line with the above.
 - [x] **[ARCHITECTURE.md](../ARCHITECTURE.md) and [DESIGN.md](../DESIGN.md):** the
       web UI as a process the CLI starts, and ADR-020 as amended.
-- [ ] Try it on a clean Linux machine and a clean Windows with WSL2, following only
-      the docs.
+- [x] Try it on a clean Linux machine and a clean Windows with WSL2, following only
+      the docs (2026-12-28).
 - [ ] Release 0.4.0: evals, versions of all five packages, changelog, tag and
-      GitHub release. Publishing is yours to do or to approve.
+      GitHub release. Versions, changelog and trusted publishing are done. Publishing is yours to do or to approve.
 - [ ] **[Website](https://svanschooten.github.io/ai-office/)** (branch `gh-pages`):
       *Get started* opens the web UI with `ai-office open` instead of cloning the
       repository, with a part on Windows and one on reaching a PC at home, and new

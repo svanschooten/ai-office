@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## 0.4.0 (2026-12-29)
+
+An office that is easy to start, open and reach.
+
+- **Three commands:** install, `ai-office start --web`, `ai-office open`. The web UI comes with the CLI and opens signed in, with no clone, build or token to paste.
+- **First steps:** a new office shows them in the browser, from a model to your first project, with a folder you choose or make there.
+- **Windows:** with the office in WSL, it is in your Start menu.
+- **A PC at home:** reach it from your laptop over SSH or Tailscale. Browsers you trust stay signed in, and you can see and end those sessions.
+
+### Upgrading from 0.3.1
+
+1. Stop the office, and copy `~/.ai-office`. Its database is changed at the first start, and 0.3.1 can't open it after that.
+2. `npm install -g @svanschooten/ai-office@latest`, then `ai-office start --web`.
+3. If you ran the web UI from a clone, stop that one first: it holds port 5310. You no longer need the clone for it.
+4. If the office is a service, run `ai-office office service install` again, with the options you used before, to add the web UI to it.
+
 ### Added
 
 - The web UI is an npm package, `@svanschooten/ai-office-web`, in the version of the CLI and installed with it: no more clone and build. It stays a process of its own.
