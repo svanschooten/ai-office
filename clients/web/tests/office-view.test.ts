@@ -92,6 +92,7 @@ const mail = { all: ref<Message[]>([]), open: ref<Message[]>([]), dead: ref<Mess
 const arrivals = ref<ApiEvent[]>([]);
 const none = () => ({ data: ref([]), error: ref(null) });
 vi.mock('@/api/queries', () => ({
+  useExecution: () => ({ data: ref(undefined), error: ref(null), isFetching: ref(false), refetch: vi.fn() }),
   LIST_CAP: 1000,
   THREAD_CAP: 500,
   useSnapshot: () => ({ data: office, error: ref(null) }),
@@ -1812,6 +1813,17 @@ describe('OfficeView', () => {
       expect(button('Pause') ?? button('Resume')).toBeUndefined();
       view.unmount();
     });
+  });
+
+  it('shows the first steps at the front door of an office without projects', async () => {
+    office.value = { ...snapshot(), projects: [] };
+    lacks.add('admin');
+    const { view } = await open('/office?floor=lobby');
+    running()[0]!.options.onOpen('door');
+    await flushPromises();
+    expect(view.findAll('.opened .steps > li')).toHaveLength(4);
+    lacks.clear();
+    view.unmount();
   });
 
   it.each([['lobby', 'door', 'Front door'], ['penthouse', 'blueprint', 'Blueprint']])('starts a project from the %s only with the approve scope', async (floor, opens, name) => {

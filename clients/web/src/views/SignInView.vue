@@ -15,7 +15,7 @@ const route = useRoute();
 
 async function enter() {
   const next = route.query['next'];
-  await router.replace(typeof next === 'string' && next.startsWith('/') ? next : '/inbox');
+  await router.replace(typeof next === 'string' && next.startsWith('/') ? next : '/');
 }
 
 /** A link opened in the tab that shows this page doesn't load it again. */

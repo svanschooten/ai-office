@@ -317,8 +317,9 @@ The pages are ordinary admin pages first, and the engine room of the
   make, limit and revoke tokens.
 - **Health:** the checks of `office doctor`, run when asked, the end of the
   daemon's log, and Restart.
-- **First run:** when the office has no backend that answers, the inbox opens
-  on "Connect a provider".
+- **First run:** an office without projects opens on `/start`: a model, the
+  sandbox, a folder, the first project. When no backend answers, the inbox
+  has "Connect a provider".
 
 All pages follow the `config.updated`, `position.updated` and
 `office.restarting` events, so a change made in an editor or another tab

@@ -72,7 +72,8 @@ async function created(id: string) {
 
     <ErrorNote :error="projects.error.value" />
     <p v-if="projects.data.value && shown.length === 0" class="empty">
-      No projects yet.<template v-if="may('approve')"> Start one with <b>New project</b>.</template>
+      No projects yet.<template v-if="may('approve')"> Start one with <b>New project</b><template v-if="projects.data.value.length === 0">,
+        or go through the <RouterLink to="/start">first steps</RouterLink></template>.</template>
     </p>
 
     <div class="grid-cards">

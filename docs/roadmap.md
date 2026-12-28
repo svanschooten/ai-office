@@ -818,9 +818,9 @@ Connecting a provider and the notice for it are there already; this fills the re
       CLI and API, never the office's own, then a picker in the web UI and the
       building, with *New folder*. It warns of a drive that ignores case and of a
       folder without git (2026-12-28).
-- [ ] **A first-run page** for an office without projects: connect a model and test
+- [x] **A first-run page** for an office without projects: connect a model and test
       it, see whether the sandbox works, choose a folder, hand in a project. Each
-      step can be skipped.
+      step can be skipped. The CLI had every step already (2026-12-28).
 
 ## Phase 14: Documentation, website and release 0.4.0
 
