@@ -53,7 +53,7 @@ const owner = (task: Task) =>
           <span class="pin" aria-hidden="true" />
           <b>{{ task.title }}</b>
           <p v-if="task.note" class="muted task-note">{{ task.note }}</p>
-          <TaskChecks v-if="task.checkRun" :run="task.checkRun" />
+          <TaskChecks v-if="task.checkRun" :run="task.checkRun" :project-id="projectId" />
           <div class="row meta">
             <span v-if="owner(task)" class="badge tone-ok">{{ owner(task) }}</span>
             <span v-if="task.workstream" class="muted">{{ task.workstream }}</span>

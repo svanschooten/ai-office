@@ -76,6 +76,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /projects/{id}/dismiss-ambiguity` | Leave what the analysis finds unclear to the team | `interact` | `ambiguity` |
 | `POST /projects/{id}/reject-plan` | Send the plan back to be revised | `approve` | `reason` `plan?` |
 | `POST /projects/{id}/tasks/{taskId}/cancel` | Call off a task | `approve` |  |
+| `POST /projects/{id}/checks/{checkId}/accept-script` | Accept the script a check runs as it is now, after a change | `approve` |  |
 | `GET /projects/{id}/team` | A project's team | `read` |  |
 | `PATCH /projects/{id}/team` | Change a team's status | `approve` | `status` |
 | `GET /projects/{id}/team-proposal` | The team proposal, one slot per hire | `read` |  |

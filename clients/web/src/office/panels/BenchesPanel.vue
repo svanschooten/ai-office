@@ -61,7 +61,7 @@ const nameOf = (owner: string) => personById(props.building, owner)?.person.name
           <span class="muted small">
             {{ statusOf(task.status) }}<template v-if="task.owner"> · {{ nameOf(task.owner) }}</template> · <RelTime :at="task.checkRun.at" />
           </span>
-          <TaskChecks :run="task.checkRun" />
+          <TaskChecks :run="task.checkRun" :project-id="project.id" />
         </li>
       </ul>
       <div class="row">

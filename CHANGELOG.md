@@ -4,7 +4,7 @@
 
 ### Added
 
-- The office notices when a file that a check runs, such as `check.js` in `node check.js`, was changed since the work started: the result says so, and you get a notice. A worker could rewrite such a file, and the check then passed or failed anything without a word.
+- The office notices when a script that a check runs, such as `check.js` in `node check.js`, was changed since the work started: the result says so, and you get a notice. A worker could rewrite such a script, and the check then passed or failed anything without a word. If the change is right, accept it with the button at the check in the web UI, or with `ai-office task accept-script`.
 
 ### Fixed
 

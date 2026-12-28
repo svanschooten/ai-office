@@ -1,6 +1,8 @@
 import type { Task } from '@svanschooten/ai-office-contract';
-import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { VueQueryPlugin } from '@tanstack/vue-query';
+import { flushPromises, mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { api } from '@/api/client';
 import TaskChecks from '@/components/project/TaskChecks.vue';
 
 type Run = NonNullable<Task['checkRun']>;
@@ -8,7 +10,10 @@ const result = (fields: Partial<Run['results'][number]>) => ({
   id: 'tests', command: 'npm test', required: true, outcome: 'passed' as const, ...fields,
 });
 const show = (results: Run['results'], bounces = 0) =>
-  mount(TaskChecks, { props: { run: { at: '2026-12-16T10:00:00.000Z', results, bounces } } });
+  mount(TaskChecks, {
+    props: { projectId: 'p1', run: { at: '2026-12-16T10:00:00.000Z', results, bounces } },
+    global: { plugins: [VueQueryPlugin] },
+  });
 
 describe('the checks of a task', () => {
   it('leads with what failed, and shows its output as text', () => {
@@ -31,6 +36,16 @@ describe('the checks of a task', () => {
   it('says that a file the check runs was changed', () => {
     const view = show([result({ changed: ['check.js', 'b.js'] })]);
     expect(view.text()).toContain('tests passed, changed since the work started: check.js, b.js');
+  });
+
+  it('accepts a changed script, and says when that fails', async () => {
+    const accept = vi.spyOn(api, 'postProjectsByIdChecksByCheckIdAcceptScript').mockRejectedValueOnce(new Error('No such check'));
+    const view = show([result({}), result({ id: 'site', changed: ['check.js'] })]);
+    expect(view.findAll('button')).toHaveLength(1);
+    await view.get('button').trigger('click');
+    await flushPromises();
+    expect(accept).toHaveBeenCalledWith('p1', 'site');
+    expect(view.text()).toContain('No such check');
   });
 
   it('is milder about an optional check that failed', () => {

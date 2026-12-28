@@ -89,6 +89,7 @@ export interface ApiDeps {
   /** Behind `/projects/:id/tasks`. */
   tasks: Pick<TaskBoard, 'list'> & {
     cancel(projectId: string, taskId: string): Promise<Task>;
+    acceptScripts(projectId: string, checkId: string): Promise<string[]>;
   };
   /** Behind `/projects/:id/notes`: who wrote them, also who left. */
   workers: Pick<WorkerRepository, 'list'>;

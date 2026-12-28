@@ -3,7 +3,10 @@
  * for the whole result, and keeping what came of them.
  */
 
-import { AIOfficeError } from '@svanschooten/ai-office-core/errors';
+import {
+  AIOfficeError,
+  NotFoundError,
+} from '@svanschooten/ai-office-core/errors';
 import {
   CheckResult,
   NO_CHECKS,
@@ -163,6 +166,23 @@ export class BoardChecks {
       });
     }
     return final;
+  }
+
+  /** The user accepts what a check runs; gives the scripts that were changed. */
+  async acceptScripts(
+    projectId: ProjectId,
+    checkId: string
+  ): Promise<string[]> {
+    const project = this.deps.project(projectId);
+    if (project === undefined) throw new NotFoundError('Project', projectId);
+    if (this.deps.checks === undefined) {
+      throw new NotFoundError('Check', checkId);
+    }
+    return this.deps.checks.acceptScripts(
+      project,
+      await this.team.contributors(projectId),
+      checkId
+    );
   }
 
   /** Keep a run with its task, and record it. */

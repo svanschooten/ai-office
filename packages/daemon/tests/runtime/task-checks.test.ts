@@ -489,6 +489,84 @@ describe('checks on hand-in', () => {
     expect(results[0]?.changed).toBeUndefined();
   });
 
+  it('leaves alone what the script of a check is given to look at', async () => {
+    define('checks:\n  - id: site\n    command: node check.js index.html\n');
+    fs.writeFileSync(path.join(root, 'check.js'), 'c');
+    fs.writeFileSync(path.join(root, 'index.html'), 'old');
+    await board.checksBrief('p1');
+    await create();
+    fs.writeFileSync(path.join(root, 'index.html'), 'as asked');
+
+    const handedIn = await board.submit(ada, 'T1', 'done');
+    expect(handedIn.checkRun?.results[0]?.changed).toBeUndefined();
+    expect(await database.messages.userInbox()).toEqual([]);
+  });
+
+  it('keeps apart checks of two positions with the same id', async () => {
+    for (const [version, file] of [
+      ['pa', 'a.js'],
+      ['pb', 'b.js'],
+    ] as const) {
+      fs.writeFileSync(path.join(root, file), 'original');
+      await database.templateVersions.save(version, {
+        id: version,
+        checks: [
+          {
+            id: 'site',
+            command: `node ${file}`,
+            timeout_seconds: 5,
+            required: true,
+          },
+        ],
+      } as unknown as PositionConfig);
+    }
+    await hire('worker-ada', 'Ada', { template_version: 'pa' });
+    await hire('worker-bob', 'Bob', { template_version: 'pb' });
+    await board.checksBrief('p1');
+    await create();
+    fs.writeFileSync(path.join(root, 'a.js'), 'rewritten');
+
+    const handedIn = await board.submit(ada, 'T1', 'done');
+    expect(handedIn.checkRun?.results[0]?.changed).toEqual(['a.js']);
+  });
+
+  it('lets the user accept a script as it is now', async () => {
+    const script = path.join(root, 'check.js');
+    define('checks:\n  - id: site\n    command: node check.js\n');
+    fs.writeFileSync(script, 'broken');
+    await board.checksBrief('p1');
+    await create();
+    await create();
+    const open = async () =>
+      (await database.messages.userInbox()).filter(
+        m => m.status === 'pending' && m.metadata?.changedCheck !== undefined
+      ).length;
+    // Mended by the user, which the office can't know
+    fs.writeFileSync(script, 'mended');
+    await board.submit(ada, 'T1', 'done');
+    expect((await mail('worker-lead')).at(-1)!.markdown).toContain(
+      "don't have it put back on a guess"
+    );
+    expect(await open()).toBe(1);
+
+    await expect(board.acceptScripts('p1', 'typo')).rejects.toThrow(/typo/);
+    expect(await board.acceptScripts('p1', 'site')).toEqual(['check.js']);
+
+    expect((await task()).checkRun?.results).toEqual([
+      expect.not.objectContaining({ changed: expect.anything() }),
+    ]);
+    expect(await open()).toBe(0);
+    const next = await board.submit(ada, 'T2', 'done');
+    expect(next.checkRun?.results[0]?.changed).toBeUndefined();
+    expect(await board.acceptScripts('p1', 'site')).toEqual([]);
+    // A change after that is news
+    fs.writeFileSync(script, 'rewritten');
+    expect((await board.finalChecks('p1')).results[0]?.changed).toEqual([
+      'check.js',
+    ]);
+    expect(await open()).toBe(1);
+  });
+
   it('takes what a check runs as it is when the user gives it a command', async () => {
     fs.writeFileSync(path.join(root, 'a.js'), 'a');
     fs.writeFileSync(path.join(root, 'b.js'), 'b');

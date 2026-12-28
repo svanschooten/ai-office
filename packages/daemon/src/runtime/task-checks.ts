@@ -25,8 +25,11 @@ import type { WorkerRecord } from '../store/repositories/workers';
 import { CheckScripts } from './check-scripts';
 import type { ExecutionRunner, RunResult } from './execution/types';
 import type { ExecutionService } from './execution/service';
-import { notifyUser } from './user-notices';
-import { errorMessage } from '@svanschooten/ai-office-core/errors';
+import { notifyUser, resolveNotices } from './user-notices';
+import {
+  NotFoundError,
+  errorMessage,
+} from '@svanschooten/ai-office-core/errors';
 
 /** How much of a check's output is kept, from its end. */
 const FAILED_OUTPUT_CHARS = 4096;
@@ -264,15 +267,41 @@ export class TaskChecks {
     changed: readonly string[]
   ): Promise<void> {
     const { state, messages } = this.deps.database;
-    const key = `changed-check:${project.id}:${check.id}`;
-    if ((await state.get(key)) !== undefined) return;
+    const key = toldKey(project, check.id);
+    if (((await state.get(key)) ?? '') !== '') return;
     await notifyUser(messages, {
       subject: `A file that the check ${check.id} runs was changed`,
-      markdown: `The check \`${check.id}\` of ${project.name ?? 'a project'} runs ${changed.map(file => `\`${file}\``).join(', ')}, and that was changed since the work started. Until it is as you want it, the check may pass work that isn't good, or fail work that is.\n\nIf the change belongs to the project, there is nothing to do. If not, put the file back, for example with git, and tell the project manager with \`ai-office message send pm:${project.id} "<text>"\`. You hear of this check once; \`ai-office task show <id>\` keeps showing it.`,
+      markdown: `The check \`${check.id}\` of ${project.name ?? 'a project'} runs ${changed.map(file => `\`${file}\``).join(', ')}, and that was changed since the work started. Until it is as you want it, the check may pass work that isn't good, or fail work that is.\n\nIf it is right as it is now, because you changed it or the project asks for it, accept it: with the button at the check in the web UI, or with \`ai-office task accept-script ${check.id} --project ${project.id}\`. If not, put the file back, for example with git, and tell the project manager with \`ai-office message send pm:${project.id} "<text>"\`. Until then you hear of this check once; \`ai-office task show <id>\` keeps showing it.`,
       projectId: project.id,
-      metadata: { projectId: project.id },
+      metadata: { projectId: project.id, changedCheck: key },
     });
     await state.set(key, 'told');
+  }
+
+  /**
+   * The user finds what a check runs right as it is: it no longer counts as
+   * changed, and a later change is news. Gives the scripts that were changed.
+   */
+  async acceptScripts(
+    project: Project,
+    workers: readonly WorkerRecord[],
+    checkId: string
+  ): Promise<string[]> {
+    const checks = (
+      await this.every(this.ofProject(project).checks, workers)
+    ).filter(({ check }) => check.id === checkId);
+    if (checks.length === 0) throw new NotFoundError('Check', checkId);
+    const files = new Set<string>();
+    for (const { check } of checks) {
+      const changed = await this.scripts.changed(project, check);
+      for (const file of changed) files.add(file);
+      await this.scripts.accept(project, check);
+    }
+    const { state, messages } = this.deps.database;
+    const key = toldKey(project, checkId);
+    await state.set(key, '');
+    await resolveNotices(messages, 'changedCheck', key);
+    return [...files];
   }
 
   /**
@@ -299,6 +328,11 @@ export class TaskChecks {
     });
     await state.set(key, invalid);
   }
+}
+
+/** Where the office keeps that it told of a changed script of a check. */
+function toldKey(project: Project, checkId: string): string {
+  return `changed-check:${project.id}:${checkId}`;
 }
 
 function base(
