@@ -1,8 +1,8 @@
 # Roadmap
 
-As of 2026-12-27. All phases are done, and 0.3.0 is released. What is left is
-to set up npm right before the next release (phase 9). Every item below ships as
-its own pull request.
+As of 2026-12-28. All phases are done, and 0.3.1 is released. Nothing is planned
+now; what may come is under [Optional, for later](#optional-for-later). Every
+item below shipped as its own pull request.
 
 ```mermaid
 flowchart LR
@@ -639,13 +639,28 @@ The art stays as it is for now: drawn by code, in the same style on every floor
 - [x] Tag it and create the
       [GitHub release](https://github.com/svanschooten/ai-office/releases/tag/v0.3.0)
       (2026-12-27).
-- [ ] Right before the next release: set up
-      [trusted publishing](https://docs.npmjs.com/trusted-publishers) for each
-      of the four packages, with the workflow `npm-publish.yml` and `npm publish`
-      allowed. It lapses when nothing is published within 2 days. Yours to do.
+- [x] Set up [trusted publishing](https://docs.npmjs.com/trusted-publishers) for
+      each of the four packages, with the workflow `npm-publish.yml` and
+      `npm publish` allowed (2026-12-28). Publishing a GitHub release now
+      publishes to npm; 0.3.1 was the first.
 - [x] **Update the [website](https://svanschooten.github.io/ai-office/)** once the
       release is out (#356, 2026-12-27). It installs from npm, says how to open
       the web UI, and shows the sign on a project's floor.
+
+### Release 0.3.1
+
+Two fixes for small models, found in the evals of 0.3.0
+([release](https://github.com/svanschooten/ai-office/releases/tag/v0.3.1),
+2026-12-28).
+
+- [x] A worker's command also runs when the model gives the whole line as the
+      command (#362).
+- [x] The worker and its project manager hear how the last command of a task
+      ended, so failing tests are less easily accepted (#368). Only the last one:
+      an unrelated command after a failed test run still hides it.
+- [x] Run the `library` eval with both fixes (2026-12-27): three of four runs
+      completed, none with failing tests, and one ran out of time
+      ([results](../tests/eval/baselines/README.md)).
 
 ## Optional, for later
 
