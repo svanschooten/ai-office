@@ -125,7 +125,9 @@ Status: {{status}}
     /** Waits for the backend's rate limits before a step after the first. */
     private beforeStep: (step: {
       stepNumber: number;
-    }) => Promise<undefined> = async () => undefined
+    }) => Promise<undefined> = async () => undefined,
+    /** The most workers a team may have, project managers included. */
+    private maxTeamSize: () => number | undefined = () => undefined
   ) {}
 
   public async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
@@ -290,7 +292,7 @@ ${
         ? undefined
         : this.office.getProject(projectId)?.rootDirectory;
     const positionsInfo = this.getAvailablePositionsInfo(root);
-    const systemInstruction = `Available positions you can use for the team:\n${positionsInfo}\n\nPlease ensure the "position_id" in "team_composition" matches one of the available position IDs.`;
+    const systemInstruction = `Available positions you can use for the team:\n${positionsInfo}\n\nPlease ensure the "position_id" in "team_composition" matches one of the available position IDs. ${this.teamRules()}`;
 
     const type = this.getBackendType();
     const local = answersByTool(type);
@@ -298,6 +300,8 @@ ${
       analysis?: ProjectAnalysis | undefined;
       problem?: string | undefined;
     } = {};
+    /** A team that is only too large, for when no better answer comes. */
+    let oversized: ProjectAnalysis | undefined;
 
     try {
       await this.callModel(
@@ -344,11 +348,26 @@ ${
           projectId,
           // The analysis is saved before the project can be paused
           enforceBudget: false,
-          validate: () =>
-            taken.problem ??
-            this.validateTeamComposition(taken.analysis, root).feedback,
+          validate: () => {
+            const problem =
+              taken.problem ??
+              this.validateTeamComposition(taken.analysis, root).feedback;
+            if (problem !== undefined || oversized !== undefined) {
+              return problem;
+            }
+            // Once: a team that stays too large is for the user to change,
+            // which a failed project would not let them
+            const tooLarge = this.tooLarge(taken.analysis, root);
+            if (tooLarge !== undefined) oversized = taken.analysis;
+            return tooLarge;
+          },
         }
-      );
+      ).catch((error: unknown) => {
+        if (!(error instanceof InvalidOutputError) || oversized === undefined) {
+          throw error;
+        }
+        taken = { analysis: oversized };
+      });
       const { analysis } = taken;
       if (analysis === undefined) {
         throw new AIOfficeError('The model gave no project analysis');
@@ -365,6 +384,31 @@ ${
         `Failed to generate a valid project analysis after multiple attempts: ${error.failure.message}`
       );
     }
+  }
+
+  /** What the CEO is told about who is in a team, and how many. */
+  private teamRules(): string {
+    const max = this.maxTeamSize();
+    const size =
+      max === undefined
+        ? ''
+        : ` A team has at most ${max} members, with its project managers.`;
+    return `The office adds a project manager, who coordinates the team, to every team: add no other position for that. When the user says who should be in the team, propose exactly that team.${size}`;
+  }
+
+  /** What is wrong with a team that can't be hired for its size. */
+  private tooLarge(
+    analysis: ProjectAnalysis | undefined,
+    root: string | undefined
+  ): string | undefined {
+    const max = this.maxTeamSize();
+    if (max === undefined || analysis === undefined) return undefined;
+    const size = withProjectManagers(analysis, id =>
+      this.positions.get(id, root)
+    ).reduce((sum, member) => sum + member.count, 0);
+    return size > max
+      ? `The team has ${size} members with its project managers, and at most ${max} are allowed. Leave out who is needed least`
+      : undefined;
   }
 
   private validateTeamComposition(
