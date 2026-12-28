@@ -12,6 +12,8 @@ ai-office start
 
 The daemon runs in the background and keeps everything in `~/.ai-office/`. `ai-office stop` ends it; nothing is lost.
 
+Prefer a browser? `ai-office start --web` and `ai-office open` bring you to a page with the next two steps.
+
 ## 2. Choose the models
 
 The shipped backend, `lmstudio`, expects LM Studio's server on this machine at `http://localhost:1234/v1`. Start it in LM Studio's Developer tab. For LM Studio on another machine, turn on "Serve on Local Network" there and give its address:

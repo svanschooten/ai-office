@@ -1,10 +1,13 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { session } from './api/client';
+import { firstPage } from './lib/first-run';
 
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: '/inbox' },
+    // Always left for another, below
+    { path: '/', component: () => import('./views/InboxView.vue') },
+    { path: '/start', component: () => import('./views/StartView.vue') },
     {
       path: '/sign-in',
       component: () => import('./views/SignInView.vue'),
@@ -60,10 +63,11 @@ export const router = createRouter({
   ],
 });
 
-router.beforeEach(to => {
+router.beforeEach(async to => {
   const signedIn = session.status === 'signed-in';
   if (to.meta['public'] === true) {
-    return signedIn ? (to.query['next'] as string | undefined) ?? '/inbox' : true;
+    return signedIn ? (to.query['next'] as string | undefined) ?? '/' : true;
   }
+  if (signedIn && to.path === '/') return firstPage();
   return signedIn ? true : { path: '/sign-in', query: { next: to.fullPath } };
 });

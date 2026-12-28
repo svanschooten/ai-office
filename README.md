@@ -44,7 +44,7 @@ Start the office. It creates `~/.ai-office/` with its configuration:
 ai-office start
 ```
 
-With `ai-office start --web` and then `ai-office open` you can do the rest in your browser as well.
+With `ai-office start --web` and then `ai-office open` you can do the rest in your browser as well: an office without projects opens on the first steps, from a model to your first project.
 
 Point it at your models. **The shipped setup is a lightweight starting point, not a recommendation: change it before real use.** It runs everything on one small local model, `qwen3.5-4b`, in [LM Studio](https://lmstudio.ai) at `http://localhost:1234/v1`. Load the model with a context length of at least 16k tokens. LM Studio on another machine needs "Serve on Local Network" and its address:
 

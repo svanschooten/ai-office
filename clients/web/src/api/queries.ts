@@ -46,6 +46,15 @@ export function useStatus() {
   });
 }
 
+/** Which sandbox runs code, or why none does. */
+export function useExecution() {
+  return useQuery({
+    queryKey: keys.execution,
+    queryFn: ({ signal }) => api.getOfficeExecution({ signal }),
+    staleTime: 0,
+  });
+}
+
 /** A folder on the daemon's machine; without a path, the first workspace root. */
 export function useFolder(path: Ref<string | undefined>) {
   return useQuery({

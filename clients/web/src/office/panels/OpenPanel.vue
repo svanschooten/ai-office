@@ -16,6 +16,7 @@ import BenchmarkResults from '@/components/benchmarks/BenchmarkResults.vue';
 import LessonBook from '@/components/lessons/LessonBook.vue';
 import BackendsPanel from '@/components/settings/BackendsPanel.vue';
 import ToolsPanel from '@/components/settings/ToolsPanel.vue';
+import FirstRun from '@/components/start/FirstRun.vue';
 import UsageLedger from '@/components/UsageLedger.vue';
 import { may } from '@/api/client';
 import type { Away } from '../away';
@@ -66,6 +67,9 @@ const completed = computed(() =>
     .flatMap(f => (f.project?.status === 'completed' ? [f.project] : []))
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 );
+
+/** Whether the office has no project at all, also none in the archive, as the panel opened. */
+const first = props.archived.length === 0 && !props.building.floors.some(f => f.project !== undefined);
 
 /** Whose lessons are shown beside the office's. */
 const lessonsOf = ref('');
@@ -129,6 +133,7 @@ onBeforeUnmount(() => {
       </template>
       <PlaquesPanel v-else-if="opened.id === 'plaques'" :projects="completed" @go="emit('goto', { floor: $event })" />
       <InboxList v-else-if="opened.id === 'tray'" inside @decide="emit('goto', { floor: projectFloorId($event), thing: 'plan' })" />
+      <FirstRun v-else-if="may('approve') && first" @created="emit('goto', { floor: projectFloorId($event) })" />
       <template v-else-if="may('approve')">
         <p class="muted intro">
           Tell the CEO what you want done. It analyzes the project, may ask you questions, and proposes a team for you to approve.

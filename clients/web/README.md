@@ -4,6 +4,7 @@ The web UI of [AI.Office](https://github.com/svanschooten/ai-office): the office
 
 | View | What it shows |
 |---|---|
+| First steps | Where an office without projects opens: connect a model and test it, see whether the sandbox works, choose a folder and hand in a project. Each step can be skipped, and **Not now** has this browser open on the inbox from then on |
 | Inbox | Decisions (team proposals, plans, staff requests) and questions from the office, to answer or dismiss |
 | Projects | Every project; create one with a description and a folder |
 | Project | Its brief, team proposal or plan to approve, task board, message threads (write to its project manager or the CEO) and team |

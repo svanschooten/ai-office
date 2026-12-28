@@ -56,6 +56,7 @@ export const keys = {
   webSearch: ['config', 'web-search'] as const,
   // Not under config: no event tells of them
   doctor: ['doctor'] as const,
+  execution: ['execution'] as const,
   log: ['daemon-log'] as const,
   tokens: ['tokens'] as const,
   browserSessions: ['browser-sessions'] as const,
