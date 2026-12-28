@@ -26,6 +26,13 @@ import type { ApiDeps } from './deps';
 const sessionCookie = (value: string, maxAge: number) =>
   `${SESSION_COOKIE}=${value}; Path=/api/v1; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`;
 
+/** The first of two times; the second may be never. */
+function earliest(one: string, other: string | undefined): string {
+  return other !== undefined && Date.parse(other) < Date.parse(one)
+    ? other
+    : one;
+}
+
 export function authRoutes(deps: ApiDeps): Route[] {
   const tag = 'auth';
 
@@ -125,6 +132,8 @@ export function authRoutes(deps: ApiDeps): Route[] {
             ...session,
             browser: browserName(session.client),
             token: token.name,
+            // It ends with its token, if that is sooner
+            expiresAt: earliest(session.expiresAt, token.expiresAt),
             current: session.id === principal.sessionId,
           };
         });

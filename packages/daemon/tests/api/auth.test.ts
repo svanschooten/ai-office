@@ -462,6 +462,19 @@ describe('authentication', () => {
       // The token itself still works
       expect((await get('/inbox', bearer(phone.secret))).status).toBe(200);
 
+      // One lasts no longer than its token
+      const soon = new Date(time + 60_000).toISOString();
+      const brief = await tokens.create({
+        name: 'brief',
+        scopes: ['read'],
+        expiresAt: soon,
+      });
+      await post('/auth/session', bearer(brief.secret));
+      const listed = await list(here);
+      expect(listed.find(s => s['token'] === 'brief')!['expiresAt']).toBe(soon);
+      expect(listed[0]!['expiresAt']).not.toBe(soon);
+      await tokens.revoke(brief.id);
+
       // Those of a token that ended are over, too
       await post('/auth/session', bearer(phone.secret));
       expect(await list(here)).toHaveLength(2);
