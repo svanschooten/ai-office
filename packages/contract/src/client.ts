@@ -1278,6 +1278,7 @@ export type GetUsageResponse = Usage;
 export type PostAuthSessionBody = {
   token?: string | undefined;
   code?: string | undefined;
+  remember?: boolean | undefined;
 };
 
 export type PostAuthSessionResponse = {
@@ -1287,6 +1288,10 @@ export type PostAuthSessionResponse = {
 };
 
 export type DeleteAuthSessionResponse = Success;
+
+export type PostAuthSignInLinkBody = {
+  remember?: boolean | undefined;
+};
 
 export type PostAuthSignInLinkResponse = {
   code: string;
@@ -2358,9 +2363,11 @@ export abstract class ApiClient extends ApiTransport {
 
   /** A code that signs a browser in once, with the rights of your token */
   postAuthSignInLink(
+    body: PostAuthSignInLinkBody | undefined = {},
     options: RequestOptions = {}
   ): Promise<PostAuthSignInLinkResponse> {
     return this.request('POST', `/auth/sign-in-link`, {
+      body,
       ...options,
       route: '/auth/sign-in-link',
     });

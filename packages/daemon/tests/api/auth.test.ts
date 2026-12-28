@@ -298,7 +298,7 @@ describe('authentication', () => {
       const client = new ApiClient({
         socketPath: path.join(home, 'office.sock'),
       });
-      await expect(client.postAuthSignInLink()).rejects.toMatchObject({
+      await expect(client.postAuthSignInLink({})).rejects.toMatchObject({
         status: 403,
       });
     });
@@ -388,9 +388,47 @@ describe('authentication', () => {
       expect(await auth.sessions.lasts(mine.id)).toBe(true);
     });
 
+    it('is remembered while it is used, for a year at most', async () => {
+      const { secret } = await newToken();
+      const signIn = () =>
+        post('/auth/session', {}, { token: secret, remember: true });
+      const day = 86_400_000;
+      const login = await signIn();
+      expect(login.headers.get('set-cookie')).toContain('Max-Age=31536000;');
+      expect(await login.json()).toMatchObject({ expiresIn: 30 * 86_400 });
+      const browser = browserOf(login);
+      const status = async () => (await get('/inbox', browser)).status;
+      for (let passed = 29; passed < 365; passed += 29) {
+        time += 29 * day;
+        expect(await status()).toBe(200);
+      }
+      time += 17 * day;
+      expect(await status()).toBe(401);
+
+      const unused = browserOf(await signIn());
+      time += 30 * day;
+      expect((await get('/inbox', unused)).status).toBe(401);
+    });
+
+    it('is remembered by a link only when its maker said so', async () => {
+      const { secret } = await newToken();
+      const redeemed = async (link: object, extra: object = {}) => {
+        const made = await post('/auth/sign-in-link', bearer(secret), link);
+        const { code } = (await made.json()) as { code: string };
+        return post('/auth/session', {}, { code, ...extra });
+      };
+      const age = (login: Response) =>
+        /Max-Age=(\d+)/.exec(login.headers.get('set-cookie')!)![1];
+      expect(age(await redeemed({ remember: true }))).toBe('31536000');
+      expect(age(await redeemed({}))).toBe('43200');
+      expect((await redeemed({}, { remember: true })).status).toBe(400);
+    });
+
     it('keeps no control characters of what a browser says it is', async () => {
       const { id } = await newToken();
-      const { client } = await auth.sessions.start(id, 'Fire\x9b31mfox');
+      const { client } = await auth.sessions.start(id, {
+        client: 'Fire\x9b31mfox',
+      });
       expect(client).toBe('Fire?31mfox');
     });
 

@@ -93,6 +93,15 @@ it('prints the link when asked, also as JSON', async () => {
   });
 });
 
+it('has the browser remembered only when asked', async () => {
+  await open(['--print']);
+  await open(['--print', '--remember']);
+  expect(api.asked.filter(a => a.includes('sign-in-link'))).toEqual([
+    'POST /auth/sign-in-link {"remember":false}',
+    'POST /auth/sign-in-link {"remember":true}',
+  ]);
+});
+
 it('starts no web UI without a daemon', async () => {
   await api.close();
   expect((await open()).code).toBe(EXIT.unreachable);

@@ -169,7 +169,7 @@ ai-office start --web
 ai-office open          # opens it in your browser, signed in
 ```
 
-`open` makes a link that signs you in once, within a minute, with the rights of the CLI's token. Over SSH, or with `--print`, it prints the link and how to make a tunnel to it. `ai-office stop` ends the web UI with the daemon, and `ai-office status` says where it listens.
+`open` makes a link that signs you in once, within a minute, with the rights of the CLI's token. With `--remember` the browser stays signed in until it is unused for 30 days, a year at most; otherwise for 12 hours. Over SSH, or with `--print`, it prints the link and how to make a tunnel to it. `ai-office stop` ends the web UI with the daemon, and `ai-office status` says where it listens.
 
 You can also sign in with a token, for instance with fewer rights: `ai-office token create --name web --scopes read,interact`. See [its README](clients/web/README.md) for development and options.
 
@@ -226,6 +226,7 @@ Every API route except `/health` and `/auth/session` needs a token.
 - Clients send `Authorization: Bearer <token>`.
 - Browsers can exchange a token for an `HttpOnly` session cookie (`POST /api/v1/auth/session`; send `X-Requested-With` with every request) and open streams with a single-use ticket (`POST /api/v1/auth/stream-ticket`, then `?ticket=` within 30 seconds).
 - A token can also make the code of a sign-in link (`POST /api/v1/auth/sign-in-link`): it works once, within a minute, for a browser session with that token's rights (`{"code": "…"}` to `/auth/session`).
+- A session lasts 12 hours. With `"remember": true`, for the token or when making the link, it lasts until it is unused for 30 days, and a year at most. A restart ends none; revoking the token ends all of its sessions.
 - With `server.socket: true` the daemon also listens on `~/.ai-office/office.sock`. Whoever may open it (only you) needs no token: set `AI_OFFICE_SOCKET` to its path.
 - Twenty failed attempts from one address within a minute and it has to wait. A credential that worked in the last day still gets in from there, so a guesser on the same network doesn't shut you out. One token holds at most 50 sessions or tickets; more end its own oldest.
 

@@ -7,6 +7,7 @@ import ErrorNote from '@/components/ErrorNote.vue';
 import ThemeSwitch from '@/components/ThemeSwitch.vue';
 
 const token = ref('');
+const remember = ref(false);
 const busy = ref(false);
 const error = ref<unknown>(null);
 const router = useRouter();
@@ -35,7 +36,7 @@ async function submit() {
   busy.value = true;
   error.value = null;
   try {
-    await signIn(token.value.trim());
+    await signIn(token.value.trim(), remember.value);
     token.value = '';
     await enter();
   } catch (e) {
@@ -72,6 +73,16 @@ async function submit() {
           The page keeps a session cookie, never the token.
         </span>
       </label>
+      <div class="field">
+        <label class="row">
+          <input v-model="remember" type="checkbox" aria-describedby="remember-hint" />
+          Remember this browser
+        </label>
+        <span id="remember-hint" class="hint">
+          It stays signed in until you don't use it for 30 days, a year at most. Leave it off on a
+          computer you share.
+        </span>
+      </div>
       <ErrorNote :error="error" />
       <div class="row">
         <ThemeSwitch />

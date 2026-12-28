@@ -8,6 +8,11 @@ import type { AuthSessionRepository } from '../../store/repositories/auth-sessio
 import { hashSecret, newSecret, USE_RESOLUTION_MS } from './tokens';
 
 export const SESSION_SECONDS = 12 * 60 * 60;
+const DAY_SECONDS = 24 * 60 * 60;
+/** How long a remembered browser may go unused. */
+export const REMEMBERED_SECONDS = 30 * DAY_SECONDS;
+/** Its longest, however much it is used: no session renews itself for ever. */
+export const MAX_REMEMBERED_SECONDS = 365 * DAY_SECONDS;
 /**
  * Most sessions one token holds. Another ends its own oldest, never someone
  * else's.
@@ -24,9 +29,13 @@ export class Sessions {
   /** A new session of the token; `secret` is not stored. */
   async start(
     tokenId: string,
-    client?: string | undefined
+    {
+      client,
+      remember = false,
+    }: { client?: string | undefined; remember?: boolean | undefined } = {}
   ): Promise<BrowserSession & { secret: string }> {
-    const at = new Date(this.now()).toISOString();
+    const now = this.now();
+    const at = new Date(now).toISOString();
     await this.repository.deleteExpired(at);
     const secret = newSecret();
     const session: BrowserSession = {
@@ -35,10 +44,12 @@ export class Sessions {
       tokenId,
       // Whoever signs in chooses it, and a terminal may show it
       client: client?.replace(/[^\x20-\x7e]/g, '?').slice(0, MAX_CLIENT),
-      remembered: false,
+      remembered: remember,
       createdAt: at,
       lastUsedAt: at,
-      expiresAt: new Date(this.now() + SESSION_SECONDS * 1000).toISOString(),
+      expiresAt: remember
+        ? rememberedUntil(now, now)
+        : new Date(now + SESSION_SECONDS * 1000).toISOString(),
     };
     await this.repository.insert(session);
     await this.repository.deleteOldest(tokenId, MAX_SESSIONS_PER_TOKEN);
@@ -69,11 +80,24 @@ export class Sessions {
   }
 
   private async touch(session: BrowserSession): Promise<void> {
-    if (this.now() - Date.parse(session.lastUsedAt) < USE_RESOLUTION_MS) return;
+    const now = this.now();
+    if (now - Date.parse(session.lastUsedAt) < USE_RESOLUTION_MS) return;
     await this.repository.used(
       session.id,
-      new Date(this.now()).toISOString(),
-      session.expiresAt
+      new Date(now).toISOString(),
+      session.remembered
+        ? rememberedUntil(now, Date.parse(session.createdAt))
+        : session.expiresAt
     );
   }
+}
+
+/** When a remembered session used `now` ends, unless it is used again. */
+function rememberedUntil(now: number, createdAt: number): string {
+  return new Date(
+    Math.min(
+      now + REMEMBERED_SECONDS * 1000,
+      createdAt + MAX_REMEMBERED_SECONDS * 1000
+    )
+  ).toISOString();
 }
