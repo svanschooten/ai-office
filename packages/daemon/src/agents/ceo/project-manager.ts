@@ -407,7 +407,8 @@ ${
     analysis: ProjectAnalysis | undefined,
     root: string | undefined
   ): string | undefined {
-    return analysis?.team_composition.some(member =>
+    if (analysis === undefined) return undefined;
+    return analysis.team_composition.some(member =>
       mayPropose(this.positions.get(member.position_id, root))
     )
       ? undefined
