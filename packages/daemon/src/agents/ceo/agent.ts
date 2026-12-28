@@ -249,7 +249,8 @@ export class CEOWorker extends BaseAgent {
       messageTemplates,
       async projectId => scheduler.budgets?.enforce(projectId),
       projectId => this.board.checksBrief(projectId),
-      this.beforeStep
+      this.beforeStep,
+      () => deps.globalConfig.max_workers_per_team
     );
     this.projects = new ProjectLifecycle(this.context, this.projectManager);
     this.inbox = new OfficeInbox(this.context);

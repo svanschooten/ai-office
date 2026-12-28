@@ -74,7 +74,7 @@ You can set this in the file, or with an `admin` token through the API and the w
 
 ## Project managers
 
-Every team has at least one project manager ([ADR-016](../DESIGN.md#adr-016-project-manager-in-every-team)): a position with `role: project_manager`, by default `project-manager`. The CEO proposes one, or more for a large project with independent workstreams.
+Every team has at least one project manager ([ADR-016](../DESIGN.md#adr-016-project-manager-in-every-team)): a position with `role: project_manager`, by default `project-manager`. The CEO proposes one, or more for a large project with independent workstreams. They count for `max_workers_per_team`, which the CEO keeps to; a team that is still too large can't be approved until you remove someone.
 
 - The first manager is the **lead**. It gets the planning and execution kick-offs, hands out the work and decides when the project is complete.
 - Each further manager owns a workstream. The workers are spread over the lead and the workstreams.
