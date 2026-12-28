@@ -140,6 +140,7 @@ export type CheckResult = {
   durationMs?: number | undefined;
   output?: string | undefined;
   reason?: string | undefined;
+  changed?: Array<string> | undefined;
 };
 
 export type Diagnosis = {

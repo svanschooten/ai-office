@@ -36,6 +36,7 @@ const detail = (result: Result) =>
     result.outcome === 'failed' && result.exitCode !== undefined ? `exit code ${result.exitCode}` : undefined,
     result.reason,
     result.required ? undefined : 'optional',
+    result.changed ? `changed since the work started: ${result.changed.join(', ')}` : undefined,
   ]
     .filter(Boolean)
     .join(', ');

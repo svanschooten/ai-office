@@ -409,6 +409,63 @@ describe('checks on hand-in', () => {
     expect((await accept()).status).toBe('done');
   });
 
+  // A worker rewrote the script of a check so that it never ended, and
+  // nobody was told: no work could pass after that
+  it('tells of a change to a file that a check runs', async () => {
+    const script = path.join(root, 'check.js');
+    define('checks:\n  - id: site\n    command: node ./check.js docs && node own.js\n');
+    fs.mkdirSync(path.join(root, 'docs'));
+    fs.writeFileSync(script, 'original');
+    // Said to the manager before the work starts
+    expect(await board.checksBrief('p1')).toContain('check.js');
+    await create();
+    await create();
+    // Made by the team, not changed
+    fs.writeFileSync(path.join(root, 'own.js'), 'new');
+    fails();
+    await board.submit(ada, 'T1', 'done');
+    expect((await task()).checkRun?.results[0]?.changed).toBeUndefined();
+
+    fs.writeFileSync(script, 'rewritten');
+    run.mockResolvedValue(ran());
+    const handedIn = await board.submit(ada, 'T1', 'done');
+
+    expect(handedIn.checkRun?.results).toEqual([
+      expect.objectContaining({ outcome: 'passed', changed: ['./check.js'] }),
+    ]);
+    expect((await mail('worker-lead')).at(-1)!.markdown).toContain(
+      'A check runs ./check.js, which was changed since the work started'
+    );
+    const notices = async () =>
+      (await database.messages.userInbox()).filter(m =>
+        m.subject.includes('the check site runs was changed')
+      );
+    expect(await notices()).toHaveLength(1);
+    // Once is enough, also when it is changed again or gone
+    fs.rmSync(script);
+    const next = await board.submit(ada, 'T2', 'done');
+    expect(next.checkRun?.results[0]?.changed).toEqual(['./check.js']);
+    expect(await notices()).toHaveLength(1);
+
+    // Put back as it was
+    fs.writeFileSync(script, 'original');
+    const { results } = await board.finalChecks('p1');
+    expect(results[0]?.changed).toBeUndefined();
+  });
+
+  it('takes what a check runs as it is when the user gives it a command', async () => {
+    fs.writeFileSync(path.join(root, 'a.js'), 'a');
+    fs.writeFileSync(path.join(root, 'b.js'), 'b');
+    define('checks:\n  - id: site\n    command: node a.js\n');
+    await board.checksBrief('p1');
+    fs.writeFileSync(path.join(root, 'a.js'), 'changed');
+    fs.writeFileSync(path.join(root, 'b.js'), 'changed');
+    define('checks:\n  - id: site\n    command: node b.js\n');
+
+    const { results } = await board.finalChecks('p1');
+    expect(results[0]?.changed).toBeUndefined();
+  });
+
   it('does not let a failed task through when its owner leaves', async () => {
     await stuckInReview();
     await board.releaseOwner('worker-ada');

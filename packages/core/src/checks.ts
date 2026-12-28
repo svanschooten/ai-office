@@ -43,6 +43,8 @@ export interface CheckResult {
   output?: string | undefined;
   /** Why it did not run. */
   reason?: string | undefined;
+  /** Files it runs that were changed since the work started. */
+  changed?: string[] | undefined;
 }
 
 /** The last time a task's checks ran. */
@@ -72,7 +74,19 @@ export function checkLine(result: CheckResult): string {
             : `failed, exit code ${result.exitCode}`;
   const weight = result.required ? '' : ' (not required)';
   const command = result.command === '' ? '' : ` (\`${result.command}\`)`;
-  return `${result.id}${command}: ${how}${weight}`;
+  const changed =
+    result.changed === undefined
+      ? ''
+      : `; changed since the work started: ${result.changed.join(', ')}`;
+  return `${result.id}${command}: ${how}${weight}${changed}`;
+}
+
+/** Said to a model when a file that a check runs was changed; else empty. */
+export function changedScripts(results: readonly CheckResult[]): string {
+  const files = [...new Set(results.flatMap(r => r.changed ?? []))];
+  return files.length === 0
+    ? ''
+    : `\n\nA check runs ${files.join(', ')}, which was changed since the work started, so what the check says may mean nothing. Unless the project asks for that change, it has to be put back as it was; if nobody can, tell the user.`;
 }
 
 /** A fence longer than any run of backticks in the text. */

@@ -10747,6 +10747,12 @@
           },
           "reason": {
             "type": "string"
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

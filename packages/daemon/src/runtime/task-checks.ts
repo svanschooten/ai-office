@@ -22,6 +22,7 @@ import { Logger } from '@svanschooten/ai-office-core/logger';
 import type { Project } from '@svanschooten/ai-office-core/types';
 import type { OfficeDatabase } from '../store/office-database';
 import type { WorkerRecord } from '../store/repositories/workers';
+import { CheckScripts } from './check-scripts';
 import type { ExecutionRunner, RunResult } from './execution/types';
 import type { ExecutionService } from './execution/service';
 import { notifyUser } from './user-notices';
@@ -64,7 +65,11 @@ interface Judged {
 }
 
 export class TaskChecks {
-  constructor(private readonly deps: TaskChecksDeps) {}
+  private readonly scripts: CheckScripts;
+
+  constructor(private readonly deps: TaskChecksDeps) {
+    this.scripts = new CheckScripts(deps.database);
+  }
 
   /**
    * The checks a project's tasks can be judged by: its own, then those of
@@ -76,7 +81,10 @@ export class TaskChecks {
     workers: readonly WorkerRecord[]
   ): Promise<{ check: CheckDefinition; position?: string }[]> {
     const own = this.ofProject(project).checks;
-    return (await this.every(own, workers)).map(({ check, position }) =>
+    const every = await this.every(own, workers);
+    // Asked before the work starts: what the checks run is still the user's
+    for (const { check } of every) await this.scripts.changed(project, check);
+    return every.map(({ check, position }) =>
       position === undefined ? { check } : { check, position: position.id }
     );
   }
@@ -179,11 +187,18 @@ export class TaskChecks {
       runner === null ? (await this.deps.execution().status()).reason : '';
     for (const item of applied) {
       signal?.throwIfAborted();
-      results.push(
+      // Before it runs, as it may write files itself
+      const changed = await this.scripts.changed(project, item.check);
+      const result: CheckResult =
         runner === null
           ? { ...base(item.check), outcome: 'not_run', reason: reason ?? '' }
-          : await runOne(runner, project, item, signal)
-      );
+          : await runOne(runner, project, item, signal);
+      if (changed.length === 0) {
+        results.push(result);
+        continue;
+      }
+      results.push({ ...result, changed });
+      await this.reportChanged(project, item.check, changed);
     }
     return results;
   }
@@ -240,6 +255,24 @@ export class TaskChecks {
     return version === undefined
       ? undefined
       : this.deps.database.templateVersions.get(version);
+  }
+
+  /** Tell the user that what a check runs was changed, once for each check. */
+  private async reportChanged(
+    project: Project,
+    check: CheckDefinition,
+    changed: readonly string[]
+  ): Promise<void> {
+    const { state, messages } = this.deps.database;
+    const key = `changed-check:${project.id}:${check.id}`;
+    if ((await state.get(key)) !== undefined) return;
+    await notifyUser(messages, {
+      subject: `A file that the check ${check.id} runs was changed`,
+      markdown: `The check \`${check.id}\` of ${project.name ?? 'a project'} runs ${changed.map(file => `\`${file}\``).join(', ')}, and that was changed since the work started. Until it is as you want it, the check may pass work that isn't good, or fail work that is.\n\nIf the change belongs to the project, there is nothing to do. If not, put the file back, for example with git, and tell the project manager with \`ai-office message send pm:${project.id} "<text>"\`. You hear of this check once; \`ai-office task show <id>\` keeps showing it.`,
+      projectId: project.id,
+      metadata: { projectId: project.id },
+    });
+    await state.set(key, 'told');
   }
 
   /**

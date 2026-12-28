@@ -225,6 +225,8 @@ All checks apply to every task, unless the manager names others (`none` for a ta
 
 Workers can read the file from the sandbox but not change it, nor make one where there is none. Workers can still change what a command runs, such as the tests, or the `test` script in `package.json`: a check shows that the command passes, not that the tests are good.
 
+The office does notice when a file that the command names, such as `check.js` in `node check.js`, was changed since the work started. The result of the check then says so, to the project manager, to the worker when it fails, and to you, and you get one notice for each check. It stops nothing, as the change can be what the project is for. A file that wasn't there at the start is the team's own. What `npm test` runs is not followed.
+
 `ai-office task show <id>` and the task board in the web UI show what was found, and `ai-office office doctor` whether the files are valid.
 
 ![A task its checks sent back, on the task board](design/checks-on-hand-in.png)

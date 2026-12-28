@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { createTool } from '@mastra/core/tools';
 import {
   MAX_CHECK_BOUNCES,
+  changedScripts,
   failedChecks,
   renderChecks,
 } from '@svanschooten/ai-office-core/checks';
@@ -81,7 +82,7 @@ function notHandedIn(task: Task): string {
   const left = MAX_CHECK_BOUNCES - bounces;
   const found = results.filter(r => r.outcome === 'failed');
   return (
-    `${task.id} is not handed in: its checks ran, and failed.\n\n${renderChecks(found, { marked: true })}\n\n` +
+    `${task.id} is not handed in: its checks ran, and failed.\n\n${renderChecks(found, { marked: true })}${changedScripts(found)}\n\n` +
     `Fix what they show, then call task_submit again. ` +
     (left > 0
       ? `If you can't, or it isn't your task to make what they look at, say so with task_block: your project manager can take a check off the task.`

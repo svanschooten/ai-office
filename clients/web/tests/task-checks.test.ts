@@ -28,6 +28,11 @@ describe('the checks of a task', () => {
     expect(view.text()).toContain('Sent back by its checks 2 times.');
   });
 
+  it('says that a file the check runs was changed', () => {
+    const view = show([result({ changed: ['check.js', 'b.js'] })]);
+    expect(view.text()).toContain('tests passed, changed since the work started: check.js, b.js');
+  });
+
   it('is milder about an optional check that failed', () => {
     const view = show([result({}), result({ id: 'lint', outcome: 'failed', required: false })]);
     expect(view.get('summary').text()).toBe('Checks: 1 optional failed, 1 passed');

@@ -137,6 +137,8 @@ const CheckResultResource = z
     output: z.string().optional(),
     /** Why it did not run. */
     reason: z.string().optional(),
+    /** Files it runs that were changed since the work started. */
+    changed: z.array(z.string()).optional(),
   })
   .meta({ id: 'CheckResult' });
 

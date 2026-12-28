@@ -5,6 +5,7 @@
 
 import {
   NO_CHECKS,
+  changedScripts,
   checkLine,
   failedChecks,
   renderChecks,
@@ -117,7 +118,7 @@ export class TaskReviews {
   findings(task: Task): string {
     if (task.checkRun === undefined) return '';
     const { results, bounces } = task.checkRun;
-    const head = `\n\nChecks run when it was handed in:\n\n${renderChecks(results, { marked: true })}`;
+    const head = `\n\nChecks run when it was handed in:\n\n${renderChecks(results, { marked: true })}${changedScripts(results)}`;
     return failedChecks(task.checkRun).length === 0
       ? head
       : `${head}\n\nIts owner got it back ${bounces} times for failed checks and did not get them to pass. You can't accept it like this. ${this.afterFailure(task)}`;
