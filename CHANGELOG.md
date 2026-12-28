@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.4.0 (2026-12-29)
+## 0.4.0 (2026-12-28)
 
 An office that is easy to start, open and reach.
 

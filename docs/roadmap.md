@@ -754,7 +754,7 @@ token to paste. The names of commands are suggestions.
       server, always in the version of the CLI. It stays a process of its own, and
       out of the daemon's Docker image (2026-12-28).
 - [x] Publish its first version by hand: 0.3.1 is on npm (2026-12-28).
-- [ ] Set up trusted publishing for it on the day of the release of 0.4.0, as it
+- [x] Set up trusted publishing for it on the day of the release of 0.4.0, as it
       lapses when nothing is published within 2 days: yours to do.
 - [x] **Start and stop it from the CLI.** `ai-office start --web` starts it beside
       the daemon, `stop` ends both, and `status` and `office doctor` tell where it
@@ -842,9 +842,11 @@ This is what goes across them.
       web UI as a process the CLI starts, and ADR-020 as amended.
 - [x] Try it on a clean Linux machine and a clean Windows with WSL2, following only
       the docs (2026-12-28).
-- [ ] Release 0.4.0: evals, versions of all five packages, changelog, tag and
-      GitHub release. Versions, changelog and trusted publishing are done. Publishing is yours to do or to approve.
-- [ ] **[Website](https://svanschooten.github.io/ai-office/)** (branch `gh-pages`):
+- [x] Release 0.4.0: versions of all five packages, changelog, tag, GitHub release
+      and npm (2026-12-28).
+- [ ] The evals of 0.4.0, which it was released without: they have to include how
+      the CEO now proposes a team.
+- [x] **[Website](https://svanschooten.github.io/ai-office/)** (branch `gh-pages`):
       *Get started* opens the web UI with `ai-office open` instead of cloning the
       repository, with a part on Windows and one on reaching a PC at home, and new
       pictures of the first run. Merge it only once 0.4.0 is on npm, as merging
