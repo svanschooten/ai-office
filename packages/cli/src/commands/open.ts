@@ -69,8 +69,12 @@ async function open(
     options.web === undefined ? undefined : otherAddress(options.web);
   // Before a web UI is started that would have nothing to show
   await client.getHealth();
-  const own = await webUrl(context);
-  const url = other ?? own;
+  // This machine's is started also for another address of it; elsewhere, the
+  // address given is all there is to know
+  const url =
+    other !== undefined && !client.isLocal
+      ? other
+      : await webUrl(context).then(own => other ?? own);
   const { code, expiresIn } = await client.postAuthSignInLink({
     remember: options.remember === true,
   });

@@ -144,6 +144,16 @@ describe('the office of a context', () => {
     expect(api.asked.join()).not.toContain('sign-in-link');
   });
 
+  it('is opened at the address given, also when its context has none', async () => {
+    contexts();
+    const { out } = await runCli(
+      ['open', '--print', '--web', 'https://office.example.ts.net'],
+      { home }
+    );
+    expect(out).toBe('https://office.example.ts.net/sign-in#code=c0de\n');
+    expect(started).not.toHaveBeenCalled();
+  });
+
   it('gets that address from `context add --web`', async () => {
     const add = (web: string) =>
       runCli(
