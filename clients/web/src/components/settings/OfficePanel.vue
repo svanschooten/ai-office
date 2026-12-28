@@ -147,9 +147,8 @@ function discard() {
         {{ view.restart.keys.map(humanize).join(', ') }}. These are read when the
         office starts.
         <p v-if="view.restart.keys.includes('server')" class="trial-hint">
-          You then have two minutes to sign in again and keep the new server
-          settings, so have your token at hand. Otherwise the previous ones
-          come back. This page follows a new port by itself only on the same
+          You then have two minutes to keep the new server settings. Otherwise
+          the previous ones come back. This page follows a new port by itself only on the same
           machine, when its server was started without <code>--daemon</code>.
         </p>
       </div>

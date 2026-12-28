@@ -8,7 +8,8 @@ import { allRoutes } from '../../src/api/openapi';
 import { ApiClient } from '@svanschooten/ai-office-cli/api/client';
 import { FailureLimiter } from '../../src/api/auth/failures';
 import { Authenticator } from '../../src/api/auth/authenticator';
-import { MAX_GRANTS_PER_TOKEN } from '../../src/api/auth/grants';
+import { Grants, MAX_GRANTS_PER_TOKEN } from '../../src/api/auth/grants';
+import { MAX_SESSIONS_PER_TOKEN, Sessions } from '../../src/api/auth/sessions';
 import { TokenService } from '../../src/api/auth/tokens';
 import { expiryOf } from '@svanschooten/ai-office-cli/commands/token';
 import { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
@@ -34,7 +35,7 @@ describe('authentication', () => {
     await database.initializeSchema();
     time = Date.parse('2026-01-01T00:00:00.000Z');
     tokens = new TokenService(database.apiTokens, () => time);
-    auth = new Authenticator(tokens, () => time);
+    auth = newAuth();
     server = new HttpServer(
       testApiDeps({
         auth,
@@ -59,6 +60,18 @@ describe('authentication', () => {
     fs.rmSync(home, { recursive: true, force: true });
   });
 
+  /** As a daemon has it that just started. */
+  const newAuth = () =>
+    new Authenticator(
+      tokens,
+      new Sessions(database.authSessions, () => time),
+      () => time
+    );
+  /** What a browser sends that was given this cookie. */
+  const browserOf = (login: Response) => ({
+    cookie: login.headers.get('set-cookie')!.split(';')[0]!,
+    'x-requested-with': 'fetch',
+  });
   const get = (route: string, headers: Record<string, string> = {}) =>
     fetch(`${url}${route}`, {
       headers: { accept: 'application/json', ...headers },
@@ -318,19 +331,87 @@ describe('authentication', () => {
     expect((await get('/inbox', bearer(secret))).status).toBe(401);
   });
 
-  it("limits a token's sessions without ending anyone else's", async () => {
-    const mine = auth.sessions.issue('mine');
-    const first = auth.sessions.issue('busy');
+  it("limits a token's grants without ending anyone else's", () => {
+    const grants = new Grants(60, () => time);
+    const mine = grants.issue({ tokenId: 'mine' });
+    const first = grants.issue({ tokenId: 'busy' });
     for (let i = 0; i < MAX_GRANTS_PER_TOKEN + 1000; i++) {
-      auth.sessions.issue('busy');
+      grants.issue({ tokenId: 'busy' });
     }
-    expect(auth.sessions.find(mine)).toBe('mine');
-    expect(auth.sessions.find(first)).toBeUndefined();
-    expect(
-      Array.from({ length: 10 }, () => auth.sessions.issue('busy')).every(
-        s => auth.sessions.find(s) === 'busy'
-      )
-    ).toBe(true);
+    expect(grants.take(mine)).toEqual({ tokenId: 'mine' });
+    expect(grants.take(first)).toBeUndefined();
+    const last = grants.issue({ tokenId: 'busy' });
+    expect(grants.take(last)).toEqual({ tokenId: 'busy' });
+  });
+
+  describe('a session', () => {
+    it('outlasts a restart, for 12 hours, and is stored as a hash', async () => {
+      const { secret } = await newToken();
+      const login = await post('/auth/session', bearer(secret));
+      const browser = browserOf(login);
+      const cookie = browser.cookie.split('=')[1]!;
+      const { rows } = await database.db.execute('SELECT * FROM auth_sessions');
+      expect(rows).toHaveLength(1);
+      expect(JSON.stringify(rows)).not.toContain(cookie);
+
+      const credentials = {
+        headers: browser,
+        address: 'a',
+        socket: {} as never,
+      };
+      const restarted = newAuth();
+      expect(await restarted.authenticate(credentials)).toMatchObject({
+        name: 't',
+        via: 'session',
+      });
+      time += 12 * 3_600_000 - 1000;
+      expect((await get('/inbox', browser)).status).toBe(200);
+      time += 1000;
+      expect((await get('/inbox', browser)).status).toBe(401);
+      // The next to sign in clears it away
+      await post('/auth/session', bearer(secret));
+      const left = await database.db.execute('SELECT id FROM auth_sessions');
+      expect(left.rows).toHaveLength(1);
+    });
+
+    it("ends its token's oldest when there are too many, and no other's", async () => {
+      const mine = await auth.sessions.start((await newToken()).id);
+      const busy = (await newToken()).id;
+      const first = await auth.sessions.start(busy);
+      for (let i = 1; i < MAX_SESSIONS_PER_TOKEN; i++) {
+        await auth.sessions.start(busy);
+      }
+      expect(await auth.sessions.lasts(first.id)).toBe(true);
+      const last = await auth.sessions.start(busy);
+      expect(await auth.sessions.lasts(first.id)).toBe(false);
+      expect(await auth.sessions.lasts(last.id)).toBe(true);
+      expect(await auth.sessions.lasts(mine.id)).toBe(true);
+    });
+
+    it('keeps no control characters of what a browser says it is', async () => {
+      const { id } = await newToken();
+      const { client } = await auth.sessions.start(id, 'Fire\x9b31mfox');
+      expect(client).toBe('Fire?31mfox');
+    });
+
+    it('names itself to the stream its ticket opens', async () => {
+      const { secret } = await newToken();
+      const browser = browserOf(await post('/auth/session', bearer(secret)));
+      const asked = await post('/auth/stream-ticket', browser);
+      const { ticket } = (await asked.json()) as { ticket: string };
+      const { sessionId } = await auth.authenticate({
+        headers: {},
+        ticket,
+        address: 'a',
+        socket: {} as never,
+      });
+      expect(await auth.sessions.lasts(sessionId!)).toBe(true);
+      await fetch(`${url}/auth/session`, {
+        method: 'DELETE',
+        headers: browser,
+      });
+      expect(await auth.sessions.lasts(sessionId!)).toBe(false);
+    });
   });
 
   it('finds a token by its hash, revoked ones included', async () => {

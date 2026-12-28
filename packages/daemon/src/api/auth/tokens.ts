@@ -15,8 +15,8 @@ import type { ApiTokenRepository } from '../../store/repositories/api-tokens';
 
 const TOKEN_PREFIX = 'aio_';
 
-/** How often a token's last use is written down. */
-const USE_RESOLUTION_MS = 60_000;
+/** How often the last use of a token or session is written down. */
+export const USE_RESOLUTION_MS = 60_000;
 
 /** A secret nobody can guess, with a prefix that says what it is. */
 export function newSecret(prefix: string = ''): string {

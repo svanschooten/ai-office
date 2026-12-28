@@ -870,7 +870,9 @@ The API listened on every interface without authentication.
 
 - One mechanism for the CLI, scripts and future frontends.
 - No users or passwords: multi-user support needs a new decision.
-- Sessions, tickets and sign-in codes live in memory and end with a restart.
+- Sessions are kept in the database by their hash only (amended 2026-12-28), so
+  a restart signs nobody out. They end with their token, and when signed out.
+  Tickets and sign-in codes live in memory and end with a restart.
 - A sign-in link gives nothing that its maker didn't have. Only a token makes
   one, never a session, which could otherwise renew itself for ever. The code
   goes after the `#` of the link, which browsers don't send, so that it stays

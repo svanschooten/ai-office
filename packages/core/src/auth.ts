@@ -13,6 +13,8 @@ export interface Principal {
   projects?: readonly string[] | undefined;
   /** How it proved who it is. */
   via: 'token' | 'session' | 'ticket' | 'link' | 'socket';
+  /** The browser session it came with, or that asked for its ticket. */
+  sessionId?: string | undefined;
 }
 
 /** An access token as stored: never the token itself. */
@@ -30,4 +32,20 @@ export interface ApiToken {
   lastUsedAt?: string | undefined;
   expiresAt?: string | undefined;
   revokedAt?: string | undefined;
+}
+
+/** A browser's session as stored: never the cookie itself. */
+export interface BrowserSession {
+  id: string;
+  /** SHA-256 of the cookie, hex. */
+  hash: string;
+  /** The token it stands for, and ends with. */
+  tokenId: string;
+  /** What the browser said it is (`User-Agent`). */
+  client?: string | undefined;
+  /** Whether it lasts for as long as it is used. */
+  remembered: boolean;
+  createdAt: string;
+  lastUsedAt: string;
+  expiresAt: string;
 }

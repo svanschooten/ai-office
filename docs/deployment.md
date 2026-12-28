@@ -129,7 +129,7 @@ Without `trusted_proxy`, the daemon still believes `X-Forwarded-*` from its own 
 With an `admin` token you can also change these settings in the web UI, under **Settings → Office → Server**. So that a mistake can't lock you out, they are on trial after the restart:
 
 1. Save, agree to what opens the office further, and restart.
-2. Within two minutes, sign in again and press **Keep**, or run `ai-office office keep`. That shows that a client gets through.
+2. Within two minutes, press **Keep**, or run `ai-office office keep`. That shows that a client gets through.
 3. If nobody does, the office puts the previous settings back, also in `config.yaml`, restarts, and tells you in your inbox. `ai-office office keep --undo` does so at once.
 
 - A web server on the same machine follows a new port and certificate by itself, unless you gave it `--daemon`. Elsewhere, point it and your CLI contexts at the new address within the two minutes.

@@ -171,7 +171,7 @@ async function follow(client: QueryClient, signal: AbortSignal) {
         const { items } = await api.getEvents({ last: 100 });
         recentEvents.value = [];
         keep(items);
-        // A restart signs the user out: it is over when they are back
+        // Of a restart that this page didn't see, or saw no end of
         const started = items.filter(isStart).at(-1);
         if (started !== undefined) restartState(started);
         state.known = true;
