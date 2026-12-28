@@ -459,7 +459,7 @@ The settings that need more than their comment are explained below.
 ### Hiring limits
 
 - `max_concurrent_teams`: how many projects can have a team at work at once. Further approved projects queue until one finishes or is paused.
-- `max_workers_per_team`, `max_total_workers`: approving a team that would pass one is refused (HTTP 409). Workers of ended projects don't count.
+- `max_workers_per_team`, `max_total_workers`: approving a team that would pass one is refused (HTTP 409). The CEO is told the first, and asked once for a smaller team when it proposes one that passes it. Workers of ended projects don't count.
 - `features.auto_terminate_idle_workers`: a worker idle for `idle_timeout_minutes` is terminated, but not while its project waits for you or for a team slot.
 
 ### Names
