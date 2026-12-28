@@ -739,7 +739,7 @@ token to paste. The names of commands are suggestions.
 - [x] **Start and stop it from the CLI.** `ai-office start --web` starts it beside
       the daemon, `stop` ends both, and `status` and `office doctor` tell where it
       listens and whether it answers. A taken port says so (2026-12-28).
-- [ ] **Sign-in links in the API.** A route makes a code that works once, for a
+- [x] **Sign-in links in the API** (2026-12-28). A route makes a code that works once, for a
       minute, and stands for the token that asked, so with the same scopes and
       projects. Only its hash is kept. Exchanging it gives the session cookie of
       today; wrong codes count as failed sign-ins. The code goes after the `#` of

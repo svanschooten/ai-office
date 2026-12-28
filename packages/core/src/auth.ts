@@ -12,7 +12,7 @@ export interface Principal {
   /** When set, the only projects it may touch. */
   projects?: readonly string[] | undefined;
   /** How it proved who it is. */
-  via: 'token' | 'session' | 'ticket' | 'socket';
+  via: 'token' | 'session' | 'ticket' | 'link' | 'socket';
 }
 
 /** An access token as stored: never the token itself. */
