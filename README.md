@@ -171,6 +171,8 @@ ai-office open          # opens it in your browser, signed in
 
 `open` makes a link that signs you in once, within a minute, with the rights of the CLI's token. With `--remember` the browser stays signed in until it is unused for 30 days, a year at most; otherwise for 12 hours. Over SSH, or with `--print`, it prints the link and how to make a tunnel to it. `ai-office stop` ends the web UI with the daemon, and `ai-office status` says where it listens.
 
+To have it back after a restart of the machine, [make it a service](docs/operations.md#as-a-service). On Windows, with the office in WSL, `ai-office office shortcut` puts it in the [Start menu](docs/operations.md#windows-wsl2).
+
 You can also sign in with a token, for instance with fewer rights: `ai-office token create --name web --scopes read,interact`. See [its README](clients/web/README.md) for development and options.
 
 ## Coding Assistants

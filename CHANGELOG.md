@@ -11,6 +11,8 @@
 - A browser can be remembered, with `ai-office open --remember` or on the sign-in page: it stays signed in until it is unused for 30 days, a year at most, instead of 12 hours.
 - `ai-office session list` shows the browsers that are signed in, and `ai-office session end <id>` signs one out. In the API: `GET /auth/sessions` and `DELETE /auth/sessions/:id` (`admin`).
 - The web UI answers to the names in `server.allowed_hosts` too, so one setting opens an office over Tailscale Serve. `ai-office open --web <url>` makes a link for such an address.
+- **Windows:** with the office in WSL, `ai-office office shortcut` puts it in the Start menu: it starts the office and opens it, without a window, and keeps WSL running until the office stops. With `--at-sign-in` the office also starts when you sign in to Windows.
+- `ai-office open --start` starts the office first where it doesn't run, and `start --web` uses the services you installed. `--stay`, on both, waits until the office stops.
 - **Settings → Access** in the web UI, and the control panel of the engine room, show the signed-in browsers and the access tokens (`admin`): sign a browser out, and make, limit and revoke tokens.
 
 ### Changed

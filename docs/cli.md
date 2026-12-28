@@ -103,19 +103,21 @@ Usage: ai-office office [options] [command]
 Run and check the office
 
 Options:
-  -h, --help         display help for command
+  -h, --help          display help for command
 
 Commands:
-  start [options]    Start the daemon on this machine
-  stop               Stop the daemon, and the web UI beside it
-  status             Whether the daemon answers and what it runs
-  restart [options]  Restart the office with the settings as saved, once no turn runs
-  keep [options]     Keep new server settings (address, port, TLS) that are on trial after
-                     a restart
-  watch [options]    Follow what happens, until Ctrl+C (--project for one)
-  logs [options]     Show the daemon's log
-  service            Run the office as a service of this machine
-  doctor             Check the system configuration and backends
+  start [options]     Start the daemon on this machine
+  stop                Stop the daemon, and the web UI beside it
+  status              Whether the daemon answers and what it runs
+  restart [options]   Restart the office with the settings as saved, once no turn runs
+  keep [options]      Keep new server settings (address, port, TLS) that are on trial
+                      after a restart
+  watch [options]     Follow what happens, until Ctrl+C (--project for one)
+  logs [options]      Show the daemon's log
+  service             Run the office as a service of this machine
+  shortcut [options]  Put the office in Windows's Start menu, when it runs in WSL: starts
+                      and opens it
+  doctor              Check the system configuration and backends
 
 Examples:
   $ ai-office office status
@@ -132,6 +134,7 @@ Start the daemon on this machine
 Options:
   --web                Start the web UI beside it, also when it runs already
   --foreground         Run it in this terminal, as containers and systemd want it
+  --stay               With --web: stay until the office stops, which keeps WSL running
   --timeout <seconds>  How long to wait for it to answer (default: 60)
   -h, --help           display help for command
 
@@ -275,6 +278,25 @@ Examples:
   $ sudo ai-office office service install --run-as office
   $ ai-office office service install --user --no-web
   $ ai-office office service install --print
+```
+
+## ai-office office shortcut
+
+```text
+Usage: ai-office office shortcut [options]
+
+Put the office in Windows's Start menu, when it runs in WSL: starts and opens it
+
+Options:
+  --at-sign-in  Also start it when you sign in to Windows
+  --remove      Remove what this command made
+  --print       Show the scripts instead of running them
+  -h, --help    display help for command
+
+Examples:
+  $ ai-office office shortcut
+  $ ai-office office shortcut --at-sign-in
+  $ ai-office office shortcut --remove
 ```
 
 ## ai-office office doctor
@@ -2234,6 +2256,7 @@ Start the daemon on this machine
 Options:
   --web                Start the web UI beside it, also when it runs already
   --foreground         Run it in this terminal, as containers and systemd want it
+  --stay               With --web: stay until the office stops, which keeps WSL running
   --timeout <seconds>  How long to wait for it to answer (default: 60)
   -h, --help           display help for command
 
@@ -2281,12 +2304,15 @@ Options:
   --print      Print the sign-in link instead of opening a browser
   --remember   Keep the browser signed in until it is unused for 30 days, a year at most
   --web <url>  Another address of the web UI, e.g. of Tailscale Serve
+  --start      Start the office first, where it does not run
+  --stay       Stay until the office stops, which keeps WSL running
   -h, --help   display help for command
 
 Examples:
   $ ai-office open
   $ ai-office open --print
   $ ai-office open --remember
+  $ ai-office open --start
   $ ai-office open --print --web https://office.example.ts.net
   $ ai-office --context home open
 ```

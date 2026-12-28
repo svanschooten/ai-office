@@ -10,6 +10,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office open',
     'ai-office open --print',
     'ai-office open --remember',
+    'ai-office open --start',
     'ai-office open --print --web https://office.example.ts.net',
     'ai-office --context home open',
   ],
@@ -42,6 +43,11 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'sudo ai-office office service install --run-as office',
     'ai-office office service install --user --no-web',
     'ai-office office service install --print',
+  ],
+  'office shortcut': [
+    'ai-office office shortcut',
+    'ai-office office shortcut --at-sign-in',
+    'ai-office office shortcut --remove',
   ],
   project: ['ai-office project list'],
   'project create': [

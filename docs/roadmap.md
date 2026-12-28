@@ -799,9 +799,12 @@ token to paste. The names of commands are suggestions.
       change; for Tailscale Serve the web UI now answers to
       `server.allowed_hosts`, and `ai-office open --web` makes the link
       (2026-12-28).
-- [ ] **Windows with WSL2:** a command that makes a shortcut in the Start menu
-      which starts the office and opens it, and optionally starts it when you sign
-      in to Windows. Find out what keeps WSL running while no window is open.
+- [x] **Windows with WSL2:** `ai-office office shortcut` makes a shortcut in the
+      Start menu which starts the office and opens it, and with `--at-sign-in`
+      starts it when you sign in to Windows. WSL stops soon after the last program
+      Windows started in it ends, [services or
+      not](https://learn.microsoft.com/en-us/windows/wsl/systemd), so the shortcut
+      stays, without a window, until the office stops (2026-12-28).
 - [x] **Try Windows itself:** run the tests on Windows in CI, without requiring them
       to pass, and write down [what breaks](#what-breaks-on-windows-itself)
       (2026-12-28).
