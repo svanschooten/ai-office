@@ -19,7 +19,14 @@ import './styles/app.css';
 import './lib/theme';
 import { QueryCache, QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { createApp } from 'vue';
-import { checkSession, isUnauthorized, signedOut } from './api/client';
+import {
+  checkSession,
+  isUnauthorized,
+  session,
+  signedOut,
+  signInWithLink,
+  takeLinkCode,
+} from './api/client';
 import App from './App.vue';
 import { router } from './router';
 
@@ -39,7 +46,10 @@ const queryClient = new QueryClient({
   },
 });
 
-await checkSession();
+const code = takeLinkCode();
+if (code !== undefined) await signInWithLink(code);
+// Without a link, or with one that fails, an earlier session may still hold
+if (session.status !== 'signed-in') await checkSession();
 
 createApp(App)
   .use(router)
