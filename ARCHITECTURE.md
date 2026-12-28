@@ -139,7 +139,7 @@ sequenceDiagram
 
 **Stopping** starts no new turns, interrupts the running ones, waits up to `shutdown.timeout_seconds` and closes the stores. The next start rebuilds the workers of active projects from `office.db`, each on the template version it was hired with. **After a crash** (the office was marked running and never marked stopped), projects at work are paused with a notice, and nothing is analysed again.
 
-**Stalls**: if an executing project does nothing for `stall.minutes`, its manager is asked once, then you get a notice.
+**Stalls**: if a project in planning or execution does nothing for `stall.minutes`, its manager is asked once, then you get a notice.
 
 ## Worker communication
 

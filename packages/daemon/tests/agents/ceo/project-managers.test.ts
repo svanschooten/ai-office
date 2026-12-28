@@ -469,6 +469,55 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
     expect(script).toEqual([]);
   });
 
+  describe('a lead that plans and does not submit the plan', () => {
+    const REMINDER = /saying so doesn't submit it/;
+    const plan = async (...then: typeof script) => {
+      const projectId = await submit();
+      script.push(...then);
+      await app.ceo.hiring.approveTeam(`team-${projectId}`);
+      return projectId;
+    };
+
+    it('is reminded in the same turn', async () => {
+      const projectId = await plan(
+        [/Plan the project now/, { text: 'The plan is ready.' }],
+        [REMINDER, tool('submit_plan', { planSummary: 'One page' })]
+      );
+      await eventually(() => status(projectId, 'awaiting_plan_approval'));
+      expect(script).toEqual([]);
+    });
+
+    it('is reminded once', async () => {
+      const projectId = await plan(
+        [/Plan the project now/, { text: 'The plan is ready.' }],
+        [REMINDER, { text: 'I submitted it.' }],
+        [REMINDER, { text: 'never asked' }]
+      );
+      await eventually(() => expect(script).toHaveLength(1));
+      await byPosition('project-manager').waitForQueue();
+      expect(script).toHaveLength(1);
+      status(projectId, 'planning');
+    });
+
+    it('is not reminded while its question waits for the user', async () => {
+      const projectId = await plan(
+        [
+          /Plan the project now/,
+          tool('ask_user', { question: 'Which colour?' }),
+        ],
+        [REMINDER, { text: 'never asked' }]
+      );
+      await eventually(async () =>
+        expect(await inbox()).toContainEqual(
+          expect.stringContaining('Which colour?')
+        )
+      );
+      await byPosition('project-manager').waitForQueue();
+      expect(script).toHaveLength(1);
+      status(projectId, 'planning');
+    });
+  });
+
   describe('a lead that closes the last task and only says it is complete', () => {
     /** Runs a project of one task up to the turn that accepts it. */
     const accept = async (...then: typeof script) => {

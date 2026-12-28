@@ -186,11 +186,24 @@ export class Oversight implements ProjectOversight {
     const reason = await this.deps.board.settle(project.id, async tasks =>
       whyNotComplete(project, tasks)
     );
-    if (reason !== undefined) return false;
+    return reason === undefined && !(await this.waitsForUser(project.id));
+  }
+
+  async awaitsPlan(manager: ManagerRef): Promise<boolean> {
+    const { project, record } = await this.managerOf(manager);
+    return (
+      record.config.lead === true &&
+      project.status === 'planning' &&
+      !(await this.waitsForUser(project.id))
+    );
+  }
+
+  /** Whether a question or an escalation of the project is still open. */
+  private async waitsForUser(projectId: string): Promise<boolean> {
     const inbox = await this.deps.office.getDatabase().getInbox();
-    return !inbox.some(
+    return inbox.some(
       m =>
-        m.projectId === project.id &&
+        m.projectId === projectId &&
         (m.status === 'awaiting_user' ||
           (m.intent === 'escalation' && m.status === 'pending'))
     );
