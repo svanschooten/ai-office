@@ -409,6 +409,9 @@ describe('task board', () => {
     expect(await said('worker-lead', 'Task T1 submitted')).toContain(
       'the task is not finished'
     );
+    expect(await said('worker-lead', 'Task T1 submitted')).toContain(
+      'which side is wrong, the test or what it tests'
+    );
     expect(await said('worker-lead', 'Task T1 submitted')).not.toContain(
       'written after it'
     );

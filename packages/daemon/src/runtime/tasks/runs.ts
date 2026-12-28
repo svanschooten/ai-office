@@ -34,6 +34,6 @@ export function lastRunLine(run: TaskRun | undefined): string {
     (run.changedSince ? ' Files were written after it.' : '') +
     (good
       ? ''
-      : ' If the definition of done needs it to succeed, the task is not finished, whatever its summary says.')
+      : ' If the definition of done needs it to succeed, the task is not finished, whatever its summary says. If it ran tests, what the user asked for decides which side is wrong, the test or what it tests: change only that one.')
   );
 }
