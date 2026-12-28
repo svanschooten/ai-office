@@ -271,6 +271,8 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
   .door-8 { top: 25.6%; width: 15.6%; }
   .door-7 { top: 31.1%; width: 18.5%; }
   .door-6 { top: 36.5%; width: 12.1%; }
+  .door-5 { top: 42.0%; width: 18.1%; }
+  .door-4 { top: 47.4%; width: 29.5%; }
   .door-3 { top: 52.9%; width: 31.1%; }
   .door-2 { top: 58.2%; width: 12.7%; }
   .door-1 { top: 63.8%; width: 16%; }
