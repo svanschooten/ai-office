@@ -19,6 +19,7 @@ import {
   areNested,
   dataFolderClash,
   isInside,
+  isOneOf,
   realpathLoose,
 } from './data-folder';
 import { isCaseInsensitive } from './folder-case';
@@ -145,20 +146,28 @@ export function listFolder(
   }
   const folders: Folder['folders'] = [];
   let truncated = false;
+  const isDenied = isOneOf(at.denied);
   const named = entries
     .filter(e => !e.name.startsWith('.'))
     .filter(e => e.isDirectory() || e.isSymbolicLink())
     .sort((a, b) => a.name.localeCompare(b.name));
-  for (const { name } of named) {
-    let target: string;
-    try {
-      // A link counts as the folder it leads to
-      target = fs.realpathSync(path.join(real, name));
-      if (!fs.statSync(target).isDirectory()) continue;
-    } catch {
+  for (const entry of named) {
+    const { name } = entry;
+    let target = path.join(real, name);
+    if (entry.isSymbolicLink()) {
+      try {
+        // A link counts as the folder it leads to
+        target = fs.realpathSync(target);
+        if (!fs.statSync(target).isDirectory()) continue;
+      } catch {
+        continue;
+      }
+      if (!mayShow(target, roots, at.denied)) continue;
+    } else if (isDenied(target)) {
+      // This folder may be shown, so one in it may be too, unless it is the
+      // office's own. All of mayShow takes seconds on a Windows drive in WSL
       continue;
     }
-    if (!mayShow(target, roots, at.denied)) continue;
     if (folders.length === MAX_FOLDERS) {
       truncated = true;
       break;
