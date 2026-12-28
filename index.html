@@ -540,7 +540,7 @@ tools:
     <div class="wrap">
       <div class="intro">
         <h2 id="start-title">Open your own office</h2>
-        <p>You type these commands in a terminal.</p>
+        <p>Three commands in a terminal, and the rest is in your browser.</p>
       </div>
       <div class="columns start-columns">
         <div class="need">
@@ -548,7 +548,7 @@ tools:
           <ul>
             <li>Node.js 22.22 or a later 22.x version</li>
             <li>An AI model. LM Studio, which runs models on a computer of your own, is set up by default. Anthropic, OpenAI and others work too.</li>
-            <li>Git, for your projects and to download the web interface</li>
+            <li>Git, for your projects</li>
             <li>Docker or Podman, only if workers are to run code</li>
           </ul>
           <p class="aside"><strong>Windows (WSL) users:</strong> keep your project on the Linux side, not under <code>/mnt/c</code>. On a Windows drive the sandbox can't protect files such as <code>.env</code> or <code>.git</code>.</p>
@@ -562,76 +562,83 @@ tools:
           </div>
           </div>
           <div>
-          <h3>Step 2: Start the office</h3>
+          <h3>Step 2: Start the office and open it</h3>
           <div class="code">
-            <div class="code-head"><span class="code-label" id="code-3">Start</span></div>
-            <pre role="group" aria-label="Code: Start"><code>ai-office start</code></pre>
+            <div class="code-head"><span class="code-label" id="code-3">Start and open</span></div>
+            <pre role="group" aria-label="Code: Start and open"><code>ai-office start --web
+ai-office open</code></pre>
+          </div>
+          <p><code>open</code> shows the office in your browser and signs you in. There is no password to make up.</p>
+          </div>
+          <div>
+          <h3>Step 3: Follow the first steps</h3>
+          <p>A new office shows you what to do first. You can skip any step and come back to it.</p>
+          <ul class="first">
+            <li><strong>Connect a model.</strong> By default, ai.office looks for LM Studio on the same computer. Load the model <code>qwen3.5-4b</code> there with a context length of at least 16k tokens, and start its server. For Anthropic or OpenAI, use an API key. The small default model is only a starting point: choose larger models for real work.</li>
+            <li><strong>Check the sandbox.</strong> It tells you whether workers can run code.</li>
+            <li><strong>Choose a folder.</strong> The project's files go there.</li>
+            <li><strong>Hand in a project.</strong> Say what you want, in your own words.</li>
+          </ul>
+          <div class="shot ui-shot first-shot">
+            <div class="clip"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="img/ui-first-run-cyber-dark.webp">
+              <img data-pic="ui-first-run" src="img/ui-first-run-cyber-light.webp" width="1520" height="1256" loading="lazy" alt="The first steps in the browser: connect a model, check the sandbox, choose a folder and hand in a project. The model and the sandbox work.">
+            </picture></div>
           </div>
           </div>
           <div>
-          <h3>Step 3: Connect a model</h3>
-          <p>By default, ai.office looks for LM Studio on the same computer. Load the model <code>qwen3.5-4b</code> there with a context length of at least 16k tokens, start its server, then test the connection:</p>
-          <div class="code">
-            <div class="code-head"><span class="code-label" id="code-4">Test the connection</span></div>
-            <pre role="group" aria-label="Code: Test the connection"><code>ai-office backend test lmstudio</code></pre>
-          </div>
-          <p>For another service, such as Anthropic or OpenAI, use an API key. Paste it when the command waits, then press Enter and Ctrl+D:</p>
-          <div class="code">
-            <div class="code-head"><span class="code-label" id="code-9">Connect Anthropic</span></div>
-            <pre role="group" aria-label="Code: Connect Anthropic"><code>ai-office backend connect anthropic --api-key - --ceo</code></pre>
-          </div>
-          <p>The small default model is only a starting point. Choose larger models for real work.</p>
+          <h3>Step 4: Approve</h3>
+          <p>The team proposal arrives in your inbox, and later the plan. Read each one, then approve it or send it back.</p>
           </div>
           <div>
-          <h3>Step 4: Give it a project</h3>
+          <h3>On Windows</h3>
+          <p>Install ai.office in WSL2, the Linux that comes with Windows. Then put it in your Start menu:</p>
           <div class="code">
-            <div class="code-head"><span class="code-label" id="code-5">Create a project</span></div>
-            <pre role="group" aria-label="Code: Create a project"><code>mkdir ~/my-blog &amp;&amp; cd ~/my-blog
-git init
+            <div class="code-head"><span class="code-label" id="code-4">Add it to the Start menu</span></div>
+            <pre role="group" aria-label="Code: Add it to the Start menu"><code>ai-office office shortcut</code></pre>
+          </div>
+          <p>From then on, <strong>AI.Office</strong> in the Start menu starts the office and opens it. No terminal needed.</p>
+          </div>
+          <div>
+          <h3>From your laptop, to a computer at home</h3>
+          <p>The office can run on a strong computer at home while you work somewhere else. If you can reach that computer with SSH, connect from your laptop:</p>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-5">On your laptop</span></div>
+            <pre role="group" aria-label="Code: Connect from your laptop"><code>ssh -L 5310:127.0.0.1:5310 &lt;your computer at home&gt;</code></pre>
+          </div>
+          <p>In that same window, ask for a link, and open it on your laptop within a minute:</p>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-6">In that window</span></div>
+            <pre role="group" aria-label="Code: Ask for a link"><code>ai-office open --remember</code></pre>
+          </div>
+          <p>Nothing is opened to the internet. <a href="https://github.com/svanschooten/ai-office/blob/HEAD/docs/deployment.md">The guide</a> also shows how to give the office an address of its own with Tailscale.</p>
+          </div>
+          <div>
+          <h3>Rather use the terminal?</h3>
+          <p>Everything also works with commands. <code>watch</code> shows what is happening; press Ctrl+C to stop watching.</p>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-7">A project in the terminal</span></div>
+            <pre role="group" aria-label="Code: A project in the terminal"><code>ai-office folder create ~/my-blog
+cd ~/my-blog
 ai-office project create "Build a personal blog with markdown support" --name MyBlog
 ai-office office watch</code></pre>
           </div>
-          <p><code>watch</code> shows what is happening. Press Ctrl+C to stop watching.</p>
-          </div>
-          <div>
-          <h3>Step 5: Approve</h3>
-          <p>When the team proposal arrives, read it and approve it:</p>
+          <p>When the team proposal arrives, and later the plan, read it and approve it:</p>
           <div class="code">
-            <div class="code-head"><span class="code-label" id="code-6">Approve the team</span></div>
-            <pre role="group" aria-label="Code: Approve the team"><code>ai-office inbox
-ai-office approve team</code></pre>
-          </div>
-          <p>When the plan arrives, do the same:</p>
-          <div class="code">
-            <div class="code-head"><span class="code-label" id="code-7">Approve the plan</span></div>
-            <pre role="group" aria-label="Code: Approve the plan"><code>ai-office inbox
+            <div class="code-head"><span class="code-label" id="code-9">Approve</span></div>
+            <pre role="group" aria-label="Code: Approve"><code>ai-office inbox
+ai-office approve team
 ai-office approve plan</code></pre>
           </div>
           </div>
           <div>
-          <h3>Optional: open the web interface</h3>
-          <p>For now, it runs from the source code, in the same version as your office. Run this outside your project folder:</p>
-          <div class="code">
-            <div class="code-head"><span class="code-label" id="code-10">Start the web interface</span></div>
-            <pre role="group" aria-label="Code: Start the web interface"><code>git clone --branch v0.3.1 https://github.com/svanschooten/ai-office.git
-cd ai-office
-npm ci
-npm run build:web
-npm run start:web</code></pre>
-          </div>
-          <p>In a second terminal, make a token to sign in with:</p>
-          <div class="code">
-            <div class="code-head"><span class="code-label" id="code-11">Make a token</span></div>
-            <pre role="group" aria-label="Code: Make a token"><code>ai-office token create --name web --scopes read,interact,approve,admin</code></pre>
-          </div>
-          <p>Then open <code>http://127.0.0.1:5310</code> and sign in. Keep the token to yourself: it can change everything in your office.</p>
-          </div>
-          <div>
           <h3>Optional: use your coding assistant</h3>
-          <p>Claude Code, and other assistants that read skills, can hand work to the office, follow it and show you what waits for you. You still approve the team and the plan yourself. To install the skill for Claude Code, run this in the <code>ai-office</code> folder you downloaded for the web interface:</p>
+          <p>Claude Code, and other assistants that read skills, can hand work to the office, follow it and show you what waits for you. You still approve the team and the plan yourself. To install the skill for Claude Code:</p>
           <div class="code">
             <div class="code-head"><span class="code-label" id="code-8">Install the skill</span></div>
-            <pre role="group" aria-label="Code: Install the skill"><code>mkdir -p ~/.claude/skills
+            <pre role="group" aria-label="Code: Install the skill"><code>git clone https://github.com/svanschooten/ai-office.git
+cd ai-office
+mkdir -p ~/.claude/skills
 cp -r skills/ai-office ~/.claude/skills/</code></pre>
           </div>
           <p>Then ask, for example: &ldquo;Have the office build a blog in this folder.&rdquo;</p>
@@ -639,7 +646,7 @@ cp -r skills/ai-office ~/.claude/skills/</code></pre>
           <div class="guide">
             <a href="https://github.com/svanschooten/ai-office/blob/HEAD/docs/tutorial.md">Full guide: your first project</a>
             <a href="https://github.com/svanschooten/ai-office/blob/HEAD/docs/assistants.md">Working with a coding assistant</a>
-            <a href="https://github.com/svanschooten/ai-office#readme">Other models and the web interface</a>
+            <a href="https://github.com/svanschooten/ai-office#readme">Everything else, in the README</a>
           </div>
         </div>
       </div>
