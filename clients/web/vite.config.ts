@@ -31,6 +31,8 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: true,
+    // What the bundle holds of others, whose licenses ask to be named with it
+    license: { fileName: 'licenses.md' },
     // Phaser is one chunk of about 1.5 MB, loaded only by the building's view
     chunkSizeWarningLimit: 1600,
     // Fonts stay files: the page's CSP allows fonts from itself only

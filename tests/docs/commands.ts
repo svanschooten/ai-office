@@ -22,8 +22,14 @@ export function shellCommands(file: string): string[] {
   );
 }
 
-/** The commands mentioned in running text, as `code`. */
+/** What a list still has to do: it may name commands that don't exist yet. */
+const PLANNED = /^- \[ \] .*(?:\n {2,}.*)*/gm;
+
+/** The commands mentioned in running text, as `code`, save in plans. */
 export function inlineCommands(file: string): string[] {
-  const text = fs.readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, '');
+  const text = fs
+    .readFileSync(file, 'utf8')
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(PLANNED, '');
   return Array.from(text.matchAll(/`(ai-office [^`]+)`/g), m => m[1]!);
 }

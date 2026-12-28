@@ -3,6 +3,8 @@
  * `tests/e2e/tutorial.e2e.ts` also runs the tutorial.
  */
 import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
 import { Command } from 'commander';
 import * as yaml from 'yaml';
 import { ACTIVE_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle/project';
@@ -131,6 +133,31 @@ describe('the commands in the documents', () => {
     expect(
       problem('ai-office project create "x" --name y --dir z')
     ).toBeUndefined();
+  });
+
+  it('leaves out what is only planned, and nothing else', () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-docs-'));
+    const file = path.join(folder, 'plan.md');
+    fs.writeFileSync(
+      file,
+      [
+        '- [ ] **Later:** `ai-office later` and',
+        '      also `ai-office even-later`.',
+        '- [x] `ai-office done`,',
+        '      `ai-office done-too`.',
+        '',
+        'Text with `ai-office text`.',
+      ].join('\n')
+    );
+    try {
+      expect(inlineCommands(file)).toEqual([
+        'ai-office done',
+        'ai-office done-too',
+        'ai-office text',
+      ]);
+    } finally {
+      fs.rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it.each(DOCUMENTS)('all exist: %s', file => {

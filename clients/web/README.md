@@ -1,6 +1,6 @@
-# AI.Office web UI
+# @svanschooten/ai-office-web
 
-The office in a browser: what waits for you, your projects and their teams, and everything that happens, live. A Vue app that speaks to the daemon only through the API ([`@svanschooten/ai-office-contract`](../../packages/contract)), styled with the tokens of [the design language](../../design/DESIGN.md).
+The web UI of [AI.Office](https://github.com/svanschooten/ai-office): the office in a browser, what waits for you, your projects and their teams, and everything that happens, live. A Vue app that speaks to the daemon only through the API ([`@svanschooten/ai-office-contract`](../../packages/contract)), styled with the tokens of [the design language](../../design/DESIGN.md).
 
 | View | What it shows |
 |---|---|
@@ -20,11 +20,18 @@ The theme switch in the top bar picks **Cyber** or **Retro**, and light, dark or
 
 ## Running it
 
-Build it, then serve it next to a running daemon:
+It comes with [`@svanschooten/ai-office`](https://www.npmjs.com/package/@svanschooten/ai-office), in the same version. To install only this server, for instance on another machine than the daemon's:
 
 ```bash
-npm run build -w clients/web
-npx ai-office-web            # or: npm run start:web, from the repository root
+npm install -g @svanschooten/ai-office-web
+ai-office-web
+```
+
+From a clone of the repository, build it and serve it next to a running daemon:
+
+```bash
+npm run build:web
+npm run start:web
 ```
 
 It listens on `http://127.0.0.1:5310` and passes `/api/v1` on to the daemon of this machine, so the page and the API share one origin. Sign in with a token:
