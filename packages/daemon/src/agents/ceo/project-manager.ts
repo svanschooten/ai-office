@@ -18,8 +18,12 @@ import {
   Project,
   MessagePriority,
 } from '@svanschooten/ai-office-core/types';
-import { isProjectManager, roleOf } from '@svanschooten/ai-office-core/roles';
-import { renderExecutionKickoff, withProjectManagers } from './team';
+import { isProjectManager } from '@svanschooten/ai-office-core/roles';
+import {
+  mayPropose,
+  renderExecutionKickoff,
+  withProjectManagers,
+} from './team';
 import type { TeamSlot } from '@svanschooten/ai-office-core/team-proposal';
 import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templates';
 import { builtinMessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
@@ -450,10 +454,7 @@ ${
   }
 
   private getAvailablePositionsInfo(root: string | undefined): string {
-    // Project managers are added by the office, not picked by the model
-    const positions = this.positions
-      .list(root)
-      .filter(p => roleOf(p) === 'worker');
+    const positions = this.positions.list(root).filter(mayPropose);
     return positions
       .map(p => {
         const tools = p.tools?.allowed?.join(', ') ?? 'No special tools';

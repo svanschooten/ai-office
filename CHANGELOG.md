@@ -25,7 +25,8 @@
 - A stream opened with a ticket that a browser session asked for now ends with that session, as one opened with its cookie did.
 - Opening a page of the web UI while signed out leads back to that page after signing in, not to the inbox.
 - A project could stay in planning for good, without a word: a project manager that was cut off, or ended its turn, before it submitted the plan was never woken again. It is now told to submit before its turn ends, and `stall.minutes` also covers planning: the manager is asked once, then you get a notice.
-- The CEO could propose a team that is larger than `max_workers_per_team`, which you then couldn't approve. It is now told the limit, and asked once for a smaller team. It is also no longer advised to add a `manager` to teams of three or more, next to the project manager they already have; an office made before keeps that advice in `positions/ceo.yaml`, where you can take it out.
+- The CEO could propose a team that is larger than `max_workers_per_team`, which you then couldn't approve. It is now told the limit, and asked once for a smaller team.
+- The CEO no longer puts the operations manager (`manager`) in a team, where a project manager already does that work: small models took it for the project manager. You can still add it to a proposal yourself.
 
 ## 0.3.1 (2026-12-28)
 

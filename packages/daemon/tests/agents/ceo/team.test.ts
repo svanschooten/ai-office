@@ -17,7 +17,9 @@ import { PositionRole, roleOf } from '@svanschooten/ai-office-core/roles';
 import { validatePositionTools } from '@svanschooten/ai-office-core/position-tools';
 
 const shipped = (id: string) =>
-  loadPositionConfig(path.join(process.cwd(), 'packages/core/positions', `${id}.yaml`));
+  loadPositionConfig(
+    path.join(process.cwd(), 'packages/core/positions', `${id}.yaml`)
+  );
 
 /** Validate slots against templates, the shipped ones by default. */
 const validate = (
@@ -89,6 +91,14 @@ describe('project teams', () => {
       1,
     ],
     ['only managers listed', analysis([['project-manager', 1]]), 1],
+    [
+      'the operations manager taken for one',
+      analysis([
+        ['manager', 1],
+        ['coder', 2],
+      ]),
+      1,
+    ],
   ])('puts the manager slots first: %s', (_name, input, managers) => {
     const team = withProjectManagers(input, shipped);
 
@@ -98,6 +108,7 @@ describe('project teams', () => {
       count: managers,
     });
     expect(team.filter(m => m.role === 'project_manager')).toHaveLength(1);
+    expect(team.map(m => m.position_id)).not.toContain('manager');
     expect(() =>
       validate(team.map(m => [m.position_id, m.role!]))
     ).not.toThrow();

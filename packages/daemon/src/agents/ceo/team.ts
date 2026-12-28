@@ -45,6 +45,20 @@ export function canOwnPlan(position: PositionLike | undefined): boolean {
   return PLAN_OWNER_TOOLS.every(tool => allowed.includes(tool));
 }
 
+/** Coordinates several teams: no work next to a team's own manager. */
+const OPERATIONS_MANAGER_ID = 'manager';
+
+/**
+ * Whether the CEO may pick a position for a team. The office adds the
+ * project managers itself, and asked for one, a small model that doesn't see
+ * it listed takes the operations manager. The user can still add that one.
+ */
+export function mayPropose(position: PositionLike | undefined): boolean {
+  return (
+    roleOf(position) === 'worker' && position?.id !== OPERATIONS_MANAGER_ID
+  );
+}
+
 /**
  * The analysis' team with its project manager slots first: as many as it
  * asks for (at least one), filled with the `project-manager` template.
@@ -54,8 +68,8 @@ export function withProjectManagers(
   analysis: ProjectAnalysis,
   loadPosition: LoadPosition
 ): TeamCompositionMember[] {
-  const workers = analysis.team_composition.filter(
-    member => roleOf(loadPosition(member.position_id)) === 'worker'
+  const workers = analysis.team_composition.filter(member =>
+    mayPropose(loadPosition(member.position_id))
   );
   return [
     {
