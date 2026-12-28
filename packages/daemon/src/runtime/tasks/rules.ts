@@ -8,6 +8,7 @@ import {
   NotFoundError,
 } from '@svanschooten/ai-office-core/errors';
 import {
+  CHECKS_FILE_RESULT,
   CheckResult,
   CheckRun,
   failedChecks,
@@ -140,6 +141,19 @@ export function stillFailed(run: CheckRun, now: CheckResult): CheckResult {
   return before !== undefined && now.required && now.outcome === 'not_run'
     ? before
     : now;
+}
+
+/** The results that count for a task: its checks may change as they run. */
+export function applicable(
+  task: Pick<Task, 'checks'>,
+  results: CheckResult[]
+): CheckResult[] {
+  const { checks } = task;
+  if (checks === undefined || results.length === 0) return results;
+  // Without checks a task says nothing about a file that can't be read
+  return checks.length === 0
+    ? []
+    : results.filter(r => checks.includes(r.id) || r.id === CHECKS_FILE_RESULT);
 }
 
 /** A task starts over with its owner, or a new one. */

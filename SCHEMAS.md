@@ -221,7 +221,7 @@ Each runs with `sh -c` in the project folder, in the [execution sandbox](#execut
 
 - **Before a project is completed**, the required checks run once more, on the result, whatever the tasks named: those of the project, of its workers' positions, and of the positions of workers who left after a task of theirs was accepted. Work finished while they run has them run again. While one fails, the project isn't completed. The manager gets the output to have it mended, and you get one notice, which is marked done once they pass. So completing a project takes as long as its checks do. The notice that a project is completed says what the checks found, which tasks were accepted without passing them, and which were cancelled.
 
-All checks apply to every task, unless the manager names others when it plans the task (`none` for a task that can't pass them yet). A position can bring checks of its own under `checks:`, for the tasks of its workers; the project's go first where an id is the same.
+All checks apply to every task, unless the manager names others (`none` for a task that can't pass them yet), when it plans the task or later. A position can bring checks of its own under `checks:`, for the tasks of its workers; the project's go first where an id is the same.
 
 Workers can read the file from the sandbox but not change it, nor make one where there is none. Workers can still change what a command runs, such as the tests, or the `test` script in `package.json`: a check shows that the command passes, not that the tests are good.
 

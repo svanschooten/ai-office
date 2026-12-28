@@ -7,6 +7,9 @@ import { wrapExternal } from './external-content';
 /** Given instead of check ids to a task that no check applies to. */
 export const NO_CHECKS = 'none';
 
+/** The id of a result that says the project's file can't be read. */
+export const CHECKS_FILE_RESULT = 'checks-file';
+
 /** How often failed required checks send one task straight back. */
 export const MAX_CHECK_BOUNCES = 3;
 

@@ -5,7 +5,10 @@
  * board's to decide.
  */
 
-import { fenced } from '@svanschooten/ai-office-core/checks';
+import {
+  CHECKS_FILE_RESULT,
+  fenced,
+} from '@svanschooten/ai-office-core/checks';
 import type {
   CheckDefinition,
   CheckResult,
@@ -162,7 +165,7 @@ export class TaskChecks {
     }));
     if (invalid !== undefined) {
       results.push({
-        id: 'checks-file',
+        id: CHECKS_FILE_RESULT,
         command: '',
         required: true,
         outcome: 'not_run',
