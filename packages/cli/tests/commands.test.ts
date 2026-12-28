@@ -86,6 +86,7 @@ describe('the command set', () => {
       inbox: ['list', 'show', 'reply', 'dismiss'],
       board: ['show'],
       task: ['list', 'show', 'cancel'],
+      open: [],
       playbook: ['list', 'show', 'validate'],
       lesson: [
         'list',

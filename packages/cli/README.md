@@ -15,7 +15,8 @@ npm install -g @svanschooten/ai-office
 ## Get started
 
 ```bash
-ai-office start                      # creates ~/.ai-office/ and starts the daemon
+ai-office start --web                # creates ~/.ai-office/, starts the daemon and the web UI
+ai-office open                       # the web UI in your browser, signed in
 ai-office office doctor              # what is missing, such as a model
 mkdir my-blog && cd my-blog
 ai-office project create "Build a personal blog with markdown support" --name MyBlog
@@ -38,7 +39,7 @@ The CLI reaches a daemon only through its API, so the daemon can run on another 
 - [Tutorial](https://github.com/svanschooten/ai-office/blob/master/docs/tutorial.md)
 - [API reference](https://github.com/svanschooten/ai-office/blob/master/docs/api.md)
 
-Installing `@svanschooten/ai-office` also installs `@svanschooten/ai-office-daemon`, which `ai-office start` runs, and the packages it builds on.
+Installing `@svanschooten/ai-office` also installs `@svanschooten/ai-office-daemon`, which `ai-office start` runs, `@svanschooten/ai-office-web`, the web UI, and the packages it builds on.
 
 ## License
 

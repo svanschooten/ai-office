@@ -34,13 +34,13 @@ npm run build:web
 npm run start:web
 ```
 
-It listens on `http://127.0.0.1:5310` and passes `/api/v1` on to the daemon of this machine, so the page and the API share one origin. Sign in with a token:
+It listens on `http://127.0.0.1:5310` and passes `/api/v1` on to the daemon of this machine, so the page and the API share one origin. `ai-office open` opens it, signed in by a link that works once, within a minute. Or sign in with a token:
 
 ```bash
 ai-office token create --name web --scopes read,interact,approve,admin
 ```
 
-The daemon turns it into an `HttpOnly` session cookie: the page never holds the token. Signing out ends the session.
+The daemon turns either into an `HttpOnly` session cookie: the page never holds the token. Signing out ends the session.
 
 | Option | Environment | Default |
 |---|---|---|

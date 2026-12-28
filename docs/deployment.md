@@ -60,6 +60,22 @@ server:
 
 A certificate a public authority signed needs no `--fingerprint`. Restart the daemon after renewing it.
 
+### The web UI
+
+On the server, `ai-office start --web` runs it on `http://127.0.0.1:5310`. From your laptop, reach it through an SSH tunnel, which needs nothing else:
+
+```bash
+ssh -L 5310:127.0.0.1:5310 <server>
+```
+
+In that session, run `ai-office open`: it prints a link that signs you in once, within a minute. Open it on the laptop while the session is there.
+
+With the web UI at an address of its own ([over HTTPS](../clients/web/README.md#reaching-it-from-another-machine)), tell the context where that is. Then `ai-office open` on the laptop opens it, with the rights of the context's token:
+
+```bash
+ai-office context add home --url https://office:5300 --fingerprint AB:CD:… --token-env OFFICE_TOKEN --web https://office.example.ts.net
+```
+
 ### What differs from a local daemon
 
 - `ai-office project create` sends the folder you are in, or `--dir`; it must exist on the server, inside its `workspace_roots`.
