@@ -760,9 +760,9 @@ token to paste. The names of commands are suggestions.
 
 ## Phase 11: Stay signed in
 
-- [ ] **Sessions survive a restart** of the daemon: kept in the database, by their
+- [x] **Sessions survive a restart** of the daemon: kept in the database, by their
       hash only. They still end with their token, and when you sign out. The
-      amendment to ADR-020 covers this too, as it says they live in memory.
+      amendment to ADR-020 covers this too (2026-12-28).
 - [ ] **Remember this browser,** a choice when signing in, for longer than 12
       hours. How long is to be decided; suggested is 30 days since its last use.
 - [ ] **See and end sessions** from the CLI: which browser, since when and last

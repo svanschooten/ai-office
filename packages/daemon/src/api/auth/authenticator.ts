@@ -4,12 +4,8 @@ import type { Socket } from 'net';
 import { ApiToken, Principal, SCOPES } from '@svanschooten/ai-office-core/auth';
 import { ApiError } from '../errors';
 import { FailureLimiter, KnownCredentials } from './failures';
-import {
-  Grants,
-  LINK_SECONDS,
-  SESSION_SECONDS,
-  TICKET_SECONDS,
-} from './grants';
+import { Grant, Grants, LINK_SECONDS, TICKET_SECONDS } from './grants';
+import type { Sessions } from './sessions';
 import { hashSecret, type TokenService } from './tokens';
 
 export const SESSION_COOKIE = 'aio_session';
@@ -41,8 +37,8 @@ export function cookie(
 }
 
 export class Authenticator {
-  readonly sessions: Grants;
-  readonly tickets: Grants;
+  /** A session's ticket ends the stream it opens with that session. */
+  readonly tickets: Grants<Grant & { sessionId?: string | undefined }>;
   /** The codes in sign-in links. */
   readonly links: Grants;
   private readonly failures: FailureLimiter;
@@ -52,9 +48,9 @@ export class Authenticator {
 
   constructor(
     readonly tokens: TokenService,
+    readonly sessions: Sessions,
     now: () => number = Date.now
   ) {
-    this.sessions = new Grants(SESSION_SECONDS, now);
     this.tickets = new Grants(TICKET_SECONDS, now);
     this.links = new Grants(LINK_SECONDS, now);
     this.failures = new FailureLimiter(now);
@@ -85,11 +81,21 @@ export class Authenticator {
     const { ticket } = request;
     if (ticket !== undefined) {
       const secret = typeof ticket === 'string' ? ticket : undefined;
-      return this.check(request.address, 'ticket', secret, async () => {
-        const id =
-          typeof ticket === 'string' ? this.tickets.take(ticket) : undefined;
-        return id === undefined ? undefined : this.tokens.live(id);
-      });
+      let sessionId: string | undefined;
+      const caller = await this.check(
+        request.address,
+        'ticket',
+        secret,
+        async () => {
+          const grant =
+            secret === undefined ? undefined : this.tickets.take(secret);
+          sessionId = grant?.sessionId;
+          return grant === undefined
+            ? undefined
+            : this.tokens.live(grant.tokenId);
+        }
+      );
+      return { ...caller, sessionId };
     }
     const session = cookie(request.headers, SESSION_COOKIE);
     if (session !== undefined) {
@@ -99,10 +105,20 @@ export class Authenticator {
           'Requests with a session cookie need an X-Requested-With header'
         );
       }
-      return this.check(request.address, 'session', session, async () => {
-        const id = this.sessions.find(session);
-        return id === undefined ? undefined : this.tokens.live(id);
-      });
+      let sessionId: string | undefined;
+      const caller = await this.check(
+        request.address,
+        'session',
+        session,
+        async () => {
+          const found = await this.sessions.find(session);
+          sessionId = found?.id;
+          return found === undefined
+            ? undefined
+            : this.tokens.live(found.tokenId);
+        }
+      );
+      return { ...caller, sessionId };
     }
     throw new ApiError(
       'unauthorized',

@@ -9,6 +9,14 @@
 - `ai-office open` opens the web UI in your browser, signed in: no token to make and paste. Over SSH, or with `--print`, it prints the link. `context add --web <url>` says where the web UI of an office elsewhere is.
 - `POST /auth/sign-in-link` makes a code that signs a browser in once, within a minute, with the rights of the token that asked. `POST /auth/session` takes it as `code`. The web UI signs in with such a link, takes the code out of the address bar, and says so when it was used or is too old.
 
+### Changed
+
+- A restart of the daemon no longer signs browsers out: sessions are kept in the database, by their hash only. They still end after 12 hours, with their token, and when you sign out.
+
+### Fixed
+
+- A stream opened with a ticket that a browser session asked for now ends with that session, as one opened with its cookie did.
+
 ## 0.3.1 (2026-12-28)
 
 Two fixes for small models; nothing to do when you upgrade from 0.3.0.

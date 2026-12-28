@@ -60,6 +60,7 @@ import { officeId } from './runtime/execution/office-id';
 import { HttpServer } from './api/http-server';
 import { checkServer, serverRisks } from './api/server-settings';
 import { Authenticator } from './api/auth/authenticator';
+import { Sessions } from './api/auth/sessions';
 import { TokenService } from './api/auth/tokens';
 import { credentialsFile } from '@svanschooten/ai-office-core/credentials';
 import {
@@ -161,7 +162,10 @@ export function createOffice(
       emitSafely(events, closedMessage(notice, 'completed', 'system'));
     }
   };
-  const auth = new Authenticator(new TokenService(database.apiTokens));
+  const auth = new Authenticator(
+    new TokenService(database.apiTokens),
+    new Sessions(database.authSessions)
+  );
   /** Start listening, and tell the CLI of this machine where. */
   const serve = async () => {
     const tls =

@@ -263,6 +263,24 @@ describe('server-sent events', () => {
     expect(stream.events).toEqual([]);
   });
 
+  it('ends with the session, also when opened with its ticket', async () => {
+    await serve({ heartbeatMs: 20 });
+    const { id } = await token();
+    const { secret, id: sessionId } = await access.auth.sessions.start(id);
+    const ticket = access.auth.tickets.issue({ tokenId: id, sessionId });
+    const streams = [
+      await follow('', {
+        cookie: `aio_session=${secret}`,
+        'x-requested-with': 'fetch',
+      }),
+      await follow(`?ticket=${ticket}`),
+    ];
+    await access.auth.sessions.end(secret);
+    for (const stream of streams) {
+      await soon(() => expect(stream.received.ended).toBe(true));
+    }
+  });
+
   it('sends heartbeats', async () => {
     await serve({ heartbeatMs: 20 });
     const stream = await follow('', bearer((await token()).secret));
@@ -483,9 +501,9 @@ describe('WebSocket', () => {
       headers: bearer(secret),
     });
     expect(plain.status).toBe(426);
-    const ticket = access.auth.tickets.issue(
-      (await access.auth.tokens.verify(secret))!.id
-    );
+    const ticket = access.auth.tickets.issue({
+      tokenId: (await access.auth.tokens.verify(secret))!.id,
+    });
     expect(await connect(`?ticket=${ticket}`).outcome).toBe(101);
     expect(await connect(`?ticket=${ticket}`).outcome).toBe(401);
   });

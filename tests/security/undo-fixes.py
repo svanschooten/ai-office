@@ -106,8 +106,11 @@ m('051 token stored plain', T, "      hash: hashSecret(secret),", "      hash: s
 m('051 revoked works', T, "      token.revokedAt === undefined &&\n", "")
 m('051 expiry ignored', T, "        Date.parse(token.expiresAt) > this.now())", "        true)")
 m('051 credentials mode', 'packages/core/src/credentials.ts', "{ mode: 0o600, flag: 'wx' }", "{ mode: 0o644, flag: 'wx' }")
-m('051 ticket reuse', 'packages/daemon/src/api/auth/grants.ts', "    this.end(secret);\n    return tokenId;", "    return tokenId;")
-m('051 grant lasts forever', 'packages/daemon/src/api/auth/grants.ts', "return grant === undefined || grant.until <= this.now()", "return grant === undefined")
+m('051 ticket reuse', 'packages/daemon/src/api/auth/grants.ts', "    this.grants.delete(hash);\n", "")
+m('051 grant lasts forever', 'packages/daemon/src/api/auth/grants.ts', "return held === undefined || held.until <= this.now()", "return held === undefined")
+SS='packages/daemon/src/api/auth/sessions.ts'
+m('051 session stored plain', SS, "      hash: hashSecret(secret),", "      hash: secret,")
+m('051 session lasts forever', SS, "    return Date.parse(session.expiresAt) > this.now();", "    return true;")
 A='packages/daemon/src/api/auth/authenticator.ts'
 m('051 no CSRF header', A, "      if (request.headers[CSRF_HEADER] === undefined) {", "      if (false) {")
 m('051 guessing unlimited', A, "      this.failures.record(address);\n", "")

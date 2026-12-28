@@ -5,7 +5,8 @@ import {
   ValidationError,
 } from '@svanschooten/ai-office-core/errors';
 import { bearerToken, cookie, SESSION_COOKIE } from '../auth/authenticator';
-import { LINK_SECONDS, SESSION_SECONDS, TICKET_SECONDS } from '../auth/grants';
+import { LINK_SECONDS, TICKET_SECONDS } from '../auth/grants';
+import { SESSION_SECONDS } from '../auth/sessions';
 import { ApiError } from '../errors';
 import { PageQuery, byAge, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
@@ -53,12 +54,17 @@ export function authRoutes(deps: ApiDeps): Route[] {
           secret,
           async () => {
             if (code === undefined) return deps.auth.tokens.verify(secret);
-            const id = deps.auth.links.take(code);
-            return id === undefined ? undefined : deps.auth.tokens.live(id);
+            const grant = deps.auth.links.take(code);
+            return grant === undefined
+              ? undefined
+              : deps.auth.tokens.live(grant.tokenId);
           }
         );
         identify(principal);
-        const session = deps.auth.sessions.issue(principal.tokenId);
+        const { secret: session } = await deps.auth.sessions.start(
+          principal.tokenId,
+          request.headers['user-agent']
+        );
         setHeader('Set-Cookie', sessionCookie(session, SESSION_SECONDS));
         return { ...principal, expiresIn: SESSION_SECONDS };
       },
@@ -71,9 +77,9 @@ export function authRoutes(deps: ApiDeps): Route[] {
       access: 'authenticated',
       forProjects: 'unrestricted',
       response: Success,
-      handler: ({ request, setHeader }) => {
+      handler: async ({ request, setHeader }) => {
         const session = cookie(request.headers, SESSION_COOKIE);
-        if (session !== undefined) deps.auth.sessions.end(session);
+        if (session !== undefined) await deps.auth.sessions.end(session);
         setHeader('Set-Cookie', sessionCookie('', 0));
         return done;
       },
@@ -97,7 +103,7 @@ export function authRoutes(deps: ApiDeps): Route[] {
           );
         }
         return {
-          code: deps.auth.links.issue(principal.tokenId),
+          code: deps.auth.links.issue({ tokenId: principal.tokenId }),
           expiresIn: LINK_SECONDS,
         };
       },
@@ -119,7 +125,10 @@ export function authRoutes(deps: ApiDeps): Route[] {
           );
         }
         return {
-          ticket: deps.auth.tickets.issue(principal.tokenId),
+          ticket: deps.auth.tickets.issue({
+            tokenId: principal.tokenId,
+            sessionId: principal.sessionId,
+          }),
           expiresIn: TICKET_SECONDS,
         };
       },

@@ -3,7 +3,6 @@ import { WebSocketServer } from 'ws';
 import type { Principal } from '@svanschooten/ai-office-core/auth';
 import { EVENT_TYPES } from '@svanschooten/ai-office-core/events';
 import { Logger } from '@svanschooten/ai-office-core/logger';
-import { cookie, SESSION_COOKIE } from '../auth/authenticator';
 import { ApiError } from '../errors';
 import { PageQuery, pageOf, seqCursor, toPage } from '../pagination';
 import { Route, route, RouteContext } from '../route';
@@ -110,11 +109,6 @@ async function streamFor(
   const head = await streams.head();
   checkResume(requested, head);
   const after = requested ?? head;
-  // A stream opened with a cookie ends with its session, too
-  const session =
-    principal.via === 'session'
-      ? cookie(context.request.headers, SESSION_COOKIE)
-      : undefined;
   return {
     streams,
     // Last, with nothing awaited until the stream holds it
@@ -125,8 +119,9 @@ async function streamFor(
       tokenId: principal.tokenId,
       allowed: async () =>
         principal.via === 'socket' ||
-        ((session === undefined ||
-          deps.auth.sessions.find(session) !== undefined) &&
+        // One that a browser opened ends with its session, too
+        ((principal.sessionId === undefined ||
+          (await deps.auth.sessions.lasts(principal.sessionId))) &&
           (await deps.auth.tokens.live(principal.tokenId)) !== undefined),
     },
   };
