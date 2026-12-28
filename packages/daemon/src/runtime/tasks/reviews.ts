@@ -4,6 +4,7 @@
  */
 
 import {
+  NO_CHECKS,
   checkLine,
   failedChecks,
   renderChecks,
@@ -21,6 +22,9 @@ import { errorMessage } from '@svanschooten/ai-office-core/errors';
 /** What a manager can do with a blocked task that can't go back again. */
 export const INSTEAD_OF_HAND_BACK =
   "Give it to someone else with task_assign; or, if what it asks for is there already or it is too big, cancel it with status 'cancelled' and add what is still missing as smaller tasks with task_create.";
+
+/** What a manager does about checks that don't fit a task. */
+const OTHER_CHECKS = `If the task makes nothing they look at, or can't pass them before other tasks are done, name the checks it can pass with task_update, or checks ["${NO_CHECKS}"]`;
 
 /** How often a manager may try to pass a task whose checks fail. */
 const MAX_REFUSALS = 3;
@@ -71,11 +75,11 @@ export class TaskReviews {
     await blocked();
     await notifyUser(this.database.messages, {
       subject: `Task ${task.id} is stuck on its checks: ${task.title}`,
-      markdown: `Its owner could not get these checks to pass, and the project manager can't accept it like this:\n\n${renderChecks(failed)}\n\nMend what makes them fail, or change them in ${CHECKS_FILE}. Then have the project manager hand it back to its owner, with \`ai-office message send pm:${task.projectId} "Hand ${task.id} back to its owner"\`, or call it off with \`ai-office task cancel ${task.id}\`.`,
+      markdown: `Its owner could not get these checks to pass, and the project manager can't accept it like this:\n\n${renderChecks(failed)}\n\nMend what makes them fail, or change them in ${CHECKS_FILE}. If this task was never meant to pass them, the project manager can take them off it. Then have the project manager hand it back to its owner, with \`ai-office message send pm:${task.projectId} "Hand ${task.id} back to its owner"\`, or call it off with \`ai-office task cancel ${task.id}\`.`,
       projectId: task.projectId,
       metadata: { projectId: task.projectId, taskId: task.id },
     });
-    return `${task.id} is blocked now, as its checks keep failing, and the user has been told. Leave it until you hear from them; then hand it back to its owner with status 'ready'.`;
+    return `${task.id} is blocked now, as its checks keep failing, and the user has been told. ${OTHER_CHECKS}, and hand it back to its owner with status 'ready'. Otherwise leave it until you hear from the user.`;
   }
 
   /**
@@ -101,12 +105,12 @@ export class TaskReviews {
   /** What a manager can do with a task whose required checks failed. */
   private afterFailure(task: Task): string {
     if (task.status !== 'review') {
-      return 'Give it to a worker with task_assign, or cancel it.';
+      return `${OTHER_CHECKS}. Otherwise give it to a worker with task_assign, or cancel it.`;
     }
     const back = this.counts.maySendBack(task)
       ? "Send it back with status 'ready' and a note on what to fix, or cancel it"
       : "It was sent back before and can't be again: cancel it";
-    return `${back} and tell the user with escalate. Only the user can change the checks, in ${CHECKS_FILE}.`;
+    return `${OTHER_CHECKS}. Otherwise: ${back} and tell the user with escalate. Only the user can change what a check does, in ${CHECKS_FILE}.`;
   }
 
   /** What the checks found, for the reviewer of a task. */

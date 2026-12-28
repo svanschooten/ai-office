@@ -84,7 +84,7 @@ function notHandedIn(task: Task): string {
     `${task.id} is not handed in: its checks ran, and failed.\n\n${renderChecks(found, { marked: true })}\n\n` +
     `Fix what they show, then call task_submit again. ` +
     (left > 0
-      ? `If you can't, say why with task_block.`
+      ? `If you can't, or it isn't your task to make what they look at, say so with task_block: your project manager can take a check off the task.`
       : `This was the last time it comes back to you: if it fails again, your project manager gets it as it is.`)
   );
 }
@@ -171,6 +171,12 @@ export function createTaskTools(ctx: TaskToolsContext) {
           description: z.string().optional(),
           definition_of_done: z.string().optional(),
           depends_on: z.array(z.string()).optional(),
+          checks: z
+            .array(z.string())
+            .optional()
+            .describe(
+              'Only to judge it by other checks from now on: their ids, or ["none"] for a task that makes nothing they look at'
+            ),
           note: z.string().optional(),
         }),
         outputSchema: answer,

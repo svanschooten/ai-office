@@ -51,7 +51,7 @@ export class BoardChecks {
         position === undefined ? '' : `, for tasks of a ${position}`;
       return `${renderDefinitions([check])}${whose}`;
     });
-    return `\n\nChecks run when a task is handed in. One that fails a required check goes straight back to its owner; you get the results with each task that is handed in:\n${lines.join('\n')}\n\nAll of them run for every task: leave \`checks\` out of task_create. Only for a task that can't pass yet, as it makes nothing they look at or needs other tasks first, give the ids of those it can pass, or ["${NO_CHECKS}"].\n\nThe required ones run once more on the result when you call project_complete, which is refused while one fails. Leaving a check out, or cancelling the task that fails it, only puts that off.`;
+    return `\n\nChecks run when a task is handed in. One that fails a required check goes straight back to its owner; you get the results with each task that is handed in:\n${lines.join('\n')}\n\nAll of them run for every task: leave \`checks\` out of task_create. Only for a task that can't pass yet, as it makes nothing they look at or needs other tasks first, give the ids of those it can pass, or ["${NO_CHECKS}"]. You can still change that with task_update.\n\nThe required ones run once more on the result when you call project_complete, which is refused while one fails. Leaving a check out, or cancelling the task that fails it, only puts that off.`;
   }
 
   /** The checks the owner of a task will be judged by. */

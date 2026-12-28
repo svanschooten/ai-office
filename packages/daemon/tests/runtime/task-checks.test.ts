@@ -354,11 +354,66 @@ describe('checks on hand-in', () => {
     expect((await accept()).status).toBe('done');
   });
 
+  // A manager that forgot to leave a check out noticed, and could not mend it
+  it('lets the manager take a check off a task that was never to pass it', async () => {
+    await stuckInReview();
+    await expect(accept()).rejects.toThrow(/checks \["none"\]/);
+    run.mockClear();
+
+    const accepted = await board.update(lead, 'T1', {
+      status: 'done',
+      checks: ['none'],
+    });
+
+    expect(run).not.toHaveBeenCalled();
+    expect(accepted).toMatchObject({ status: 'done', checks: [] });
+    expect(accepted.checkRun).toBeUndefined();
+  });
+
+  it('judges a task by its new checks when it is handed in next', async () => {
+    tests('  - id: build\n    command: npm run build\n');
+    await create();
+    fails();
+    await board.submit(ada, 'T1', 'done');
+    await expect(
+      board.update(lead, 'T1', { checks: ['typo'] })
+    ).rejects.toThrow(/No check typo/);
+    // Only what still applies is kept of the last run
+    const changed = await board.update(lead, 'T1', { checks: ['build'] });
+    expect(changed.status).toBe('in_progress');
+    expect(changed.checkRun?.results.map(r => r.id)).toEqual(['build']);
+    // An empty list, which a model fills in, changes nothing
+    await board.update(lead, 'T1', { checks: [], note: 'Go on' });
+    expect((await task()).checks).toEqual(['build']);
+
+    run.mockReset().mockResolvedValue(ran());
+    await board.submit(ada, 'T1', 'done');
+    expect(run.mock.calls.map(([r]) => r.args![1])).toEqual([
+      'exec 2>&1\nnpm run build',
+    ]);
+    await expect(
+      board.update(ada, 'T1', { checks: ['none'] })
+    ).rejects.toThrow();
+    expect((await task()).checks).toEqual(['build']);
+  });
+
+  it('forgets a failure of a check taken off while it ran', async () => {
+    tests();
+    await create();
+    run.mockImplementation(async () => {
+      await board.update(lead, 'T1', { checks: ['none'] });
+      return ran({ exitCode: 1 });
+    });
+
+    expect((await board.submit(ada, 'T1', 'done')).status).toBe('review');
+    expect((await accept()).status).toBe('done');
+  });
+
   it('does not let a failed task through when its owner leaves', async () => {
     await stuckInReview();
     await board.releaseOwner('worker-ada');
     for (let i = 0; i < 4; i++) {
-      await expect(accept()).rejects.toThrow(/Give it to a worker/);
+      await expect(accept()).rejects.toThrow(/give it to a worker/);
     }
     expect((await task()).status).toBe('ready');
   });

@@ -972,6 +972,10 @@ Settled while building it:
   check had passed. So the required checks run again, on the result, when the
   lead completes the project: nothing done to the tasks gets around that. The
   user is told when they fail, and at completion which tasks went without.
+- A manager can also change the checks of a task later, with `task_update`. A
+  small model forgot to leave the check of a web page out of the tasks for its
+  text and design, noticed, and had no way to mend it: the project was stuck.
+  It gets around nothing, as the required checks still run on the result.
 
 ### Consequences
 

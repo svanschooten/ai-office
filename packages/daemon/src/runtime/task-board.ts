@@ -47,6 +47,7 @@ import { lastRunLine } from './tasks/runs';
 import { TaskReviews, failures } from './tasks/reviews';
 import {
   WORKER_MOVES,
+  applicable,
   assertMove,
   dependencies,
   find,
@@ -176,6 +177,8 @@ export class TaskBoardService implements TaskBoard {
     changes: TaskChanges,
     signal?: AbortSignal
   ): Promise<Task> {
+    // First: what no longer applies must not run again, nor refuse the rest
+    await this.changeChecks(actor, taskId, changes.checks);
     if (changes.status === 'done') {
       await this.checkAgain(actor, taskId, signal);
     }
@@ -259,6 +262,31 @@ export class TaskBoardService implements TaskBoard {
     // Thrown once the board is saved: a refusal may have blocked the task
     if (refused !== undefined) throw new AIOfficeError(refused);
     return changed;
+  }
+
+  /**
+   * Judge a task by other checks. What the dropped ones found is forgotten;
+   * the required ones still run when the project is completed.
+   */
+  private async changeChecks(
+    actor: TaskActor,
+    taskId: string,
+    given: readonly string[] | undefined
+  ): Promise<void> {
+    const checks = await this.checks.named(actor.projectId, given);
+    if (checks === undefined) return;
+    await this.change(actor.projectId, async tasks => {
+      await this.team.manager(actor);
+      const task = find(tasks, taskId);
+      if (CLOSED_TASK_STATUSES.includes(task.status)) return;
+      task.checks = checks;
+      const results = applicable(task, task.checkRun?.results ?? []);
+      task.checkRun =
+        task.checkRun === undefined || results.length === 0
+          ? undefined
+          : { ...task.checkRun, results };
+      await this.save(task);
+    });
   }
 
   /** The user calls off a task; its project manager hears of it. */
@@ -381,7 +409,9 @@ export class TaskBoardService implements TaskBoard {
     await this.change(actor.projectId, async tasks => {
       const current = find(tasks, taskId);
       if (current.status !== 'review') return;
-      const kept = results.map(result => stillFailed(run, result));
+      const kept = applicable(current, results).map(result =>
+        stillFailed(run, result)
+      );
       this.checks.saveRun(current, kept, run.bounces, false);
       await this.save(current);
     });
@@ -578,11 +608,12 @@ export class TaskBoardService implements TaskBoard {
     move: keyof typeof WORKER_MOVES,
     note: string | undefined,
     submission?: TaskSubmission,
-    results: CheckResult[] = []
+    ran: CheckResult[] = []
   ): Promise<Task> {
     return this.change(actor.projectId, async tasks => {
       const task = find(tasks, taskId);
       assertMove(task, actor, move);
+      const results = applicable(task, ran);
       const { to } = WORKER_MOVES[move];
       // A hand-out still queued for this task is out of date: its owner is
       // on it already, and would start it again after it is done

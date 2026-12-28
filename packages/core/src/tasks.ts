@@ -93,6 +93,8 @@ export interface TaskChanges {
   description?: string | undefined;
   definitionOfDone?: string | undefined;
   dependsOn?: string[] | undefined;
+  /** Check ids it is judged by from now on, or `none`. */
+  checks?: string[] | undefined;
   /** Added to the task, and sent to its owner when the task is ready again. */
   note?: string | undefined;
 }
