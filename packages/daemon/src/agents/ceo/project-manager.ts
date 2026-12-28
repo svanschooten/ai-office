@@ -304,8 +304,8 @@ ${
       analysis?: ProjectAnalysis | undefined;
       problem?: string | undefined;
     } = {};
-    /** A team that is only too large, for when no better answer comes. */
-    let oversized: ProjectAnalysis | undefined;
+    /** A team only the user can still put right, for when no better answer comes. */
+    let imperfect: ProjectAnalysis | undefined;
 
     try {
       await this.callModel(
@@ -356,21 +356,23 @@ ${
             const problem =
               taken.problem ??
               this.validateTeamComposition(taken.analysis, root).feedback;
-            if (problem !== undefined || oversized !== undefined) {
+            if (problem !== undefined || imperfect !== undefined) {
               return problem;
             }
-            // Once: a team that stays too large is for the user to change,
-            // which a failed project would not let them
-            const tooLarge = this.tooLarge(taken.analysis, root);
-            if (tooLarge !== undefined) oversized = taken.analysis;
-            return tooLarge;
+            // Once: a team that stays so is for the user to change, which a
+            // failed project would not let them
+            const flaw =
+              this.withoutWorkers(taken.analysis, root) ??
+              this.tooLarge(taken.analysis, root);
+            if (flaw !== undefined) imperfect = taken.analysis;
+            return flaw;
           },
         }
       ).catch((error: unknown) => {
-        if (!(error instanceof InvalidOutputError) || oversized === undefined) {
+        if (!(error instanceof InvalidOutputError) || imperfect === undefined) {
           throw error;
         }
-        taken = { analysis: oversized };
+        taken = { analysis: imperfect };
       });
       const { analysis } = taken;
       if (analysis === undefined) {
@@ -398,6 +400,22 @@ ${
         ? ''
         : ` A team has at most ${max} members, with its project managers.`;
     return `The office adds a project manager, who coordinates the team, to every team: add no other position for that. When the user says who should be in the team, propose exactly that team.${size}`;
+  }
+
+  /** What is wrong with a team of which only the project manager is left. */
+  private withoutWorkers(
+    analysis: ProjectAnalysis | undefined,
+    root: string | undefined
+  ): string | undefined {
+    return analysis?.team_composition.some(member =>
+      mayPropose(this.positions.get(member.position_id, root))
+    )
+      ? undefined
+      : `The team has nobody to do the work: the office adds the project manager itself. Choose from: ${this.proposable(
+          root
+        )
+          .map(p => p.id)
+          .join(', ')}`;
   }
 
   /** What is wrong with a team that can't be hired for its size. */
@@ -445,9 +463,9 @@ ${
         valid: false,
         feedback: `The following errors were found in the team proposal:\n${errors.join(
           '\n'
-        )}\n\nAvailable position IDs are: ${availableIds.join(
-          ', '
-        )}. Please only use available positions.`,
+        )}\n\nAvailable position IDs are: ${this.proposable(root)
+          .map(p => p.id)
+          .join(', ')}. Please only use available positions.`,
       };
     }
 
@@ -461,9 +479,13 @@ ${
     return { valid: true };
   }
 
+  /** The positions the CEO may choose from. */
+  private proposable(root: string | undefined) {
+    return this.positions.list(root).filter(mayPropose);
+  }
+
   private getAvailablePositionsInfo(root: string | undefined): string {
-    const positions = this.positions.list(root).filter(mayPropose);
-    return positions
+    return this.proposable(root)
       .map(p => {
         const tools = p.tools?.allowed?.join(', ') ?? 'No special tools';
         return `- ID: ${p.id}\n  Name: ${p.name}\n  Description: ${p.description ?? 'No description'}\n  Capabilities (Tools): ${tools}`;
