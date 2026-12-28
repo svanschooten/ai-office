@@ -105,6 +105,7 @@ import {
 import { UnfinishedWork } from './unfinished';
 import {
   REMIND_TO_COMPLETE,
+  REMIND_TO_SUBMIT_PLAN,
   remindToDecide,
   submissionsIn,
   type TurnState,
@@ -897,6 +898,8 @@ export class WorkerInstance extends BaseAgent {
     // The same for a lead that closes the last task and only says that the
     // project is complete
     let toldToComplete = false;
+    // And for a lead that plans the project and doesn't submit the plan
+    let toldToSubmitPlan = false;
     // An answer that claims a call that didn't run is asked once for the call
     let nudged = false;
     // The answer that was asked about, kept if the retry says nothing
@@ -985,6 +988,15 @@ export class WorkerInstance extends BaseAgent {
       ) {
         toldToComplete = true;
         note = REMIND_TO_COMPLETE;
+        urgent.push(note);
+      }
+      if (
+        note === undefined &&
+        !toldToSubmitPlan &&
+        (await this.unfinished.leftToSubmitPlan(state))
+      ) {
+        toldToSubmitPlan = true;
+        note = REMIND_TO_SUBMIT_PLAN;
         urgent.push(note);
       }
       if (note === undefined) return { response: answer, urgent };

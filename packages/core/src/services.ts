@@ -105,6 +105,11 @@ export interface ProjectOversight {
    * its tasks are done, and nothing waits for the user.
    */
   awaitsCompletion(manager: ManagerRef): Promise<boolean>;
+  /**
+   * Whether the project waits for this manager to submit its plan, and
+   * nothing waits for the user.
+   */
+  awaitsPlan(manager: ManagerRef): Promise<boolean>;
 }
 
 export interface HiringService {

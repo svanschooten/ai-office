@@ -109,6 +109,7 @@ The lead manager puts the work on the board, and workers report on their own tas
 - The manager hears about blocked and submitted tasks. It can hand a blocked task back to the same owner twice; after that it has to give it to someone else or replace it, and you get a notice. Nor can it give the task to an owner it went back to twice already. A hand-in, or another task that is done, starts the count again.
 - A project is complete only when the lead calls `project_complete`. That needs every task done or cancelled, and at least one done. A lead that closes the last task and ends its turn without it is reminded once.
 - `project.md` shows the board. Ticking its checkboxes means nothing to the office.
+- A lead that ends its planning turn without submitting the plan is reminded once.
 - If nothing moves for `stall.minutes` (default 30, `0` turns it off), the manager is asked once. After as long again, you get one notice.
 
 Follow the board with `ai-office board show --watch`.

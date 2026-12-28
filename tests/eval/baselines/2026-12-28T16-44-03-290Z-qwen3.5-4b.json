@@ -1,0 +1,115 @@
+{
+  "startedAt": "2026-12-28T16:44:03.290Z",
+  "commit": "d319b6e9",
+  "model": "qwen3.5-4b",
+  "models": {},
+  "backend": "openai-compatible",
+  "settings": {
+    "minutes": 20,
+    "tokens": 3000000,
+    "runner": "auto"
+  },
+  "projects": [
+    {
+      "project": "library",
+      "reached": "planning",
+      "checks": {
+        "passed": 0,
+        "total": 10,
+        "each": [
+          {
+            "name": "own tests pass",
+            "ok": false
+          },
+          {
+            "name": "hidden: merge of nothing",
+            "ok": false
+          },
+          {
+            "name": "hidden: merge of overlapping",
+            "ok": false
+          },
+          {
+            "name": "hidden: merge sorts",
+            "ok": false
+          },
+          {
+            "name": "hidden: merge of touching",
+            "ok": false
+          },
+          {
+            "name": "hidden: merge of contained",
+            "ok": false
+          },
+          {
+            "name": "hidden: merge leaves its input",
+            "ok": false
+          },
+          {
+            "name": "hidden: overlaps when sharing a part",
+            "ok": false
+          },
+          {
+            "name": "hidden: overlaps not when apart",
+            "ok": false
+          },
+          {
+            "name": "hidden: overlaps when touching",
+            "ok": false
+          }
+        ]
+      },
+      "metrics": {
+        "completed": false,
+        "seconds": 95,
+        "tasks": {
+          "created": 6,
+          "done": 0,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 2,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 2,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 8,
+          "failed": 0
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 46787,
+          "output": 3312,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2228,
+            "output": 863,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 44559,
+            "output": 2449,
+            "cached": 0
+          }
+        }
+      },
+      "error": "Timed out waiting for 1 project.status_changed {\"projectId\":\"25eca98c-4525-4a08-a066-c6cd98d5518b\",\"to\":\"awaiting_plan_approval\"}. The log ends with:\n9 turn.finished {\"turnId\":\"88180553-5267-4847-89d0-92f20e2c431d\",\"messageId\":\"84e27370-1d4b-4f97-883c-a0405a6e1279\",\"messageType\":\"task\",\"messageIds\":[\"84e27370-1d4b-4f97-883c-a0405a6e1279\"],\"ok\":true,\"durationMs\":23458}\n10 api.mutation {\"method\":\"PATCH\",\"path\":\"/api/v1/projects/25eca98c-4525-4a08-a066-c6cd98d5518b/team-proposal\",\"route\":\"/projects/:id/team-proposal\",\"resourceId\":\"25eca98c-4525-4a08-a066-c6cd98d5518b\",\"status\":200,\"token\":\"bootstrap\",\"tokenId\":\"9eda1b11-2881-4c39-81bc-3bffa0926b6e\"}\n11 team.overridden {\"teamId\":\"team-25eca98c-4525-4a08-a066-c6cd98d5518b\",\"operation\":\"set_budget\",\"detail\":{\"budget\":{\"tokens\":3000000}}}\n12 api.mutation {\"method\":\"PATCH\",\"path\":\"/api/v1/projects/25eca98c-4525-4a08-a066-c6cd98d5518b/team-proposal\",\"route\":\"/projects/:id/team-proposal\",\"resourceId\":\"25eca98c-4525-4a08-a066-c6cd98d5518b\",\"status\":200,\"token\":\"bootstrap\",\"tokenId\":\"9eda1b11-2881-4c39-81bc-3bffa0926b6e\"}\n13 team.approved {\"teamId\":\"team-25eca98c-4525-4a08-a066-c6cd98d5518b\"}\n14 team.status_changed {\"teamId\":\"team-25eca98c-4525-4a08-a066-c6cd98d5518b\",\"from\":\"proposed\",\"to\":\"approved\"}\n15 project.status_changed {\"from\":\"proposed\",\"to\":\"staffing\"}\n16 worker.hired {\"name\":\"Alex\",\"position\":\"project-manager\",\"teamId\":\"team-25eca98c-4525-4a08-a066-c6cd98d5518b\"}\n17 worker.status_changed {\"from\":\"hired\",\"to\":\"idle\"}\n18 worker.hired {\"name\":\"Bailey\",\"position\":\"coder\",\"teamId\":\"team-25eca98c-4525-4a08-a066-c6cd98d5518b\"}\n19 worker.status_changed {\"from\":\"hired\",\"to\":\"idle\"}\n20 worker.hired {\"name\":\"Casey\",\"position\":\"tester\",\"teamId\":\"team-25eca98c-4525-4a08-a066-c6cd98d5518b\"}\n21 worker.status_changed {\"from\":\"hired\",\"to\":\"idle\"}\n22 team.status_changed {\"teamId\":\"team-25eca98c-4525-4a08-a066-c6cd98d5518b\",\"from\":\"approved\",\"to\":\"active\"}\n23 project.status_changed {\"from\":\"staffing\",\"to\":\"planning\"}\n24 message.sent {…",
+      "office": "/tmp/ai-office-e2e-v2Nlg7/home"
+    }
+  ]
+}

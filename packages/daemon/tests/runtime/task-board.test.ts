@@ -1013,6 +1013,28 @@ describe('task board', () => {
       expect(await escalations()).toBe(0);
     });
 
+    it('asks for the plan of a project that is stuck in planning', async () => {
+      project.status = 'planning';
+      await after(11);
+      expect(await pings()).toBe(1);
+      expect((await mail('worker-lead'))[0]!.markdown).toContain('submit_plan');
+
+      await after(11);
+      await after(600);
+      expect(await pings()).toBe(1);
+      const told = (await database.getInbox()).filter(
+        m => m.subject === 'Project stalled'
+      );
+      expect(told).toHaveLength(1);
+      expect(told[0]!.markdown).toContain('waits for your approval');
+    });
+
+    it('leaves a plan that waits for the user alone', async () => {
+      project.status = 'awaiting_plan_approval';
+      await after(60);
+      expect(await pings()).toBe(0);
+    });
+
     it('leaves a busy or paused project alone', async () => {
       busy = true;
       await after(60);

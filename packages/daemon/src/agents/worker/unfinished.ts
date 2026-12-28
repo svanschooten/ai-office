@@ -1,6 +1,6 @@
 /**
  * What a turn leaves undone: news a manager didn't decide on, tasks nobody
- * handed in, a project nobody completed. A small model ends its turn on them
+ * handed in, a plan nobody submitted, a project nobody completed. A small model ends its turn on them
  * without a word, and nothing would wake it again.
  */
 import type { z } from 'zod';
@@ -119,8 +119,41 @@ export class UnfinishedWork {
   }
 
   /**
+   * Whether this lead planned its project and never submitted the plan.
+   * Nothing would wake it: no task is handed out before the plan is approved.
+   */
+  async leftToSubmitPlan(state: TurnState): Promise<boolean> {
+    const { id: workerId, name, lead, current_project } = this.deps.config();
+    const oversight = this.deps.oversight();
+    if (
+      oversight === undefined ||
+      current_project === undefined ||
+      lead !== true ||
+      state.asked.length > 0
+    ) {
+      return false;
+    }
+    try {
+      return (
+        (await oversight.awaitsPlan({
+          workerId,
+          name,
+          projectId: current_project,
+        })) && (await this.deps.db.waits()).length === 0
+      );
+    } catch (error) {
+      // The turn is worth more than the reminder
+      Logger.warn(`Worker ${name}: could not see if its plan is submitted`, {
+        error: errorMessage(error),
+      });
+      return false;
+    }
+  }
+
+  /**
    * What to tell the model before the last step of its turn, once a turn:
-   * its open tasks, the news it hasn't decided on, and a project to complete.
+   * its open tasks, the news it hasn't decided on, a plan to submit and a
+   * project to complete.
    */
   async beforeCutOff(): Promise<string | undefined> {
     const state = this.deps.turn();
@@ -130,7 +163,8 @@ export class UnfinishedWork {
       return lastStepNote(
         await this.undecided([...state.mail]),
         await this.openTasks(state.boardTask),
-        await this.leftToComplete(state)
+        await this.leftToComplete(state),
+        await this.leftToSubmitPlan(state)
       );
     } catch (error) {
       // The turn is worth more than the note

@@ -426,7 +426,7 @@ shutdown:
   timeout_seconds: 30             # how long stopping waits for running turns
 
 stall:
-  minutes: 30                     # quiet executing projects are chased; 0 turns it off
+  minutes: 30                     # quiet projects in planning or execution are chased; 0 turns it off
 
 lessons:
   enabled: false                  # draft lessons from the reviews of completed projects

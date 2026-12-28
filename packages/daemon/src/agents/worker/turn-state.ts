@@ -96,20 +96,28 @@ export function remindToDecide(waiting: ReadonlyMap<string, Decision>): string {
 export const REMIND_TO_COMPLETE =
   "Every task is done or cancelled, and the project is still open. If the result matches the project description, call project_complete now: saying so doesn't complete it. If something is missing, make a task for it with task_create. If the user asked you to wait, leave it open.";
 
+/** The reminder when a lead ends its planning without submitting the plan. */
+export const REMIND_TO_SUBMIT_PLAN =
+  "The project waits for your plan: nobody starts before the user approves it. If the plan isn't in the Plan section yet, write it there with manage_project_doc, action 'update_plan'. Then call submit_plan now: saying so doesn't submit it. If the user asked you to wait, leave it.";
+
 /**
  * Said before the last step a turn has, to a worker with work to hand in, a
- * decision to make or a project to complete: cut off without a word, it would do the same again in
- * its next turn. Undefined when there is nothing to settle.
+ * decision to make, a plan to submit or a project to complete: cut off without
+ * a word, it would do the same again in its next turn, or have none. Undefined
+ * when there is nothing to settle.
  */
 export function lastStepNote(
   waiting: ReadonlyMap<string, Decision>,
   open: readonly string[],
-  toComplete: boolean
+  toComplete: boolean,
+  toSubmitPlan = false
 ): string | undefined {
-  if (waiting.size === 0 && open.length === 0 && !toComplete) return undefined;
+  if (waiting.size === 0 && open.length === 0 && !toComplete && !toSubmitPlan)
+    return undefined;
   const lines = ['This turn has reached its limit: this is its last step.'];
   if (waiting.size > 0) lines.push(howToDecideAll(waiting));
   if (toComplete) lines.push(REMIND_TO_COMPLETE);
+  if (toSubmitPlan) lines.push(REMIND_TO_SUBMIT_PLAN);
   if (open.length > 0) {
     lines.push(
       `Your open tasks: ${open.join(', ')}. For one that meets its definition of done, call task_submit now. For one you can't go on with, call task_block. If neither is so, call no tool: write in two or three sentences what is done and what is left, and you go on from there in your next turn.`
