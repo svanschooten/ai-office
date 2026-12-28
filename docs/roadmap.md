@@ -842,7 +842,7 @@ This is what goes across them.
       web UI as a process the CLI starts, and ADR-020 as amended.
 - [ ] Try it on a clean Linux machine and a clean Windows with WSL2, following only
       the docs.
-- [ ] Release 0.4.0: evals, versions of all five packages, changelog, tag and
+- [ ] Release 0.4.0 (versions and changelog are done): evals, versions of all five packages, changelog, tag and
       GitHub release. Publishing is yours to do or to approve.
 - [ ] **[Website](https://svanschooten.github.io/ai-office/)** (branch `gh-pages`):
       *Get started* opens the web UI with `ai-office open` instead of cloning the
