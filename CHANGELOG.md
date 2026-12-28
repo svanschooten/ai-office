@@ -22,10 +22,6 @@
 - Opening a page of the web UI while signed out leads back to that page after signing in, not to the inbox.
 - A project could stay in planning for good, without a word: a project manager that was cut off, or ended its turn, before it submitted the plan was never woken again. It is now told to submit before its turn ends, and `stall.minutes` also covers planning: the manager is asked once, then you get a notice.
 
-### Fixed
-
-- A project could stay in planning for good, without a word: a project manager that was cut off, or ended its turn, before it submitted the plan was never woken again. It is now told to submit before its turn ends, and `stall.minutes` also covers planning: the manager is asked once, then you get a notice.
-
 ## 0.3.1 (2026-12-28)
 
 Two fixes for small models; nothing to do when you upgrade from 0.3.0.
