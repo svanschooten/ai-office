@@ -300,7 +300,8 @@ ${
       analysis?: ProjectAnalysis | undefined;
       problem?: string | undefined;
     } = {};
-    let askedForFewer = false;
+    /** A team that is only too large, for when no better answer comes. */
+    let oversized: ProjectAnalysis | undefined;
 
     try {
       await this.callModel(
@@ -351,15 +352,22 @@ ${
             const problem =
               taken.problem ??
               this.validateTeamComposition(taken.analysis, root).feedback;
-            if (problem !== undefined || askedForFewer) return problem;
+            if (problem !== undefined || oversized !== undefined) {
+              return problem;
+            }
             // Once: a team that stays too large is for the user to change,
             // which a failed project would not let them
             const tooLarge = this.tooLarge(taken.analysis, root);
-            askedForFewer = tooLarge !== undefined;
+            if (tooLarge !== undefined) oversized = taken.analysis;
             return tooLarge;
           },
         }
-      );
+      ).catch((error: unknown) => {
+        if (!(error instanceof InvalidOutputError) || oversized === undefined) {
+          throw error;
+        }
+        taken = { analysis: oversized };
+      });
       const { analysis } = taken;
       if (analysis === undefined) {
         throw new AIOfficeError('The model gave no project analysis');

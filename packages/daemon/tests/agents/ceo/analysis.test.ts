@@ -206,6 +206,21 @@ describe("the CEO's project analysis", () => {
       expect(project?.status).toBe('proposed');
       expect(size).toBe(4);
     });
+
+    const nothing: FakeReply = { text: 'Sure!' };
+    it.each([
+      ['that follow', [coders(3), nothing]],
+      ['before it', [nothing, nothing, coders(3)]],
+    ])(
+      'keeps one that is too large when the answers %s are no use',
+      async (_, replies) => {
+        const { backend, project, size } = await analyseWith(3, ...replies);
+
+        expect(backend.requests).toHaveLength(3);
+        expect(project?.status).toBe('proposed');
+        expect(size).toBe(4);
+      }
+    );
   });
 
   it('fails the project when nothing usable is handed in', async () => {
