@@ -26,13 +26,13 @@ Install it:
 npm install -g @svanschooten/ai-office
 ```
 
-Or from the source, which the [web UI](#web-ui) needs for now:
+Or from the source:
 
 ```bash
 git clone https://github.com/svanschooten/ai-office.git
 cd ai-office
 npm ci
-npm run build
+npm run build && npm run build:web
 npm install -g ./packages/cli
 ```
 
@@ -133,7 +133,7 @@ The ones you use most:
 
 | To | Command |
 |---|---|
-| Start, stop and check the office | `ai-office start`, `stop`, `status`, `office doctor` |
+| Start, stop and check the office | `ai-office start` (`--web` with the web UI), `stop`, `status`, `office doctor` |
 | Follow what happens | `ai-office office watch` |
 | Hand in a project | `ai-office project create "…"` |
 | Answer the office | `ai-office inbox`, `approve team`, `approve plan`, `reject plan --reason "…"` |
@@ -159,13 +159,13 @@ After moving a project's folder, pause the project if it is under way and send `
 
 ## Web UI
 
-A browser UI for the office: your inbox and decisions (team proposals, plans, staff requests), projects with their board and messages, workers, live activity, usage and the audit log, in the four themes of [the design language](design/DESIGN.md). It also has a preview of the office as a building, with a floor per project. It lives in [`clients/web`](clients/web) and talks to the daemon through the API only. It is not on npm yet: run it from a clone of this repository, of the same version as your office.
+A browser UI for the office: your inbox and decisions (team proposals, plans, staff requests), projects with their board and messages, workers, live activity, usage and the audit log, in the four themes of [the design language](design/DESIGN.md). It also has a preview of the office as a building, with a floor per project. It lives in [`clients/web`](clients/web) and talks to the daemon through the API only. From 0.4.0 it is installed with the CLI (0.3.1 needs [a clone](clients/web/README.md#running-it)). Start it beside the daemon:
 
 ```bash
-npm ci
-npm run build:web
-npm run start:web   # http://127.0.0.1:5310, passing the API to the daemon
+ai-office start --web   # http://127.0.0.1:5310, passing the API to the daemon
 ```
+
+`ai-office stop` ends both, and `ai-office status` says where it listens.
 
 Sign in with a token: `ai-office token create --name web --scopes read,interact,approve,admin`. See [its README](clients/web/README.md) for development and options.
 

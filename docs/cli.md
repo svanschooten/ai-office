@@ -82,7 +82,7 @@ Commands:
   tls                 This machine's daemon certificate
   events              Inspect the audit event log
   start [options]     Start the daemon on this machine
-  stop                Stop the daemon
+  stop                Stop the daemon, and the web UI beside it
   status              Whether the daemon answers and what it runs
   completion <shell>  Print a shell completion script
 
@@ -104,7 +104,7 @@ Options:
 
 Commands:
   start [options]    Start the daemon on this machine
-  stop               Stop the daemon
+  stop               Stop the daemon, and the web UI beside it
   status             Whether the daemon answers and what it runs
   restart [options]  Restart the office with the settings as saved, once no turn runs
   keep [options]     Keep new server settings (address, port, TLS) that are on trial after
@@ -127,12 +127,14 @@ Usage: ai-office office start [options]
 Start the daemon on this machine
 
 Options:
+  --web                Start the web UI beside it, also when it runs already
   --foreground         Run it in this terminal, as containers and systemd want it
   --timeout <seconds>  How long to wait for it to answer (default: 60)
   -h, --help           display help for command
 
 Examples:
   $ ai-office office start
+  $ ai-office office start --web
   $ ai-office office start --foreground
 ```
 
@@ -141,7 +143,7 @@ Examples:
 ```text
 Usage: ai-office office stop [options]
 
-Stop the daemon
+Stop the daemon, and the web UI beside it
 
 Options:
   -h, --help  display help for command
@@ -2177,6 +2179,7 @@ Usage: ai-office start [options]
 Start the daemon on this machine
 
 Options:
+  --web                Start the web UI beside it, also when it runs already
   --foreground         Run it in this terminal, as containers and systemd want it
   --timeout <seconds>  How long to wait for it to answer (default: 60)
   -h, --help           display help for command
@@ -2191,7 +2194,7 @@ Examples:
 ```text
 Usage: ai-office stop [options]
 
-Stop the daemon
+Stop the daemon, and the web UI beside it
 
 Options:
   -h, --help  display help for command

@@ -736,9 +736,9 @@ token to paste. The names of commands are suggestions.
       out of the daemon's Docker image (2026-12-28).
 - [ ] Publish its first version by hand before the release of 0.4.0, and set up
       trusted publishing after that: yours to do.
-- [ ] **Start and stop it from the CLI.** `ai-office start --web` starts it beside
+- [x] **Start and stop it from the CLI.** `ai-office start --web` starts it beside
       the daemon, `stop` ends both, and `status` and `office doctor` tell where it
-      listens and whether it answers. A taken port says so.
+      listens and whether it answers. A taken port says so (2026-12-28).
 - [ ] **Sign-in links in the API.** A route makes a code that works once, for a
       minute, and stands for the token that asked, so with the same scopes and
       projects. Only its hash is kept. Exchanging it gives the session cookie of

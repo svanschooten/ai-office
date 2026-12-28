@@ -7,6 +7,7 @@ import { Outcome } from '../action';
 import { CommandContext } from '../context';
 import { daemonEntry } from '../daemon-entry';
 import { EXIT } from '../errors';
+import { webState } from '../web-server';
 
 const MARKS = {
   ok: () => chalk.green('OK  '),
@@ -43,6 +44,18 @@ export async function doctor(context: CommandContext): Promise<Outcome> {
       status: 'warn',
       message: 'Not running; checked without it. Start it: ai-office start',
     });
+  }
+  const web = client.isLocal ? await webState(context.home) : undefined;
+  if (web !== undefined) {
+    found.checks.push(
+      web.running
+        ? { name: 'web UI', status: 'ok', message: `Answers on ${web.url}` }
+        : {
+            name: 'web UI',
+            status: 'warn',
+            message: `Does not answer on ${web.url}. Start it: ai-office start --web`,
+          }
+    );
   }
   const failed = found.checks.some(c => c.status === 'fail');
   return {

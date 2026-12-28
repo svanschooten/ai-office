@@ -20,7 +20,7 @@ The theme switch in the top bar picks **Cyber** or **Retro**, and light, dark or
 
 ## Running it
 
-It comes with [`@svanschooten/ai-office`](https://www.npmjs.com/package/@svanschooten/ai-office), in the same version. To install only this server, for instance on another machine than the daemon's:
+It comes with [`@svanschooten/ai-office`](https://www.npmjs.com/package/@svanschooten/ai-office), in the same version: `ai-office start --web` starts it beside the daemon and `ai-office stop` ends both. To install only this server, for instance on another machine than the daemon's:
 
 ```bash
 npm install -g @svanschooten/ai-office-web
@@ -50,6 +50,7 @@ The daemon turns it into an `HttpOnly` session cookie: the page never holds the 
 | `--allowed-host` (repeatable) | `AI_OFFICE_WEB_ALLOWED_HOSTS` (comma-separated) | `localhost`, `127.0.0.1`, `[::1]` and `--host` |
 | `--tls-cert`, `--tls-key` | `AI_OFFICE_WEB_TLS_CERT`, `AI_OFFICE_WEB_TLS_KEY` | none: plain HTTP |
 | `--trusted-proxy` (repeatable) | `AI_OFFICE_WEB_TRUSTED_PROXY` (comma-separated) | none |
+| `--record <file>` | | none: `start --web` gives it, to find the server again |
 
 Without `--daemon` it reads where the daemon is from `endpoint.json` in the office's folder (`AI_OFFICE_HOME`, or `~/.ai-office`), so it follows a new port, and accepts only the certificate recorded there. With `--daemon` it stays at that address.
 
