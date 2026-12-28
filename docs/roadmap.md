@@ -792,8 +792,8 @@ token to paste. The names of commands are suggestions.
 
 ## Phase 12: A PC at home
 
-- [ ] **A service for both.** `office service install` also covers the web UI, so
-      that both are back after a restart of the machine.
+- [x] **A service for both.** `office service install` also covers the web UI, so
+      that both are back after a restart of the machine (2026-12-28).
 - [ ] **Over an SSH tunnel and Tailscale Serve:** try both from another machine,
       with the event stream and a restart, and fix what fails.
 - [ ] **Windows with WSL2:** a command that makes a shortcut in the Start menu

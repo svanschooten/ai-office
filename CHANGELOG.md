@@ -14,6 +14,7 @@
 
 ### Changed
 
+- `ai-office office service install` also makes a service of the web UI, so that both are back after a restart of the machine; `--no-web` leaves it out. Run it again to add the web UI to a service you have.
 - A restart of the daemon no longer signs browsers out: sessions are kept in the database, by their hash only. They still end after 12 hours, with their token, and when you sign out.
 
 ### Fixed

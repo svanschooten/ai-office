@@ -141,7 +141,7 @@ Use your own port if `server.port` differs, and `AI_OFFICE_HOME` in place of `~/
 
 ### Linux (systemd)
 
-A service of your own, without root:
+The daemon and the web UI each become a service, so that both are back after a restart of the machine. One of your own, without root:
 
 ```bash
 ai-office office service install --user
@@ -152,10 +152,10 @@ systemctl --user daemon-reload
 ```
 
 ```bash
-systemctl --user enable --now ai-office.service
+systemctl --user enable --now ai-office.service ai-office-web.service
 ```
 
-`loginctl enable-linger` keeps it running while you are logged out.
+`loginctl enable-linger` keeps them running while you are logged out, and starts them with the machine. Stop an office you started by hand first (`ai-office stop`). `ai-office stop` also stops the services, until you start them again or the machine restarts.
 
 A system service runs as an ordinary account, never as root:
 
@@ -163,7 +163,7 @@ A system service runs as an ordinary account, never as root:
 sudo "$(command -v node)" "$(command -v ai-office)" office service install --run-as office
 ```
 
-`--print` shows the unit without writing it. The unit records the Node.js, program and home folder of the command that wrote it: run `install` again after moving any of them. API keys named by `api_key_env` go in `~/.ai-office/environment` as `NAME=value` lines (`chmod 600`); to choose a name of your own through the CLI, web UI or API, list it in `~/.ai-office/config/api-key-variables.txt` too, one name per line (see [keys](../SCHEMAS.md#backends)); keys given with `backend connect` or `--api-key` are kept in `~/.ai-office/config/secrets.yaml` instead and need nothing more. The output of a service also goes to the journal (`journalctl --user -u ai-office`).
+`--print` shows the units without writing them, and `--no-web` leaves out the web UI. The units record the Node.js, programs and home folder of the command that wrote them: run `install` again after moving any of them, or to add the web UI to a service from before 0.4.0. The web UI's [own settings](../clients/web/README.md) are taken along from the environment, such as `AI_OFFICE_WEB_PORT=5400 ai-office office service install --user`. API keys named by `api_key_env` go in `~/.ai-office/environment` as `NAME=value` lines (`chmod 600`); to choose a name of your own through the CLI, web UI or API, list it in `~/.ai-office/config/api-key-variables.txt` too, one name per line (see [keys](../SCHEMAS.md#backends)); keys given with `backend connect` or `--api-key` are kept in `~/.ai-office/config/secrets.yaml` instead and need nothing more. The output of a service also goes to the journal (`journalctl --user -u ai-office`, or `-u ai-office-web`).
 
 ### macOS (launchd)
 
