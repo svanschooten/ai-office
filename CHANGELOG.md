@@ -6,7 +6,7 @@
 
 - The web UI is an npm package, `@svanschooten/ai-office-web`, in the version of the CLI and installed with it: no more clone and build. It stays a process of its own.
 - `ai-office start --web` starts the web UI beside the daemon, `stop` ends both, and `status` and `office doctor` say whether it answers.
-- `POST /auth/sign-in-link` makes a code that signs a browser in once, within a minute, with the rights of the token that asked. `POST /auth/session` takes it as `code`.
+- `POST /auth/sign-in-link` makes a code that signs a browser in once, within a minute, with the rights of the token that asked. `POST /auth/session` takes it as `code`. The web UI signs in with such a link, takes the code out of the address bar, and says so when it was used or is too old.
 
 ## 0.3.1 (2026-12-28)
 

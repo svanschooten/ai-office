@@ -749,9 +749,9 @@ token to paste. The names of commands are suggestions.
       Windows from WSL. Over SSH, without a browser or with `--print`, it prints
       the link and how to make a tunnel. With a context of another machine it uses
       the address of that machine's web UI, which the context has to hold.
-- [ ] **The web UI takes the link,** removes the code from the address bar, and
+- [x] **The web UI takes the link,** removes the code from the address bar, and
       says what to do when it was used or is too old. The sign-in page names
-      `ai-office open` first and the token second.
+      `ai-office open` first and the token second (2026-12-28).
 - [ ] **The skill** tells the user to run `ai-office open`, and never runs it
       itself: a link made with the user's token carries the user's rights.
 

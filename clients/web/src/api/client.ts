@@ -21,6 +21,8 @@ interface SessionState {
   /** The token's name, as signing in told it; for display only. */
   name: string | undefined;
   scopes: Scope[];
+  /** Why the sign-in link this page was opened with didn't work. */
+  linkError: string | undefined;
 }
 
 const WHO = 'aio.who';
@@ -29,6 +31,7 @@ const state = reactive<SessionState>({
   status: 'checking',
   name: undefined,
   scopes: [],
+  linkError: undefined,
 });
 
 export const session = readonly(state);
@@ -74,10 +77,40 @@ export async function checkSession(): Promise<void> {
   }
 }
 
-export async function signIn(token: string): Promise<void> {
-  const answer = await api.postAuthSession({ token });
+async function startSession(by: { token: string } | { code: string }): Promise<void> {
+  const answer = await api.postAuthSession(by);
   remember(answer.name, answer.scopes);
+  state.linkError = undefined;
   state.status = 'signed-in';
+}
+
+export async function signIn(token: string): Promise<void> {
+  await startSession({ token });
+}
+
+/**
+ * The code of a sign-in link (`/sign-in#code=…`), taken out of the address so
+ * that it stays in no history or bookmark.
+ */
+export function takeLinkCode(): string | undefined {
+  const { pathname, search, hash } = window.location;
+  if (pathname !== '/sign-in') return undefined;
+  const code = new URLSearchParams(hash.slice(1)).get('code');
+  if (code === null || code === '') return undefined;
+  window.history.replaceState(window.history.state, '', pathname + search);
+  return code;
+}
+
+/** Sign in with a link's code; what went wrong is kept for the sign-in page. */
+export async function signInWithLink(code: string): Promise<void> {
+  state.linkError = undefined;
+  try {
+    await startSession({ code });
+  } catch (error) {
+    state.linkError = isUnauthorized(error)
+      ? 'This sign-in link was used already or is too old: it works once, within a minute. Make a new one with ai-office open.'
+      : describeError(error);
+  }
 }
 
 export async function signOut(): Promise<void> {
