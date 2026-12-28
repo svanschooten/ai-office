@@ -901,7 +901,7 @@ export type Settings = {
       rate_limit_per_minute: number;
       /** How long a client may take to send a request */
       request_timeout_seconds: number;
-      /** Names the office is reached by, besides localhost and `host`, such as `office.example` */
+      /** Names the office and the web UI beside it are reached by, besides localhost and `host`, such as `office.example` */
       allowed_hosts: Array<string>;
       /** Also listen on a Unix socket that only your user can open, and that needs no token: `office.sock` in the office's folder. `config.yaml` can name another path. */
       socket?: boolean | string | undefined;

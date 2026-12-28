@@ -10,6 +10,7 @@
 - `POST /auth/sign-in-link` makes a code that signs a browser in once, within a minute, with the rights of the token that asked. `POST /auth/session` takes it as `code`. The web UI signs in with such a link, takes the code out of the address bar, and says so when it was used or is too old.
 - A browser can be remembered, with `ai-office open --remember` or on the sign-in page: it stays signed in until it is unused for 30 days, a year at most, instead of 12 hours.
 - `ai-office session list` shows the browsers that are signed in, and `ai-office session end <id>` signs one out. In the API: `GET /auth/sessions` and `DELETE /auth/sessions/:id` (`admin`).
+- The web UI answers to the names in `server.allowed_hosts` too, so one setting opens an office over Tailscale Serve. `ai-office open --web <url>` makes a link for such an address.
 - **Settings → Access** in the web UI, and the control panel of the engine room, show the signed-in browsers and the access tokens (`admin`): sign a browser out, and make, limit and revoke tokens.
 
 ### Changed

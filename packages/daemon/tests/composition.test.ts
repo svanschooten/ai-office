@@ -202,7 +202,8 @@ describe('createOffice', () => {
       });
       await app.start();
       const server = (app.api as any).server;
-      expect(readEndpoint(home)).toBeDefined();
+      // With the names the web UI beside it takes over
+      expect(readEndpoint(home)).toMatchObject({ allowedHosts: [] });
       const running = async () => {
         const again = new OfficeDatabase(file);
         try {

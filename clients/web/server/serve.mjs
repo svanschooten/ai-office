@@ -16,7 +16,8 @@
  *
  * Without --daemon it finds the daemon of this machine by the endpoint.json
  * in its home folder (AI_OFFICE_HOME, or ~/.ai-office), also after its port
- * changes, and checks its certificate by the fingerprint there.
+ * changes, and checks its certificate by the fingerprint there. It then also
+ * answers to the names in the daemon's own server.allowed_hosts.
  *
  * With --record it writes where it listens to that file, for as long as it
  * runs: `ai-office start --web` finds it by that.
@@ -89,12 +90,15 @@ let daemon = { url: new URL(fixed ?? 'http://127.0.0.1:5300') };
 function findDaemon() {
   if (fixed !== undefined) return daemon;
   try {
-    const { url, fingerprint } = JSON.parse(readFileSync(endpointFile, 'utf8'));
+    const { url, fingerprint, allowedHosts } = JSON.parse(
+      readFileSync(endpointFile, 'utf8')
+    );
     if (url !== daemon.url.origin || fingerprint !== daemon.fingerprint) {
       const next = { url: new URL(url), fingerprint };
       if (fingerprint !== undefined) next.agent = pinned(fingerprint);
       daemon = next;
     }
+    daemon.allowedHosts = allowedHosts;
   } catch {
     // Not there while no daemon runs
   }
@@ -275,7 +279,11 @@ function forwarding(req) {
 function hostAllowed(header) {
   if (header === undefined) return false;
   const name = header.replace(/:\d+$/, '').toLowerCase();
-  return allowedHosts.has(name);
+  return (
+    allowedHosts.has(name) ||
+    // As they are now: they change with the daemon's settings
+    (findDaemon().allowedHosts ?? []).some(host => host.toLowerCase() === name)
+  );
 }
 
 function refuse(res, status, message) {
@@ -399,7 +407,7 @@ function handle(req, res) {
   }
   // Against DNS rebinding: only the names this server is known by
   if (!hostAllowed(req.headers.host)) {
-    refuse(res, 421, 'Unknown host: start with --allowed-host to allow it');
+    refuse(res, 421, 'Unknown host: add this name to server.allowed_hosts in the settings of the office, or start with --allowed-host');
     return;
   }
   if (req.url?.startsWith(API)) proxy(req, res);

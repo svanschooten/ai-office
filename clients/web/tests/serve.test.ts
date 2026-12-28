@@ -200,11 +200,17 @@ describe.skipIf(!built)('serve.mjs', () => {
     const at = (endpoint: object) =>
       fs.writeFileSync(path.join(home, 'endpoint.json'), JSON.stringify(endpoint));
     const port = freePort();
-    at({ url: daemonUrl, pid: 1 });
+    at({ url: daemonUrl, pid: 1, allowedHosts: ['Office.example'] });
     const following = await start(['--port', String(port)]);
     const ask = () => get(`http://127.0.0.1:${port}/api/v1/x`, { cookie: 'aio_session=s' });
     try {
       expect((await ask()).body).toContain('/api/v1/x');
+      // The names of the daemon are its names too, as long as they are
+      const named = async () =>
+        (await get(`http://127.0.0.1:${port}/`, { host: 'office.example:8443' })).status;
+      expect(await named()).toBe(200);
+      at({ url: daemonUrl, pid: 1, allowedHosts: [] });
+      expect(await named()).toBe(421);
       at({ url, pid: 1, fingerprint: fingerprint256 });
       expect((await ask()).body).toBe('moved');
       // Gone while it restarts: still where it was

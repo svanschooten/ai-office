@@ -360,7 +360,7 @@ export const ServerConfigSchema = z
       .optional()
       .default([])
       .describe(
-        'Names the office is reached by, besides localhost and `host`, such as `office.example`'
+        'Names the office and the web UI beside it are reached by, besides localhost and `host`, such as `office.example`'
       ),
     socket: z
       .union([z.boolean(), z.string().min(1)])

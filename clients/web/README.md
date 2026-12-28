@@ -52,16 +52,16 @@ The daemon turns either into an `HttpOnly` session cookie: the page never holds 
 | `--trusted-proxy` (repeatable) | `AI_OFFICE_WEB_TRUSTED_PROXY` (comma-separated) | none |
 | `--record <file>` | | none: `start --web` gives it, to find the server again |
 
-Without `--daemon` it reads where the daemon is from `endpoint.json` in the office's folder (`AI_OFFICE_HOME`, or `~/.ai-office`), so it follows a new port, and accepts only the certificate recorded there. With `--daemon` it stays at that address.
+Without `--daemon` it reads where the daemon is from `endpoint.json` in the office's folder (`AI_OFFICE_HOME`, or `~/.ai-office`), so it follows a new port, accepts only the certificate recorded there, and answers to the daemon's `server.allowed_hosts`. With `--daemon` it stays at that address.
 
-The server answers only to the host names it knows (against DNS rebinding); add the name you reach it by with `--allowed-host`. For a daemon over TLS with its own certificate authority, set `NODE_EXTRA_CA_CERTS`.
+The server answers only to the host names it knows (against DNS rebinding); add the name you reach it by to `server.allowed_hosts` (**Settings → Office → Server**), or with `--allowed-host`. For a daemon over TLS with its own certificate authority, set `NODE_EXTRA_CA_CERTS`.
 
 ### Reaching it from another machine
 
 Signing in sends a token, so, like the daemon, the server refuses a `--host` other machines can reach unless the connection is encrypted:
 
 - by the server itself: `--tls-cert cert.pem --tls-key key.pem`, or
-- by a proxy in front of it that terminates TLS, such as `tailscale serve` or Caddy: `--trusted-proxy` with the proxy's address. Plain HTTP is then answered only from that proxy and this machine.
+- by a proxy in front of it that terminates TLS, such as Caddy: `--trusted-proxy` with the proxy's address. Plain HTTP is then answered only from that proxy and this machine.
 
 The session cookie is `Secure` either way: browsers keep it from `localhost` and `127.0.0.1`, and from anywhere else only over HTTPS.
 

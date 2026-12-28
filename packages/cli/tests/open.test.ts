@@ -93,6 +93,17 @@ it('prints the link when asked, also as JSON', async () => {
   });
 });
 
+it('makes the link for another address of the web UI', async () => {
+  const at = (url: string) => open(['--print', '--web', url]);
+  const { out, err } = await at('https://office.example.ts.net');
+  expect(out).toBe('https://office.example.ts.net/sign-in#code=c0de\n');
+  expect(err).not.toContain('ssh');
+  expect(started).toHaveBeenCalled();
+  for (const wrong of ['http://office', 'office', 'https://office/x']) {
+    expect((await at(wrong)).code).toBe(EXIT.usage);
+  }
+});
+
 it('has the browser remembered only when asked', async () => {
   await open(['--print']);
   await open(['--print', '--remember']);
