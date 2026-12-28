@@ -18,6 +18,7 @@ import { validateRootDirectory } from '../guards';
 import { PageQuery, byAge, pageOf, paginate } from '../pagination';
 import { Route, route, Versioned } from '../route';
 import {
+  AcceptedScripts,
   AnswersResource,
   PlanResource,
   ProjectResource,
@@ -438,6 +439,22 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       handler: ({ params }) => {
         requireProject(deps, params.id);
         return deps.tasks.cancel(params.id, params.taskId);
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/projects/:id/checks/:checkId/accept-script',
+      summary: 'Accept the script a check runs as it is now, after a change',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams.extend({ checkId: z.string().min(1) }),
+      response: AcceptedScripts,
+      handler: async ({ params }) => {
+        requireProject(deps, params.id);
+        return {
+          files: await deps.tasks.acceptScripts(params.id, params.checkId),
+        };
       },
     }),
 

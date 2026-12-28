@@ -3126,6 +3126,69 @@
         }
       }
     },
+    "/projects/{id}/checks/{checkId}/accept-script": {
+      "post": {
+        "operationId": "postProjectsByIdChecksByCheckIdAcceptScript",
+        "summary": "Accept the script a check runs as it is now, after a change",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "checkId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptedScripts"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{id}/team": {
       "get": {
         "operationId": "getProjectsByIdTeam",
@@ -10264,6 +10327,21 @@
       }
     },
     "schemas": {
+      "AcceptedScripts": {
+        "type": "object",
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "additionalProperties": false
+      },
       "Backend": {
         "type": "object",
         "properties": {
@@ -10747,6 +10825,12 @@
           },
           "reason": {
             "type": "string"
+          },
+          "changed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

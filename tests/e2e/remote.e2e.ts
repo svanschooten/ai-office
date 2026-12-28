@@ -279,6 +279,24 @@ describe('the CLI against a remote office', () => {
     await cli('board', 'show', done);
     await cli('task', 'list', '--project', done);
     await cli('task', 'show', 'T1', '--project', done);
+    // The user mended the script of a check
+    const { rootDirectory } = (await cli('project', 'show', done)) as {
+      rootDirectory: string;
+    };
+    const checks = path.join(rootDirectory, '.ai-office', 'checks.yaml');
+    const script = path.join(rootDirectory, 'check.js');
+    fs.mkdirSync(path.dirname(checks), { recursive: true });
+    fs.writeFileSync(
+      checks,
+      'checks:\n  - id: site\n    command: node check.js\n'
+    );
+    fs.writeFileSync(script, 'broken');
+    const accept = () =>
+      cli('task', 'accept-script', 'site', '--project', done);
+    expect(await accept()).toEqual({ files: [] });
+    fs.writeFileSync(script, 'mended');
+    expect(await accept()).toEqual({ files: ['check.js'] });
+    fs.rmSync(checks);
   });
 
   it('controls workers, staff, the inbox and messages', async () => {

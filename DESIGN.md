@@ -976,6 +976,11 @@ Settled while building it:
   small model forgot to leave the check of a web page out of the tasks for its
   text and design, noticed, and had no way to mend it: the project was stuck.
   It gets around nothing, as the required checks still run on the result.
+- Workers can change the files a check runs. One rewrote the script of a check
+  so that it never ended, and no work could pass after that, without a word.
+  Refusing the change would stop a project that is about those files, so the
+  office only tells, for the scripts that the command runs. It can't know who
+  changed one, so the user can accept it, and nobody is told to put it back.
 
 ### Consequences
 

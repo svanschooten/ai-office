@@ -1,6 +1,10 @@
 // Generated from openapi.json by `npm run generate:openapi`; do not edit.
 import { ApiTransport, RequestOptions } from './transport';
 
+export type AcceptedScripts = {
+  files: Array<string>;
+};
+
 export type Backend = {
   id: string;
   type: 'ollama' | 'openai' | 'anthropic' | 'openai-compatible' | 'fake';
@@ -140,6 +144,7 @@ export type CheckResult = {
   durationMs?: number | undefined;
   output?: string | undefined;
   reason?: string | undefined;
+  changed?: Array<string> | undefined;
 };
 
 export type Diagnosis = {
@@ -1512,6 +1517,9 @@ export type PostProjectsByIdRejectPlanResponse = Success;
 
 export type PostProjectsByIdTasksByTaskIdCancelResponse = Task;
 
+export type PostProjectsByIdChecksByCheckIdAcceptScriptResponse =
+  AcceptedScripts;
+
 export type GetProjectsByIdTeamResponse = Team;
 
 export type PatchProjectsByIdTeamBody = {
@@ -2760,6 +2768,19 @@ export abstract class ApiClient extends ApiTransport {
       'POST',
       `/projects/${encodeURIComponent(id)}/tasks/${encodeURIComponent(taskId)}/cancel`,
       { ...options, route: '/projects/{id}/tasks/{taskId}/cancel' }
+    );
+  }
+
+  /** Accept the script a check runs as it is now, after a change */
+  postProjectsByIdChecksByCheckIdAcceptScript(
+    id: string,
+    checkId: string,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdChecksByCheckIdAcceptScriptResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/checks/${encodeURIComponent(checkId)}/accept-script`,
+      { ...options, route: '/projects/{id}/checks/{checkId}/accept-script' }
     );
   }
 
