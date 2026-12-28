@@ -1,0 +1,60 @@
+# What works on Windows itself, which is not supported: this only tells. The
+# job passes when tests fail; its summary says how many. Not on every pull
+# request, where nobody would act on it
+name: Windows
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+    paths: ['.github/workflows/windows.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22.2'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Test
+        continue-on-error: true
+        run: npm test 2>&1 | tee unit.log
+
+      - name: End-to-end tests
+        continue-on-error: true
+        timeout-minutes: 10
+        run: npx vitest --config vitest.e2e.config.ts 2>&1 | tee e2e.log
+
+      - name: Say what broke
+        run: |
+          for suite in unit e2e; do
+            plain="$(sed 's/\x1b\[[0-9;]*m//g' "$suite.log")"
+            echo "### $suite"
+            echo '```'
+            # Nothing at all means the run itself broke
+            grep -E '^ *(Test Files|Tests) ' <<<"$plain" || echo 'No result'
+            grep -E '^ *FAIL ' <<<"$plain" | sort -u || true
+            echo '```'
+          done >> "$GITHUB_STEP_SUMMARY"

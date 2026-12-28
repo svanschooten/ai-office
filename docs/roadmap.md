@@ -695,7 +695,7 @@ skill and the clients follow.
   you out.
 - `office service install` covers the daemon only, and only under systemd.
 - The web UI can't browse for a project's folder or manage tokens.
-- On Windows nothing is tested: CI runs on Ubuntu only. On drives that ignore case,
+- On Windows nothing was tested: CI ran on Ubuntu only. On drives that ignore case,
   as Windows drives usually do, the sandbox can't protect `.env` and `.git`
   ([why](operations.md#a-project-on-a-case-insensitive-drive)).
 
@@ -723,8 +723,27 @@ skill and the clients follow.
 | Option | Verdict |
 |---|---|
 | In WSL2, with a shortcut on Windows | **First.** Projects stay on the Linux side, where the sandbox can protect them |
-| On Windows itself | Unknown: find out what breaks before deciding |
+| On Windows itself | Not supported for now: most of it runs, but not what protects you ([what breaks](#what-breaks-on-windows-itself)) |
 | A desktop app | Later. Electron brings Node.js along; Tauri is smaller but needs Node.js packed beside it. An installer without a [signature](https://v2.tauri.app/distribute/sign/windows/) makes Windows warn |
+
+### What breaks on Windows itself
+
+First run of the tests there, 2026-12-28, on GitHub's Windows Server: it installs
+and builds; 1803 of 1962 unit tests pass, and 26 of 28 end-to-end tests, in which
+a real office takes a project through. What fails:
+
+| What | Tests | Meaning |
+|---|---|---|
+| `office.db` can't be deleted right after it is closed (`EBUSY`) | 120 | Mostly the tests' own cleaning up. The library keeps the file open a while after closing it, which would also hinder moving or restoring an office |
+| Files are not readable by you only | 8, and both end-to-end | Windows has no `chmod 600`. The API key, token and TLS key files get the rights of their folder, and `office doctor` fails on them for good. Needs access lists instead |
+| Links and spellings: a folder that can't be looked at, hard links, links out of the project | about 8 | Checks that keep workers inside the project are partly unproven. Windows ignores case too, so [`.env` and `.git` can't be protected](operations.md#a-project-on-a-case-insensitive-drive) |
+| Commands and the sandbox | about 9 | The tests need `sh`, so they prove nothing either way. There is no `bwrap`, and Docker gets an environment without what Windows programs expect (`SystemRoot`) |
+| Stopping the web UI | 1 | A signal ends a program at once on Windows, so it doesn't clean up its record |
+| Paths with `/`, names Windows forbids, the Unix socket | the rest | The tests' own assumptions, mostly |
+
+So the parts to build are access lists, stopping, and a sandbox proven on Windows.
+With WSL2 all of that works today. The *Windows* workflow runs the tests on every
+push to `master` and lists what fails, without being required.
 
 ## Phase 10: Start and sign in from the CLI
 
@@ -780,8 +799,10 @@ token to paste. The names of commands are suggestions.
 - [ ] **Windows with WSL2:** a command that makes a shortcut in the Start menu
       which starts the office and opens it, and optionally starts it when you sign
       in to Windows. Find out what keeps WSL running while no window is open.
-- [ ] **Try Windows itself:** run the tests on Windows in CI, without requiring them
-      to pass, and write down what breaks. Then decide whether to support it.
+- [x] **Try Windows itself:** run the tests on Windows in CI, without requiring them
+      to pass, and write down [what breaks](#what-breaks-on-windows-itself)
+      (2026-12-28).
+- [ ] Decide whether to support it. Suggested: not now, as WSL2 covers it.
 
 ## Phase 13: The first run in the browser
 

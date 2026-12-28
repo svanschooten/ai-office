@@ -117,39 +117,6 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           comment-tag: 'fallow-report'
 
-  # What works on Windows itself, which is not supported: this only tells.
-  # Not required, so not among what the gate needs
-  windows:
-    needs: changes
-    if: needs.changes.outputs.node == 'true'
-    runs-on: windows-latest
-    continue-on-error: true
-    timeout-minutes: 45
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22.22.2'
-          cache: 'npm'
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build
-        run: npm run build
-
-      - name: Test
-        run: npm test
-
-      - name: End-to-end tests
-        # Also when unit tests fail: this tells whether an office runs at all
-        if: ${{ !cancelled() }}
-        timeout-minutes: 15
-        run: npx vitest --config vitest.e2e.config.ts
-
   # The web UI: lint, types, build and tests (clients/web)
   web:
     needs: changes
