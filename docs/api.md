@@ -91,6 +91,13 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /projects/{id}/notes` | The notes the project's workers keep for later, one file each | `read` | `?cursor?` `?limit?` |
 | `GET /projects/{id}/notes/{notes}` | The notes of one worker, with their text | `read` |  |
 
+## folders
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `GET /folders` | The folders in one within the workspace roots (the first root by default), and whether a project can have it; never the office's own | `approve` | `?path?` |
+| `POST /folders` | Make a folder for a project, as a git repository if asked | `approve` | `path` `git?` |
+
 ## ceo
 
 | Route | What | Scope | Takes |

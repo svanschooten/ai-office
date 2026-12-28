@@ -6,6 +6,7 @@ import { registerBoardCommands } from './commands/board';
 import { registerCompletionCommand } from './commands/completion';
 import { registerContextCommands } from './commands/context';
 import { registerEventCommands } from './commands/events';
+import { registerFolderCommands } from './commands/folder';
 import { registerInboxCommands } from './commands/inbox';
 import { registerMessageCommands } from './commands/message';
 import { registerModelCommands } from './commands/models';
@@ -83,6 +84,7 @@ export function buildCli(
   for (const register of [
     registerOfficeCommands,
     registerProjectCommands,
+    registerFolderCommands,
     registerApprovalCommands,
     registerCeoCommands,
     registerWorkerCommands,

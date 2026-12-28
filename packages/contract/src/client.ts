@@ -253,6 +253,32 @@ export type ExecutionStatus = {
   reason?: string | undefined;
 };
 
+export type Folder = {
+  path: string;
+  parent: string | null;
+  roots: Array<string>;
+  folders: Array<{
+    name: string;
+    path: string;
+    project?:
+      | {
+          id: string;
+          name?: string | undefined;
+        }
+      | undefined;
+  }>;
+  truncated: boolean;
+  refused?: string | undefined;
+  project?:
+    | {
+        id: string;
+        name?: string | undefined;
+      }
+    | undefined;
+  git: boolean;
+  caseInsensitive?: boolean | undefined;
+};
+
 export type HistoryEntry = {
   seq: number;
   threadId: string;
@@ -1601,6 +1627,19 @@ export type PostStaffRequestsByIdApproveResponse = Success;
 
 export type PostStaffRequestsByIdRejectResponse = Success;
 
+export type GetFoldersQuery = {
+  path?: string | undefined;
+};
+
+export type GetFoldersResponse = Folder;
+
+export type PostFoldersBody = {
+  path: string;
+  git?: boolean | undefined;
+};
+
+export type PostFoldersResponse = Folder;
+
 export type GetProjectsByIdNotesQuery = {
   cursor?: string | undefined;
   limit?: number | undefined;
@@ -2870,6 +2909,30 @@ export abstract class ApiClient extends ApiTransport {
       `/staff-requests/${encodeURIComponent(id)}/reject`,
       { ...options, route: '/staff-requests/{id}/reject' }
     );
+  }
+
+  /** The folders in one within the workspace roots (the first root by default), and whether a project can have it; never the office's own */
+  getFolders(
+    query: GetFoldersQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetFoldersResponse> {
+    return this.request('GET', `/folders`, {
+      query,
+      ...options,
+      route: '/folders',
+    });
+  }
+
+  /** Make a folder for a project, as a git repository if asked */
+  postFolders(
+    body: PostFoldersBody,
+    options: RequestOptions = {}
+  ): Promise<PostFoldersResponse> {
+    return this.request('POST', `/folders`, {
+      body,
+      ...options,
+      route: '/folders',
+    });
   }
 
   /** The notes the project's workers keep for later, one file each */

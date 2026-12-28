@@ -115,6 +115,7 @@ describe('the command set', () => {
       ],
       model: ['list'],
       token: ['create', 'list', 'revoke'],
+      folder: ['list', 'create'],
       session: ['list', 'end'],
       context: ['add', 'list', 'use', 'remove'],
       events: ['list', 'verify', 'export'],

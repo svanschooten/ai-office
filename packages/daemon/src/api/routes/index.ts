@@ -6,6 +6,7 @@ import { providerRoutes } from './providers';
 import { ceoRoutes } from './ceo';
 import type { ApiDeps } from './deps';
 import { eventRoutes } from './events';
+import { folderRoutes } from './folders';
 import { lessonRoutes } from './lessons';
 import { messageRoutes } from './messages';
 import { messageTemplateRoutes } from './message-templates';
@@ -30,6 +31,7 @@ export function apiRoutes(
     ...authRoutes(deps),
     ...eventRoutes(deps),
     ...projectRoutes(deps),
+    ...folderRoutes(deps),
     ...noteRoutes(deps),
     ...ceoRoutes(deps),
     ...workerRoutes(deps),
