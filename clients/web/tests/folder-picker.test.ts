@@ -91,6 +91,26 @@ it('makes a folder where it is, and goes there', async () => {
   expect(view.find('.note').exists()).toBe(false);
 });
 
+it('makes no folder while the next one is still on its way', async () => {
+  const view = await picker();
+  let arrive = () => {};
+  api.getFolders.mockImplementation(
+    () => new Promise(resolve => (arrive = () => resolve(there['/home/me/site']))),
+  );
+  await press(view, 'site');
+  const name = view.get('input[aria-label="Name of a new folder"]');
+  await name.setValue('new');
+  expect(button(view, 'New folder').attributes('disabled')).toBeDefined();
+  await name.trigger('keydown', { key: 'Enter' });
+  expect(api.postFolders).not.toHaveBeenCalled();
+
+  arrive();
+  await flushPromises();
+  api.postFolders.mockResolvedValue(folder('/home/me/site/new'));
+  await press(view, 'New folder');
+  expect(api.postFolders).toHaveBeenCalledWith({ path: '/home/me/site/new', git: true });
+});
+
 it('starts from what was typed, and elsewhere when that is refused', async () => {
   newProject.rootDirectory = '/nowhere';
   const view = await picker();

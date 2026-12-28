@@ -5,7 +5,7 @@
  */
 import type { Folder } from '@svanschooten/ai-office-contract';
 import { CornerLeftUp, Folder as FolderIcon, FolderPlus } from '@lucide/vue';
-import { nextTick, ref, useTemplateRef } from 'vue';
+import { computed, nextTick, ref, useTemplateRef } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useFolder } from '@/api/queries';
@@ -21,6 +21,8 @@ const at = ref(props.start);
 const folder = useFolder(at);
 const { busy, error, run } = useAction();
 const name = ref('');
+/** Not while the folder just left is still the one shown: it would be made in there. */
+const canMake = computed(() => !busy.value && name.value.trim() !== '' && !folder.isPlaceholderData.value);
 const heading = useTemplateRef<HTMLElement>('heading');
 
 async function go(path: string | undefined) {
@@ -34,7 +36,7 @@ async function go(path: string | undefined) {
 
 async function make() {
   const above = folder.data.value;
-  if (above === undefined || name.value.trim() === '' || busy.value) return;
+  if (above === undefined || !canMake.value) return;
   let made: Folder | undefined;
   await run(async () => {
     made = await api.postFolders({ path: `${above.path}/${name.value.trim()}`, git: true });
@@ -93,7 +95,7 @@ async function make() {
           maxlength="255"
           @keydown.enter.prevent="make"
         />
-        <button type="button" class="button" :disabled="busy || !name.trim()" @click="make">
+        <button type="button" class="button" :disabled="!canMake" @click="make">
           <FolderPlus aria-hidden="true" />New folder
         </button>
       </div>
@@ -119,6 +121,8 @@ async function make() {
 .picker { border: 1px solid var(--border-strong); border-radius: var(--radius); padding: var(--space-3); }
 .path .mono { overflow-wrap: anywhere; min-width: 0; }
 .roots { flex-wrap: wrap; }
+/* A long path would make the whole form wider than its dialog */
+.roots .button { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .folders { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius); }
 .folders button { width: 100%; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .folders button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
