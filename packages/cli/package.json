@@ -29,7 +29,8 @@
     "yaml": "^2.5.0",
     "@svanschooten/ai-office-core": "0.3.1",
     "@svanschooten/ai-office-contract": "0.3.1",
-    "@svanschooten/ai-office-daemon": "0.3.1"
+    "@svanschooten/ai-office-daemon": "0.3.1",
+    "@svanschooten/ai-office-web": "0.3.1"
   },
   "repository": {
     "type": "git",

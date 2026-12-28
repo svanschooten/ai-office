@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The web UI is an npm package, `@svanschooten/ai-office-web`, in the version of the CLI and installed with it: no more clone and build. It stays a process of its own.
+
 ## 0.3.1 (2026-12-28)
 
 Two fixes for small models; nothing to do when you upgrade from 0.3.0.

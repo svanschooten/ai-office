@@ -731,10 +731,11 @@ skill and the clients follow.
 Goal: from `npm install` to a signed-in browser without a clone, a build or a
 token to paste. The names of commands are suggestions.
 
-- [ ] **The web UI on npm,** as `@svanschooten/ai-office-web`, built and with its
+- [x] **The web UI on npm,** as `@svanschooten/ai-office-web`, built and with its
       server, always in the version of the CLI. It stays a process of its own, and
-      out of the daemon's Docker image. Its first version has to be published by
-      hand, and trusted publishing set up after that: yours to do.
+      out of the daemon's Docker image (2026-12-28).
+- [ ] Publish its first version by hand before the release of 0.4.0, and set up
+      trusted publishing after that: yours to do.
 - [ ] **Start and stop it from the CLI.** `ai-office start --web` starts it beside
       the daemon, `stop` ends both, and `status` and `office doctor` tell where it
       listens and whether it answers. A taken port says so.

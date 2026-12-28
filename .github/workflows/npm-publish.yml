@@ -23,6 +23,7 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - run: npm run build
+      - run: npm run build:web
       # Trusted publishing needs npm 11.5.1 or later; Node.js 22 comes with 10
       - run: npm install -g npm@^11.5.1
       # In dependency order, so a failure never leaves the CLI pointing at

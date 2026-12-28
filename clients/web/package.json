@@ -1,8 +1,7 @@
 {
-  "name": "ai-office-web",
+  "name": "@svanschooten/ai-office-web",
   "description": "The AI.Office web UI: a static app and a small server that serves it and passes its API calls to the daemon",
   "version": "0.3.1",
-  "private": true,
   "type": "module",
   "license": "MIT",
   "author": "AI.Office Team",
@@ -11,6 +10,7 @@
   },
   "files": [
     "dist/",
+    "!dist/**/*.map",
     "server/"
   ],
   "scripts": {

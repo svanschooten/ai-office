@@ -6,12 +6,18 @@
 set -euo pipefail
 
 # Lowest first: each depends only on packages before it
-order=(core contract daemon cli)
+order=(packages/core packages/contract packages/daemon clients/web packages/cli)
+
+# Without its build the web UI would go up as an empty package
+if [ ! -f clients/web/dist/index.html ]; then
+  echo "Build the web UI first: npm run build:web" >&2
+  exit 1
+fi
 
 pending=()
 for dir in "${order[@]}"; do
-  name="$(node -p "require('./packages/$dir/package.json').name")"
-  version="$(node -p "require('./packages/$dir/package.json').version")"
+  name="$(node -p "require('./$dir/package.json').name")"
+  version="$(node -p "require('./$dir/package.json').version")"
   if npm view "$name@$version" version >/dev/null 2>&1; then
     echo "$name@$version is already published, skipping"
   else
@@ -20,9 +26,9 @@ for dir in "${order[@]}"; do
 done
 
 for dir in "${pending[@]}"; do
-  npm publish --dry-run --workspace "packages/$dir" --access public
+  npm publish --dry-run --workspace "$dir" --access public
 done
 
 for dir in "${pending[@]}"; do
-  npm publish --workspace "packages/$dir" --access public
+  npm publish --workspace "$dir" --access public
 done
