@@ -844,8 +844,8 @@ This is what goes across them.
       the docs (2026-12-28).
 - [x] Release 0.4.0: versions of all five packages, changelog, tag, GitHub release
       and npm (2026-12-28).
-- [ ] The evals of 0.4.0, which it was released without: they have to include how
-      the CEO now proposes a team.
+- [x] The evals of 0.4.0, which it was released without, with the teams that the
+      CEO proposes (2026-12-29).
 - [x] **[Website](https://svanschooten.github.io/ai-office/)** (branch `gh-pages`):
       *Get started* opens the web UI with `ai-office open` instead of cloning the
       repository, with a part on Windows and one on reaching a PC at home, and new
