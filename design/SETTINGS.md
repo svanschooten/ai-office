@@ -297,7 +297,7 @@ Accounts:
 
 ## Web UI
 
-Built: **Settings** in the web client (admin only), with five tabs. The
+Built: **Settings** in the web client (admin only), with six tabs. The
 settings form is generated from the `Settings` schema in the daemon's own
 `/openapi.json`, so it follows the daemon it talks to.
 
@@ -313,6 +313,8 @@ The pages are ordinary admin pages first, and the engine room of the
   values for the file-only ones, and a banner with a Restart button when a
   startup setting is pending.
 - **Tools:** what `web_search` needs.
+- **Access:** the signed-in browsers and the access tokens: sign one out, and
+  make, limit and revoke tokens.
 - **Health:** the checks of `office doctor`, run when asked, the end of the
   daemon's log, and Restart.
 - **First run:** when the office has no backend that answers, the inbox opens

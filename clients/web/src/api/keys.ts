@@ -55,6 +55,8 @@ export const keys = {
   // Not under config: no event tells of them
   doctor: ['doctor'] as const,
   log: ['daemon-log'] as const,
+  tokens: ['tokens'] as const,
+  browserSessions: ['browser-sessions'] as const,
   // Not under config: it is the daemon's code, which no settings change
   // alters, and it is large
   settingsSchema: ['settings-schema'] as const,

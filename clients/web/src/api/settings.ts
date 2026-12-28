@@ -63,6 +63,24 @@ export function useDoctor() {
   });
 }
 
+/** Access tokens, those that ended included. */
+export function useTokens() {
+  return useQuery({
+    queryKey: keys.tokens,
+    queryFn: ({ signal }) => allPages(query => api.getTokens(query, { signal })),
+    staleTime: 0,
+  });
+}
+
+/** The browsers that are signed in. */
+export function useBrowserSessions() {
+  return useQuery({
+    queryKey: keys.browserSessions,
+    queryFn: ({ signal }) => allPages(query => api.getAuthSessions(query, { signal })),
+    staleTime: 0,
+  });
+}
+
 export const LOG_LINES = 200;
 
 /** The end of the daemon's log, read again while it is looked at. */

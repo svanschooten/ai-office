@@ -68,7 +68,7 @@ export const THINGS = {
   crates: { name: 'Boxes', about: 'The archived projects', icon: Archive, on: 'archive' },
   cabinets: { name: 'Audit log', about: 'Every event the office recorded, newest first', icon: ShieldCheck, on: 'archive', needs: 'admin' },
   racks: { name: 'Racks', about: 'The backends: where the models run', icon: Server, on: 'engine' },
-  control: { name: 'Control panel', about: 'The office’s settings, health and log', icon: SlidersHorizontal, on: 'engine' },
+  control: { name: 'Control panel', about: 'The office’s settings, who may get in, health and log', icon: SlidersHorizontal, on: 'engine' },
   tools: { name: 'Workbench', about: 'The tools that need setting up', icon: Wrench, on: 'engine' },
 } as const satisfies Record<string, Thing>;
 export type ThingId = keyof typeof THINGS;
