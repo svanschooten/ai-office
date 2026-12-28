@@ -4,6 +4,7 @@ import { NotebookPen } from '@lucide/vue';
 import { computed } from 'vue';
 import StateBadge from '@/components/StateBadge.vue';
 import CancelProject from '@/components/project/CancelProject.vue';
+import MoveProject from '@/components/project/MoveProject.vue';
 import { projectLook, workerLook } from '@/lib/states';
 import FloorPeople from './FloorPeople.vue';
 import FloorThings from './FloorThings.vue';
@@ -65,6 +66,7 @@ const withProject = (who: readonly Person[]) =>
     <p v-if="room?.about" class="muted">{{ room.about }}</p>
     <div v-if="floor?.project" class="row">
       <ProjectLink :id="floor.project.id" />
+      <MoveProject :key="`move-${floor.project.id}`" :project="floor.project" small />
       <CancelProject :key="floor.project.id" :project="floor.project" small />
     </div>
 

@@ -55,10 +55,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office project create "A shop" --name shop --dir ~/code/shop',
   ],
   folder: ['ai-office folder list'],
-  'folder list': [
-    'ai-office folder list',
-    'ai-office folder list ~/code',
-  ],
+  'folder list': ['ai-office folder list', 'ai-office folder list ~/code'],
   'folder create': ['ai-office folder create ~/code/shop'],
   'project list': ['ai-office project list --json'],
   'project show': ['ai-office project show', 'ai-office project show <id>'],
@@ -67,6 +64,10 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'project resume': ['ai-office project resume'],
   'project re-evaluate': ['ai-office project re-evaluate'],
   'project cancel': ['ai-office project cancel <id> --yes'],
+  'project move': [
+    'ai-office project move ~/code/new-place <id>',
+    'ai-office project move . <id>',
+  ],
   'project archive': ['ai-office project archive <id>'],
   'project delete': ['ai-office project delete <id> --yes'],
   'project team': ['ai-office project team'],

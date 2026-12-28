@@ -75,3 +75,38 @@ describe('pausing and terminating a worker mid-turn', () => {
     expect(matching(events, 'message.failed')).toEqual([]);
   });
 });
+
+describe('moving a project', () => {
+  let office: TestOffice;
+  beforeAll(async () => {
+    office = await TestOffice.create({
+      scenario: ['slow-writer.yaml', 'happy.yaml'],
+    });
+  });
+  afterAll(() => office?.destroy());
+
+  it('goes on in the new folder, with the same team and tasks', async () => {
+    const { id, root } = await office.startProject();
+    await office.called('slow');
+    await office.cli('project', 'pause', id);
+    const writer = await office.worker('writer');
+    await office.event('turn.finished', { workerId: writer.id });
+
+    const moved = office.projectRoot('moved');
+    fs.renameSync(root, moved);
+    // Which project it is comes from the folder's own project.json
+    const lost = await office.asWritten(['project', 'status'], moved);
+    expect(lost.err).toContain(`ai-office project move '${moved}' ${id}`);
+    await office.cli('project', 'move', moved, id);
+
+    // It is still there after a restart
+    await office.stop();
+    office.setScenario('happy.yaml');
+    await office.start();
+    await office.cli('project', 'resume', id);
+    await office.completed(id);
+    expect(fs.existsSync(path.join(moved, 'post.md'))).toBe(true);
+    expect(fs.existsSync(root)).toBe(false);
+    expect(matching(await office.events(), 'worker.hired')).toHaveLength(2);
+  });
+});

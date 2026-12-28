@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- Tell the office where a project's folder is after you moved it: `ai-office project move <folder> [id]`, and *Change folder* on the project's page in the web UI and beside its floor in the building. This needed the API. The project has to be paused, and the office moves no files itself.
+
 ### Fixed
 
 - A project could get stuck on a check that a task was never meant to pass, such as the check of a web page on the task that writes its text: the project manager chose a task's checks when it made the task, and could not change them. It now can, with `task_update`, and is told so when a check fails. The required checks still run on the result before a project is completed.

@@ -856,8 +856,8 @@ This is what goes across them.
 
 Not planned; picked up only when there is a wish for it.
 
-- **Moving a project from the clients.** Changing a project's folder needs the
-  API ([how](operations.md#moving-a-projects-folder)); the CLI and the web UI
-  could offer it, while the project is paused.
+- [x] **Moving a project from the clients:** `ai-office project move`, and *Change
+      folder* in the web UI and the building, while the project is paused
+      ([how](operations.md#moving-a-projects-folder), 2026-12-29).
 - **A password or passkey,** for a browser without SSH at hand, and **a desktop
   app**: see the [research](#easier-to-start-and-reach-research).

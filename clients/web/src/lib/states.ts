@@ -125,6 +125,11 @@ export const CANCELLABLE: readonly string[] = [
   'draft', 'analyzing', 'proposed', 'staffing', 'planning', 'awaiting_plan_approval', 'executing', 'paused',
 ];
 
+/** States in which work goes on or is about to: its folder can't change, as the daemon says too. */
+export const UNDER_WAY: readonly string[] = [
+  'analyzing', 'proposed', 'staffing', 'planning', 'awaiting_plan_approval', 'executing',
+];
+
 const PAUSE_REASONS: Record<string, string> = {
   budget: 'its budget ran out',
   project_manager: 'its project manager was lost',
