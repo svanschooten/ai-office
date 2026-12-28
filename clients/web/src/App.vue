@@ -21,7 +21,9 @@ watch(
     stopLive();
     client.clear();
     forgetDrafts();
-    if (status === 'signed-out' && route.meta['public'] !== true) {
+    // Before the first route is known the router itself asks to sign in, and
+    // knows the page to go back to
+    if (status === 'signed-out' && route.matched.length > 0 && route.meta['public'] !== true) {
       void router.push({ path: '/sign-in', query: { next: route.fullPath } });
     }
   },

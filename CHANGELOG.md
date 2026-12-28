@@ -19,6 +19,7 @@
 ### Fixed
 
 - A stream opened with a ticket that a browser session asked for now ends with that session, as one opened with its cookie did.
+- Opening a page of the web UI while signed out leads back to that page after signing in, not to the inbox.
 
 ## 0.3.1 (2026-12-28)
 
