@@ -132,7 +132,7 @@ export class StallMonitor {
       subject: 'Project stalled',
       markdown: `Project '${project.name ?? project.id}' has made no progress since ${since}, also after its project manager was asked. ${
         project.status === 'planning'
-          ? `Its plan was never submitted: tell the manager what to do with \`ai-office message send pm:${project.id} "<text>"\`.`
+          ? `It has no plan that waits for your approval: tell the manager what to do with \`ai-office message send pm:${project.id} "<text>"\`.`
           : `Check \`ai-office board show ${project.id}\` and \`ai-office worker list\`.`
       }`,
       projectId: project.id,

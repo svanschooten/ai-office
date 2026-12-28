@@ -1026,7 +1026,7 @@ describe('task board', () => {
         m => m.subject === 'Project stalled'
       );
       expect(told).toHaveLength(1);
-      expect(told[0]!.markdown).toContain('plan was never submitted');
+      expect(told[0]!.markdown).toContain('waits for your approval');
     });
 
     it('leaves a plan that waits for the user alone', async () => {
