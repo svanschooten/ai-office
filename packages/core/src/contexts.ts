@@ -20,6 +20,8 @@ const ContextSchema = z
     token_env: z.string().min(1).optional(),
     token_file: z.string().min(1).optional(),
     fingerprint: z.string().min(1).optional(),
+    /** Where its web UI is, for `open`. */
+    web_url: z.url({ protocol: /^https?$/ }).optional(),
   })
   .refine(
     c =>
@@ -153,6 +155,14 @@ export class ContextStore {
         throw new ConfigurationError('Only an https URL has a fingerprint');
       }
       parsed.fingerprint = normalizeFingerprint(parsed.fingerprint);
+    }
+    if (
+      parsed.web_url !== undefined &&
+      new URL(parsed.web_url).pathname !== '/'
+    ) {
+      throw new ConfigurationError(
+        'The address of a web UI is only a scheme, host and port'
+      );
     }
     const all = this.read();
     const first = Object.keys(all.contexts).length === 0;

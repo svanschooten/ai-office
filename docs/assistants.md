@@ -43,6 +43,8 @@ With `approve` added it can start projects, but then it can approve teams and pl
 
 This keeps an assistant from approving by mistake. It is no wall: an assistant that may read every file of your account can read the `admin` token as well. Deny it `~/.ai-office` in its own permission settings, or run the office [on another machine](deployment.md) and give it a context with its own token. `AI_OFFICE_TOKEN` is not sent to a context.
 
+An assistant should never run `ai-office open`: its link opens the office with the rights of the token that made it, which are yours if the assistant has no token of its own. The skill says so.
+
 What it did is in the event log under the token's name: `ai-office events export --type api.mutation`.
 
 ## What to look out for

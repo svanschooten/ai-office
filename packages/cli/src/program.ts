@@ -12,6 +12,7 @@ import { registerModelCommands } from './commands/models';
 import { registerOfficeCommands, registerShortcuts } from './commands/office';
 import { registerLessonCommands } from './commands/lesson';
 import { registerWebSearchCommands } from './commands/web-search';
+import { registerOpenCommand } from './commands/open';
 import { registerPlaybookCommands } from './commands/playbook';
 import { registerPositionCommands } from './commands/position';
 import { registerProjectCommands } from './commands/project';
@@ -98,6 +99,7 @@ export function buildCli(
     registerContextCommands,
     registerEventCommands,
     registerShortcuts,
+    registerOpenCommand,
     registerCompletionCommand,
   ]) {
     register(program, runner);

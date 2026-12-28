@@ -18,6 +18,7 @@ interface AddOptions {
   tokenEnv?: string;
   tokenFile?: string;
   fingerprint?: string;
+  web?: string;
   use?: boolean;
 }
 
@@ -39,6 +40,10 @@ export function registerContextCommands(program: Command, run: Runner) {
     .option(
       '--fingerprint <sha256>',
       'Pin its certificate, e.g. a self-signed one'
+    )
+    .option(
+      '--web <url>',
+      'Where its web UI is, for `open`, e.g. https://office.example'
     )
     .option('--use', 'Talk to it from now on')
     .action(
@@ -73,6 +78,7 @@ export function registerContextCommands(program: Command, run: Runner) {
                   ? undefined
                   : path.resolve(cwd, options.tokenFile),
               fingerprint: options.fingerprint,
+              web_url: options.web,
             },
             options.use === true
           );
@@ -80,6 +86,12 @@ export function registerContextCommands(program: Command, run: Runner) {
             ...(options.url.startsWith('http://') &&
             !LOOPBACK_URL.test(`${options.url}/`)
               ? ['Warning: plain HTTP sends your token unencrypted. Use https.']
+              : []),
+            ...(options.web?.startsWith('http://') === true &&
+            !LOOPBACK_URL.test(`${options.web}/`)
+              ? [
+                  'Warning: a web UI over plain HTTP sends the sign-in link and your session unencrypted. Use https.',
+                ]
               : []),
             ...(token === undefined && references.length === 0
               ? ['No token: the daemon will refuse most commands.']
@@ -105,9 +117,10 @@ export function registerContextCommands(program: Command, run: Runner) {
         const { current, contexts } = new ContextStore(ctx.home).read();
         // Never the tokens themselves
         const listed = Object.entries(contexts).map(
-          ([name, { url, fingerprint }]) => ({
+          ([name, { url, fingerprint, web_url }]) => ({
             name,
             url,
+            web: web_url,
             pinned: fingerprint !== undefined,
             current: current === name,
           })

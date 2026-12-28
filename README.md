@@ -44,6 +44,8 @@ Start the office. It creates `~/.ai-office/` with its configuration:
 ai-office start
 ```
 
+With `ai-office start --web` and then `ai-office open` you can do the rest in your browser as well.
+
 Point it at your models. **The shipped setup is a lightweight starting point, not a recommendation: change it before real use.** It runs everything on one small local model, `qwen3.5-4b`, in [LM Studio](https://lmstudio.ai) at `http://localhost:1234/v1`. Load the model with a context length of at least 16k tokens. LM Studio on another machine needs "Serve on Local Network" and its address:
 
 ```bash
@@ -133,6 +135,7 @@ The ones you use most:
 
 | To | Command |
 |---|---|
+| Open the web UI, signed in | `ai-office open` |
 | Start, stop and check the office | `ai-office start` (`--web` with the web UI), `stop`, `status`, `office doctor` |
 | Follow what happens | `ai-office office watch` |
 | Hand in a project | `ai-office project create "…"` |
@@ -162,12 +165,13 @@ After moving a project's folder, pause the project if it is under way and send `
 A browser UI for the office: your inbox and decisions (team proposals, plans, staff requests), projects with their board and messages, workers, live activity, usage and the audit log, in the four themes of [the design language](design/DESIGN.md). It also has a preview of the office as a building, with a floor per project. It lives in [`clients/web`](clients/web) and talks to the daemon through the API only. From 0.4.0 it is installed with the CLI (0.3.1 needs [a clone](clients/web/README.md#running-it)). Start it beside the daemon:
 
 ```bash
-ai-office start --web   # http://127.0.0.1:5310, passing the API to the daemon
+ai-office start --web
+ai-office open          # opens it in your browser, signed in
 ```
 
-`ai-office stop` ends both, and `ai-office status` says where it listens.
+`open` makes a link that signs you in once, within a minute, with the rights of the CLI's token. Over SSH, or with `--print`, it prints the link and how to make a tunnel to it. `ai-office stop` ends the web UI with the daemon, and `ai-office status` says where it listens.
 
-Sign in with a token: `ai-office token create --name web --scopes read,interact,approve,admin`. See [its README](clients/web/README.md) for development and options.
+You can also sign in with a token, for instance with fewer rights: `ai-office token create --name web --scopes read,interact`. See [its README](clients/web/README.md) for development and options.
 
 ## Coding Assistants
 

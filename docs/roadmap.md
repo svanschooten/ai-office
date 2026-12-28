@@ -745,15 +745,17 @@ token to paste. The names of commands are suggestions.
       today; wrong codes count as failed sign-ins. The code goes after the `#` of
       the link, so that it reaches no server log. An amendment to ADR-020 records
       this.
-- [ ] **`ai-office open`** makes the link and opens the browser, also the one of
+- [x] **`ai-office open`** makes the link and opens the browser, also the one of
       Windows from WSL. Over SSH, without a browser or with `--print`, it prints
       the link and how to make a tunnel. With a context of another machine it uses
-      the address of that machine's web UI, which the context has to hold.
+      the address of that machine's web UI, which the context has to hold
+      (2026-12-28).
 - [x] **The web UI takes the link,** removes the code from the address bar, and
       says what to do when it was used or is too old. The sign-in page names
       `ai-office open` first and the token second (2026-12-28).
-- [ ] **The skill** tells the user to run `ai-office open`, and never runs it
-      itself: a link made with the user's token carries the user's rights.
+- [x] **The skill** tells the user to run `ai-office open`, and never runs it
+      itself: a link made with the user's token carries the user's rights
+      (2026-12-28).
 
 ## Phase 11: Stay signed in
 

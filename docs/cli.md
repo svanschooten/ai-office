@@ -84,10 +84,12 @@ Commands:
   start [options]     Start the daemon on this machine
   stop                Stop the daemon, and the web UI beside it
   status              Whether the daemon answers and what it runs
+  open [options]      Open the web UI in your browser, signed in
   completion <shell>  Print a shell completion script
 
 Examples:
   $ ai-office start
+  $ ai-office open
   $ ai-office project create "A blog with markdown support" --name blog
   $ ai-office approve team
 ```
@@ -2022,11 +2024,13 @@ Options:
   --token-env <VAR>       Read the token from this variable when used
   --token-file <file>     Read the token from this file when used
   --fingerprint <sha256>  Pin its certificate, e.g. a self-signed one
+  --web <url>             Where its web UI is, for `open`, e.g. https://office.example
   --use                   Talk to it from now on
   -h, --help              display help for command
 
 Examples:
   $ ai-office context add home --url https://office:5300 --fingerprint AB:CD:… --token-env OFFICE_TOKEN
+  $ ai-office context add home --url http://localhost:5300 --web http://localhost:5310 --token-file ~/.office-token
 ```
 
 ## ai-office context list
@@ -2215,6 +2219,23 @@ Options:
 
 Examples:
   $ ai-office status
+```
+
+## ai-office open
+
+```text
+Usage: ai-office open [options]
+
+Open the web UI in your browser, signed in
+
+Options:
+  --print     Print the sign-in link instead of opening a browser
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office open
+  $ ai-office open --print
+  $ ai-office --context home open
 ```
 
 ## ai-office completion

@@ -2,8 +2,14 @@
 export const EXAMPLES: Record<string, readonly string[]> = {
   '': [
     'ai-office start',
+    'ai-office open',
     'ai-office project create "A blog with markdown support" --name blog',
     'ai-office approve team',
+  ],
+  open: [
+    'ai-office open',
+    'ai-office open --print',
+    'ai-office --context home open',
   ],
   office: ['ai-office office status', 'ai-office office doctor'],
   'office start': [
@@ -189,6 +195,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   context: ['ai-office context list'],
   'context add': [
     'ai-office context add home --url https://office:5300 --fingerprint AB:CD:… --token-env OFFICE_TOKEN',
+    'ai-office context add home --url http://localhost:5300 --web http://localhost:5310 --token-file ~/.office-token',
   ],
   'context list': ['ai-office context list'],
   'context use': ['ai-office context use home', 'ai-office context use local'],

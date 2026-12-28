@@ -430,8 +430,19 @@ describe('the CLI against a remote office', () => {
       fingerprint,
       '--token-env',
       'OFFICE_TOKEN',
+      '--web',
+      'https://office.example',
       '--use'
     );
+    const { link } = await cli<{ link: string }>('open');
+    const [page, code] = link.split('#code=');
+    expect(page).toBe('https://office.example/sign-in');
+    const session = await office.api().postAuthSession({ code });
+    // With the rights of the laptop's token, not the daemon's own
+    const mine = (await cli('token', 'list')).find(
+      (t: { name: string }) => t.name === session.name
+    );
+    expect(mine).toMatchObject({ bootstrap: false });
     // Back on the same port, with the same token and fingerprint
     await office
       .api()
