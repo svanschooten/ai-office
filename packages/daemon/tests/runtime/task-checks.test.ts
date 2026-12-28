@@ -397,6 +397,42 @@ describe('checks on hand-in', () => {
     expect((await task()).checks).toEqual(['build']);
   });
 
+  it.each([
+    ['in the same call', true],
+    ['in a call before', false],
+  ])(
+    'runs a check given to a task in review before it is accepted: %s',
+    async (_, once) => {
+      await stuckInReview();
+      tests('  - id: build\n    command: npm run build\n');
+      const swapped = { checks: ['build'] };
+      if (!once) await board.update(lead, 'T1', swapped);
+      const accepting = () =>
+        board.update(lead, 'T1', { status: 'done', ...(once ? swapped : {}) });
+
+      await expect(accepting()).rejects.toThrow(/can't be accepted/);
+      expect(run.mock.calls.map(([r]) => r.args![1])).toEqual([
+        'exec 2>&1\nnpm run build',
+      ]);
+      expect((await task()).checkRun?.results.map(r => r.id)).toEqual([
+        'build',
+      ]);
+
+      run.mockReset().mockResolvedValue(ran());
+      expect((await accepting()).status).toBe('done');
+      expect(run).toHaveBeenCalledOnce();
+    }
+  );
+
+  it('keeps the checks as they are when the rest of the change is refused', async () => {
+    await stuckInReview();
+    const before = await task();
+    await expect(
+      board.update(lead, 'T1', { checks: ['none'], dependsOn: ['T99'] })
+    ).rejects.toThrow(/T99/);
+    expect(await task()).toEqual(before);
+  });
+
   it('forgets a failure of a check taken off while it ran', async () => {
     tests();
     await create();

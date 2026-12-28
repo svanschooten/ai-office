@@ -177,11 +177,11 @@ export class TaskBoardService implements TaskBoard {
     changes: TaskChanges,
     signal?: AbortSignal
   ): Promise<Task> {
-    // First: what no longer applies must not run again, nor refuse the rest
-    await this.changeChecks(actor, taskId, changes.checks);
-    if (changes.status === 'done') {
-      await this.checkAgain(actor, taskId, signal);
-    }
+    const checks = await this.checks.named(actor.projectId, changes.checks);
+    const ran =
+      changes.status === 'done'
+        ? await this.checkAgain(actor, taskId, checks, signal)
+        : undefined;
     let refused: string | undefined;
     const changed = await this.change(actor.projectId, async tasks => {
       await this.team.manager(actor);
@@ -194,11 +194,17 @@ export class TaskBoardService implements TaskBoard {
         return task;
       }
       if (changes.status !== undefined) managerMove(task, changes.status);
+      // Before anything is refused for a check that no longer applies
+      if (!CLOSED_TASK_STATUSES.includes(from)) {
+        this.judge(task, checks, from === 'review' ? ran : undefined);
+      }
       const why = this.reviews.refusal(task, changes.status);
       if (why !== undefined) {
         refused = await this.reviews.refuse(task, why, () =>
           this.touch(actor.workerId, task, from)
         );
+        // What the checks found now is why it is refused
+        await this.save(task);
         return task;
       }
       const handingBack =
@@ -265,28 +271,26 @@ export class TaskBoardService implements TaskBoard {
   }
 
   /**
-   * Judge a task by other checks. What the dropped ones found is forgotten;
-   * the required ones still run when the project is completed.
+   * Judge a task by other checks, if any are given, and by what they found
+   * now. What dropped ones found is forgotten; the required ones still run
+   * when the project is completed. The caller saves the task.
    */
-  private async changeChecks(
-    actor: TaskActor,
-    taskId: string,
-    given: readonly string[] | undefined
-  ): Promise<void> {
-    const checks = await this.checks.named(actor.projectId, given);
-    if (checks === undefined) return;
-    await this.change(actor.projectId, async tasks => {
-      await this.team.manager(actor);
-      const task = find(tasks, taskId);
-      if (CLOSED_TASK_STATUSES.includes(task.status)) return;
-      task.checks = checks;
-      const results = applicable(task, task.checkRun?.results ?? []);
-      task.checkRun =
-        task.checkRun === undefined || results.length === 0
-          ? undefined
-          : { ...task.checkRun, results };
-      await this.save(task);
-    });
+  private judge(
+    task: TaskRecord,
+    checks: string[] | undefined,
+    ran: CheckResult[] | undefined
+  ): void {
+    if (checks !== undefined) task.checks = checks;
+    const run = task.checkRun;
+    if (ran !== undefined) {
+      const results = applicable(task, ran).map(result =>
+        run === undefined ? result : stillFailed(run, result)
+      );
+      this.checks.saveRun(task, results, run?.bounces ?? 0, false);
+    } else if (checks !== undefined && run !== undefined) {
+      const results = applicable(task, run.results);
+      task.checkRun = results.length === 0 ? undefined : { ...run, results };
+    }
   }
 
   /** The user calls off a task; its project manager hears of it. */
@@ -388,33 +392,32 @@ export class TaskBoardService implements TaskBoard {
   }
 
   /**
-   * A manager accepts a task whose checks failed: they run again first, as
-   * the user may have changed them, or mended what made them fail.
+   * A manager accepts a task: checks that failed run again first, as the user
+   * may have changed them, or mended what made them fail. So do checks it is
+   * judged by since it was handed in, which never ran on it.
    */
   private async checkAgain(
     actor: TaskActor,
     taskId: string,
+    checks: string[] | undefined,
     signal: AbortSignal | undefined
-  ): Promise<void> {
-    const task = find(await this.tasksOf(actor.projectId), taskId);
-    const run = task.checkRun;
-    if (task.status !== 'review' || run === undefined) return;
-    if (failedChecks(run).length === 0) return;
-    await this.team.manager(actor);
-    const results = await this.checks.run(
-      actor.projectId,
-      async () => find(await this.tasksOf(actor.projectId), taskId),
-      signal
+  ): Promise<CheckResult[] | undefined> {
+    const judged = async () => {
+      const task = find(await this.tasksOf(actor.projectId), taskId);
+      return checks === undefined ? task : { ...task, checks };
+    };
+    const task = await judged();
+    if (task.status !== 'review') return undefined;
+    const found = applicable(task, task.checkRun?.results ?? []);
+    const neverRan = (task.checks ?? []).some(
+      id => !found.some(result => result.id === id)
     );
-    await this.change(actor.projectId, async tasks => {
-      const current = find(tasks, taskId);
-      if (current.status !== 'review') return;
-      const kept = applicable(current, results).map(result =>
-        stillFailed(run, result)
-      );
-      this.checks.saveRun(current, kept, run.bounces, false);
-      await this.save(current);
-    });
+    const failed =
+      task.checkRun !== undefined &&
+      failedChecks({ ...task.checkRun, results: found }).length > 0;
+    if (!neverRan && !failed) return undefined;
+    await this.team.manager(actor);
+    return this.checks.run(actor.projectId, judged, signal);
   }
 
   /**
