@@ -50,7 +50,10 @@ function pinned(fingerprint: string): buildConnector.connector {
 const agents = new Map<string, Agent>();
 
 /** One connection pool per way of connecting. */
-function agentFor({ socketPath, fingerprint }: Target): Agent {
+function agentFor({
+  socketPath,
+  fingerprint,
+}: Pick<Target, 'socketPath' | 'fingerprint'>): Agent {
   const key = `${socketPath ?? ''}|${fingerprint ?? ''}`;
   let agent = agents.get(key);
   if (agent === undefined) {
@@ -65,6 +68,18 @@ function agentFor({ socketPath, fingerprint }: Target): Agent {
     agents.set(key, agent);
   }
   return agent;
+}
+
+/** Get something from a server that isn't the daemon; sends no token. */
+export function fetchFrom(
+  url: string,
+  fingerprint: string | undefined,
+  timeoutMs: number
+) {
+  return undiciFetch(url, {
+    dispatcher: agentFor({ fingerprint }),
+    signal: AbortSignal.timeout(timeoutMs),
+  });
 }
 
 function authorization(target: Target): Record<string, string> {

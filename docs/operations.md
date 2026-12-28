@@ -10,6 +10,13 @@ ai-office start
 
 `ai-office start --foreground` runs it in the terminal instead, until it is stopped: use it in containers and under a service manager.
 
+`ai-office start --web` also starts the [web UI](../clients/web/README.md) beside it, on `http://127.0.0.1:5310`; with the daemon running already it starts only that. It is a process of its own, so restarting the office leaves it as it is.
+
+- Its settings are variables of the environment, such as `AI_OFFICE_WEB_PORT` for another port ([all of them](../clients/web/README.md#running-it)).
+- What it prints is in `web.log` in `~/.ai-office/log`. Where it listens is in `~/.ai-office/web.json` while it runs.
+- `ai-office stop` ends it with the daemon. `status` and `office doctor` say whether it answers.
+- `--foreground` starts the daemon only.
+
 `stop` starts no new turns and interrupts the running ones; their messages wait. It waits up to `shutdown.timeout_seconds` (default 30) and returns once the daemon process has exited (for a daemon on another machine, once it no longer answers).
 
 The next start brings back the workers of active projects, each with the template version it was hired with, and work carries on.
@@ -30,6 +37,8 @@ A change to a setting that is read at startup can be wrong in a way that only sh
 ai-office stop
 ```
 
+This also stops a web UI started with `start --web`.
+
 ```bash
 cp -a ~/.ai-office ~/.ai-office-backup
 ```
@@ -49,7 +58,7 @@ ai-office office doctor
 The first start brings the database up to date. An older version can't open it after that: to go back, install that version and put the copy back in place. The [changelog](../CHANGELOG.md) says what each version asks of you.
 
 - The copy holds your API keys and tokens. Keep it as private as the original, and delete it when you no longer need it.
-- Installed from the source: `git pull`, `npm ci`, `npm run build`, then `npm install -g ./packages/cli`. Also build the [web UI](../clients/web/README.md#running-it) again.
+- Installed from the source: `git pull`, `npm ci`, `npm run build`, `npm run build:web`, then `npm install -g ./packages/cli`.
 - With a [service](#as-a-service), stop and start that instead, and install its unit again if Node.js or the program moved.
 - From 0.1.0, start 0.2.1 once first.
 

@@ -6,7 +6,7 @@
  *
  *   ai-office-web [--port 5310] [--host 127.0.0.1] [--daemon http://127.0.0.1:5300]
  *                 [--allowed-host name]... [--tls-cert file --tls-key file]
- *                 [--trusted-proxy address]...
+ *                 [--trusted-proxy address]... [--record file]
  *
  * Each option can also be set as AI_OFFICE_WEB_PORT, AI_OFFICE_WEB_HOST,
  * AI_OFFICE_DAEMON, AI_OFFICE_WEB_ALLOWED_HOSTS (comma-separated),
@@ -18,13 +18,24 @@
  * in its home folder (AI_OFFICE_HOME, or ~/.ai-office), also after its port
  * changes, and checks its certificate by the fingerprint there.
  *
+ * With --record it writes where it listens to that file, for as long as it
+ * runs: `ai-office start --web` finds it by that.
+ *
  * As the daemon does, it refuses an address other machines can reach unless
  * the connection is encrypted: by its own certificate, or by a proxy in
  * front of it that terminates TLS (--trusted-proxy). Signing in sends a
  * token, which must not cross a network in the clear.
  */
-import { createHash } from 'node:crypto';
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { createHash, randomUUID, X509Certificate } from 'node:crypto';
+import {
+  createReadStream,
+  existsSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 import { isIP } from 'node:net';
@@ -35,7 +46,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 const USAGE =
-  'Usage: ai-office-web [--port 5310] [--host 127.0.0.1] [--daemon http://127.0.0.1:5300] [--allowed-host name]... [--tls-cert file --tls-key file] [--trusted-proxy address]...';
+  'Usage: ai-office-web [--port 5310] [--host 127.0.0.1] [--daemon http://127.0.0.1:5300] [--allowed-host name]... [--tls-cert file --tls-key file] [--trusted-proxy address]... [--record file]';
 
 const { values: args } = parseArgs({
   options: {
@@ -46,6 +57,7 @@ const { values: args } = parseArgs({
     'tls-cert': { type: 'string' },
     'tls-key': { type: 'string' },
     'trusted-proxy': { type: 'string', multiple: true },
+    record: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
   },
 });
@@ -370,6 +382,16 @@ function mayConnect(req) {
 }
 
 function handle(req, res) {
+  // Holds nothing to keep from anyone, and its own machine may ask from
+  // another address than loopback
+  if (req.url === '/web-health' && hostAllowed(req.headers.host)) {
+    res.writeHead(200, {
+      'content-type': 'application/json',
+      'cache-control': 'no-store',
+    });
+    res.end(JSON.stringify({ status: 'ok', id }));
+    return;
+  }
   if (!mayConnect(req)) {
     refuse(res, 403, 'Connect through the TLS proxy, not to this server itself');
     return;
@@ -383,12 +405,50 @@ function handle(req, res) {
   else serveFile(req, res);
 }
 
+/** Tells this server from any other that may listen here later. */
+const id = randomUUID();
+
 const server =
   tls === undefined
     ? http.createServer(handle)
     : https.createServer({ ...tls, minVersion: 'TLSv1.2' }, handle);
 
+/** Say where it listens, and stop saying so when it ends. */
+function keepRecord(file) {
+  const everywhere = { '0.0.0.0': '127.0.0.1', '::': '::1' };
+  const name = everywhere[host] ?? host;
+  const record = {
+    url: `${tls === undefined ? 'http' : 'https'}://${name.includes(':') ? `[${name}]` : name}:${port}`,
+    pid: process.pid,
+    id,
+    fingerprint:
+      tls === undefined
+        ? undefined
+        : new X509Certificate(tls.cert).fingerprint256,
+  };
+  // Whole at once, for whoever waits for it
+  const temporary = `${file}.${process.pid}.tmp`;
+  writeFileSync(temporary, `${JSON.stringify(record)}\n`, { mode: 0o600 });
+  renameSync(temporary, file);
+  process.on('exit', () => {
+    try {
+      if (JSON.parse(readFileSync(file, 'utf8')).id === id) rmSync(file);
+    } catch {
+      // Gone already
+    }
+  });
+}
+
+server.on('error', error => {
+  fail(
+    error.code === 'EADDRINUSE'
+      ? `Port ${port} on ${host} is taken by another program. Choose another with --port or AI_OFFICE_WEB_PORT.`
+      : `Can not listen on ${host}:${port}: ${error.message}`
+  );
+});
+
 server.listen(port, host, () => {
+  if (args.record !== undefined) keepRecord(args.record);
   const shown = host.includes(':') ? `[${host}]` : host;
   console.log(
     `AI.Office web on ${tls === undefined ? 'http' : 'https'}://${shown}:${port}, passing the API to ${findDaemon().url.origin}`

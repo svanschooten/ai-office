@@ -3,7 +3,8 @@
 # lines for $GITHUB_OUTPUT, so that CI runs only what is relevant.
 #
 #   node  the daemon, the CLI and what they share: packages/, scripts/, tests/,
-#         the root build and test configuration, the Dockerfile and docs/
+#         the root build and test configuration, the Dockerfile and docs/, and
+#         the web UI's server, which the CLI starts
 #   web   clients/web (the web UI), the contract it builds on and the design
 #         tokens it takes its styles from
 #
@@ -27,7 +28,7 @@ if [ "$changed" = "*" ] || matches '^\.github/(workflows|scripts)/'; then
   node=true
   web=true
 else
-  if matches '^(packages/|scripts/|tests/|docs/|package(-lock)?\.json$|tsconfig.*\.json$|vitest.*\.ts$|eslint\.config\.mjs$|\.prettierrc|\.fallowrc|Dockerfile$|\.dockerignore$|[A-Z]+\.md$)'; then
+  if matches '^(packages/|clients/web/(server/|package\.json$)|scripts/|tests/|docs/|package(-lock)?\.json$|tsconfig.*\.json$|vitest.*\.ts$|eslint\.config\.mjs$|\.prettierrc|\.fallowrc|Dockerfile$|\.dockerignore$|[A-Z]+\.md$)'; then
     node=true
   fi
   # The web UI builds on the contract package

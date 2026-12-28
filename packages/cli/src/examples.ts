@@ -8,6 +8,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   office: ['ai-office office status', 'ai-office office doctor'],
   'office start': [
     'ai-office office start',
+    'ai-office office start --web',
     'ai-office office start --foreground',
   ],
   'office stop': [

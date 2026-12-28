@@ -28,9 +28,11 @@ import { registerServiceCommand } from './service';
 import { registerWatchCommand } from './watch';
 import { daemonEntry } from '../daemon-entry';
 import { UsageError } from '../errors';
+import { startWeb, stopWeb, webState } from '../web-server';
 
 interface StartOptions {
   foreground?: boolean;
+  web?: boolean;
   timeout: number;
 }
 
@@ -57,7 +59,20 @@ function runInForeground(context: CommandContext): Promise<number> {
   });
 }
 
-async function startDaemon(
+/** Whether the daemon of this home folder runs and answers. */
+async function daemonRuns(context: CommandContext): Promise<boolean> {
+  const endpoint = readEndpoint(context.home);
+  if (endpoint === undefined || !processAlive(endpoint.pid)) return false;
+  const local = new ApiClient(
+    clientOptionsFromEnv(context.environment.env, LOCAL_CONTEXT)
+  );
+  return local.getHealth({ timeoutMs: 2000 }).then(
+    () => true,
+    () => false
+  );
+}
+
+async function start(
   context: CommandContext,
   options: StartOptions
 ): Promise<Outcome | void> {
@@ -65,6 +80,33 @@ async function startDaemon(
   if (asked !== undefined && asked !== LOCAL_CONTEXT) {
     throw new UsageError('`start` starts the daemon of this machine');
   }
+  if (options.web !== true) return startDaemon(context, options);
+  if (options.foreground === true) {
+    throw new UsageError(
+      'The web UI runs in the background: leave out --foreground, or run ai-office-web in a terminal of its own'
+    );
+  }
+  const daemon = (await daemonRuns(context))
+    ? { data: { state: 'running' }, text: 'The daemon runs already.' }
+    : await startDaemon(context, options);
+  const { url, already } = await startWeb(
+    context.home,
+    context.environment.env,
+    options.timeout * 1000
+  );
+  return {
+    data: { ...(daemon?.data as object), web: { url } },
+    text: [
+      ...[daemon?.text ?? []].flat(),
+      already ? `The web UI runs already, on ${url}` : `Web UI on ${url}`,
+    ],
+  };
+}
+
+async function startDaemon(
+  context: CommandContext,
+  options: StartOptions
+): Promise<Outcome | void> {
   if (options.foreground === true) {
     const code = await runInForeground(context);
     return { data: { state: 'exited', code }, exitCode: code === 0 ? 0 : 1 };
@@ -251,12 +293,16 @@ export async function stopDaemon(
 
 async function stop(context: CommandContext): Promise<Outcome> {
   const { client } = context;
+  // First, as it goes on without a daemon that can't be reached. Only this
+  // machine's: another machine's web UI is not the CLI's to end
+  const web = client.isLocal && (await stopWeb(context.home));
+  if (web) context.info(chalk.green('Web UI stopped.'));
   context.info('Stopping the daemon...');
   await stopDaemon(client, {
     isAlive: client.isLocal ? processAlive : undefined,
   });
   return {
-    data: { state: 'stopped' },
+    data: { state: 'stopped', ...(web ? { web: 'stopped' } : {}) },
     text: chalk.green('Daemon stopped.'),
   };
 }
@@ -448,10 +494,20 @@ async function checkStatus(context: CommandContext): Promise<Outcome> {
     projectId === undefined
       ? undefined
       : await client.getProjectsById(projectId).catch(() => undefined);
+  const web = client.isLocal ? await webState(context.home) : undefined;
   return {
-    data: { running: true, status, project },
+    data: { running: true, status, project, web },
     text: [
       chalk.green('Daemon is running and responsive.'),
+      ...(web === undefined
+        ? []
+        : web.running
+          ? [`Web UI on ${web.url}`]
+          : [
+              chalk.yellow(
+                `The web UI on ${web.url} does not answer. Start it: ai-office start --web`
+              ),
+            ]),
       ...(status === undefined ? [] : schedulerLines(status)),
       ...(project === undefined
         ? []
@@ -477,6 +533,7 @@ function registerStart(parent: Command, run: Runner) {
   parent
     .command('start')
     .description('Start the daemon on this machine')
+    .option('--web', 'Start the web UI beside it, also when it runs already')
     .option(
       '--foreground',
       'Run it in this terminal, as containers and systemd want it'
@@ -487,12 +544,12 @@ function registerStart(parent: Command, run: Runner) {
       seconds,
       START_WAIT_SECONDS
     )
-    .action(run.action(startDaemon));
+    .action(run.action(start));
 }
 
 /** The commands also available without `office` in front. */
 const SHORTCUTS = [
-  ['stop', 'Stop the daemon', stop],
+  ['stop', 'Stop the daemon, and the web UI beside it', stop],
   ['status', 'Whether the daemon answers and what it runs', checkStatus],
 ] as const;
 
