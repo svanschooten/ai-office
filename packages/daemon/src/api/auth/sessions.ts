@@ -70,6 +70,16 @@ export class Sessions {
     return found !== undefined && this.isLive(found);
   }
 
+  /** Those that still last; the token of one may have ended. */
+  async list(): Promise<BrowserSession[]> {
+    return (await this.repository.list()).filter(s => this.isLive(s));
+  }
+
+  /** End one from elsewhere; false when there is none with this id. */
+  endById(id: string): Promise<boolean> {
+    return this.repository.delete(id);
+  }
+
   /** Sign out: end the session a cookie holds. */
   end(secret: string): Promise<void> {
     return this.repository.deleteByHash(hashSecret(secret));

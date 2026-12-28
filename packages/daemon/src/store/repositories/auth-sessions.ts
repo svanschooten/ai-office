@@ -34,6 +34,14 @@ export class AuthSessionRepository {
     return row === undefined ? undefined : toSession(row);
   }
 
+  /** Every session, oldest first. */
+  async list(): Promise<BrowserSession[]> {
+    const result = await this.db.execute(
+      'SELECT * FROM auth_sessions ORDER BY created_at, id'
+    );
+    return result.rows.map(toSession);
+  }
+
   /** The session with this hash; `hash` is unique, and indexed. */
   async findByHash(hash: string): Promise<BrowserSession | undefined> {
     const result = await this.db.execute({
@@ -50,6 +58,15 @@ export class AuthSessionRepository {
             WHERE id = ?`,
       args: [at, expiresAt, id],
     });
+  }
+
+  /** Returns false when there is no such session. */
+  async delete(id: string): Promise<boolean> {
+    const result = await this.db.execute({
+      sql: 'DELETE FROM auth_sessions WHERE id = ?',
+      args: [id],
+    });
+    return result.rowsAffected > 0;
   }
 
   async deleteByHash(hash: string): Promise<void> {

@@ -10,6 +10,7 @@ import { FailureLimiter } from '../../src/api/auth/failures';
 import { Authenticator } from '../../src/api/auth/authenticator';
 import { Grants, MAX_GRANTS_PER_TOKEN } from '../../src/api/auth/grants';
 import { MAX_SESSIONS_PER_TOKEN, Sessions } from '../../src/api/auth/sessions';
+import { browserName } from '../../src/api/auth/browser-name';
 import { TokenService } from '../../src/api/auth/tokens';
 import { expiryOf } from '@svanschooten/ai-office-cli/commands/token';
 import { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
@@ -422,6 +423,73 @@ describe('authentication', () => {
       expect(age(await redeemed({ remember: true }))).toBe('31536000');
       expect(age(await redeemed({}))).toBe('43200');
       expect((await redeemed({}, { remember: true })).status).toBe(400);
+    });
+
+    it('is listed, and can be ended from elsewhere', async () => {
+      const { secret: admin } = await newToken();
+      const agent = {
+        'user-agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:150.0) Gecko/20100101 Firefox/150.0',
+      };
+      const phone = await tokens.create({ name: 'phone', scopes: ['read'] });
+      const here = browserOf(await post('/auth/session', bearer(admin)));
+      time += 1000;
+      const there = browserOf(
+        await post('/auth/session', { ...bearer(phone.secret), ...agent })
+      );
+      const list = async (headers: Record<string, string>) => {
+        const response = await get('/auth/sessions', headers);
+        const text = await response.text();
+        expect(text).not.toMatch(/hash|Gecko/);
+        return (JSON.parse(text) as { items: Record<string, unknown>[] }).items;
+      };
+      expect(await list(here)).toMatchObject([
+        { token: 't', current: true },
+        { token: 'phone', browser: 'Firefox on Windows', current: false },
+      ]);
+      const [, other] = await list(bearer(admin));
+      expect((await get('/auth/sessions', there)).status).toBe(403);
+
+      const end = () =>
+        fetch(`${url}/auth/sessions/${other!['id']}`, {
+          method: 'DELETE',
+          headers: bearer(admin),
+        });
+      expect((await get('/inbox', there)).status).toBe(200);
+      expect((await end()).status).toBe(200);
+      expect((await get('/inbox', there)).status).toBe(401);
+      expect((await end()).status).toBe(404);
+      // The token itself still works
+      expect((await get('/inbox', bearer(phone.secret))).status).toBe(200);
+
+      // Those of a token that ended are over, too
+      await post('/auth/session', bearer(phone.secret));
+      expect(await list(here)).toHaveLength(2);
+      await tokens.revoke(phone.id);
+      expect(await list(here)).toHaveLength(1);
+    });
+
+    it.each([
+      [
+        'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0 Safari/537.36 Edg/150.0',
+        'Edge on Linux',
+      ],
+      [
+        'Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0 Mobile Safari/537.36',
+        'Chrome on Android',
+      ],
+      [
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Mobile Safari/604.1',
+        'Safari on iPhone',
+      ],
+      [
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/19.0 Safari/605.1.15',
+        'Safari on macOS',
+      ],
+      ['curl/8.5.0', 'curl/8.5.0'],
+      [undefined, 'Unknown'],
+    ])('names the browser of %s', (client, name) => {
+      expect(browserName(client)).toBe(name);
     });
 
     it('keeps no control characters of what a browser says it is', async () => {

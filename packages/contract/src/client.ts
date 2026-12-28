@@ -94,6 +94,18 @@ export type BenchmarkTest = {
   texts: Array<string>;
 };
 
+export type BrowserSession = {
+  id: string;
+  browser: string;
+  token: string;
+  tokenId: string;
+  remembered: boolean;
+  current: boolean;
+  createdAt: string;
+  lastUsedAt: string;
+  expiresAt: string;
+};
+
 export type CeoModel = {
   name: string;
   backend: string;
@@ -1289,6 +1301,18 @@ export type PostAuthSessionResponse = {
 
 export type DeleteAuthSessionResponse = Success;
 
+export type GetAuthSessionsQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetAuthSessionsResponse = {
+  items: Array<BrowserSession>;
+  nextCursor?: string | undefined;
+};
+
+export type DeleteAuthSessionsByIdResponse = Success;
+
 export type PostAuthSignInLinkBody = {
   remember?: boolean | undefined;
 };
@@ -2358,6 +2382,29 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('DELETE', `/auth/session`, {
       ...options,
       route: '/auth/session',
+    });
+  }
+
+  /** The browsers that are signed in, with any token */
+  getAuthSessions(
+    query: GetAuthSessionsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetAuthSessionsResponse> {
+    return this.request('GET', `/auth/sessions`, {
+      query,
+      ...options,
+      route: '/auth/sessions',
+    });
+  }
+
+  /** Sign a browser out; its token keeps working */
+  deleteAuthSessionsById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<DeleteAuthSessionsByIdResponse> {
+    return this.request('DELETE', `/auth/sessions/${encodeURIComponent(id)}`, {
+      ...options,
+      route: '/auth/sessions/{id}',
     });
   }
 

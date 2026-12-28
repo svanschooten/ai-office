@@ -62,6 +62,12 @@ export class TokenService {
     return this.repository.list();
   }
 
+  /** Those that may be used now, by their id. */
+  async usable(): Promise<Map<string, ApiToken>> {
+    const tokens = await this.repository.list();
+    return new Map(tokens.filter(t => this.isLive(t)).map(t => [t.id, t]));
+  }
+
   revoke(id: string): Promise<boolean> {
     return this.repository.revoke(id, new Date(this.now()).toISOString());
   }

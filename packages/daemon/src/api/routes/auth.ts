@@ -5,6 +5,7 @@ import {
   ValidationError,
 } from '@svanschooten/ai-office-core/errors';
 import { bearerToken, cookie, SESSION_COOKIE } from '../auth/authenticator';
+import { browserName } from '../auth/browser-name';
 import { LINK_SECONDS, TICKET_SECONDS } from '../auth/grants';
 import {
   MAX_REMEMBERED_SECONDS,
@@ -14,7 +15,11 @@ import {
 import { ApiError } from '../errors';
 import { PageQuery, byAge, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
-import { Success, TokenResource } from '../schemas/resources';
+import {
+  BrowserSessionResource,
+  Success,
+  TokenResource,
+} from '../schemas/resources';
 import { IdParams, done, requireProject } from './common';
 import type { ApiDeps } from './deps';
 
@@ -100,6 +105,44 @@ export function authRoutes(deps: ApiDeps): Route[] {
         const session = cookie(request.headers, SESSION_COOKIE);
         if (session !== undefined) await deps.auth.sessions.end(session);
         setHeader('Set-Cookie', sessionCookie('', 0));
+        return done;
+      },
+    }),
+    route({
+      method: 'get',
+      path: '/auth/sessions',
+      summary: 'The browsers that are signed in, with any token',
+      tag,
+      access: 'admin',
+      query: PageQuery,
+      response: pageOf(BrowserSessionResource),
+      handler: async ({ query, principal }) => {
+        const tokens = await deps.auth.tokens.usable();
+        const sessions = (await deps.auth.sessions.list()).flatMap(session => {
+          const token = tokens.get(session.tokenId);
+          if (token === undefined) return [];
+          return {
+            ...session,
+            browser: browserName(session.client),
+            token: token.name,
+            current: session.id === principal.sessionId,
+          };
+        });
+        return paginate(sessions, query, byAge);
+      },
+    }),
+    route({
+      method: 'delete',
+      path: '/auth/sessions/:id',
+      summary: 'Sign a browser out; its token keeps working',
+      tag,
+      access: 'admin',
+      params: IdParams,
+      response: Success,
+      handler: async ({ params }) => {
+        if (!(await deps.auth.sessions.endById(params.id))) {
+          throw new NotFoundError('Session', params.id);
+        }
         return done;
       },
     }),
