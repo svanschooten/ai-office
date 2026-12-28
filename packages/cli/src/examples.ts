@@ -39,6 +39,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'office service install': [
     'ai-office office service install --user',
     'sudo ai-office office service install --run-as office',
+    'ai-office office service install --user --no-web',
     'ai-office office service install --print',
   ],
   project: ['ai-office project list'],

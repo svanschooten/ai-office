@@ -5,7 +5,7 @@ import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
 import * as yaml from 'yaml';
-import { systemdUnit } from '../src/commands/service';
+import { systemdUnit, webUnit } from '../src/commands/service';
 import { EXIT } from '../src/errors';
 import { loadOfficeConfig } from '@svanschooten/ai-office-core/config';
 import { checkDisk, diagnose } from '@svanschooten/ai-office-daemon/doctor';
@@ -471,8 +471,25 @@ describe('office service install', () => {
     ).toThrow('line break');
   });
 
+  it('runs the web UI beside it, without the API keys', () => {
+    const unit = webUnit({ ...settings, entry: '/opt/web/serve.mjs' });
+    expect(unit).toContain(
+      'ExecStart="/usr/bin/node" "/opt/web/serve.mjs" "--record" "/home/me/.ai-office/web.json"'
+    );
+    expect(unit).toContain('Environment="AI_OFFICE_HOME=/home/me/.ai-office"');
+    expect(unit).not.toContain('EnvironmentFile');
+    expect(unit).toContain('WantedBy=default.target');
+    expect(webUnit({ ...settings, user: 'me' })).toContain('User=me\n');
+    expect(
+      webUnit({ ...settings, env: { AI_OFFICE_WEB_PORT: '80' } })
+    ).toContain('Environment="AI_OFFICE_WEB_PORT=80"\n');
+  });
+
   it('installs a user unit, asking before replacing another', async () => {
-    const env = { XDG_CONFIG_HOME: path.join(home, 'xdg') };
+    const env = {
+      XDG_CONFIG_HOME: path.join(home, 'xdg'),
+      AI_OFFICE_WEB_PORT: '5999',
+    };
     const file = path.join(home, 'xdg', 'systemd', 'user', 'ai-office.service');
     const install = (...extra: string[]) =>
       runCli(['office', 'service', 'install', '--user', ...extra], {
@@ -482,7 +499,13 @@ describe('office service install', () => {
 
     const first = await install();
     expect(first.code).toBe(EXIT.ok);
-    expect(first.out).toContain('systemctl --user enable --now');
+    expect(first.out).toContain(
+      'systemctl --user enable --now ai-office.service ai-office-web.service'
+    );
+    const web = path.join(path.dirname(file), 'ai-office-web.service');
+    expect(fs.readFileSync(web, 'utf8')).toMatch(
+      /serve\.mjs[\s\S]*AI_OFFICE_WEB_PORT=5999/
+    );
     expect(fs.readFileSync(file, 'utf8')).toContain(`AI_OFFICE_HOME=${home}`);
     expect((await install()).code).toBe(EXIT.ok);
 
@@ -490,6 +513,12 @@ describe('office service install', () => {
     expect((await install()).err).toContain('--yes');
     expect(fs.readFileSync(file, 'utf8')).toBe('mine');
     expect((await install('--yes')).code).toBe(EXIT.ok);
+
+    fs.rmSync(web);
+    expect((await install('--no-web')).out).toContain(
+      'enable --now ai-office.service\n'
+    );
+    expect(fs.existsSync(web)).toBe(false);
   });
 
   it('will not run a system service as root', async () => {

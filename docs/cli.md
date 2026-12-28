@@ -114,7 +114,7 @@ Commands:
                      a restart
   watch [options]    Follow what happens, until Ctrl+C (--project for one)
   logs [options]     Show the daemon's log
-  service            Run the daemon as a service of this machine
+  service            Run the office as a service of this machine
   doctor             Check the system configuration and backends
 
 Examples:
@@ -244,13 +244,13 @@ Examples:
 ```text
 Usage: ai-office office service [options] [command]
 
-Run the daemon as a service of this machine
+Run the office as a service of this machine
 
 Options:
   -h, --help         display help for command
 
 Commands:
-  install [options]  Write a systemd unit for the daemon
+  install [options]  Write systemd units for the daemon and the web UI
 
 Examples:
   $ ai-office office service install --user
@@ -261,17 +261,19 @@ Examples:
 ```text
 Usage: ai-office office service install [options]
 
-Write a systemd unit for the daemon
+Write systemd units for the daemon and the web UI
 
 Options:
   --user              A service of your own, without root
   --run-as <account>  The account a system service runs as
-  --print             Show the unit instead of writing it
+  --print             Show the units instead of writing them
+  --no-web            Only the daemon
   -h, --help          display help for command
 
 Examples:
   $ ai-office office service install --user
   $ sudo ai-office office service install --run-as office
+  $ ai-office office service install --user --no-web
   $ ai-office office service install --print
 ```
 

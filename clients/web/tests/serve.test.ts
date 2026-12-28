@@ -101,6 +101,18 @@ describe.skipIf(!built)('serve.mjs', () => {
     expect(answer.headers['content-security-policy']).toMatch(/script-src 'self' 'sha256-/);
   });
 
+  it('keeps its record in a folder that is not there yet', async () => {
+    const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'aio-web-record-'));
+    const record = path.join(folder, 'office', 'web.json');
+    const other = await start(['--port', String(freePort()), '--daemon', daemonUrl, '--record', record]);
+    try {
+      expect(JSON.parse(fs.readFileSync(record, 'utf8'))).toMatchObject({ pid: other.pid });
+    } finally {
+      other.kill();
+      fs.rmSync(folder, { recursive: true });
+    }
+  });
+
   it('passes API calls on to the daemon under its own host name', async () => {
     const answer = await get(`${base}/api/v1/office/status?x=1`, { cookie: 'aio_session=s' });
     expect(JSON.parse(answer.body)).toEqual({ path: '/api/v1/office/status?x=1' });

@@ -30,6 +30,7 @@ import { createHash, randomUUID, X509Certificate } from 'node:crypto';
 import {
   createReadStream,
   existsSync,
+  mkdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -426,6 +427,8 @@ function keepRecord(file) {
         ? undefined
         : new X509Certificate(tls.cert).fingerprint256,
   };
+  // A service may be here before the daemon's first start made the folder
+  mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   // Whole at once, for whoever waits for it
   const temporary = `${file}.${process.pid}.tmp`;
   writeFileSync(temporary, `${JSON.stringify(record)}\n`, { mode: 0o600 });
