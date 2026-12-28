@@ -185,6 +185,7 @@ export function createOffice(
       url: localUrl(server.host, port, tls !== undefined),
       fingerprint: tls?.fingerprint,
       pid: process.pid,
+      allowedHosts: server.allowedHosts,
       warning: options.refused?.error,
       trial: options.serverOnTrial === true ? true : undefined,
     });

@@ -471,7 +471,7 @@ When the CEO hires a worker, it picks a name from `names_file`, one name per lin
 By default the daemon listens on loopback only. Any other `host` needs `tls` (a `cert` and `key`, or `self-signed`) or `trusted_proxy`, plus a token for your clients, or the daemon doesn't start. See [running the office on another machine](docs/deployment.md).
 
 - `X-Forwarded-For` from this machine (a local web server) is believed unless `trusted_proxy` is `false`.
-- `allowed_hosts` adds Host header names. The bound address is always accepted; others get HTTP 421.
+- `allowed_hosts` adds Host header names, for the daemon and for the web UI beside it. The bound address is always accepted; others get HTTP 421.
 - The CLI on the daemon's machine finds it by itself. Elsewhere use `ai-office context add`, or `AI_OFFICE_URL`, `AI_OFFICE_TOKEN` and `AI_OFFICE_FINGERPRINT`.
 
 ### Project folders

@@ -68,9 +68,23 @@ On the server, `ai-office start --web` runs it on `http://127.0.0.1:5310`. From 
 ssh -L 5310:127.0.0.1:5310 <server>
 ```
 
-In that session, run `ai-office open`: it prints a link that signs you in once, within a minute. Open it on the laptop while the session is there.
+In that session, run `ai-office open --remember`: it prints a link that signs you in once, within a minute. Open it on the laptop while the session is there. When the tunnel breaks, the page says **Offline** and goes on once the tunnel is back; you stay signed in.
 
-With the web UI at an address of its own ([over HTTPS](../clients/web/README.md#reaching-it-from-another-machine)), tell the context where that is. Then `ai-office open` on the laptop opens it, with the rights of the context's token:
+Is port 5310 taken on the laptop? Use another there, `ssh -L 6000:127.0.0.1:5310 <server>`, and change the port in the link.
+
+#### Over Tailscale Serve
+
+For every day: an address of its own with HTTPS, only within your tailnet, while the office stays on `127.0.0.1`. With [Tailscale](https://tailscale.com/docs/features/tailscale-serve) on both machines and HTTPS certificates turned on for your tailnet:
+
+1. On the server, `tailscale serve --bg 5310`. It prints the address, such as `https://office.example.ts.net`, and stays after a restart.
+2. Add its name, `office.example.ts.net`, under **Settings → Office → Server** to the names the office is reached by (`server.allowed_hosts`), restart the office, and press **Keep**. Until then the page says *Unknown host*.
+3. On the server, `ai-office open --print --remember --web https://office.example.ts.net` prints the link to open on the laptop.
+
+Never use `tailscale funnel` for it: that opens the office to the internet.
+
+#### From the laptop's own CLI
+
+With the web UI at an address of its own, over Tailscale Serve or [another way with HTTPS](../clients/web/README.md#reaching-it-from-another-machine), tell the context where that is. Then `ai-office open` on the laptop opens it, with the rights of the context's token:
 
 ```bash
 ai-office context add home --url https://office:5300 --fingerprint AB:CD:… --token-env OFFICE_TOKEN --web https://office.example.ts.net

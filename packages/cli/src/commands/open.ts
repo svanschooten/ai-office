@@ -36,6 +36,20 @@ async function webUrl(context: CommandContext): Promise<string> {
   return url;
 }
 
+/**
+ * An address this machine's web UI has for others, such as Tailscale Serve
+ * gives it. Not over plain HTTP: browsers keep the session from it.
+ */
+function otherAddress(given: string): string {
+  const url = URL.canParse(given) ? new URL(given) : undefined;
+  if (url?.protocol !== 'https:' || url.href !== `${url.origin}/`) {
+    throw new UsageError(
+      `--web takes only https://, a host and a port, not "${given}"`
+    );
+  }
+  return url.origin;
+}
+
 /** How to reach a page that only the office's own machine can. */
 function tunnel(url: string): string[] {
   const { hostname, port } = new URL(url);
@@ -48,12 +62,19 @@ function tunnel(url: string): string[] {
 
 async function open(
   context: CommandContext,
-  options: { print?: boolean; remember?: boolean }
+  options: { print?: boolean; remember?: boolean; web?: string }
 ): Promise<Outcome> {
   const { client, environment } = context;
+  const other =
+    options.web === undefined ? undefined : otherAddress(options.web);
   // Before a web UI is started that would have nothing to show
   await client.getHealth();
-  const url = await webUrl(context);
+  // This machine's is started also for another address of it; elsewhere, the
+  // address given is all there is to know
+  const url =
+    other !== undefined && !client.isLocal
+      ? other
+      : await webUrl(context).then(own => other ?? own);
   const { code, expiresIn } = await client.postAuthSignInLink({
     remember: options.remember === true,
   });
@@ -91,6 +112,10 @@ export function registerOpenCommand(program: Command, run: Runner) {
     .option(
       '--remember',
       'Keep the browser signed in until it is unused for 30 days, a year at most'
+    )
+    .option(
+      '--web <url>',
+      'Another address of the web UI, e.g. of Tailscale Serve'
     )
     .action(run.action(open));
 }

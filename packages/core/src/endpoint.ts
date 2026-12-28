@@ -10,6 +10,8 @@ export interface Endpoint {
   /** SHA-256 fingerprint of its TLS certificate, to pin. */
   fingerprint?: string | undefined;
   pid: number;
+  /** Names it is reached by, which the web UI beside it answers to as well. */
+  allowedHosts?: readonly string[] | undefined;
   /** Why it runs with other settings than the saved ones, if it does. */
   warning?: string | undefined;
   /** It started with new `server` settings that are on trial. */

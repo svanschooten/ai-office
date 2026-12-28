@@ -13125,7 +13125,7 @@
                   },
                   "allowed_hosts": {
                     "default": [],
-                    "description": "Names the office is reached by, besides localhost and `host`, such as `office.example`",
+                    "description": "Names the office and the web UI beside it are reached by, besides localhost and `host`, such as `office.example`",
                     "type": "array",
                     "items": {
                       "type": "string"

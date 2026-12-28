@@ -93,6 +93,17 @@ it('prints the link when asked, also as JSON', async () => {
   });
 });
 
+it('makes the link for another address of the web UI', async () => {
+  const at = (url: string) => open(['--print', '--web', url]);
+  const { out, err } = await at('https://office.example.ts.net');
+  expect(out).toBe('https://office.example.ts.net/sign-in#code=c0de\n');
+  expect(err).not.toContain('ssh');
+  expect(started).toHaveBeenCalled();
+  for (const wrong of ['http://office', 'office', 'https://office/x']) {
+    expect((await at(wrong)).code).toBe(EXIT.usage);
+  }
+});
+
 it('has the browser remembered only when asked', async () => {
   await open(['--print']);
   await open(['--print', '--remember']);
@@ -131,6 +142,16 @@ describe('the office of a context', () => {
     expect(code).toBe(EXIT.usage);
     expect(err).toContain('--web <url>');
     expect(api.asked.join()).not.toContain('sign-in-link');
+  });
+
+  it('is opened at the address given, also when its context has none', async () => {
+    contexts();
+    const { out } = await runCli(
+      ['open', '--print', '--web', 'https://office.example.ts.net'],
+      { home }
+    );
+    expect(out).toBe('https://office.example.ts.net/sign-in#code=c0de\n');
+    expect(started).not.toHaveBeenCalled();
   });
 
   it('gets that address from `context add --web`', async () => {

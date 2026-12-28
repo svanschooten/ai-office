@@ -2278,14 +2278,16 @@ Usage: ai-office open [options]
 Open the web UI in your browser, signed in
 
 Options:
-  --print     Print the sign-in link instead of opening a browser
-  --remember  Keep the browser signed in until it is unused for 30 days, a year at most
-  -h, --help  display help for command
+  --print      Print the sign-in link instead of opening a browser
+  --remember   Keep the browser signed in until it is unused for 30 days, a year at most
+  --web <url>  Another address of the web UI, e.g. of Tailscale Serve
+  -h, --help   display help for command
 
 Examples:
   $ ai-office open
   $ ai-office open --print
   $ ai-office open --remember
+  $ ai-office open --print --web https://office.example.ts.net
   $ ai-office --context home open
 ```
 

@@ -794,8 +794,11 @@ token to paste. The names of commands are suggestions.
 
 - [x] **A service for both.** `office service install` also covers the web UI, so
       that both are back after a restart of the machine (2026-12-28).
-- [ ] **Over an SSH tunnel and Tailscale Serve:** try both from another machine,
-      with the event stream and a restart, and fix what fails.
+- [x] **Over an SSH tunnel and Tailscale Serve:** tried both, in containers, with
+      the event stream, restarts and a tunnel that breaks. The tunnel needed no
+      change; for Tailscale Serve the web UI now answers to
+      `server.allowed_hosts`, and `ai-office open --web` makes the link
+      (2026-12-28).
 - [ ] **Windows with WSL2:** a command that makes a shortcut in the Start menu
       which starts the office and opens it, and optionally starts it when you sign
       in to Windows. Find out what keeps WSL running while no window is open.
