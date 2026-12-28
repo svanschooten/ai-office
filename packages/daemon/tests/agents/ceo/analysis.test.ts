@@ -61,12 +61,19 @@ describe("the CEO's project analysis", () => {
       scheduler: new Scheduler({
         limiters: new BackendLimiters(() => limits),
       }),
-      positions: positionsOf({
-        id: 'coder',
-        name: 'Coder',
-        description: 'Writes code',
-        tools: { allowed: ['read_file', 'write_file'] },
-      } as never),
+      positions: positionsOf(
+        {
+          id: 'coder',
+          name: 'Coder',
+          description: 'Writes code',
+          tools: { allowed: ['read_file', 'write_file'] },
+        } as never,
+        {
+          id: 'manager',
+          name: 'Operations Manager',
+          description: 'Coordinates several teams',
+        } as never
+      ),
       models: (id, model) => ({ ...backend.models(id, model), type }),
       globalConfig: { max_workers_per_team: maxTeam } as never,
     });
@@ -160,7 +167,39 @@ describe("the CEO's project analysis", () => {
 
     expect(backend.requests).toHaveLength(2);
     expect(backend.requests[1]!.messages).toContain('pilot');
+    // Nor is it told of one it may not propose
+    expect(backend.requests[1]!.messages).toContain(
+      'Available position IDs are: coder.'
+    );
     expect(project?.status).toBe('proposed');
+  });
+
+  describe('a team of only the operations manager', () => {
+    const onlyManager = submit({
+      ...ANALYSIS,
+      team_composition: [{ position_id: 'manager', count: 1, reason: 'lead' }],
+    });
+    const teamOf = async (...replies: FakeReply[]) => {
+      const { backend, ceo, project } = await analyse(
+        'openai-compatible',
+        ...replies
+      );
+      expect(backend.requests).toHaveLength(2);
+      expect(backend.requests[1]!.messages).toContain('Choose from: coder');
+      const { slots } = await ceo.proposals.getTeamProposal(project!.id);
+      return slots.map(slot => slot.template_id);
+    };
+
+    it('is asked for again, with someone to do the work', async () => {
+      expect(await teamOf(onlyManager, submit(ANALYSIS))).toEqual([
+        'project-manager',
+        'coder',
+      ]);
+    });
+
+    it('is left to the user when it stays so', async () => {
+      expect(await teamOf(onlyManager)).toEqual(['project-manager']);
+    });
   });
 
   describe('the size of the team', () => {
