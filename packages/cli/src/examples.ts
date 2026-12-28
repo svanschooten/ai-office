@@ -193,6 +193,9 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   ],
   'token list': ['ai-office token list'],
   'token revoke': ['ai-office token revoke <id>'],
+  session: ['ai-office session list'],
+  'session list': ['ai-office session list'],
+  'session end': ['ai-office session end <id>'],
   context: ['ai-office context list'],
   'context add': [
     'ai-office context add home --url https://office:5300 --fingerprint AB:CD:… --token-env OFFICE_TOKEN',

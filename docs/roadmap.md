@@ -765,8 +765,8 @@ token to paste. The names of commands are suggestions.
       amendment to ADR-020 covers this too (2026-12-28).
 - [x] **Remember this browser,** a choice when signing in, for longer than 12
       hours: until it is unused for 30 days, and a year at most (2026-12-28).
-- [ ] **See and end sessions** from the CLI: which browser, since when and last
-      used when.
+- [x] **See and end sessions** from the CLI: which browser, since when and last
+      used when. `ai-office session list` and `end` (2026-12-28).
 - [ ] **The same in the web UI,** under Settings, with the tokens: make, limit and
       revoke them (`admin`). The building leads there from the engine room.
 

@@ -443,6 +443,9 @@ describe('the CLI against a remote office', () => {
       (t: { name: string }) => t.name === session.name
     );
     expect(mine).toMatchObject({ bootstrap: false });
+    const signedIn = async () =>
+      (await cli<{ id: string }[]>('session', 'list')).map(s => s.id);
+    const [browser] = await signedIn();
     // Back on the same port, with the same token and fingerprint
     await office
       .api()
@@ -450,6 +453,10 @@ describe('the CLI against a remote office', () => {
     await cli('office', 'restart', '--now');
     await cli('office', 'keep');
     await cli('office', 'status');
+    // A restart signs nobody out
+    expect(await signedIn()).toEqual([browser]);
+    await cli('session', 'end', browser!);
+    expect(await signedIn()).toEqual([]);
     await cli('stop');
     await local('start');
     await cli('office', 'stop');

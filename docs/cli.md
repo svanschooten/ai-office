@@ -78,6 +78,7 @@ Commands:
   model               Look at the models the backends offer
   web-search          Manage the search service behind web_search
   token               Manage API access tokens
+  session             See and end browser sessions of the web UI
   context             The daemons the CLI can talk to
   tls                 This machine's daemon certificate
   events              Inspect the audit event log
@@ -1988,6 +1989,52 @@ Options:
 
 Examples:
   $ ai-office token revoke <id>
+```
+
+## ai-office session
+
+```text
+Usage: ai-office session [options] [command]
+
+See and end browser sessions of the web UI
+
+Options:
+  -h, --help  display help for command
+
+Commands:
+  list        List the browsers that are signed in
+  end <id>    Sign a browser out; its token keeps working
+
+Examples:
+  $ ai-office session list
+```
+
+## ai-office session list
+
+```text
+Usage: ai-office session list [options]
+
+List the browsers that are signed in
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office session list
+```
+
+## ai-office session end
+
+```text
+Usage: ai-office session end [options] <id>
+
+Sign a browser out; its token keeps working
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office session end <id>
 ```
 
 ## ai-office context

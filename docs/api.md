@@ -32,6 +32,8 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 |---|---|---|---|
 | `POST /auth/session` | Start a browser session: a token, or the code of a sign-in link, for an HttpOnly cookie | none | `token?` `code?` `remember?` |
 | `DELETE /auth/session` | End the browser session | any token |  |
+| `GET /auth/sessions` | The browsers that are signed in, with any token | `admin` | `?cursor?` `?limit?` |
+| `DELETE /auth/sessions/{id}` | Sign a browser out; its token keeps working | `admin` |  |
 | `POST /auth/sign-in-link` | A code that signs a browser in once, with the rights of your token | any token | `remember?` |
 | `POST /auth/stream-ticket` | A single-use ticket to open a stream with, as `?ticket=` | `read` |  |
 

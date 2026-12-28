@@ -878,6 +878,24 @@ export const TokenResource = z
   })
   .meta({ id: 'Token' });
 
+/** A browser that is signed in. */
+export const BrowserSessionResource = z
+  .object({
+    id: z.string(),
+    /** Such as `Firefox on Windows`, as the browser itself says. */
+    browser: z.string(),
+    /** The name of the token it stands for, and ends with. */
+    token: z.string(),
+    tokenId: z.string(),
+    remembered: z.boolean(),
+    /** Whether it is the one that asks. */
+    current: z.boolean(),
+    createdAt: z.string(),
+    lastUsedAt: z.string(),
+    expiresAt: z.string(),
+  })
+  .meta({ id: 'BrowserSession' });
+
 export const Success = z
   .object({ success: z.literal(true) })
   .meta({ id: 'Success' });
