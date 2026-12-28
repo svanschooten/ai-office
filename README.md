@@ -193,7 +193,7 @@ The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. The [AP
 | Inbox | `/inbox`, `…/:id`, `…/:id/{respond,dismiss}` |
 | Positions, backends, settings | `/positions`, `/positions/:id`, `/message-templates`, `/message-templates/:id` (`PUT` saves your version, `DELETE` goes back to the shipped one), `/backends`, `/backends/:id` (`DELETE` only while unused), `…/:id/{models,test,resume}`, `/providers`, `/providers/:id/connect` (Anthropic, OpenAI), `/settings` (`admin`) |
 | Usage, events | `/usage`, `/events` (live), `/ws`, `/office/snapshot`, `/events/{log,verify}` (audit, `admin`) |
-| Access | `/auth/session`, `/auth/stream-ticket`, `/tokens`, `/tokens/:id` |
+| Access | `/auth/session`, `/auth/sign-in-link`, `/auth/stream-ticket`, `/tokens`, `/tokens/:id` |
 
 - Request bodies are JSON and every field is checked: unknown fields are refused.
 - Lists take `?cursor=&limit=` (default 50, at most 200) and answer `{ "items": [...], "nextCursor": "…" }`.
@@ -221,6 +221,7 @@ Every API route except `/health` and `/auth/session` needs a token.
 - `ai-office token create --name <n> --scopes <list> [--expires 30d]` makes a token and shows it once; only its hash is stored. A revoked token stops working at once.
 - Clients send `Authorization: Bearer <token>`.
 - Browsers can exchange a token for an `HttpOnly` session cookie (`POST /api/v1/auth/session`; send `X-Requested-With` with every request) and open streams with a single-use ticket (`POST /api/v1/auth/stream-ticket`, then `?ticket=` within 30 seconds).
+- A token can also make the code of a sign-in link (`POST /api/v1/auth/sign-in-link`): it works once, within a minute, for a browser session with that token's rights (`{"code": "…"}` to `/auth/session`).
 - With `server.socket: true` the daemon also listens on `~/.ai-office/office.sock`. Whoever may open it (only you) needs no token: set `AI_OFFICE_SOCKET` to its path.
 - Twenty failed attempts from one address within a minute and it has to wait. A credential that worked in the last day still gets in from there, so a guesser on the same network doesn't shut you out. One token holds at most 50 sessions or tickets; more end its own oldest.
 

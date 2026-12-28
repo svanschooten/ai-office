@@ -200,6 +200,97 @@ describe('authentication', () => {
     expect((await get(`/inbox?ticket=${await ticket()}`)).status).toBe(401);
   });
 
+  describe('a sign-in link', () => {
+    const link = async (secret: string) => {
+      const response = await post('/auth/sign-in-link', bearer(secret));
+      expect(response.status).toBe(201);
+      return (await response.json()) as { code: string; expiresIn: number };
+    };
+    const redeem = (code: string) => post('/auth/session', {}, { code });
+
+    it('signs a browser in once, with the rights of its token', async () => {
+      const { id, secret } = await tokens.create({
+        name: 'laptop',
+        scopes: ['interact'],
+      });
+      const { code, expiresIn } = await link(secret);
+      expect(expiresIn).toBe(60);
+      expect(secret).not.toContain(code);
+
+      const login = await redeem(code);
+      expect(login.status).toBe(201);
+      expect(await login.json()).toMatchObject({
+        name: 'laptop',
+        scopes: ['interact'],
+      });
+      const browser = {
+        cookie: login.headers.get('set-cookie')!.split(';')[0]!,
+        'x-requested-with': 'fetch',
+      };
+      expect((await get('/inbox', browser)).status).toBe(403);
+      expect((await redeem(code)).status).toBe(401);
+      // It is no credential in itself
+      expect((await get('/inbox', bearer(code))).status).toBe(401);
+
+      // Nor can a session make itself another
+      expect((await post('/auth/sign-in-link', browser)).status).toBe(403);
+
+      await tokens.revoke(id);
+      expect((await get('/inbox', browser)).status).toBe(401);
+    });
+
+    it('keeps to the projects of a limited token', async () => {
+      const { secret } = await tokens.create({
+        name: 'one project',
+        scopes: SCOPES,
+        projects: ['p-1'],
+      });
+      const login = await redeem((await link(secret)).code);
+      const browser = {
+        cookie: login.headers.get('set-cookie')!.split(';')[0]!,
+        'x-requested-with': 'fetch',
+      };
+      expect((await get('/tokens', browser)).status).toBe(403);
+    });
+
+    it('signs in only one of two who use it at the same time', async () => {
+      const { code } = await link((await newToken()).secret);
+      const answers = await Promise.all([redeem(code), redeem(code)]);
+      expect(answers.map(a => a.status).sort()).toEqual([201, 401]);
+    });
+
+    it('works for a minute, and ends with its token', async () => {
+      const { id, secret } = await newToken();
+      const late = await link(secret);
+      time += 61_000;
+      expect((await redeem(late.code)).status).toBe(401);
+
+      const revoked = await link(secret);
+      await tokens.revoke(id);
+      expect((await redeem(revoked.code)).status).toBe(401);
+    });
+
+    it('counts wrong codes, and takes no token beside one', async () => {
+      const { secret } = await newToken();
+      const { code } = await link(secret);
+      const both = await post('/auth/session', {}, { code, token: secret });
+      expect(both.status).toBe(400);
+      for (let i = 0; i < 20; i++) {
+        expect((await redeem('wrong')).status).toBe(401);
+      }
+      expect((await redeem('wrong')).status).toBe(429);
+    });
+
+    it('is not for the local socket, which has no token', async () => {
+      const client = new ApiClient({
+        socketPath: path.join(home, 'office.sock'),
+      });
+      await expect(client.postAuthSignInLink()).rejects.toMatchObject({
+        status: 403,
+      });
+    });
+  });
+
   it('slows down guessing', async () => {
     const { secret } = await newToken();
     for (let i = 0; i < 20; i++) {

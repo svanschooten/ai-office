@@ -1277,6 +1277,7 @@ export type GetUsageResponse = Usage;
 
 export type PostAuthSessionBody = {
   token?: string | undefined;
+  code?: string | undefined;
 };
 
 export type PostAuthSessionResponse = {
@@ -1286,6 +1287,11 @@ export type PostAuthSessionResponse = {
 };
 
 export type DeleteAuthSessionResponse = Success;
+
+export type PostAuthSignInLinkResponse = {
+  code: string;
+  expiresIn: number;
+};
 
 export type PostAuthStreamTicketResponse = {
   ticket: string;
@@ -2328,7 +2334,7 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** Start a browser session: a token for an HttpOnly cookie */
+  /** Start a browser session: a token, or the code of a sign-in link, for an HttpOnly cookie */
   postAuthSession(
     body: PostAuthSessionBody | undefined = {},
     options: RequestOptions = {}
@@ -2347,6 +2353,16 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('DELETE', `/auth/session`, {
       ...options,
       route: '/auth/session',
+    });
+  }
+
+  /** A code that signs a browser in once, with the rights of your token */
+  postAuthSignInLink(
+    options: RequestOptions = {}
+  ): Promise<PostAuthSignInLinkResponse> {
+    return this.request('POST', `/auth/sign-in-link`, {
+      ...options,
+      route: '/auth/sign-in-link',
     });
   }
 

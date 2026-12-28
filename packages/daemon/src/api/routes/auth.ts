@@ -5,7 +5,7 @@ import {
   ValidationError,
 } from '@svanschooten/ai-office-core/errors';
 import { bearerToken, cookie, SESSION_COOKIE } from '../auth/authenticator';
-import { SESSION_SECONDS, TICKET_SECONDS } from '../auth/grants';
+import { LINK_SECONDS, SESSION_SECONDS, TICKET_SECONDS } from '../auth/grants';
 import { ApiError } from '../errors';
 import { PageQuery, byAge, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
@@ -23,10 +23,15 @@ export function authRoutes(deps: ApiDeps): Route[] {
     route({
       method: 'post',
       path: '/auth/session',
-      summary: 'Start a browser session: a token for an HttpOnly cookie',
+      summary:
+        'Start a browser session: a token, or the code of a sign-in link, for an HttpOnly cookie',
       tag,
       access: 'public',
-      body: z.strictObject({ token: z.string().min(1).optional() }),
+      body: z.strictObject({
+        token: z.string().min(1).optional(),
+        /** From `POST /auth/sign-in-link`, instead of a token. */
+        code: z.string().min(1).optional(),
+      }),
       status: 201,
       response: z.object({
         name: z.string(),
@@ -34,15 +39,23 @@ export function authRoutes(deps: ApiDeps): Route[] {
         expiresIn: z.number(),
       }),
       handler: async ({ body, request, setHeader, identify }) => {
-        const secret = body.token ?? bearerToken(request.headers);
+        const { code } = body;
+        const secret = code ?? body.token ?? bearerToken(request.headers);
         if (secret === undefined) {
           throw new ApiError('unauthorized', 'Send the token to sign in with');
         }
+        if (code !== undefined && body.token !== undefined) {
+          throw new ValidationError('code', 'give a code or a token, not both');
+        }
         const principal = await deps.auth.check(
           request.address,
-          'token',
+          code === undefined ? 'token' : 'link',
           secret,
-          () => deps.auth.tokens.verify(secret)
+          async () => {
+            if (code === undefined) return deps.auth.tokens.verify(secret);
+            const id = deps.auth.links.take(code);
+            return id === undefined ? undefined : deps.auth.tokens.live(id);
+          }
         );
         identify(principal);
         const session = deps.auth.sessions.issue(principal.tokenId);
@@ -63,6 +76,30 @@ export function authRoutes(deps: ApiDeps): Route[] {
         if (session !== undefined) deps.auth.sessions.end(session);
         setHeader('Set-Cookie', sessionCookie('', 0));
         return done;
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/auth/sign-in-link',
+      summary:
+        'A code that signs a browser in once, with the rights of your token',
+      tag,
+      access: 'authenticated',
+      forProjects: 'unrestricted',
+      status: 201,
+      response: z.object({ code: z.string(), expiresIn: z.number() }),
+      handler: ({ principal }) => {
+        // A session could otherwise renew itself for ever
+        if (principal.via !== 'token') {
+          throw new ApiError(
+            'forbidden',
+            'Only a token can make a sign-in link: send `Authorization: Bearer <token>`'
+          );
+        }
+        return {
+          code: deps.auth.links.issue(principal.tokenId),
+          expiresIn: LINK_SECONDS,
+        };
       },
     }),
     route({

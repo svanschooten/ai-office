@@ -1,12 +1,14 @@
 /**
  * Short-lived secrets that stand in for a token, for browsers: the session
- * cookie and the single-use stream ticket. Kept in memory: a restart ends
+ * cookie, and the stream ticket and sign-in code that work once. Kept in memory: a restart ends
  * them all.
  */
 import { hashSecret, newSecret } from './tokens';
 
 export const SESSION_SECONDS = 12 * 60 * 60;
 export const TICKET_SECONDS = 30;
+/** How long a sign-in link works: until the browser has opened it. */
+export const LINK_SECONDS = 60;
 const MAX_GRANTS = 1000;
 /**
  * Most grants one token holds. Asking for more ends its own oldest, never

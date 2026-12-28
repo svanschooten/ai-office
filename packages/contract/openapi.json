@@ -626,7 +626,7 @@
     "/auth/session": {
       "post": {
         "operationId": "postAuthSession",
-        "summary": "Start a browser session: a token for an HttpOnly cookie",
+        "summary": "Start a browser session: a token, or the code of a sign-in link, for an HttpOnly cookie",
         "tags": [
           "auth"
         ],
@@ -639,6 +639,10 @@
                 "type": "object",
                 "properties": {
                   "token": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "code": {
                     "type": "string",
                     "minLength": 1
                   }
@@ -718,6 +722,58 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/sign-in-link": {
+      "post": {
+        "operationId": "postAuthSignInLink",
+        "summary": "A code that signs a browser in once, with the rights of your token",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "expiresIn": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "expiresIn"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }

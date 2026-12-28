@@ -4,7 +4,12 @@ import type { Socket } from 'net';
 import { ApiToken, Principal, SCOPES } from '@svanschooten/ai-office-core/auth';
 import { ApiError } from '../errors';
 import { FailureLimiter, KnownCredentials } from './failures';
-import { Grants, SESSION_SECONDS, TICKET_SECONDS } from './grants';
+import {
+  Grants,
+  LINK_SECONDS,
+  SESSION_SECONDS,
+  TICKET_SECONDS,
+} from './grants';
 import { hashSecret, type TokenService } from './tokens';
 
 export const SESSION_COOKIE = 'aio_session';
@@ -38,6 +43,8 @@ export function cookie(
 export class Authenticator {
   readonly sessions: Grants;
   readonly tickets: Grants;
+  /** The codes in sign-in links. */
+  readonly links: Grants;
   private readonly failures: FailureLimiter;
   private readonly known: KnownCredentials;
   /** Connections whose permissions already say who they are. */
@@ -49,6 +56,7 @@ export class Authenticator {
   ) {
     this.sessions = new Grants(SESSION_SECONDS, now);
     this.tickets = new Grants(TICKET_SECONDS, now);
+    this.links = new Grants(LINK_SECONDS, now);
     this.failures = new FailureLimiter(now);
     this.known = new KnownCredentials(now);
   }

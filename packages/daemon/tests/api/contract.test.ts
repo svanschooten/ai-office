@@ -97,6 +97,7 @@ describe('API contract', () => {
       'unrestricted delete /auth/session',
       'unrestricted get /office/execution',
       'unrestricted get /openapi.json',
+      'unrestricted post /auth/sign-in-link',
       'unrestricted post /auth/stream-ticket',
     ]);
   });
