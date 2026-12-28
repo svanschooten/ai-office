@@ -32,9 +32,13 @@ export async function stay(
   const held = await hold(home);
   if (held === undefined) return 'another';
   try {
-    let seen = Date.now();
-    while (!signal.aborted && Date.now() - seen < goneMs) {
-      if (await runs()) seen = Date.now();
+    // Counted from a check that failed, never from the last that did not: the
+    // clock jumps ahead when the PC sleeps between two of them
+    let gone: number | undefined;
+    while (!signal.aborted) {
+      if (await runs()) gone = undefined;
+      else if (gone === undefined) gone = Date.now();
+      else if (Date.now() - gone >= goneMs) break;
       await new Promise<void>(resolve => {
         const done = () => {
           clearTimeout(timer);

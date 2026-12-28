@@ -1,5 +1,5 @@
 /** `office shortcut`, the script it leaves in WSL, and staying with an office. */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFile } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -153,6 +153,30 @@ describe.skipIf(process.platform !== 'linux')('staying', () => {
     );
     expect(ended).toBe('stopped');
     expect(asked).toBeGreaterThan(runs.length);
+  });
+
+  it('goes on after the PC slept', async () => {
+    const real = Date.now;
+    let slept = 0;
+    let asked = 0;
+    const clock = vi
+      .spyOn(Date, 'now')
+      .mockImplementation(() => real() + slept);
+    const stop = new AbortController();
+    try {
+      const runs = async () => {
+        asked++;
+        // Hours pass before the next check
+        if (asked === 2) setTimeout(() => (slept = 8 * 3_600_000), 1);
+        if (asked === 6) stop.abort();
+        return true;
+      };
+      await stay(home, runs, stop.signal, quick);
+      expect(slept).toBeGreaterThan(0);
+      expect(asked).toBe(6);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it('is done by one at a time, for each office', async () => {
