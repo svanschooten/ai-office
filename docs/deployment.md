@@ -34,6 +34,12 @@ In that session, run `ai-office open --remember`: it prints a link that signs yo
 
 The session is also where the CLI is: every command works there, as on the PC itself.
 
+**Does the SSH server run on Windows, and the office in WSL2?** Then the session starts in Windows. Type `wsl` first, and ask for the link with `--print`; without it, the page opens on the PC, because WSL can't tell that you came in over SSH:
+
+```bash
+ai-office open --print --remember
+```
+
 Is port 5310 taken on the laptop? Use another there, `ssh -L 6000:127.0.0.1:5310 <pc>`, and change the port in the link.
 
 ### Over Tailscale Serve
