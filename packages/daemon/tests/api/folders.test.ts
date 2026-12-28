@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
+import realFs from 'fs';
+import { syncBuiltinESMExports } from 'module';
 import * as os from 'os';
 import * as path from 'path';
 import type { AddressInfo } from 'net';
@@ -190,6 +192,30 @@ describe('/api/v1/folders', () => {
     const { body } = await get(path.join(root, 'many'));
     expect(body.folders).toHaveLength(MAX_FOLDERS);
     expect(body.truncated).toBe(true);
+  });
+
+  it('takes few looks at each folder, which are slow on a Windows drive', async () => {
+    for (let i = 0; i < 50; i++) folder('deep', 'er', 'many', `f${i}`);
+    const many = path.join(root, 'deep', 'er', 'many');
+    const looks = [
+      vi.spyOn(realFs, 'statSync'),
+      vi.spyOn(realFs, 'realpathSync'),
+      vi.spyOn(realFs, 'existsSync'),
+    ];
+    syncBuiltinESMExports();
+    try {
+      expect(await names(many)).toHaveLength(50);
+      const count = looks.reduce(
+        (sum, look) => sum + look.mock.calls.length,
+        0
+      );
+      // One for each, and those for the folder itself
+      expect(count).toBeGreaterThanOrEqual(50);
+      expect(count).toBeLessThan(150);
+    } finally {
+      for (const look of looks) look.mockRestore();
+      syncBuiltinESMExports();
+    }
   });
 
   it('is not for a token limited to some projects', async () => {
