@@ -1,5 +1,5 @@
 /**
- * Notices executing projects where nothing moves: after the configured time
+ * Notices projects in planning or execution where nothing moves: after the configured time
  * without progress the project manager is asked once; if that changes
  * nothing for as long again, the user is told once. Never in a loop.
  */
@@ -63,7 +63,7 @@ export class StallMonitor {
     await this.checking;
   }
 
-  /** Look at every executing project once. */
+  /** Look at every project in planning or execution once. */
   check(): Promise<void> {
     this.checking ??= this.checkAll()
       .catch((error: unknown) => {
@@ -87,7 +87,8 @@ export class StallMonitor {
     const limit = this.minutes * MINUTE;
     const now = this.deps.now?.() ?? Date.now();
     for (const project of this.deps.projects()) {
-      if (project.status !== 'executing') continue;
+      if (project.status !== 'executing' && project.status !== 'planning')
+        continue;
       await this.checkProject(project, now, limit);
     }
   }
@@ -129,7 +130,11 @@ export class StallMonitor {
     if (current.stage !== 'pinged' || now - current.at < limit) return;
     await notifyUser(database.messages, {
       subject: 'Project stalled',
-      markdown: `Project '${project.name ?? project.id}' has made no progress since ${since}, also after its project manager was asked. Check \`ai-office board show ${project.id}\` and \`ai-office worker list\`.`,
+      markdown: `Project '${project.name ?? project.id}' has made no progress since ${since}, also after its project manager was asked. ${
+        project.status === 'planning'
+          ? `Its plan was never submitted: tell the manager what to do with \`ai-office message send pm:${project.id} "<text>"\`.`
+          : `Check \`ai-office board show ${project.id}\` and \`ai-office worker list\`.`
+      }`,
       projectId: project.id,
       metadata: { projectId: project.id, stalledSince: since },
     });
@@ -147,7 +152,10 @@ export class StallMonitor {
         to: `pm:${project.id}`,
         intent: 'request',
         subject: 'The project stalled',
-        markdown: `No task of project ${project.id} has changed for ${this.minutes} minutes and nobody is working. Look at the board with task_list. Hand a blocked task back with task_update status 'ready' and a note; a task its owner has can't be handed out again, so give it to someone else with task_assign or cancel it. Complete the project if everything is done. Escalate if only the user can help.`,
+        markdown:
+          project.status === 'planning'
+            ? `Project ${project.id} has been in planning for ${this.minutes} minutes without a change, and nobody is working. Finish the Plan section of the project document with manage_project_doc if it isn't there yet, then submit it with submit_plan: nobody starts before the user approves it. Escalate if only the user can help.`
+            : `No task of project ${project.id} has changed for ${this.minutes} minutes and nobody is working. Look at the board with task_list. Hand a blocked task back with task_update status 'ready' and a note; a task its owner has can't be handed out again, so give it to someone else with task_assign or cancel it. Complete the project if everything is done. Escalate if only the user can help.`,
         projectId: project.id,
         metadata: { projectId: project.id },
         createdAt: new Date().toISOString(),

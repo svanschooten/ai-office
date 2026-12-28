@@ -9,6 +9,10 @@
 - `ai-office open` opens the web UI in your browser, signed in: no token to make and paste. Over SSH, or with `--print`, it prints the link. `context add --web <url>` says where the web UI of an office elsewhere is.
 - `POST /auth/sign-in-link` makes a code that signs a browser in once, within a minute, with the rights of the token that asked. `POST /auth/session` takes it as `code`. The web UI signs in with such a link, takes the code out of the address bar, and says so when it was used or is too old.
 
+### Fixed
+
+- A project could stay in planning for good, without a word: a project manager that was cut off, or ended its turn, before it submitted the plan was never woken again. It is now told to submit before its turn ends, and `stall.minutes` also covers planning: the manager is asked once, then you get a notice.
+
 ## 0.3.1 (2026-12-28)
 
 Two fixes for small models; nothing to do when you upgrade from 0.3.0.

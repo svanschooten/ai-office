@@ -173,7 +173,7 @@ const ShutdownConfigSchema = z.object({
   timeout_seconds: z.number().min(0).optional().default(30),
 });
 
-// Executing projects where nothing moves (see src/runtime/stall-monitor.ts)
+// Projects in planning or execution where nothing moves (see src/runtime/stall-monitor.ts)
 const StallConfigSchema = z.object({
   /** Minutes without progress before the manager is asked; 0 turns it off. */
   minutes: z.number().min(0).optional().default(30),

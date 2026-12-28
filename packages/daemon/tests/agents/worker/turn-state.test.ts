@@ -34,6 +34,10 @@ describe('lastStepNote', () => {
   it('has a lead complete a project that is finished', () => {
     expect(lastStepNote(new Map(), [], true)).toContain('project_complete');
   });
+
+  it('has a lead submit the plan the project waits for', () => {
+    expect(lastStepNote(new Map(), [], false, true)).toContain('submit_plan');
+  });
 });
 
 describe('howToDecide', () => {
