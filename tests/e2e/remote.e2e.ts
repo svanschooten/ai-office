@@ -418,6 +418,13 @@ describe('the CLI against a remote office', () => {
     expect(completion.code).toBe(0);
     note(['completion']);
     await local('office', 'service', 'install', '--print');
+    // As in WSL; without Windows it can only be shown
+    const shortcut = ['office', 'shortcut', '--print'];
+    note(shortcut);
+    const shown = await office.runCli(shortcut, office.work, {
+      WSL_DISTRO_NAME: 'Ubuntu',
+    });
+    expect(shown.code, shown.err).toBe(0);
     await cli('context', 'use', 'local');
     await cli('context', 'remove', 'office');
     await cli(

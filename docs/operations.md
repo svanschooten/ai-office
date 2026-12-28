@@ -165,6 +165,21 @@ sudo "$(command -v node)" "$(command -v ai-office)" office service install --run
 
 `--print` shows the units without writing them, and `--no-web` leaves out the web UI. The units record the Node.js, programs and home folder of the command that wrote them: run `install` again after moving any of them, or to add the web UI to a service from before 0.4.0. The web UI's [own settings](../clients/web/README.md) are taken along from the environment, such as `AI_OFFICE_WEB_PORT=5400 ai-office office service install --user`. API keys named by `api_key_env` go in `~/.ai-office/environment` as `NAME=value` lines (`chmod 600`); to choose a name of your own through the CLI, web UI or API, list it in `~/.ai-office/config/api-key-variables.txt` too, one name per line (see [keys](../SCHEMAS.md#backends)); keys given with `backend connect` or `--api-key` are kept in `~/.ai-office/config/secrets.yaml` instead and need nothing more. The output of a service also goes to the journal (`journalctl --user -u ai-office`, or `-u ai-office-web`).
 
+### Windows (WSL2)
+
+With the office installed in WSL, put it in the Start menu of Windows:
+
+```bash
+ai-office office shortcut
+```
+
+**AI.Office** there starts the office if it doesn't run and opens it in your browser, signed in. It opens no window; when something goes wrong, a message says what. `--at-sign-in` also starts the office, without opening it, when you sign in to Windows. `--remove` removes both.
+
+- WSL stops a few seconds after the last program that Windows started in it has ended, also when a systemd service still runs there ([Microsoft](https://learn.microsoft.com/en-us/windows/wsl/systemd)). So the shortcut leaves one small process waiting until the office stops. An office you started in a terminal ends when you close the last one; `ai-office start --web --stay` waits in that terminal.
+- If you installed the [service](#linux-systemd) too, the shortcut starts that. The service alone isn't enough: it runs only while WSL does.
+- API keys in your shell's profile are not known to the shortcut: put them in `~/.ai-office/environment`, as for a service.
+- Run the command again after moving Node.js or the CLI, such as after `nvm install`. It needs a WSL that has `wslg.exe`: `wsl --update`.
+
 ### macOS (launchd)
 
 Save as `~/Library/LaunchAgents/com.ai-office.daemon.plist`, with your paths (`which node`, `npm root -g`):

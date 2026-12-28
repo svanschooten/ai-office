@@ -7,7 +7,8 @@ import {
 } from '@svanschooten/ai-office-core/contexts';
 import { readLog } from '@svanschooten/ai-office-core/log-files';
 import * as fs from 'fs';
-import { ChildProcess, spawn } from 'child_process';
+import { ChildProcess, execFile, spawn } from 'child_process';
+import { promisify } from 'util';
 import {
   readEndpoint,
   readLogLocation,
@@ -24,15 +25,18 @@ import { Outcome, Runner } from '../action';
 import { CommandContext } from '../context';
 import { doctor } from './doctor';
 import { registerLogsCommand } from './logs';
-import { registerServiceCommand } from './service';
+import { installedServices, registerServiceCommand } from './service';
+import { registerShortcutCommand } from './shortcut';
 import { registerWatchCommand } from './watch';
 import { daemonEntry } from '../daemon-entry';
 import { UsageError } from '../errors';
+import { stay } from '../stay';
 import { startWeb, stopWeb, webState } from '../web-server';
 
 interface StartOptions {
   foreground?: boolean;
   web?: boolean;
+  stay?: boolean;
   timeout: number;
 }
 
@@ -60,7 +64,7 @@ function runInForeground(context: CommandContext): Promise<number> {
 }
 
 /** Whether the daemon of this home folder runs and answers. */
-async function daemonRuns(context: CommandContext): Promise<boolean> {
+export async function daemonRuns(context: CommandContext): Promise<boolean> {
   const endpoint = readEndpoint(context.home);
   if (endpoint === undefined || !processAlive(endpoint.pid)) return false;
   const local = new ApiClient(
@@ -80,19 +84,73 @@ async function start(
   if (asked !== undefined && asked !== LOCAL_CONTEXT) {
     throw new UsageError('`start` starts the daemon of this machine');
   }
-  if (options.web !== true) return startDaemon(context, options);
+  if (options.web !== true) {
+    if (options.stay === true) throw new UsageError('--stay goes with --web');
+    return startDaemon(context, options);
+  }
   if (options.foreground === true) {
     throw new UsageError(
       'The web UI runs in the background: leave out --foreground, or run ai-office-web in a terminal of its own'
     );
   }
+  const { data, text } = await startOffice(context, options.timeout);
+  if (options.stay !== true) return { data, text };
+  for (const line of text) context.info(line);
+  await stayWith(context);
+}
+
+/** Stay until this machine's office stops. */
+export async function stayWith(context: CommandContext): Promise<void> {
+  context.info('Staying until the office stops, which keeps WSL running.');
+  await stay(context.home, () => daemonRuns(context), context.interrupted);
+}
+
+const SERVICE_WAIT_MS = 15_000;
+
+/**
+ * Have an installed service start, or wait for it: it may be starting with the
+ * machine right now, and an office started by hand would be in its way. What
+ * then doesn't run is started by hand after all.
+ */
+async function startServices(context: CommandContext): Promise<void> {
+  const { env } = context.environment;
+  const found = installedServices(context.home, env);
+  if (found === undefined) return;
+  if (found.own) {
+    try {
+      await promisify(execFile)(
+        'systemctl',
+        ['--user', 'start', ...found.names],
+        { env, timeout: SERVICE_WAIT_MS }
+      );
+    } catch {
+      // The user's systemd may not run, as at times in WSL
+      return;
+    }
+  }
+  const up = async () =>
+    (await daemonRuns(context)) &&
+    (found.names.length === 1 ||
+      (await webState(context.home))?.running === true);
+  const deadline = Date.now() + SERVICE_WAIT_MS;
+  while (!(await up()) && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 200));
+  }
+}
+
+/** The daemon and the web UI of this machine, started where they don't run. */
+export async function startOffice(
+  context: CommandContext,
+  timeout = START_WAIT_SECONDS
+): Promise<{ data: object; text: string[] }> {
+  if (!(await daemonRuns(context))) await startServices(context);
   const daemon = (await daemonRuns(context))
     ? { data: { state: 'running' }, text: 'The daemon runs already.' }
-    : await startDaemon(context, options);
+    : await startDaemon(context, { timeout });
   const { url, already } = await startWeb(
     context.home,
     context.environment.env,
-    options.timeout * 1000
+    timeout * 1000
   );
   return {
     data: { ...(daemon?.data as object), web: { url } },
@@ -539,6 +597,10 @@ function registerStart(parent: Command, run: Runner) {
       'Run it in this terminal, as containers and systemd want it'
     )
     .option(
+      '--stay',
+      'With --web: stay until the office stops, which keeps WSL running'
+    )
+    .option(
       '--timeout <seconds>',
       'How long to wait for it to answer',
       seconds,
@@ -587,6 +649,7 @@ export function registerOfficeCommands(program: Command, run: Runner) {
   registerWatchCommand(office, run);
   registerLogsCommand(office, run);
   registerServiceCommand(office, run);
+  registerShortcutCommand(office, run);
   office
     .command('doctor')
     .description('Check the system configuration and backends')

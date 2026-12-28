@@ -86,6 +86,49 @@ describe('start --web', () => {
     );
   });
 
+  it('stays until it is told to end, for `open` too', async () => {
+    const stop = new AbortController();
+    const ended = runCli(['start', '--web', '--stay'], {
+      home,
+      env: { AI_OFFICE_WEB_PORT: String(port) },
+      interrupted: stop.signal,
+      onOutput: out => {
+        if (out.includes('Staying')) setTimeout(() => stop.abort(), 50);
+      },
+    });
+    const { code, out } = await ended;
+    expect(code).toBe(EXIT.ok);
+    expect(out).toContain(`Web UI on http://127.0.0.1:${port}`);
+    const opened = await cli(['open', '--start', '--stay', '--print']);
+    // It would wait with nobody to read the link
+    expect(opened.err).not.toBe('');
+  });
+
+  it('has the services installed for this office start it', async () => {
+    const config = path.join(home, 'xdg');
+    const env = { XDG_CONFIG_HOME: config, HOME: home };
+    await cli(['office', 'service', 'install', '--user'], env);
+    // A service that starts the daemon, in place of systemd: the record of ours
+    const bin = path.join(home, 'bin');
+    const endpoint = path.join(home, 'endpoint.json');
+    fs.renameSync(endpoint, `${endpoint}.off`);
+    fs.mkdirSync(bin);
+    fs.writeFileSync(
+      path.join(bin, 'systemctl'),
+      `#!/bin/sh\necho "$@" > ${home}/asked\nmv ${endpoint}.off ${endpoint}\n${process.execPath} ${entry} --record ${webRecordFile(home)} >/dev/null 2>&1 &\n`,
+      { mode: 0o755 }
+    );
+    const PATH = `${bin}:/usr/bin:/bin`;
+    const started = await cli(['start', '--web'], { ...env, PATH });
+    expect(started.err).toBe('');
+    expect(started.out).toBe(
+      `The daemon runs already.\nThe web UI runs already, on http://127.0.0.1:${port}\n`
+    );
+    expect(fs.readFileSync(path.join(home, 'asked'), 'utf8')).toBe(
+      '--user start ai-office.service ai-office-web.service\n'
+    );
+  });
+
   it('says which port is taken', async () => {
     const taken = net.createServer().listen(port, '127.0.0.1');
     await new Promise(resolve => taken.once('listening', resolve));
@@ -104,6 +147,7 @@ describe('start --web', () => {
     expect(both.err).toContain('leave out --foreground');
     const away = await cli(['--context', 'away', 'start', '--web']);
     expect(away.err).toContain('the daemon of this machine');
+    expect((await cli(['start', '--stay'])).err).toContain('goes with --web');
     expect(readWebRecord(home)).toBeUndefined();
   });
 });

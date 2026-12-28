@@ -7,6 +7,7 @@ import { openBrowser } from '../browser';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';
 import { startWeb } from '../web-server';
+import { startOffice, stayWith } from './office';
 
 const START_WAIT_MS = 20_000;
 
@@ -60,13 +61,27 @@ function tunnel(url: string): string[] {
   ];
 }
 
+interface OpenOptions {
+  print?: boolean;
+  remember?: boolean;
+  web?: string;
+  start?: boolean;
+  stay?: boolean;
+}
+
 async function open(
   context: CommandContext,
-  options: { print?: boolean; remember?: boolean; web?: string }
-): Promise<Outcome> {
+  options: OpenOptions
+): Promise<Outcome | void> {
   const { client, environment } = context;
   const other =
     options.web === undefined ? undefined : otherAddress(options.web);
+  if (options.start === true) {
+    if (!client.isLocal) {
+      throw new UsageError('--start starts the office of this machine only');
+    }
+    await startOffice(context);
+  }
   // Before a web UI is started that would have nothing to show
   await client.getHealth();
   const own = await webUrl(context);
@@ -81,6 +96,12 @@ async function open(
     options.print !== true &&
     !context.json &&
     (await openBrowser(link, environment.env));
+  if (options.stay === true) {
+    // Nobody may be there to read a link
+    if (!opened) throw new UsageError('No browser could be opened');
+    context.info(chalk.green(`Opened ${url} in your browser.`));
+    return stayWith(context);
+  }
   if (opened) {
     return {
       data: { url, opened },
@@ -113,5 +134,7 @@ export function registerOpenCommand(program: Command, run: Runner) {
       '--web <url>',
       'Another address of the web UI, e.g. of Tailscale Serve'
     )
+    .option('--start', 'Start the office first, where it does not run')
+    .option('--stay', 'Stay until the office stops, which keeps WSL running')
     .action(run.action(open));
 }

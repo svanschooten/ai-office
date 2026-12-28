@@ -14,6 +14,15 @@ import { webRecordFile } from '../web-server';
 
 const UNIT = 'ai-office.service';
 const WEB_UNIT = 'ai-office-web.service';
+const SYSTEM_UNITS = '/etc/systemd/system';
+
+/** Where the user's own units are. */
+const userUnits = (env: NodeJS.ProcessEnv) =>
+  path.join(
+    env['XDG_CONFIG_HOME'] ?? path.join(env['HOME'] ?? os.homedir(), '.config'),
+    'systemd',
+    'user'
+  );
 
 export interface UnitSettings {
   node: string;
@@ -109,6 +118,30 @@ function homeOf(user: string): string | undefined {
   return line?.split(':')[5];
 }
 
+/**
+ * The services installed for this home folder: those of the user, which the
+ * CLI can start, or of the system, which start with the machine.
+ */
+export function installedServices(
+  home: string,
+  env: NodeJS.ProcessEnv
+): { own: boolean; names: string[] } | undefined {
+  const folders = [userUnits(env), SYSTEM_UNITS];
+  for (const folder of folders) {
+    const names = [UNIT, WEB_UNIT].filter(name => {
+      try {
+        return fs
+          .readFileSync(path.join(folder, name), 'utf8')
+          .includes(quoted(`AI_OFFICE_HOME=${home}`));
+      } catch {
+        return false;
+      }
+    });
+    if (names.includes(UNIT)) return { own: folder !== SYSTEM_UNITS, names };
+  }
+  return undefined;
+}
+
 interface Options {
   user?: boolean;
   runAs?: string;
@@ -164,15 +197,8 @@ function plan(context: CommandContext, options: Options) {
     if (options.runAs !== undefined) {
       throw new UsageError('A user service runs as you: leave out --run-as');
     }
-    const config =
-      env['XDG_CONFIG_HOME'] ??
-      path.join(env['HOME'] ?? os.homedir(), '.config');
     return {
-      units: units(
-        path.join(config, 'systemd', 'user'),
-        { ...base, home: context.home },
-        web
-      ),
+      units: units(userUnits(env), { ...base, home: context.home }, web),
       systemctl: 'systemctl --user',
     };
   }
@@ -198,7 +224,7 @@ function plan(context: CommandContext, options: Options) {
     );
   }
   return {
-    units: units('/etc/systemd/system', { ...base, home, user }, web),
+    units: units(SYSTEM_UNITS, { ...base, home, user }, web),
     systemctl: 'sudo systemctl',
   };
 }
