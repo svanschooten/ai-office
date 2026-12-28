@@ -70,3 +70,18 @@ it('takes a link opened in the tab that shows the sign-in page', async () => {
   expect(replace).toHaveBeenCalledWith('/workers');
   page.unmount();
 });
+
+it('remembers the browser only when asked to', async () => {
+  vi.spyOn(router, 'replace').mockResolvedValue(undefined);
+  const page = mount(SignInView, { global: { plugins: [router] } });
+  await page.get('input[type=password]').setValue(' aio_x ');
+  await page.get('form').trigger('submit');
+  await flushPromises();
+  expect(start).toHaveBeenLastCalledWith({ token: 'aio_x', remember: false });
+  await page.get('input[type=password]').setValue('aio_x');
+  await page.get('input[type=checkbox]').setValue(true);
+  await page.get('form').trigger('submit');
+  await flushPromises();
+  expect(start).toHaveBeenLastCalledWith({ token: 'aio_x', remember: true });
+  page.unmount();
+});

@@ -48,13 +48,15 @@ function tunnel(url: string): string[] {
 
 async function open(
   context: CommandContext,
-  options: { print?: boolean }
+  options: { print?: boolean; remember?: boolean }
 ): Promise<Outcome> {
   const { client, environment } = context;
   // Before a web UI is started that would have nothing to show
   await client.getHealth();
   const url = await webUrl(context);
-  const { code, expiresIn } = await client.postAuthSignInLink();
+  const { code, expiresIn } = await client.postAuthSignInLink({
+    remember: options.remember === true,
+  });
   // After the #, which browsers send to no server and so ends up in no log
   const link = `${url.replace(/\/$/, '')}/sign-in#code=${code}`;
 
@@ -86,5 +88,9 @@ export function registerOpenCommand(program: Command, run: Runner) {
     .command('open')
     .description('Open the web UI in your browser, signed in')
     .option('--print', 'Print the sign-in link instead of opening a browser')
+    .option(
+      '--remember',
+      'Keep the browser signed in until it is unused for 30 days, a year at most'
+    )
     .action(run.action(open));
 }

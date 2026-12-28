@@ -763,8 +763,8 @@ token to paste. The names of commands are suggestions.
 - [x] **Sessions survive a restart** of the daemon: kept in the database, by their
       hash only. They still end with their token, and when you sign out. The
       amendment to ADR-020 covers this too (2026-12-28).
-- [ ] **Remember this browser,** a choice when signing in, for longer than 12
-      hours. How long is to be decided; suggested is 30 days since its last use.
+- [x] **Remember this browser,** a choice when signing in, for longer than 12
+      hours: until it is unused for 30 days, and a year at most (2026-12-28).
 - [ ] **See and end sessions** from the CLI: which browser, since when and last
       used when.
 - [ ] **The same in the web UI,** under Settings, with the tokens: make, limit and

@@ -29,7 +29,7 @@ describe('signing in', () => {
     const first = await page();
     expect(first.session.status).toBe('checking');
     await first.signIn('aio_secret');
-    expect(first.open).toHaveBeenCalledWith({ token: 'aio_secret' });
+    expect(first.open).toHaveBeenCalledWith({ token: 'aio_secret', remember: false });
     expect(first.session).toMatchObject({ status: 'signed-in', name: 'laptop' });
     expect([first.may('interact'), first.may('admin')]).toEqual([true, false]);
     expect(JSON.stringify({ ...localStorage })).not.toContain('aio_secret');

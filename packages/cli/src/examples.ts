@@ -9,6 +9,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   open: [
     'ai-office open',
     'ai-office open --print',
+    'ai-office open --remember',
     'ai-office --context home open',
   ],
   office: ['ai-office office status', 'ai-office office doctor'],

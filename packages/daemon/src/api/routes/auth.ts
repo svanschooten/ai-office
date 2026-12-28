@@ -6,7 +6,11 @@ import {
 } from '@svanschooten/ai-office-core/errors';
 import { bearerToken, cookie, SESSION_COOKIE } from '../auth/authenticator';
 import { LINK_SECONDS, TICKET_SECONDS } from '../auth/grants';
-import { SESSION_SECONDS } from '../auth/sessions';
+import {
+  MAX_REMEMBERED_SECONDS,
+  REMEMBERED_SECONDS,
+  SESSION_SECONDS,
+} from '../auth/sessions';
 import { ApiError } from '../errors';
 import { PageQuery, byAge, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
@@ -32,6 +36,8 @@ export function authRoutes(deps: ApiDeps): Route[] {
         token: z.string().min(1).optional(),
         /** From `POST /auth/sign-in-link`, instead of a token. */
         code: z.string().min(1).optional(),
+        /** Stay signed in while the browser is used; a link says so itself. */
+        remember: z.boolean().optional(),
       }),
       status: 201,
       response: z.object({
@@ -48,6 +54,13 @@ export function authRoutes(deps: ApiDeps): Route[] {
         if (code !== undefined && body.token !== undefined) {
           throw new ValidationError('code', 'give a code or a token, not both');
         }
+        if (code !== undefined && body.remember !== undefined) {
+          throw new ValidationError(
+            'remember',
+            'the sign-in link says whether to: ask for it when making one'
+          );
+        }
+        let remember = body.remember === true;
         const principal = await deps.auth.check(
           request.address,
           code === undefined ? 'token' : 'link',
@@ -55,6 +68,7 @@ export function authRoutes(deps: ApiDeps): Route[] {
           async () => {
             if (code === undefined) return deps.auth.tokens.verify(secret);
             const grant = deps.auth.links.take(code);
+            remember = grant?.remember === true;
             return grant === undefined
               ? undefined
               : deps.auth.tokens.live(grant.tokenId);
@@ -63,10 +77,15 @@ export function authRoutes(deps: ApiDeps): Route[] {
         identify(principal);
         const { secret: session } = await deps.auth.sessions.start(
           principal.tokenId,
-          request.headers['user-agent']
+          { client: request.headers['user-agent'], remember }
         );
-        setHeader('Set-Cookie', sessionCookie(session, SESSION_SECONDS));
-        return { ...principal, expiresIn: SESSION_SECONDS };
+        // The daemon ends it when unused; the cookie only has to last
+        const cookieAge = remember ? MAX_REMEMBERED_SECONDS : SESSION_SECONDS;
+        setHeader('Set-Cookie', sessionCookie(session, cookieAge));
+        return {
+          ...principal,
+          expiresIn: remember ? REMEMBERED_SECONDS : SESSION_SECONDS,
+        };
       },
     }),
     route({
@@ -92,9 +111,13 @@ export function authRoutes(deps: ApiDeps): Route[] {
       tag,
       access: 'authenticated',
       forProjects: 'unrestricted',
+      body: z.strictObject({
+        /** Whether the browser it signs in stays so while it is used. */
+        remember: z.boolean().optional(),
+      }),
       status: 201,
       response: z.object({ code: z.string(), expiresIn: z.number() }),
-      handler: ({ principal }) => {
+      handler: ({ principal, body }) => {
         // A session could otherwise renew itself for ever
         if (principal.via !== 'token') {
           throw new ApiError(
@@ -103,7 +126,10 @@ export function authRoutes(deps: ApiDeps): Route[] {
           );
         }
         return {
-          code: deps.auth.links.issue({ tokenId: principal.tokenId }),
+          code: deps.auth.links.issue({
+            tokenId: principal.tokenId,
+            remember: body.remember === true,
+          }),
           expiresIn: LINK_SECONDS,
         };
       },

@@ -110,6 +110,7 @@ m('051 ticket reuse', 'packages/daemon/src/api/auth/grants.ts', "    this.grants
 m('051 grant lasts forever', 'packages/daemon/src/api/auth/grants.ts', "return held === undefined || held.until <= this.now()", "return held === undefined")
 SS='packages/daemon/src/api/auth/sessions.ts'
 m('051 session stored plain', SS, "      hash: hashSecret(secret),", "      hash: secret,")
+m('051 remembered for ever', SS, "      createdAt + MAX_REMEMBERED_SECONDS * 1000\n", "      Infinity\n")
 m('051 session lasts forever', SS, "    return Date.parse(session.expiresAt) > this.now();", "    return true;")
 A='packages/daemon/src/api/auth/authenticator.ts'
 m('051 no CSRF header', A, "      if (request.headers[CSRF_HEADER] === undefined) {", "      if (false) {")

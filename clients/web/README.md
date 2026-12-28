@@ -40,7 +40,7 @@ It listens on `http://127.0.0.1:5310` and passes `/api/v1` on to the daemon of t
 ai-office token create --name web --scopes read,interact,approve,admin
 ```
 
-The daemon turns either into an `HttpOnly` session cookie: the page never holds the token. Signing out ends the session.
+The daemon turns either into an `HttpOnly` session cookie: the page never holds the token. The session lasts 12 hours, or with **Remember this browser** (`ai-office open --remember`) until it is unused for 30 days, a year at most. Signing out ends it; a restart of the daemon doesn't.
 
 | Option | Environment | Default |
 |---|---|---|

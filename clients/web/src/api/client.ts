@@ -77,15 +77,15 @@ export async function checkSession(): Promise<void> {
   }
 }
 
-async function startSession(by: { token: string } | { code: string }): Promise<void> {
+async function startSession(by: { token: string; remember: boolean } | { code: string }): Promise<void> {
   const answer = await api.postAuthSession(by);
   remember(answer.name, answer.scopes);
   state.linkError = undefined;
   state.status = 'signed-in';
 }
 
-export async function signIn(token: string): Promise<void> {
-  await startSession({ token });
+export async function signIn(token: string, remember = false): Promise<void> {
+  await startSession({ token, remember });
 }
 
 /**

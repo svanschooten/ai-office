@@ -645,6 +645,9 @@
                   "code": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "remember": {
+                    "type": "boolean"
                   }
                 },
                 "additionalProperties": false
@@ -754,6 +757,22 @@
             "sessionCookie": []
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "remember": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "Success",
