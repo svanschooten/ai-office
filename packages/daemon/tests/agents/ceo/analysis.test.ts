@@ -53,7 +53,8 @@ describe("the CEO's project analysis", () => {
   const analyseOn = async (
     backend: FakeBackend,
     type: string,
-    limits: { rpm?: number } = {}
+    limits: { rpm?: number } = {},
+    maxTeam?: number
   ) => {
     const office = createTestOffice();
     const ceo = createTestCEO(office, {
@@ -67,6 +68,7 @@ describe("the CEO's project analysis", () => {
         tools: { allowed: ['read_file', 'write_file'] },
       } as never),
       models: (id, model) => ({ ...backend.models(id, model), type }),
+      globalConfig: { max_workers_per_team: maxTeam } as never,
     });
     closers.push(
       () => backend.close(),
@@ -159,6 +161,66 @@ describe("the CEO's project analysis", () => {
     expect(backend.requests).toHaveLength(2);
     expect(backend.requests[1]!.messages).toContain('pilot');
     expect(project?.status).toBe('proposed');
+  });
+
+  describe('the size of the team', () => {
+    const coders = (count: number) =>
+      submit({
+        ...ANALYSIS,
+        team_composition: [{ position_id: 'coder', count, reason: 'code' }],
+      });
+    const analyseWith = async (max: number, ...replies: FakeReply[]) => {
+      const backend = await fakeBackend();
+      backend.reply = () =>
+        replies[Math.min(backend.requests.length, replies.length) - 1]!;
+      const { ceo, project } = await analyseOn(
+        backend,
+        'openai-compatible',
+        {},
+        max
+      );
+      const proposal = await ceo.proposals.getTeamProposal(project!.id);
+      return { backend, project, size: proposal.slots.length };
+    };
+
+    it('says how large it may be, and takes one that fits', async () => {
+      const { backend, size } = await analyseWith(3, coders(2));
+
+      expect(backend.requests).toHaveLength(1);
+      expect(backend.requests[0]!.messages).toContain('at most 3 members');
+      expect(size).toBe(3);
+    });
+
+    it('asks again about one that is too large with its manager', async () => {
+      const { backend, size } = await analyseWith(3, coders(3), coders(2));
+
+      expect(backend.requests).toHaveLength(2);
+      expect(backend.requests[1]!.messages).toContain('The team has 4 members');
+      expect(size).toBe(3);
+    });
+
+    it('leaves one that stays too large to the user', async () => {
+      const { backend, project, size } = await analyseWith(3, coders(3));
+
+      expect(backend.requests).toHaveLength(2);
+      expect(project?.status).toBe('proposed');
+      expect(size).toBe(4);
+    });
+
+    const nothing: FakeReply = { text: 'Sure!' };
+    it.each([
+      ['that follow', [coders(3), nothing]],
+      ['before it', [nothing, nothing, coders(3)]],
+    ])(
+      'keeps one that is too large when the answers %s are no use',
+      async (_, replies) => {
+        const { backend, project, size } = await analyseWith(3, ...replies);
+
+        expect(backend.requests).toHaveLength(3);
+        expect(project?.status).toBe('proposed');
+        expect(size).toBe(4);
+      }
+    );
   });
 
   it('fails the project when nothing usable is handed in', async () => {
