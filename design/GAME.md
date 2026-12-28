@@ -79,7 +79,7 @@ A floor your token may not use shows a locked elevator button.
 | **Archive** | Filing cabinets and boxes | Cabinet | Audit log and its verification | `admin` |
 | | | Box | Archived projects | `read` |
 | **Engine room** | A server rack per backend, red when unavailable | Rack | Backend state, models, test, resume, change, remove | `admin` |
-| | Control panel | Panel | Doctor, daemon log, settings, restart | `admin` |
+| | Control panel | Panel | Doctor, daemon log, settings, tokens and signed-in browsers, restart | `admin` |
 
 The lobby's lights go out when the daemon can't be reached, and come back on with the stream.
 

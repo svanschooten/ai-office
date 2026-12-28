@@ -47,6 +47,10 @@ export const router = createRouter({
           component: () => import('./components/settings/HealthPanel.vue'),
         },
         {
+          path: 'access',
+          component: () => import('./components/settings/AccessPanel.vue'),
+        },
+        {
           path: 'office',
           component: () => import('./components/settings/OfficePanel.vue'),
         },

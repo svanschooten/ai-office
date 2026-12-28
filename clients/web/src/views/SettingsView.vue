@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FileCode2, HeartPulse, Server, SlidersHorizontal, Wrench } from '@lucide/vue';
+import { FileCode2, HeartPulse, KeyRound, Server, SlidersHorizontal, Wrench } from '@lucide/vue';
 import { may } from '@/api/client';
 
 const tabs = [
@@ -7,6 +7,7 @@ const tabs = [
   { to: '/settings/templates', label: 'Templates', icon: FileCode2 },
   { to: '/settings/tools', label: 'Tools', icon: Wrench },
   { to: '/settings/office', label: 'Office', icon: SlidersHorizontal },
+  { to: '/settings/access', label: 'Access', icon: KeyRound },
   { to: '/settings/health', label: 'Health', icon: HeartPulse },
 ];
 </script>
@@ -17,7 +18,7 @@ const tabs = [
       <div class="grow">
         <h1>Settings</h1>
         <p class="sub">
-          Backends, templates, tools, and the office's settings and health. Changes are written to
+          Backends, templates, tools, who may get in, and the office's settings and health. Settings are written to
           the files in <code>~/.ai-office</code> and apply without stopping work.
         </p>
       </div>
