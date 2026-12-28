@@ -734,8 +734,9 @@ token to paste. The names of commands are suggestions.
 - [x] **The web UI on npm,** as `@svanschooten/ai-office-web`, built and with its
       server, always in the version of the CLI. It stays a process of its own, and
       out of the daemon's Docker image (2026-12-28).
-- [ ] Publish its first version by hand before the release of 0.4.0, and set up
-      trusted publishing after that: yours to do.
+- [x] Publish its first version by hand: 0.3.1 is on npm (2026-12-28).
+- [ ] Set up trusted publishing for it on the day of the release of 0.4.0, as it
+      lapses when nothing is published within 2 days: yours to do.
 - [x] **Start and stop it from the CLI.** `ai-office start --web` starts it beside
       the daemon, `stop` ends both, and `status` and `office doctor` tell where it
       listens and whether it answers. A taken port says so (2026-12-28).
