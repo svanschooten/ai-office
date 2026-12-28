@@ -132,4 +132,26 @@ export function registerTaskCommands(program: Command, run: Runner) {
         );
       })
     );
+
+  task
+    .command('accept-script <check>')
+    .description(
+      'Accept the script a check runs as it is now, after it was changed'
+    )
+    .action(
+      run.action(async (context: CommandContext, check: string) => {
+        const data =
+          await context.client.postProjectsByIdChecksByCheckIdAcceptScript(
+            await context.requireProject(),
+            check
+          );
+        return {
+          data,
+          text:
+            data.files.length === 0
+              ? `Nothing that ${check} runs was changed.`
+              : chalk.green(`Accepted as it is now: ${data.files.join(', ')}`),
+        };
+      })
+    );
 }

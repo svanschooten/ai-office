@@ -341,6 +341,34 @@ export class TaskBoardService implements TaskBoard {
     return this.checks.brief(projectId);
   }
 
+  /**
+   * The user finds the scripts a check runs right as they are now. Gives
+   * those that were changed; no task shows them as changed any more.
+   */
+  acceptScripts(projectId: ProjectId, checkId: string): Promise<string[]> {
+    const run = this.queue.then(async () => {
+      const files = await this.checks.acceptScripts(projectId, checkId);
+      for (const task of await this.tasksOf(projectId)) {
+        const results = task.checkRun?.results ?? [];
+        if (!results.some(r => r.id === checkId && r.changed !== undefined)) {
+          continue;
+        }
+        task.checkRun = {
+          ...task.checkRun!,
+          results: results.map(r =>
+            r.id === checkId ? { ...r, changed: undefined } : r
+          ),
+        };
+        await (CLOSED_TASK_STATUSES.includes(task.status)
+          ? this.repo.save(task)
+          : this.save(task));
+      }
+      return files;
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
   /** Run the required checks on the result of a project. */
   finalChecks(
     projectId: ProjectId,

@@ -140,6 +140,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'task list': ['ai-office task list --status blocked'],
   'task show': ['ai-office task show T3'],
   'task cancel': ['ai-office task cancel T3 --project <id>'],
+  'task accept-script': ['ai-office task accept-script site --project <id>'],
   position: ['ai-office position list'],
   'position list': ['ai-office position list --project <id>'],
   'position show': ['ai-office position show coder'],

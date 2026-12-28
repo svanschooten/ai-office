@@ -194,7 +194,7 @@ The daemon serves a REST API under `/api/v1`; the CLI uses nothing else. The [AP
 | Resource | Routes |
 |---|---|
 | Office | `/health`, `/office/status`, `/office/execution`, `/office/ceo/queue`, `/office/logs`, `/office/doctor`, `/office/stop`, `/office/restart`, `/ceo` (its backend and model, `admin`) |
-| Projects | `/projects`, `…/:id`, `…/:id/{pause,resume,cancel,archive,re-evaluate,answers,dismiss-ambiguity,plan,approve-plan,reject-plan,budget,team,tasks,messages}`, `…/:id/tasks/:taskId/cancel`, `…/:id/team-proposal`, `/staff-requests/:id`, `…/:id/{approve,reject}` |
+| Projects | `/projects`, `…/:id`, `…/:id/{pause,resume,cancel,archive,re-evaluate,answers,dismiss-ambiguity,plan,approve-plan,reject-plan,budget,team,tasks,messages}`, `…/:id/tasks/:taskId/cancel`, `…/:id/checks/:checkId/accept-script`, `…/:id/team-proposal`, `/staff-requests/:id`, `…/:id/{approve,reject}` |
 | Folders | `/folders` (`?path=`; those a project can have. `POST` makes one) |
 | Workers | `/workers`, `…/:id` (`PATCH` moves it to another backend or model), `…/:id/{queue,reload,pause,resume,terminate}` |
 | Messages | `/messages` (list with filters; `POST` sends as you), `/messages/board`, `/messages/:id` |

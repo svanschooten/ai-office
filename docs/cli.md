@@ -1308,12 +1308,13 @@ Usage: ai-office task [options] [command]
 Look at a project's tasks (--project, or this folder's)
 
 Options:
-  -h, --help      display help for command
+  -h, --help             display help for command
 
 Commands:
-  list [options]  List the tasks
-  show <id>       Show a task
-  cancel <id>     Call off a task; its project manager is told
+  list [options]         List the tasks
+  show <id>              Show a task
+  cancel <id>            Call off a task; its project manager is told
+  accept-script <check>  Accept the script a check runs as it is now, after it was changed
 
 Examples:
   $ ai-office task list
@@ -1360,6 +1361,20 @@ Options:
 
 Examples:
   $ ai-office task cancel T3 --project <id>
+```
+
+## ai-office task accept-script
+
+```text
+Usage: ai-office task accept-script [options] <check>
+
+Accept the script a check runs as it is now, after it was changed
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office task accept-script site --project <id>
 ```
 
 ## ai-office position

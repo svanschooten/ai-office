@@ -120,6 +120,11 @@ export const TeamProposalResource = z
   })
   .meta({ id: 'TeamProposal' });
 
+/** The scripts of a check that were changed, and are right as they are. */
+export const AcceptedScripts = z
+  .object({ files: z.array(z.string()) })
+  .meta({ id: 'AcceptedScripts' });
+
 const CheckResultResource = z
   .object({
     id: z.string(),
@@ -137,6 +142,8 @@ const CheckResultResource = z
     output: z.string().optional(),
     /** Why it did not run. */
     reason: z.string().optional(),
+    /** Scripts it runs that were changed since the work started. */
+    changed: z.array(z.string()).optional(),
   })
   .meta({ id: 'CheckResult' });
 

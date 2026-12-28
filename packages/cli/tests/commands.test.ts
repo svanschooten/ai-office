@@ -87,7 +87,7 @@ describe('the command set', () => {
       message: ['send', 'list', 'show', 'reply'],
       inbox: ['list', 'show', 'reply', 'dismiss'],
       board: ['show'],
-      task: ['list', 'show', 'cancel'],
+      task: ['list', 'show', 'cancel', 'accept-script'],
       open: [],
       playbook: ['list', 'show', 'validate'],
       lesson: [
@@ -401,6 +401,24 @@ describe('working with a project', () => {
     expect(shown.out).toContain('tests (`npm test`): failed, exit code 1');
     expect(shown.out).toContain('3 tests failed');
     expect(shown.out).toContain('Sent back by its checks: 2');
+
+    const root = (await json('project', 'status')).rootDirectory;
+    fs.mkdirSync(path.join(root, '.ai-office'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, '.ai-office/checks.yaml'),
+      'checks:\n  - id: tests\n    command: node check.js\n'
+    );
+    fs.writeFileSync(path.join(root, 'check.js'), 'original');
+    expect((await cli('task', 'accept-script', 'tests')).out).toContain(
+      'Nothing that tests runs was changed'
+    );
+    fs.writeFileSync(path.join(root, 'check.js'), 'mended');
+    expect(await json('task', 'accept-script', 'tests')).toEqual({
+      files: ['check.js'],
+    });
+    expect((await cli('task', 'accept-script', 'typo')).code).toBe(
+      EXIT.notFound
+    );
 
     answer = false;
     await cli('task', 'cancel', 'T1');
