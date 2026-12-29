@@ -104,6 +104,8 @@ export interface EventDataMap {
 
   'message.sent': MessageEventData;
   'message.delivered': MessageEventData;
+  /** Something new waits in the user's inbox. */
+  'inbox.added': { messageId: string; subject: string };
   'message.failed': MessageEventData & {
     reason: string;
     /** It won't be tried again; the user was told. */
@@ -348,6 +350,7 @@ export const EVENT_TYPES = [
   'worker.reloaded',
   'message.sent',
   'message.delivered',
+  'inbox.added',
   'message.failed',
   'message.closed',
   'turn.started',

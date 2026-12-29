@@ -1339,11 +1339,12 @@ the website need none: they can start with the results that are there.
 Goal: you hear of what waits for you without looking.
 [Design](#notifications).
 
-- [ ] **What counts,** decided in one place and served by the API, with a switch per kind
+- [x] **What counts,** decided in one place and served by the API, with a switch per kind
       and per way (popup, sound, title) in the settings: in the CLI, the web UI and the
       building.
-- [ ] **In the CLI:** `ai-office inbox --watch --notify`, and a test of each way, tried on
-      Linux, in WSL and over SSH.
+- [x] **In the CLI:** `ai-office inbox --watch --notify`, and a test of each way. Tried in
+      WSL, with a popup of Windows.
+- [ ] Try it over a real SSH connection, on a Linux desktop and on a Mac.
 - [ ] **In the web UI and the building:** desktop notifications, allowed with a click,
       once for all open tabs, a sound, and the number in the title of the tab, with a test
       of each. Where the address doesn't permit them, it says why.

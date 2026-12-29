@@ -6132,6 +6132,49 @@
         }
       }
     },
+    "/notifications": {
+      "get": {
+        "operationId": "getNotifications",
+        "summary": "What to tell you of without looking: what waits for you and what ended, of the kinds you want to hear of",
+        "tags": [
+          "inbox"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Notifications"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/positions": {
       "get": {
         "operationId": "getPositions",
@@ -9479,6 +9522,99 @@
                       }
                     ]
                   },
+                  "notifications": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kinds": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "approvals": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "questions": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "budgets": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "problems": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "finished": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "other": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "ways": {
+                            "anyOf": [
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "popup": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "sound": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
+                                  "title": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  }
+                                },
+                                "additionalProperties": false
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "model_calls": {
                     "anyOf": [
                       {
@@ -11157,6 +11293,7 @@
               "worker.reloaded",
               "message.sent",
               "message.delivered",
+              "inbox.added",
               "message.failed",
               "message.closed",
               "turn.started",
@@ -11615,6 +11752,7 @@
               "worker.reloaded",
               "message.sent",
               "message.delivered",
+              "inbox.added",
               "message.failed",
               "message.closed",
               "turn.started",
@@ -11993,6 +12131,110 @@
           "bytes",
           "markdown",
           "truncated"
+        ],
+        "additionalProperties": false
+      },
+      "Notification": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "approvals",
+              "questions",
+              "budgets",
+              "problems",
+              "finished",
+              "other"
+            ]
+          },
+          "text": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "text",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "Notifications": {
+        "type": "object",
+        "properties": {
+          "kinds": {
+            "type": "object",
+            "properties": {
+              "approvals": {
+                "type": "boolean"
+              },
+              "questions": {
+                "type": "boolean"
+              },
+              "budgets": {
+                "type": "boolean"
+              },
+              "problems": {
+                "type": "boolean"
+              },
+              "finished": {
+                "type": "boolean"
+              },
+              "other": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "approvals",
+              "questions",
+              "budgets",
+              "problems",
+              "finished",
+              "other"
+            ],
+            "additionalProperties": false
+          },
+          "ways": {
+            "type": "object",
+            "properties": {
+              "popup": {
+                "type": "boolean"
+              },
+              "sound": {
+                "type": "boolean"
+              },
+              "title": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "popup",
+              "sound",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Notification"
+            }
+          }
+        },
+        "required": [
+          "kinds",
+          "ways",
+          "items"
         ],
         "additionalProperties": false
       },
@@ -13792,6 +14034,88 @@
                 ],
                 "additionalProperties": false
               },
+              "notifications": {
+                "type": "object",
+                "properties": {
+                  "kinds": {
+                    "description": "What to tell you",
+                    "type": "object",
+                    "properties": {
+                      "approvals": {
+                        "default": true,
+                        "description": "A team, a plan or extra staff that waits for your approval",
+                        "type": "boolean"
+                      },
+                      "questions": {
+                        "default": true,
+                        "description": "A question, or a decision that only you can make",
+                        "type": "boolean"
+                      },
+                      "budgets": {
+                        "default": true,
+                        "description": "A budget that runs low or ran out",
+                        "type": "boolean"
+                      },
+                      "problems": {
+                        "default": true,
+                        "description": "Work that stands still until you look, such as a backend that is gone or a task that is stuck",
+                        "type": "boolean"
+                      },
+                      "finished": {
+                        "default": true,
+                        "description": "A project that is completed",
+                        "type": "boolean"
+                      },
+                      "other": {
+                        "default": false,
+                        "description": "What can wait, such as lessons to look at or settings that need a restart",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "approvals",
+                      "questions",
+                      "budgets",
+                      "problems",
+                      "finished",
+                      "other"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "ways": {
+                    "description": "How to tell you",
+                    "type": "object",
+                    "properties": {
+                      "popup": {
+                        "default": true,
+                        "description": "A notification of your computer, or of the terminal over SSH",
+                        "type": "boolean"
+                      },
+                      "sound": {
+                        "default": false,
+                        "description": "A sound with it",
+                        "type": "boolean"
+                      },
+                      "title": {
+                        "default": true,
+                        "description": "How many wait, in the title of the terminal or the browser tab",
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "popup",
+                      "sound",
+                      "title"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "kinds",
+                  "ways"
+                ],
+                "additionalProperties": false
+              },
               "model_calls": {
                 "type": "object",
                 "properties": {
@@ -14017,6 +14341,7 @@
               "shutdown",
               "stall",
               "lessons",
+              "notifications",
               "model_calls",
               "budgets",
               "context"

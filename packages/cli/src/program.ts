@@ -8,6 +8,7 @@ import { registerContextCommands } from './commands/context';
 import { registerEventCommands } from './commands/events';
 import { registerFolderCommands } from './commands/folder';
 import { registerInboxCommands } from './commands/inbox';
+import { registerNotificationCommands } from './commands/notifications';
 import { registerMessageCommands } from './commands/message';
 import { registerModelCommands } from './commands/models';
 import { registerOfficeCommands, registerShortcuts } from './commands/office';
@@ -90,6 +91,7 @@ export function buildCli(
     registerWorkerCommands,
     registerMessageCommands,
     registerInboxCommands,
+    registerNotificationCommands,
     registerBoardCommands,
     registerTaskCommands,
     registerPositionCommands,

@@ -28,6 +28,7 @@ import type { WebSearcher } from '../../tools/web-search';
 import type { Scheduler } from '../../runtime/scheduler';
 import type { EventRepository } from '../../store/repositories/events';
 import type { MessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
+import type { OfficeNotifications } from '../../agents/ceo/notifications';
 import type { MessageRepository } from '../../store/repositories/messages';
 import type { WorkerRepository } from '../../store/repositories/workers';
 import type { Authenticator } from '../auth/authenticator';
@@ -39,6 +40,7 @@ import type { EventStreams } from '../stream/hub';
 export interface CeoApi {
   projects: ProjectService;
   inbox: InboxService;
+  notifications: Pick<OfficeNotifications, 'read'>;
   hiring: HiringService;
   proposals: ProposalService;
   getStatus(): { ceo: CEOState };

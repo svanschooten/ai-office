@@ -273,6 +273,7 @@ export type ApiEvent = {
     | 'worker.reloaded'
     | 'message.sent'
     | 'message.delivered'
+    | 'inbox.added'
     | 'message.failed'
     | 'message.closed'
     | 'turn.started'
@@ -441,6 +442,7 @@ export type LogEntry = {
     | 'worker.reloaded'
     | 'message.sent'
     | 'message.delivered'
+    | 'inbox.added'
     | 'message.failed'
     | 'message.closed'
     | 'turn.started'
@@ -553,6 +555,32 @@ export type NotesDetail = {
   bytes: number;
   markdown: string;
   truncated: boolean;
+};
+
+export type Notification = {
+  id: string;
+  kind:
+    'approvals' | 'questions' | 'budgets' | 'problems' | 'finished' | 'other';
+  text: string;
+  projectId?: string | undefined;
+  createdAt: string;
+};
+
+export type Notifications = {
+  kinds: {
+    approvals: boolean;
+    questions: boolean;
+    budgets: boolean;
+    problems: boolean;
+    finished: boolean;
+    other: boolean;
+  };
+  ways: {
+    popup: boolean;
+    sound: boolean;
+    title: boolean;
+  };
+  items: Array<Notification>;
 };
 
 export type OfficeStatus = {
@@ -1013,6 +1041,32 @@ export type Settings = {
       /** The model on it; the lead manager's when unset. */
       model?: string | undefined;
       max_per_position: number;
+    };
+    notifications: {
+      /** What to tell you */
+      kinds: {
+        /** A team, a plan or extra staff that waits for your approval */
+        approvals: boolean;
+        /** A question, or a decision that only you can make */
+        questions: boolean;
+        /** A budget that runs low or ran out */
+        budgets: boolean;
+        /** Work that stands still until you look, such as a backend that is gone or a task that is stuck */
+        problems: boolean;
+        /** A project that is completed */
+        finished: boolean;
+        /** What can wait, such as lessons to look at or settings that need a restart */
+        other: boolean;
+      };
+      /** How to tell you */
+      ways: {
+        /** A notification of your computer, or of the terminal over SSH */
+        popup: boolean;
+        /** A sound with it */
+        sound: boolean;
+        /** How many wait, in the title of the terminal or the browser tab */
+        title: boolean;
+      };
     };
     model_calls: {
       max_retries: number;
@@ -1853,6 +1907,8 @@ export type PostInboxByIdRespondResponse = Success;
 
 export type PostInboxByIdDismissResponse = Success;
 
+export type GetNotificationsResponse = Notifications;
+
 export type GetPositionsQuery = {
   cursor?: string | undefined;
   limit?: number | undefined;
@@ -2237,6 +2293,30 @@ export type PatchSettingsBody = {
         backend?: string | null | undefined;
         model?: string | null | undefined;
         max_per_position?: number | null | undefined;
+      }
+    | null
+    | undefined;
+  notifications?:
+    | {
+        kinds?:
+          | {
+              approvals?: boolean | null | undefined;
+              questions?: boolean | null | undefined;
+              budgets?: boolean | null | undefined;
+              problems?: boolean | null | undefined;
+              finished?: boolean | null | undefined;
+              other?: boolean | null | undefined;
+            }
+          | null
+          | undefined;
+        ways?:
+          | {
+              popup?: boolean | null | undefined;
+              sound?: boolean | null | undefined;
+              title?: boolean | null | undefined;
+            }
+          | null
+          | undefined;
       }
     | null
     | undefined;
@@ -3242,6 +3322,16 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('POST', `/inbox/${encodeURIComponent(id)}/dismiss`, {
       ...options,
       route: '/inbox/{id}/dismiss',
+    });
+  }
+
+  /** What to tell you of without looking: what waits for you and what ended, of the kinds you want to hear of */
+  getNotifications(
+    options: RequestOptions = {}
+  ): Promise<GetNotificationsResponse> {
+    return this.request('GET', `/notifications`, {
+      ...options,
+      route: '/notifications',
     });
   }
 

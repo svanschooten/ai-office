@@ -89,6 +89,7 @@ describe('API contract', () => {
       'filtered get /inbox',
       'filtered get /lessons/proposals',
       'filtered get /messages',
+      'filtered get /notifications',
       'filtered get /office/snapshot',
       'filtered get /projects',
       'filtered get /staff-requests',

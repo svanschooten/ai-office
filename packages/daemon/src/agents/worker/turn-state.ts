@@ -135,6 +135,10 @@ function undecidedNotice(
 ): UserNotice {
   const { id, name, projectId } = manager;
   return {
+    notify: {
+      kind: 'problems',
+      text: 'A task waits, and its project manager does not decide on it',
+    },
     subject: `${taskId} waits for a decision`,
     markdown: `Task ${taskId} of project ${projectId} ${
       waitsIn === 'review' ? 'is handed in' : 'is blocked'

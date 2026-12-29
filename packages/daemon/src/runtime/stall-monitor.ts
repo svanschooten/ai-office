@@ -129,6 +129,10 @@ export class StallMonitor {
     }
     if (current.stage !== 'pinged' || now - current.at < limit) return;
     await notifyUser(database.messages, {
+      notify: {
+        kind: 'problems',
+        text: `${project.name ?? project.id} has made no progress for a while`,
+      },
       subject: 'Project stalled',
       markdown: `Project '${project.name ?? project.id}' has made no progress since ${since}, also after its project manager was asked. ${
         project.status === 'planning'

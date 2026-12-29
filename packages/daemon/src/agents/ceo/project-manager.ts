@@ -232,6 +232,10 @@ Status: {{status}}
     }
     await this.failProject(project);
     await notifyUser(this.office.getDatabase().messages, {
+      notify: {
+        kind: 'problems',
+        text: `The CEO could not analyse ${project.name ?? project.id}`,
+      },
       subject: `Analysis failed: ${project.name ?? project.id}`,
       markdown: `The CEO could not analyse the project:\n\n${fenced(
         errorMessage(error)

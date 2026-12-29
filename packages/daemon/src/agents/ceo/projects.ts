@@ -300,6 +300,10 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       await notifyUserUnlessOpen(
         messages,
         {
+          notify: {
+            kind: 'problems',
+            text: `${name} can't go on: its folder reaches the office's keys`,
+          },
           subject: `The folder of ${name} reaches the office's keys`,
           markdown: `${this.ctx.heldBack(project)}\n\n\`ai-office office doctor\` lists every project this applies to.`,
           projectId: project.id,
@@ -382,6 +386,10 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     await notifyUserOnce(
       messages,
       {
+        notify: {
+          kind: 'other',
+          text: `The folder of ${name} is less protected than others`,
+        },
         subject: `The folder of ${name} is case-insensitive`,
         markdown: `${project.rootDirectory} ${CASE_INSENSITIVE_RISK}.\n\n\`ai-office office doctor\` lists every project this applies to.`,
         projectId: project.id,
@@ -916,6 +924,10 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       const was = project.status;
       await office.pauseBySystem(project.id, 'recovered_after_crash');
       await notifyUser(office.getDatabase().messages, {
+        notify: {
+          kind: 'problems',
+          text: `${project.name ?? project.id} was paused after a crash`,
+        },
         subject: 'Project paused after a crash',
         markdown: `The office stopped unexpectedly while project '${project.name ?? project.id}' was ${was}. Check its files, then run \`ai-office project resume ${project.id}\` to carry on.`,
         projectId: project.id,

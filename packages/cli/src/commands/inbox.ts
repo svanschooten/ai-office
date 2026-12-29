@@ -5,15 +5,30 @@ import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { excerpt, table } from '../format';
 import { showOnChange } from '../watch';
+import { NotificationWatch } from './notifications';
 
 const WATCH = [
   '-w, --watch',
   'Show what waits, then each new item as it arrives, until Ctrl+C',
 ] as const;
 
+const NOTIFY = [
+  '--notify',
+  'Also tell you while you look elsewhere, as set with `ai-office notifications`; goes on watching until Ctrl+C',
+] as const;
+
+interface ListOptions {
+  watch?: boolean;
+  notify?: boolean;
+}
+
 /** What may put something in the inbox. */
 const INBOX_EVENTS =
-  'message.sent,team.proposed,staff.requested,project.status_changed,project.paused';
+  'message.sent,inbox.added,team.proposed,staff.requested,project.status_changed,project.paused';
+
+/** What may also change what there is to tell: something dealt with, or a setting. */
+const NOTIFY_EVENTS =
+  'message.*,inbox.added,team.*,staff.*,project.*,config.updated';
 
 /** Your inbox; with `--project`, what is about that one. */
 async function loadInbox(context: CommandContext) {
@@ -24,11 +39,19 @@ async function loadInbox(context: CommandContext) {
     : items.filter(i => i.projectId === project);
 }
 
-async function watchInbox(context: CommandContext) {
+async function watchInbox(
+  context: CommandContext,
+  notifications?: NotificationWatch
+) {
   const seen = new Set<string>();
   await showOnChange(
     context,
-    { project: context.options.project, types: INBOX_EVENTS },
+    {
+      // Settings are of no project
+      project:
+        notifications === undefined ? context.options.project : undefined,
+      types: notifications === undefined ? INBOX_EVENTS : NOTIFY_EVENTS,
+    },
     async () => {
       for (const item of await loadInbox(context)) {
         if (seen.has(item.id)) continue;
@@ -38,13 +61,26 @@ async function watchInbox(context: CommandContext) {
           `${chalk.gray(item.createdAt)}  ${chalk.cyan(item.senderName)}  ${item.id}\n  ${item.text.replace(/\n/g, '\n  ')}`
         );
       }
+      await notifications?.look();
     }
   );
 }
 
 export function registerInboxCommands(program: Command, run: Runner) {
   const list = run.action(
-    async (context: CommandContext, options: { watch?: boolean }) => {
+    async (context: CommandContext, options: ListOptions) => {
+      if (options.notify === true) {
+        const notifications = new NotificationWatch(context);
+        context.notice(
+          'You are told of what is new, until Ctrl+C. What and how: ai-office notifications'
+        );
+        try {
+          await watchInbox(context, notifications);
+        } finally {
+          notifications.close();
+        }
+        return undefined;
+      }
       if (options.watch === true) {
         await watchInbox(context);
         return undefined;
@@ -78,12 +114,14 @@ export function registerInboxCommands(program: Command, run: Runner) {
     .command('inbox')
     .description('Manage your inbox')
     .option(...WATCH)
+    .option(...NOTIFY)
     .action(list);
 
   inbox
     .command('list')
     .description('List all items in your inbox')
     .option(...WATCH)
+    .option(...NOTIFY)
     .action(list);
 
   inbox

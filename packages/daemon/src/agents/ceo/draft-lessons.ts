@@ -394,6 +394,7 @@ export class LessonDrafter {
   ): Promise<void> {
     const name = project.name ?? project.id;
     await notifyUser(this.deps.database.messages, {
+      notify: { kind: 'other', text: `There are new lessons from ${name}` },
       subject: `${saved.length === 1 ? 'A lesson' : `${saved.length} lessons`} drafted from ${name}`,
       markdown: `The reviews of the project gave ${saved.length === 1 ? 'this lesson' : 'these lessons'}. No worker gets ${saved.length === 1 ? 'it' : 'them'} now.\n\n${saved
         .map(p => `- ${p.position}: ${p.text}`)

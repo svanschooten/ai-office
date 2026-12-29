@@ -33,6 +33,8 @@ export interface CliIo {
   lines?: (() => LineSource) | undefined;
   /** Whether the output is a terminal, to redraw on. */
   interactive?: boolean | undefined;
+  /** Writes a sequence that drives the terminal, past the output; undefined without a terminal. */
+  control?: ((sequence: string) => void) | undefined;
 }
 
 export interface LineSource extends AsyncIterable<string> {
@@ -119,6 +121,10 @@ export function processEnvironment(): CliEnvironment {
       read: readStdin,
       lines: terminalLines,
       interactive: process.stdout.isTTY === true,
+      // Whichever of the two is not piped
+      control: [process.stderr, process.stdout]
+        .filter(stream => stream.isTTY)
+        .map(stream => (sequence: string) => void stream.write(sequence))[0],
     },
   };
 }

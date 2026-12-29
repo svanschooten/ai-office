@@ -11,6 +11,7 @@ import { lessonRoutes } from './lessons';
 import { messageRoutes } from './messages';
 import { messageTemplateRoutes } from './message-templates';
 import { noteRoutes } from './notes';
+import { notificationRoutes } from './notifications';
 import { officeRoutes } from './office';
 import { playbookRoutes } from './playbooks';
 import { positionRoutes } from './positions';
@@ -36,6 +37,7 @@ export function apiRoutes(
     ...ceoRoutes(deps),
     ...workerRoutes(deps),
     ...messageRoutes(deps),
+    ...notificationRoutes(deps),
     ...positionRoutes(deps),
     ...playbookRoutes(deps),
     ...lessonRoutes(deps),

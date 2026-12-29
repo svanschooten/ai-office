@@ -271,6 +271,10 @@ export class TaskChecks {
     const key = toldKey(project, check.id);
     if (((await state.get(key)) ?? '') !== '') return;
     await notifyUser(messages, {
+      notify: {
+        kind: 'approvals',
+        text: `A check of ${project.name ?? 'a project'} runs a file that was changed: is that right?`,
+      },
       subject: `A file that the check ${check.id} runs was changed`,
       markdown: `The check \`${check.id}\` of ${project.name ?? 'a project'} runs ${changed.map(file => `\`${file}\``).join(', ')}, and that was changed since the work started. Until it is as you want it, the check may pass work that isn't good, or fail work that is.\n\nIf it is right as it is now, because you changed it or the project asks for it, accept it: with the button at the check in the web UI, or with \`ai-office task accept-script ${check.id} --project ${project.id}\`. If not, put the file back, for example with git, and tell the project manager with \`ai-office message send pm:${project.id} "<text>"\`. Until then you hear of this check once; \`ai-office task show <id>\` keeps showing it.`,
       projectId: project.id,
@@ -322,6 +326,10 @@ export class TaskChecks {
       return;
     }
     await notifyUser(messages, {
+      notify: {
+        kind: 'problems',
+        text: `The checks of ${project.name ?? 'a project'} can't run`,
+      },
       subject: `The checks of ${project.name ?? 'a project'} can't run`,
       markdown: `Tasks are handed in without the project's checks until this is fixed.\n\n${fenced(invalid)}`,
       projectId: project.id,

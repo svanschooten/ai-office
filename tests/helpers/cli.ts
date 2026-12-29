@@ -32,6 +32,8 @@ export async function runCli(
     interrupted?: AbortSignal;
     /** The output is a terminal. */
     interactive?: boolean;
+    /** Hears what drives the terminal. */
+    control?: (sequence: string) => void;
     /** Hears what is printed while the command still runs. */
     onOutput?: (out: string) => void;
   }
@@ -55,6 +57,7 @@ export async function runCli(
       ask: options.ask,
       read: options.read,
       interactive: options.interactive,
+      control: options.control,
       lines:
         options.lines === undefined
           ? undefined

@@ -4,6 +4,7 @@
  * These schemas define the structure and validation rules for all YAML configurations.
  */
 
+import { NOTIFICATION_KINDS, NOTIFICATION_WAYS } from '../notifications';
 import { z } from 'zod';
 import { PlaybookIdSchema } from './playbooks';
 import { NO_CHECKS } from '../checks';
@@ -177,6 +178,26 @@ const ShutdownConfigSchema = z.object({
 const StallConfigSchema = z.object({
   /** Minutes without progress before the manager is asked; 0 turns it off. */
   minutes: z.number().min(0).optional().default(30),
+});
+
+/** A switch for each, on or off at first as `standard` says. */
+const switches = <T extends string>(
+  of: Record<T, { standard: boolean; description: string }>
+) =>
+  z.object(
+    Object.fromEntries(
+      Object.entries<{ standard: boolean; description: string }>(of).map(
+        ([id, { standard, description }]) => [
+          id,
+          z.boolean().optional().default(standard).describe(description),
+        ]
+      )
+    ) as Record<T, z.ZodDefault<z.ZodOptional<z.ZodBoolean>>>
+  );
+
+const NotificationsConfigSchema = z.object({
+  kinds: switches(NOTIFICATION_KINDS).prefault({}).describe('What to tell you'),
+  ways: switches(NOTIFICATION_WAYS).prefault({}).describe('How to tell you'),
 });
 
 /** Lets a form offer the backends that are set up. */
@@ -748,6 +769,7 @@ export const GlobalConfigSchema = z.object({
   shutdown: ShutdownConfigSchema.prefault({}),
   stall: StallConfigSchema.prefault({}),
   lessons: LessonsConfigSchema.prefault({}),
+  notifications: NotificationsConfigSchema.prefault({}),
   model_calls: ModelCallsConfigSchema.prefault({}),
   budgets: BudgetsConfigSchema.prefault({}),
   context: ContextConfigSchema.prefault({}),
