@@ -10,7 +10,7 @@ import {
   readBenchmarks,
 } from '@svanschooten/ai-office-core/benchmarks';
 import { comparisonChart } from '../tests/benchmark/chart';
-import { comparisonPage } from '../tests/benchmark/report';
+import { comparisonPage, isBase } from '../tests/benchmark/report';
 import { apiReference, cliReference } from './reference-docs';
 
 const { results, invalid } = readBenchmarks(PUBLISHED_BENCHMARKS_DIR);
@@ -21,7 +21,7 @@ if (invalid.length > 0) {
   process.exit(1);
 }
 
-const current = ofEra(results, 'current');
+const current = ofEra(results, 'current').filter(isBase);
 const files = {
   'docs/cli.md': cliReference(),
   'docs/api.md': apiReference(),

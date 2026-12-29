@@ -5,12 +5,15 @@ import { useBenchmarks } from '@/api/queries';
 import BenchmarkChart from '@/components/benchmarks/BenchmarkChart.vue';
 import BenchmarkTable from '@/components/benchmarks/BenchmarkTable.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
-import { byEra, type Era } from '@/lib/benchmarks';
+import { byEra, type Era, type EraGroup } from '@/lib/benchmarks';
 
 const GUIDE = 'https://github.com/svanschooten/ai-office/blob/master/docs/testing.md#benchmark';
 
 const benchmarks = useBenchmarks();
 const groups = computed(() => byEra(benchmarks.data.value?.results ?? []));
+
+/** Swaps are for beside their base run, in the tables. */
+const bases = ({ results }: EraGroup) => results.filter(result => result.swap === undefined);
 
 const HEADINGS: Record<Era, string> = {
   current: 'Results',
@@ -43,9 +46,9 @@ const HEADINGS: Record<Era, string> = {
         <template v-else>Made with other tests or settings, so don't compare these with newer results.</template>
       </p>
     </div>
-    <div v-if="group.era === 'current'" class="panel">
+    <div v-if="group.era === 'current' && bases(group).length" class="panel">
       <h3>At a glance</h3>
-      <BenchmarkChart :results="group.results" />
+      <BenchmarkChart :results="bases(group)" />
     </div>
     <div v-for="test in group.tests" :key="test.id" class="panel">
       <h3>{{ test.name }}</h3>

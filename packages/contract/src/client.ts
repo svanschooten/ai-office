@@ -61,6 +61,13 @@ export type Benchmark = {
   startedAt: string;
   officeVersion: string;
   model: string;
+  swap?:
+    | {
+        position: string;
+        model: string;
+        against: string;
+      }
+    | undefined;
   runs: 'local' | 'hosted';
   server?: string | undefined;
   hardware?: string | undefined;
@@ -122,6 +129,16 @@ export type BenchmarkTest = {
   sentBack?: number | undefined;
   texts: Array<string>;
   positions: Array<BenchmarkPosition>;
+  base?:
+    | {
+        rounds: number;
+        completed: number;
+        checksPassed: number;
+        checksTotal: number;
+        seconds?: number | undefined;
+        cost?: number | undefined;
+      }
+    | undefined;
 };
 
 export type BrowserSession = {
