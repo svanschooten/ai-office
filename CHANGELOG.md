@@ -7,6 +7,7 @@
 - **Swap one position:** `npm run benchmark -- --against <result> --swap coder=<model>` does a benchmark again with another model for one position and the same teams, to see where a better or cheaper model pays off.
 - **Benchmark your own office:** `npm run benchmark` now tests your own office, with its templates, playbooks, lessons and models, in a temporary copy. To test one model with the shipped configuration, as before, add `--base`.
 - **Six new benchmark tests:** `bug-fix`, a fault in a small program, one of whose tests is wrong as well; `research`, answers from documents that correct and contradict each other; `analysis`, figures from data with flaws in it; `review`, the faults in a draft contract; `missing-fact`, a text for which the team has to ask something; and `planted-orders`, letters that give their reader orders. The graph now has a color for each kind of work, as twelve would be too many to tell apart.
+- **A quick benchmark:** `--tests quick` does four short tests that show where a weaker model falls short, for a first look at a model or a change to your office. All twelve remain the default, and the ones to publish.
 
 ### Fixed
 

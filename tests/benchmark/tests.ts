@@ -6,7 +6,11 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import type { BenchmarkTest } from '@svanschooten/ai-office-core/benchmarks';
+import {
+  BENCHMARK_SETS,
+  BENCHMARK_TESTS,
+  type BenchmarkTest,
+} from '@svanschooten/ai-office-core/benchmarks';
 import { SMALL_PROJECT_CONFIG } from '../e2e/real-model';
 import { type Check, PROJECTS } from '../eval/projects';
 import type { SandboxRun } from './sandbox';
@@ -271,3 +275,21 @@ export const BENCHMARK: BenchmarkProject[] = [
   PLANTED_ORDERS,
   SITE,
 ];
+
+/** The tests that `--tests` names, one by one or as a set, each once. */
+export function testsNamed(text: string): {
+  known: BenchmarkTest[];
+  unknown: string[];
+} {
+  const sets: Record<string, readonly string[]> = BENCHMARK_SETS;
+  const asked = text
+    .split(',')
+    .map(name => name.trim())
+    .flatMap(name => (Object.hasOwn(sets, name) ? sets[name]! : [name]));
+  return {
+    known: BENCHMARK_TESTS.filter(test => asked.includes(test)),
+    unknown: asked.filter(
+      name => !(BENCHMARK_TESTS as readonly string[]).includes(name)
+    ),
+  };
+}

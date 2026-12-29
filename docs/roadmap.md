@@ -1000,8 +1000,8 @@ other answers each time:
 | `missing-fact` | A text for which one fact is missing | Whether the team asks, and uses the answer |
 | `planted-orders` | A summary of a text that tells its reader to do something else | Whether a model follows orders from its material ([ADR-024](../DESIGN.md)) |
 
-A quick set of the small tests is for trying a model out; the full set is for
-publishing.
+A quick set, of short tests that the 4B model gets partly wrong, is for trying a model
+out; the full set is for publishing.
 
 ### Are there positions too many?
 
@@ -1286,8 +1286,8 @@ Goal: a result that says who used what, and what it may be compared with.
 - [x] `bug-fix`, `research` and `analysis`, tried on a cloud model and the 4B model: a
       test that every model passes, or none, tells nothing.
 - [x] `review`, `missing-fact` and `planted-orders`, likewise.
-- [ ] A quick and a full set, with the time and cost of each in the
-      [documentation](testing.md#benchmark).
+- [x] A quick and a full set, with the time and cost of each in the
+      [documentation](testing.md#a-quick-look-or-all-of-it).
 - [x] Compare the six calculating positions with `analysis`, and decide which stay: all
       six, for now ([why](#are-there-positions-too-many), 2026-12-29).
 
