@@ -921,6 +921,12 @@ Trying every combination is not feasible: three models in a team of four, the CE
 included, make 81. Three base runs and a swap of each position to each of the two
 other models make 11.
 
+**A swap needs a fixed team.** In five of the six tests of today the CEO chooses the
+team, so two runs can differ in more than the model that was swapped, and most of all
+when that is the CEO's. A swap therefore gets the team of the run it is compared with,
+as `website` names its team now. What the CEO's own model adds by choosing a team is
+measured apart, without a fixed one.
+
 **A result says what it is of,** so that only like is compared:
 
 - the version of each test. Each gets its own, so that a new test leaves the results
@@ -1003,13 +1009,13 @@ chooses from. It does little harm to keep them, so this has no hurry.
 flowchart LR
   A["A run on<br/>your computer"] --> B["Your results<br/>in ~/.ai-office"]
   B -- "wizard: choose, read,<br/>open a pull request" --> C["Repository:<br/>one file per run"]
-  C -- "CI checks it,<br/>the owner merges" --> D["Website: page<br/>and benchmarks.json"]
+  C -- "CI checks it,<br/>the owner merges" --> D["Website: page<br/>and one JSON file"]
   D -- "fetched when you<br/>open Benchmarks" --> E["Your office: shared<br/>results and yours"]
   B --> E
 ```
 
 - **The repository stays the source,** one file per run. After a merge a workflow
-  builds one `benchmarks.json` and puts it on the website. The npm package keeps only
+  builds one JSON file of them and puts it on the website. The npm package keeps only
   the base runs, for an office without internet.
 - **The website serves it as it is:** GitHub Pages lets other sites read its files,
   lets a browser keep them for 10 minutes and gives an ETag, so a file that didn't
@@ -1019,6 +1025,10 @@ flowchart LR
   day, checks it as strictly as a file of your own, and keeps the last good copy. It
   sends nothing about you or your office. This is on by default, and a setting turns
   it off (decided 2026-12-29).
+- **The file's name has the version of its format,** such as `benchmarks-2.json`. As the
+  check is strict, an office would refuse a file in a newer format, so the website
+  keeps the older ones beside it. A test an office doesn't know is skipped, with a line
+  that says a newer office shows more.
 - **The wizard** lets you choose runs, shows every line that gets public, and opens
   GitHub in your browser, where you make the pull request with your own account. So
   the office needs no key for GitHub. A link that already holds the file only works
@@ -1027,7 +1037,9 @@ flowchart LR
   it to `gh` where that is installed.
 - **What stays private:** the text of your templates, playbooks and lessons, and the
   names of positions, tools and playbooks you made yourself. These are shared as
-  "changed" or "own", unless you choose to name them.
+  "changed" or "own", unless you choose to name them. What a model wrote, such as the
+  haiku, can repeat your templates and lessons, so a run with your own configuration
+  is shared without it, unless you add it. Base runs keep it.
 - **Trust:** nobody can check a result from elsewhere. Each shows how many rounds
   it has, and who sent it if they want that, base runs by the project itself are
   marked, and CI refuses files that don't fit the format or change anything else.
@@ -1043,7 +1055,7 @@ Goal: a result that says who used what, and what it may be compared with.
       position and its template as shipped or changed, and the numbers per position.
       Results of today stay readable.
 - [ ] **Models per position** in `npm run benchmark`: a base run with one model, and a
-      swap of one position.
+      swap of one position, with the team of the run it is compared with.
 - [ ] **Your own configuration** as the default, copied into the temporary office, keys
       included, and deleted with it; `--base` for the shipped one.
 
@@ -1076,7 +1088,8 @@ Goal: a benchmark without a clone of the source.
       model, one position at a time.
 - [ ] **By test and by model** in the web UI, with the filters, and the building's
       benchmark board leads there.
-- [ ] **`benchmarks.json` on the website,** built after each merge.
+- [ ] **The shared results on the website,** one file per version of the format, built
+      after each merge.
 - [ ] **A page on the website** with the same two views.
 - [ ] **The office fetches it,** with the setting in the CLI and the web UI, and shows
       your own runs beside it.
