@@ -208,8 +208,9 @@ ai-office benchmark run --base --model qwen3.5-4b --context-tokens 32768 --hardw
 | `--answer-tokens` | The longest answer: 4096 tokens for a local model, else 16384. It is in the result |
 | `--minutes` | Time for each project, instead of the usual 45 minutes for `haiku`, 180 for `website` and 60 for each of the others |
 | `--keep` | Leave the temporary offices, to look into. The keys are taken out |
+| `--resume` | [Go on](#go-on-with-a-run-that-was-stopped) with a run that was stopped |
 
-It first says which models it can use, how long it takes at most and, at a paid provider, at what cost it stops. Then it asks whether to go on: `--yes` does so without asking, such as in a script. It works on the machine you type it on, so without the CLI's own `--context`.
+It first says which models it can use, how long it takes at most and, at a paid provider, at what cost it stops. It also says what to expect: the time and the cost of earlier results of the same model on the same hardware, or else of other models at the price of yours. Then it asks whether to go on: `--yes` does so without asking, such as in a script. It works on the machine you type it on, so without the CLI's own `--context`.
 
 Everybody gets the same answers: the team and the plan are approved as proposed, and a question gets a fixed answer. A project that isn't completed in time still counts for what it got right. A limit on cost is checked after each call, and leaves out the CEO's first look at the project, so a run can end a little over it.
 
@@ -237,6 +238,16 @@ ai-office benchmark run --base --model qwen3.5-4b --context-tokens 32768 --tests
 The first is one round of all twelve, the second is added up from separate runs (both 2026-12-29). Times differ a lot from round to round: `bug-fix` took the 4B model 7 minutes once, and 19 another time.
 
 The quick tests are short projects that the 4B model gets partly wrong, so they soon show where a weaker model falls short. They don't tell strong models apart: the cloud model got all twelve tests right. Nor do they say how a model does at longer work, such as `analysis` or a website. A quick result can go beside others, test by test.
+
+### Go on with a run that was stopped
+
+```bash
+ai-office benchmark run --resume 20261229t1208-qwen3.5-4b
+```
+
+It does the projects that are left, with the options the run was started with, so only `--max-cost` and `--keep` can go with it. The limit on cost is that of the whole run: give a higher one when it stopped at its limit. The project it was at starts again, as its office is gone; what that had cost is not counted.
+
+It needs the same version of AI.Office, and in your own office the same models, templates, playbooks and lessons for every position that took part, as a result is of one of each. A run from before 0.6.0 can't go on.
 
 ### Your own office
 

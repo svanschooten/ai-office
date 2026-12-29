@@ -25,7 +25,9 @@ export interface RunOptions {
   url?: string | undefined;
   apiKeyEnv?: string | undefined;
   tests?: BenchmarkTest[] | undefined;
-  rounds: number;
+  rounds?: number | undefined;
+  /** The id of a run that was stopped: its options are used again. */
+  resume?: string | undefined;
   hardware?: string | undefined;
   contextTokens?: number | undefined;
   by?: string | undefined;
@@ -153,8 +155,10 @@ export const RUN_OPTIONS: readonly Option[] = [
     `Only these, with commas between: quick for a first look at a model (${BENCHMARK_SETS.quick.join(', ')}), or any of ${BENCHMARK_TESTS.join(', ')}`,
     tests
   ),
-  option('--rounds <n>', 'How often to do each; 3 to publish', whole).default(
-    1
+  option(
+    '--rounds <n>',
+    'How often to do each: once unless you say so; 3 to publish',
+    whole
   ),
   option(
     '--hardware <text>',
@@ -196,4 +200,16 @@ export const RUN_OPTIONS: readonly Option[] = [
     positive
   ),
   option('--keep', 'Leave the temporary offices, to look into'),
+  option(
+    '--resume <id>',
+    'Go on with a run that was stopped, as it was started; only --max-cost and --keep go with it'
+  ),
 ];
+
+/** Without the CLI's own options, such as `--yes`, which commander gives too. */
+export const ownOptions = (options: RunOptions): Record<string, unknown> =>
+  Object.fromEntries(
+    RUN_OPTIONS.map(made => made.attributeName())
+      .map(name => [name, options[name as keyof RunOptions]] as const)
+      .filter(([name, value]) => name !== 'resume' && value !== undefined)
+  );
