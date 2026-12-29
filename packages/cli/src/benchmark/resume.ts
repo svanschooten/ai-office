@@ -77,7 +77,7 @@ export function changedSince(
 ): string[] {
   const now = setupsOf(
     team.map(({ position }) => position),
-    own?.home ?? ''
+    own?.home
   );
   return team
     .filter(then => {

@@ -223,9 +223,13 @@ export class BenchmarkRunner {
       clearInterval(looking);
       this.starting = undefined;
     };
+    let stopped = false;
     this.starting = {
       since: Date.now(),
-      stop: () => child.kill('SIGINT'),
+      stop: () => {
+        stopped = true;
+        child.kill('SIGINT');
+      },
     };
     child.once('error', error => {
       this.failed = error.message;
@@ -233,7 +237,7 @@ export class BenchmarkRunner {
     });
     child.once('exit', code => {
       // One with a record says there why it ended; 130 is a stop
-      if (code !== 0 && code !== 130 && !begun()) {
+      if (code !== 0 && code !== 130 && !stopped && !begun()) {
         this.failed = reasonIn(fs.readFileSync(errors, 'utf8'));
       }
       settle();

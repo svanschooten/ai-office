@@ -147,6 +147,25 @@ describe('going on with a run that was stopped', () => {
     await expect(goOn({ maxCost: 0.5 })).rejects.toThrow('--max-cost');
   });
 
+  it('goes on with a base run beside an office with templates of its own', async () => {
+    const team = setupsOf(['ceo', 'coder'], home);
+    fs.mkdirSync(path.join(home, 'positions'));
+    fs.writeFileSync(
+      path.join(home, 'positions/coder.yaml'),
+      'id: coder\nsystem_prompt: Mine\n'
+    );
+    expect(setupsOf(['coder'], home)[0]).toMatchObject({ template: 'changed' });
+    (await stopped(had({ team }))).close();
+    // As the daemon starts it
+    const before = process.cwd();
+    process.chdir(home);
+    try {
+      expect(await goOn()).toContain('1 of 2 projects are done');
+    } finally {
+      process.chdir(before);
+    }
+  });
+
   it('names the positions that work differently now', () => {
     const team = setupsOf(['ceo', 'coder'], home);
     expect(changedSince(had({ team }), undefined, undefined)).toEqual([]);

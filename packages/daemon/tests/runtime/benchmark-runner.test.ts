@@ -112,6 +112,17 @@ describe('the runs of the benchmark', () => {
       })
     );
 
+    // Stopped before it could say anything, which is no failure to start
+    fs.writeFileSync(cli, 'setTimeout(() => {}, 30_000)');
+    await runner.start({});
+    await runner.stop(undefined);
+    await vi.waitFor(async () =>
+      expect(await runner.list()).toEqual({
+        runs: [expect.anything()],
+        starting: false,
+      })
+    );
+
     const without = new BenchmarkRunner({ home, cli: undefined });
     await expect(without.start({})).rejects.toThrow('is not installed');
   });
