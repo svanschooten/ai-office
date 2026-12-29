@@ -489,6 +489,8 @@ const BenchmarkPositionResource = z
     model: z.string().optional(),
     /** Whether its template is the one that comes with the office. */
     template: z.enum(['shipped', 'changed']).optional(),
+    /** What else of it is not. */
+    changes: z.array(z.enum(['playbooks', 'lessons', 'messages'])).optional(),
     /** Those it took part in. */
     rounds: z.number(),
     /** Of one round, as are the tokens and the cost: the median. */
@@ -565,8 +567,10 @@ export const BenchmarkResource = z
     source: z.enum(['published', 'own']),
     startedAt: z.string(),
     officeVersion: z.string(),
-    /** Of every position, but the one that was swapped. */
+    /** Of every position, but the one that was swapped; all of them, for someone's own office. */
     model: z.string(),
+    /** Set when it had the configuration of someone's own office, not the shipped one. */
+    own: z.literal(true).optional(),
     /** Set for a run in which one position had another model than in the result `against`. */
     swap: z
       .object({

@@ -5,15 +5,14 @@ import { useBenchmarks } from '@/api/queries';
 import BenchmarkChart from '@/components/benchmarks/BenchmarkChart.vue';
 import BenchmarkTable from '@/components/benchmarks/BenchmarkTable.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
-import { byEra, type Era, type EraGroup } from '@/lib/benchmarks';
+import { byEra, isBase, type Era, type EraGroup } from '@/lib/benchmarks';
 
 const GUIDE = 'https://github.com/svanschooten/ai-office/blob/master/docs/testing.md#benchmark';
 
 const benchmarks = useBenchmarks();
 const groups = computed(() => byEra(benchmarks.data.value?.results ?? []));
 
-/** Swaps are for beside their base run, in the tables. */
-const bases = ({ results }: EraGroup) => results.filter(result => result.swap === undefined);
+const bases = ({ results }: EraGroup) => results.filter(isBase);
 
 const HEADINGS: Record<Era, string> = {
   current: 'Results',
@@ -63,7 +62,9 @@ const HEADINGS: Record<Era, string> = {
       It runs from the source of AI.Office, in temporary offices, and can take hours. Your result shows up here, and
       nobody else sees it until you share it. <a :href="GUIDE" target="_blank" rel="noopener noreferrer">How it works</a>
     </p>
-    <pre class="mono">npm run benchmark -- --model qwen3.5-4b --hardware "RTX 3060, 12 GB"</pre>
+    <pre class="mono">npm run benchmark -- --base --model qwen3.5-4b --hardware "RTX 3060, 12 GB"</pre>
+    <p>Or test your own office, with its templates and models:</p>
+    <pre class="mono">npm run benchmark</pre>
   </section>
 </template>
 

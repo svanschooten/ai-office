@@ -49,15 +49,19 @@ export const money = (cost: number | undefined) =>
   cost === undefined ? '–' : `$${cost.toFixed(cost < 0.1 ? 3 : 2)}`;
 
 /** What did the tests: a model, or in a swap a model and another. */
-export const modelsOf = ({ model, swap }: BenchmarkResult): string =>
-  swap === undefined
-    ? model
-    : `${model}, with ${swap.model} as ${swap.position}`;
+export function modelsOf({ model, own, swap }: BenchmarkResult): string {
+  const base = own === true ? `own office (${model})` : model;
+  return swap === undefined
+    ? base
+    : `${base}, with ${swap.model} as ${swap.position}`;
+}
 
 /** Where a result came from. */
 export function madeOn(result: BenchmarkResult): string {
   return result.runs === 'hosted'
-    ? (result.server ?? 'a provider')
+    ? [result.server ?? 'a provider', result.hardware]
+        .filter(part => part !== undefined)
+        .join(', ')
     : [result.server, result.hardware ?? 'hardware not given']
         .filter(part => part !== undefined)
         .join(', ');
