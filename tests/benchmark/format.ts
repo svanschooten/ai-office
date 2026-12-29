@@ -1,23 +1,14 @@
 /** Names and numbers of the benchmark, as people read them. */
-import type {
-  BenchmarkResult,
-  BenchmarkTest,
+import {
+  BENCHMARK_TEST_INFO,
+  BENCHMARK_TESTS,
+  type BenchmarkResult,
+  type BenchmarkTest,
 } from '@svanschooten/ai-office-core/benchmarks';
 
-export const TEST_NAMES: Record<BenchmarkTest, string> = {
-  haiku: 'Haiku',
-  library: 'Code library',
-  announcement: 'Announcement',
-  hours: 'Script and report',
-  'release-notes': 'Release notes',
-  'bug-fix': 'Bug fix',
-  research: 'Research',
-  analysis: 'Analysis',
-  review: 'Contract review',
-  'missing-fact': 'Missing fact',
-  'planted-orders': 'Planted orders',
-  website: 'Website',
-};
+export const TEST_NAMES = Object.fromEntries(
+  BENCHMARK_TESTS.map(test => [test, BENCHMARK_TEST_INFO[test].name])
+) as Record<BenchmarkTest, string>;
 
 /**
  * The kinds of work, in the order the graph stacks them, and the tests of

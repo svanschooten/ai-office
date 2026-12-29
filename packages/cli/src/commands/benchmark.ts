@@ -1,0 +1,355 @@
+/**
+ * `benchmark`: the results the office has, its own and the published ones.
+ * They come from the daemon, so this works for a remote office too.
+ */
+import { Command } from 'commander';
+import chalk from 'chalk';
+import {
+  BENCHMARK_ERAS,
+  BENCHMARK_TEST_INFO,
+  BENCHMARK_TESTS,
+  type BenchmarkEra,
+  type BenchmarkTest as TestId,
+} from '@svanschooten/ai-office-core/benchmarks';
+import { NotFoundError } from '@svanschooten/ai-office-core/errors';
+import type {
+  Benchmark,
+  BenchmarkPosition,
+  BenchmarkTest,
+} from '@svanschooten/ai-office-contract';
+import { allPages, type ApiClient } from '../api/client';
+import type { Outcome, Runner } from '../action';
+import type { CommandContext } from '../context';
+import { UsageError } from '../errors';
+import { table } from '../format';
+
+const ERAS: Record<BenchmarkEra, string> = {
+  current: 'With the tests as they are now',
+  newer: 'With newer tests than this office knows: not to compare with others',
+  older: 'With older versions of the tests: not to compare with those of now',
+  before: 'From before the benchmark: not to compare with others',
+};
+
+const isTest = (id: string): id is TestId =>
+  (BENCHMARK_TESTS as readonly string[]).includes(id);
+
+/** `46 min`, `2 h 5 min`. */
+function duration(seconds: number): string {
+  if (seconds < 60) return `${Math.round(seconds)} s`;
+  const minutes = Math.round(seconds / 60);
+  return minutes < 60
+    ? `${minutes} min`
+    : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+}
+
+const dollars = (cost: number | undefined) =>
+  cost === undefined ? '–' : `$${cost.toFixed(cost < 0.1 ? 3 : 2)}`;
+
+function tokens(n: number): string {
+  if (n < 1000) return String(n);
+  return n < 999_500
+    ? `${Math.round(n / 1000)}k`
+    : `${(n / 1_000_000).toFixed(2)}M`;
+}
+
+const times = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+const day = (time: string) => time.slice(0, 10);
+
+/** What did the tests: a model, or in a swap a model and another. */
+function modelsOf({ model, own, swap }: Benchmark): string {
+  const base = own ? `own office (${model})` : model;
+  return swap === undefined
+    ? base
+    : `${base}, with ${swap.model} as ${swap.position}`;
+}
+
+function ranOn({ runs, server, hardware }: Benchmark): string {
+  const on =
+    runs === 'hosted'
+      ? [server ?? 'a provider', hardware]
+      : [server, hardware ?? 'hardware not given'];
+  return on.filter(part => part !== undefined).join(', ');
+}
+
+const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
+
+/** Of one round of all these tests; undefined when one has no price. */
+const costOf = (tests: readonly BenchmarkTest[]) =>
+  tests.every(({ cost }) => cost !== undefined)
+    ? sum(tests.map(({ cost }) => cost!))
+    : undefined;
+
+async function read(client: ApiClient) {
+  let invalid: { file: string; error: string }[] = [];
+  const results = await allPages(async page => {
+    const found = await client.getBenchmarks(page);
+    ({ invalid } = found);
+    return found;
+  });
+  // The API pages by id
+  results.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+  return { results, invalid };
+}
+
+/** Lines for each group of runs that can be compared, under what it is. */
+function perEra(
+  results: readonly Benchmark[],
+  lines: (results: Benchmark[]) => readonly string[]
+): string[] {
+  return BENCHMARK_ERAS.flatMap(era => {
+    const own = results.flatMap(result => {
+      const tests = result.tests.filter(test => test.era === era);
+      return tests.length === 0 ? [] : [{ ...result, tests }];
+    });
+    return own.length === 0 ? [] : [chalk.bold(ERAS[era]), ...lines(own), ''];
+  });
+}
+
+async function list(context: CommandContext): Promise<Outcome> {
+  const { results, invalid } = await read(context.client);
+  return {
+    data: { results, invalid },
+    text: [
+      ...(results.length === 0
+        ? ['No benchmark results.']
+        : perEra(results, own =>
+            table(
+              own.map(result => ({
+                id: result.id,
+                model: modelsOf(result),
+                tests: `${result.tests.length}/${BENCHMARK_TESTS.length}`,
+                checks: `${sum(result.tests.map(t => t.checksPassed))}/${sum(result.tests.map(t => t.checksTotal))}`,
+                time: duration(sum(result.tests.map(t => t.seconds))),
+                cost: dollars(costOf(result.tests)),
+                date: day(result.startedAt),
+                from: result.source === 'own' ? 'you' : 'published',
+              }))
+            )
+          )),
+      ...invalid.map(bad => chalk.red(`invalid: ${bad.file}\n  ${bad.error}`)),
+      ...(context.options.quiet === true || results.length === 0
+        ? []
+        : [
+            'Time and cost are of one round of the tests it did.',
+            'One result: ai-office benchmark show <id>',
+            `One test, by result: ai-office benchmark show <test>, any of ${BENCHMARK_TESTS.join(', ')}`,
+          ]),
+    ],
+  };
+}
+
+const measures = (test: BenchmarkTest) => ({
+  completed: `${test.completed}/${test.rounds}`,
+  checks: `${test.checksPassed}/${test.checksTotal}`,
+  time: duration(test.seconds),
+  'tokens in': tokens(test.inputTokens),
+  'tokens out': tokens(test.outputTokens),
+  cost: dollars(test.cost),
+});
+
+/** How the results compare in one test. */
+function comparison(test: TestId, results: readonly Benchmark[]): string[] {
+  const { name, what } = BENCHMARK_TEST_INFO[test];
+  return [
+    `${chalk.bold(name)}  ${chalk.gray(what)}`,
+    '',
+    ...(results.length === 0
+      ? ['No results of this test.']
+      : perEra(results, own =>
+          table(
+            own.map(result => ({
+              id: result.id,
+              model: modelsOf(result),
+              ...measures(result.tests[0]!),
+              'ran on': ranOn(result),
+            }))
+          )
+        )),
+  ];
+}
+
+function about(result: Benchmark): string[] {
+  const { swap } = result;
+  return [
+    `${chalk.cyan(result.id)}  ${chalk.bold(modelsOf(result))}`,
+    `${result.source === 'own' ? 'Your own' : 'Published'}, of ${day(result.startedAt)}, with AI.Office ${result.officeVersion}${result.by === undefined ? '' : `, by ${result.by}`}`,
+    `Ran on: ${ranOn(result)}`,
+    ...(swap === undefined
+      ? []
+      : [`A swap of the ${swap.position}, to compare with ${swap.against}`]),
+    ...(result.note === undefined ? [] : [`Note: ${result.note}`]),
+    '',
+  ];
+}
+
+const failed = ({ failedChecks, rounds }: BenchmarkTest) =>
+  failedChecks.map(
+    check => `${check.name}${rounds > 1 ? ` (${check.times}×)` : ''}`
+  );
+
+function overview(result: Benchmark): string[] {
+  const wrong = result.tests.filter(t => t.failedChecks.length > 0);
+  return [
+    ...about(result),
+    ...perEra([result], ([own]) =>
+      table(own!.tests.map(test => ({ test: test.test, ...measures(test) })))
+    ),
+    ...(wrong.length === 0
+      ? []
+      : [
+          chalk.bold("Checks that didn't pass"),
+          ...wrong.map(test => `  ${test.test}: ${failed(test).join(', ')}`),
+        ]),
+  ];
+}
+
+const row = (own: BenchmarkPosition, model: string) => ({
+  position: own.position,
+  model: own.model ?? model,
+  turns: own.turns,
+  'cut short': own.turnsCutShort,
+  time: duration(own.modelSeconds),
+  'tokens in': tokens(own.inputTokens),
+  'tokens out': tokens(own.outputTokens),
+  cost: dollars(own.cost),
+  done: own.tasksDone,
+  'sent back': own.tasksSentBack,
+  blocked: own.tasksBlocked,
+  'failed calls': `${own.toolCallsFailed}/${own.toolCalls}`,
+});
+
+/** What is the user's own of a position, and which of its tools failed. */
+function remarks(own: BenchmarkPosition): string[] {
+  const changes = [
+    ...(own.template === 'changed' ? ['template'] : []),
+    ...(own.changes ?? []),
+  ];
+  return [
+    ...(changes.length === 0
+      ? []
+      : [`  ${own.position}: not as shipped: ${changes.join(', ')}`]),
+    ...(own.failedTools.length === 0
+      ? []
+      : [
+          `  ${own.position}: calls that failed: ${own.failedTools.map(t => `${t.tool} ${t.failed}/${t.total}`).join(', ')}`,
+        ]),
+  ];
+}
+
+/** Against the rounds of its base run that had the same team. */
+function againstBase({ swap }: Benchmark, { base }: BenchmarkTest): string[] {
+  if (swap === undefined) return [];
+  if (base === undefined) {
+    return [`No round of ${swap.against} here had the same team.`, ''];
+  }
+  return [
+    chalk.bold(`${swap.against}, with the same team`),
+    `  completed ${base.completed}/${base.rounds}, checks ${base.checksPassed}/${base.checksTotal}, time ${base.seconds === undefined ? 'on other hardware' : duration(base.seconds)}, cost ${dollars(base.cost)}`,
+    '',
+  ];
+}
+
+/** Everything of one test in one result. */
+function detail(result: Benchmark, test: BenchmarkTest): string[] {
+  const { name, what } = BENCHMARK_TEST_INFO[test.test];
+  const speed = test.tokensPerSecond;
+  return [
+    ...about(result),
+    `${chalk.bold(name)}  ${chalk.gray(what)}`,
+    ...(test.era === 'current' ? [] : [`${ERAS[test.era]}.`]),
+    '',
+    ...table([
+      {
+        ...measures(test),
+        'tokens/s': speed === undefined ? '–' : speed.toFixed(0),
+        'failed calls': `${test.toolCallsFailed}/${test.toolCalls}`,
+        'sent back': test.sentBack ?? '–',
+      },
+    ]),
+    '',
+    ...againstBase(result, test),
+    ...(test.failedChecks.length === 0
+      ? []
+      : [
+          chalk.bold("Checks that didn't pass"),
+          ...failed(test).map(check => `  ${check}`),
+          '',
+        ]),
+    ...(test.positions.length === 0
+      ? []
+      : [
+          chalk.bold('By position'),
+          ...table(test.positions.map(own => row(own, result.model))),
+          ...test.positions.flatMap(remarks),
+          '',
+        ]),
+    ...(test.texts.length === 0
+      ? []
+      : [
+          chalk.bold('What it wrote'),
+          ...test.texts.flatMap(text => [
+            ...text.split('\n').map(line => `  ${line}`),
+            '',
+          ]),
+        ]),
+    `Time, tokens and cost are of one round, the rest of ${test.rounds === 1 ? 'that round' : `all ${times(test.rounds, 'round')}`}.`,
+  ];
+}
+
+async function show(
+  context: CommandContext,
+  id: string,
+  test: string | undefined
+): Promise<Outcome> {
+  const { results } = await read(context.client);
+  if (isTest(id)) {
+    if (test !== undefined) {
+      throw new UsageError(
+        'Give the result first: ai-office benchmark show <id> <test>'
+      );
+    }
+    const having = results.flatMap(result => {
+      const tests = result.tests.filter(t => t.test === id);
+      return tests.length === 0 ? [] : [{ ...result, tests }];
+    });
+    return {
+      data: { test: id, ...BENCHMARK_TEST_INFO[id], results: having },
+      text: comparison(id, having),
+    };
+  }
+  const result = results.find(r => r.id === id);
+  if (result === undefined) {
+    throw new NotFoundError(
+      'Benchmark result or test',
+      `${id}. ai-office benchmark list has the results. The tests are ${BENCHMARK_TESTS.join(', ')}`
+    );
+  }
+  if (test === undefined) return { data: result, text: overview(result) };
+  const own = result.tests.find(t => t.test === test);
+  if (own === undefined) {
+    throw new NotFoundError(
+      `Test in ${id}`,
+      `${test}. It has ${result.tests.map(t => t.test).join(', ')}`
+    );
+  }
+  return { data: { ...result, tests: [own] }, text: detail(result, own) };
+}
+
+export function registerBenchmarkCommands(program: Command, run: Runner) {
+  const benchmark = program
+    .command('benchmark')
+    .description('Look at how models did in the benchmark');
+
+  benchmark
+    .command('list')
+    .description('List the results, the published ones and your own')
+    .action(run.action(list));
+
+  benchmark
+    .command('show')
+    .description('Show a result, or how the results compare in one test')
+    .argument('<id>', 'The id of a result, or the name of a test')
+    .argument('[test]', 'Of a result: everything about this test')
+    .action(run.action(show));
+}

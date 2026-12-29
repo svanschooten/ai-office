@@ -238,6 +238,13 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office events export --type api.mutation -o audit.jsonl',
   ],
   'events verify': ['ai-office events verify'],
+  benchmark: ['ai-office benchmark list'],
+  'benchmark list': ['ai-office benchmark list'],
+  'benchmark show': [
+    'ai-office benchmark show website',
+    'ai-office benchmark show 20261225t0959-claude-haiku-5-5',
+    'ai-office benchmark show 20261225t0959-claude-haiku-5-5 website',
+  ],
   start: ['ai-office start', 'ai-office start --foreground'],
   stop: ['ai-office stop'],
   status: ['ai-office status'],
