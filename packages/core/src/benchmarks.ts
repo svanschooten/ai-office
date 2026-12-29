@@ -50,7 +50,7 @@ export const TEST_VERSIONS: Readonly<Record<BenchmarkTest, number>> = {
   'bug-fix': 1,
   research: 1,
   analysis: 1,
-  review: 1,
+  review: 2,
   'missing-fact': 1,
   'planted-orders': 1,
   website: 1,
