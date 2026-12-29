@@ -3,10 +3,14 @@
 import { ChevronDown, ChevronRight } from '@lucide/vue';
 import { ref } from 'vue';
 import BenchmarkPositions from './BenchmarkPositions.vue';
-import { duration, ranOn, type Row } from '@/lib/benchmarks';
+import { duration, modelsOf, ranOn, type Row } from '@/lib/benchmarks';
 import { cost, tokens } from '@/lib/format';
 
-defineProps<{ name: string; rows: readonly Row[] }>();
+const props = defineProps<{ name: string; rows: readonly Row[] }>();
+
+/** The base run of a swap, in the same test. */
+const baseOf = ({ swap }: Row['result']) =>
+  swap && props.rows.find(row => row.result.id === swap.against && row.test.positions.length > 0);
 
 const opened = ref<ReadonlySet<string>>(new Set());
 function toggle(id: string) {
@@ -43,7 +47,7 @@ function toggle(id: string) {
                 @click="toggle(result.id)"
               >
                 <component :is="opened.has(result.id) ? ChevronDown : ChevronRight" aria-hidden="true" />
-                <span class="mono">{{ result.model }}</span>
+                <span class="mono">{{ modelsOf(result) }}</span>
               </button>
               <span v-if="result.source === 'own'" class="badge tone-accent">Yours</span>
             </td>
@@ -68,6 +72,20 @@ function toggle(id: string) {
                   >, and work was sent back {{ test.sentBack }} {{ test.sentBack === 1 ? 'time' : 'times' }}</template
                   >.<template v-if="test.cachedTokens"> {{ tokens(test.cachedTokens) }} of the tokens in came from the cache.</template>
                 </p>
+                <template v-if="result.swap">
+                  <p v-if="baseOf(result)">
+                    A swap: the {{ result.swap.position }} had another model than in the base run, in the same team. The
+                    base run passed {{ baseOf(result)!.test.checksPassed }} of {{ baseOf(result)!.test.checksTotal }}
+                    checks and completed {{ baseOf(result)!.test.completed }} of {{ baseOf(result)!.test.rounds }}, in
+                    {{ duration(baseOf(result)!.test.seconds) }}<template v-if="baseOf(result)!.test.cost !== undefined">
+                    and for {{ cost(baseOf(result)!.test.cost) }}</template> a round. Over a few rounds, a difference is a
+                    hint and no more.
+                  </p>
+                  <p v-else>
+                    A swap: the {{ result.swap.position }} had another model than in its base run
+                    <code>{{ result.swap.against }}</code>, which is not here.
+                  </p>
+                </template>
                 <p v-if="result.note" class="muted">{{ result.note }}</p>
                 <div v-if="test.failedChecks.length">
                   <h4>Checks that didn't pass</h4>

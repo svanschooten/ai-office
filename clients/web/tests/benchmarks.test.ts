@@ -131,6 +131,42 @@ describe('the benchmarks page', () => {
     expect(coder).toMatch(/coder.*other.*Changed template/s);
   });
 
+  it('shows a swap beside its base run, and not in the graph', async () => {
+    const base = result('a');
+    const measured = {
+      position: 'ceo',
+      rounds: 1,
+      modelSeconds: 1,
+      inputTokens: 1,
+      cachedTokens: 0,
+      outputTokens: 1,
+      turns: 1,
+      turnsCutShort: 0,
+      toolCalls: 0,
+      toolCallsFailed: 0,
+      failedTools: [],
+      tasksDone: 0,
+      tasksSentBack: 0,
+      tasksBlocked: 0,
+    };
+    base.tests[0]!.positions.push(measured);
+    const swap = { position: 'writer', model: 'model-b' };
+    results = [
+      { ...result('b'), swap: { ...swap, against: 'a' } },
+      { ...result('c'), swap: { ...swap, against: 'gone' } },
+      base,
+    ];
+    const view = await open();
+
+    expect(view.findAll('.chart .name')).toHaveLength(1);
+    const swapped = view.findAll('button[aria-expanded]').slice(0, 2);
+    expect(swapped[0]!.text()).toContain('with model-b as writer');
+    for (const button of swapped) await button.trigger('click');
+    const [known, gone] = view.findAll('.more').map(row => row.text());
+    expect(known).toMatch(/The\s+base run passed \d+ of \d+/);
+    expect(gone).toMatch(/gone, which is not here/);
+  });
+
   it('keeps results of other tests apart, and says that there are none of these', async () => {
     results = [before('old')];
     invalid = [{ file: 'x.json', error: 'broken' }];

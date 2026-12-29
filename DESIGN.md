@@ -1522,7 +1522,9 @@ one of changed ones. The full plan is in
 - A run is a base run, with one model for every position, or a swap: a base
   run in which one position has another model.
 - A swap gets the team of the run it is compared with. The CEO chooses the
-  team, so without that two runs differ in more than the model.
+  team, so without that two runs differ in more than the model. A result
+  therefore says which team each project had, by position and number. The CEO
+  still proposes one, and the benchmark corrects it before it approves.
 - A run uses the user's own configuration, copied into a temporary office and
   deleted with it. `--base` uses the shipped one.
 

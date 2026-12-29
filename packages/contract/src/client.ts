@@ -61,6 +61,13 @@ export type Benchmark = {
   startedAt: string;
   officeVersion: string;
   model: string;
+  swap?:
+    | {
+        position: string;
+        model: string;
+        against: string;
+      }
+    | undefined;
   runs: 'local' | 'hosted';
   server?: string | undefined;
   hardware?: string | undefined;

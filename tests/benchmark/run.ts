@@ -17,6 +17,8 @@ import {
   type BenchmarkRun,
   type BenchmarkTest,
   getBenchmarksDir,
+  type BenchmarkEntry,
+  listBenchmarks,
 } from '@svanschooten/ai-office-core/benchmarks';
 import {
   PROVIDERS,
@@ -24,10 +26,12 @@ import {
 } from '@svanschooten/ai-office-core/config/providers';
 import type { RealModel } from '../e2e/harness';
 import { commit } from '../eval/measure';
-import { duration, TEST_NAMES } from './format';
+import { duration, modelsOf, TEST_NAMES } from './format';
+import { setupsOf } from './positions';
 import { runReport } from './report';
 import { runProject, stopOffices, withOffice } from './run-project';
 import { containers, fetchBrowser, sandbox } from './sandbox';
+import { parseSwap, Refused, type Swap, teamOf, testsOfSwap } from './swap';
 import { BENCHMARK } from './tests';
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -59,6 +63,16 @@ function tests(text: string): BenchmarkTest[] {
   return names as BenchmarkTest[];
 }
 
+function swap(text: string): Swap {
+  const parsed = parseSwap(text);
+  if (parsed === undefined) {
+    throw new InvalidArgumentError(
+      'It must be position=model, such as coder=qwen3.5-9b.'
+    );
+  }
+  return parsed;
+}
+
 type Price = {
   input_per_mtok: number;
   output_per_mtok: number;
@@ -81,21 +95,24 @@ function price(text: string): Price {
 }
 
 interface Options {
-  model: string;
+  model?: string | undefined;
+  swap?: Swap | undefined;
+  against?: string | undefined;
+  swapPrice?: Price | undefined;
   provider: string;
-  url?: string;
-  apiKeyEnv?: string;
-  tests: BenchmarkTest[];
+  url?: string | undefined;
+  apiKeyEnv?: string | undefined;
+  tests?: BenchmarkTest[] | undefined;
   rounds: number;
-  hardware?: string;
-  context?: number;
-  by?: string;
-  note?: string;
-  price?: Price;
-  maxCost?: number;
-  answerTokens?: number;
-  minutes?: number;
-  keep?: boolean;
+  hardware?: string | undefined;
+  context?: number | undefined;
+  by?: string | undefined;
+  note?: string | undefined;
+  price?: Price | undefined;
+  maxCost?: number | undefined;
+  answerTokens?: number | undefined;
+  minutes?: number | undefined;
+  keep?: boolean | undefined;
 }
 
 const program = new Command()
@@ -103,7 +120,16 @@ const program = new Command()
   .description(
     'Let a model do the tests, each in a temporary office, and save the result'
   )
-  .requiredOption('--model <id>', 'The model, as its server names it')
+  .option('--model <id>', 'The model of every position, as its server names it')
+  .option(
+    '--swap <position=model>',
+    'Do a base run again with another model for one position, such as coder=qwen3.5-9b; `ceo` for the CEO. Goes with --against',
+    swap
+  )
+  .option(
+    '--against <id>',
+    'The base run to compare a swap with: it gives the model, the tests and the teams'
+  )
   .addOption(
     new Option('--provider <id>', 'What serves it')
       .choices(PROVIDERS.map(provider => provider.id))
@@ -117,9 +143,11 @@ const program = new Command()
     '--api-key-env <name>',
     'The environment variable the API key is in, when it is not the usual one'
   )
-  .option('--tests <names>', 'Only these, with commas between', tests, [
-    ...BENCHMARK_TESTS,
-  ])
+  .option(
+    '--tests <names>',
+    `Only these, with commas between, of ${BENCHMARK_TESTS.join(', ')}`,
+    tests
+  )
   .option('--rounds <n>', 'How often to do each; 3 to publish', whole, 1)
   .option(
     '--hardware <text>',
@@ -141,6 +169,11 @@ const program = new Command()
     price
   )
   .option(
+    '--swap-price <input/cached/output>',
+    'The same, for the model of --swap',
+    price
+  )
+  .option(
     '--max-cost <dollars>',
     'Stop before it costs more; 5 unless you say so, at a paid provider',
     positive
@@ -159,10 +192,95 @@ const program = new Command()
 
 const say = (line: string) => void process.stdout.write(`${line}\n`);
 
-/** What is wrong with what was asked, or can't be done here. */
-class Refused extends Error {}
+/** Everything a run needs to know; from the base run too, for a swap. */
+interface Plan {
+  model: string;
+  tests: BenchmarkTest[];
+  options: Options;
+  swap?: { base: BenchmarkResult; of: Swap };
+}
 
-function backendOf(options: Options): {
+function planOf(options: Options): Plan {
+  const { model, swap: of, against } = options;
+  if (of === undefined && against === undefined) {
+    if (model === undefined) throw new Refused('Give the model with --model');
+    return { model, options, tests: options.tests ?? [...BENCHMARK_TESTS] };
+  }
+  if (of === undefined || against === undefined) {
+    throw new Refused(
+      '--swap says which position gets another model, and --against which base run it is compared with: give both'
+    );
+  }
+  const { result: base, source } = baseOf(against);
+  const tests = testsOfSwap(base, of, options.tests);
+  const same = <T>(name: string, given: T | undefined, had: T | undefined) => {
+    if (given !== undefined && had !== undefined && given !== had) {
+      throw new Refused(
+        `${base.id} had ${String(had)} for ${name}, not ${String(given)}: leave it out, as only the model of the ${of.position} may differ`
+      );
+    }
+    return given ?? had;
+  };
+  const server = findProvider(options.provider)!.name;
+  same('--provider', server, base.server);
+  // What was typed in for a base run of your own holds for its swap
+  const mine = source === 'own' ? base : undefined;
+  return {
+    model: same('--model', model, base.model)!,
+    tests,
+    swap: { base, of },
+    options: {
+      ...options,
+      answerTokens: same(
+        '--answer-tokens',
+        options.answerTokens,
+        base.settings.answerTokens
+      ),
+      context: same('--context', options.context, base.settings.contextTokens),
+      hardware: options.hardware ?? mine?.hardware,
+      by: options.by ?? mine?.by,
+    },
+  };
+}
+
+function baseOf(id: string): BenchmarkEntry {
+  const { entries } = listBenchmarks();
+  const found = entries.find(({ result }) => result.id === id);
+  if (found !== undefined) return found;
+  const bases = entries
+    .map(({ result }) => result)
+    .filter(r => r.swap === undefined && r.results.some(run => run.hired));
+  throw new Refused(
+    `There is no result "${id}". ${bases.length === 0 ? 'Do a base run first, with --model' : `Base runs: ${bases.map(r => r.id).join(', ')}`}`
+  );
+}
+
+/** What else is not the same as in the base run. Worth knowing, no reason to stop. */
+function differences(base: BenchmarkResult): string[] {
+  const now = new Map(
+    setupsOf(
+      (base.team ?? []).map(own => own.position),
+      ''
+    ).map(own => [own.position, own.hash])
+  );
+  const changed = (base.team ?? [])
+    .filter(own => now.get(own.position) !== own.hash)
+    .map(own => own.position);
+  return [
+    ...(base.office.version === version()
+      ? []
+      : [
+          `The base run is of AI.Office ${base.office.version}, and this is ${version()}.`,
+        ]),
+    ...(changed.length === 0
+      ? []
+      : [
+          `Since the base run, the template changed of: ${changed.join(', ')}.`,
+        ]),
+  ];
+}
+
+function backendOf({ model: main, swap: swapped, options }: Plan): {
   model: RealModel;
   local: boolean;
   priced: boolean;
@@ -180,20 +298,32 @@ function backendOf(options: Options): {
       `The environment variable ${key} is empty: put the API key in it, or name another with --api-key-env`
     );
   }
-  const known =
-    options.price ??
-    provider.models.find(model => model.id === options.model)?.pricing;
-  if (!local && known === undefined) {
-    throw new Refused(
-      `The price of ${options.model} is not known here, so its cost can't be limited: give it with --price input/cached/output`
-    );
+  const pricing: Record<string, Price> = {};
+  let priced = true;
+  const priceOf = (id: string, given: Price | undefined, option: string) => {
+    const known =
+      given ?? provider.models.find(model => model.id === id)?.pricing;
+    if (known !== undefined) pricing[id] = known as Price;
+    else if (local) priced = false;
+    else {
+      throw new Refused(
+        `The price of ${id} is not known here, so its cost can't be limited: give it with ${option} input/cached/output`
+      );
+    }
+  };
+  priceOf(main, options.price, '--price');
+  if (swapped !== undefined) {
+    priceOf(swapped.of.model, options.swapPrice, '--swap-price');
   }
   return {
     local,
-    priced: known !== undefined,
+    priced,
     server: provider.name,
     model: {
-      model: options.model,
+      model: main,
+      ...(swapped === undefined
+        ? {}
+        : { models: { [swapped.of.position]: swapped.of.model } }),
       backend: {
         type: provider.type,
         ...(url === undefined ? {} : { url }),
@@ -201,7 +331,7 @@ function backendOf(options: Options): {
         limits: {
           max_tokens_per_call: options.answerTokens ?? (local ? 4096 : 16_384),
         },
-        ...(known === undefined ? {} : { pricing: { [options.model]: known } }),
+        ...(priced ? { pricing } : {}),
       },
     },
   };
@@ -228,9 +358,12 @@ async function reach(model: RealModel): Promise<void> {
     }
     const [found] = JSON.parse(out) as { models: { id: string }[] }[];
     const ids = found?.models.map(({ id }) => id) ?? [];
-    if (ids.length > 0 && !ids.includes(model.model)) {
+    const missing = [model.model, ...Object.values(model.models ?? {})].find(
+      id => !ids.includes(id)
+    );
+    if (ids.length > 0 && missing !== undefined) {
       throw new Refused(
-        `The server has no model "${model.model}". It has: ${ids.slice(0, 30).join(', ')}`
+        `The server has no model "${missing}". It has: ${ids.slice(0, 30).join(', ')}`
       );
     }
   });
@@ -238,11 +371,13 @@ async function reach(model: RealModel): Promise<void> {
 
 let stopping = false;
 
-async function main(options: Options): Promise<void> {
-  const { model, local, priced, server } = backendOf(options);
-  const projects = BENCHMARK.filter(({ test }) => options.tests.includes(test));
+async function main(asked: Options): Promise<void> {
+  const plan = planOf(asked);
+  const { options, swap: swapped, tests } = plan;
+  const { model, local, priced, server } = backendOf(plan);
+  const projects = BENCHMARK.filter(({ test }) => tests.includes(test));
   const program = await containers();
-  if (program === undefined && options.tests.some(test => test !== 'haiku')) {
+  if (program === undefined && tests.some(test => test !== 'haiku')) {
     throw new Refused(
       'The tests run what the team makes in a container, and need Docker or Podman, started. Without one there is --tests haiku'
     );
@@ -252,13 +387,13 @@ async function main(options: Options): Promise<void> {
   const startedAt = new Date().toISOString();
   const result: BenchmarkResult = {
     format: 2,
-    id: `${startedAt.slice(0, 16).replace(/[-:]/g, '').toLowerCase()}-${options.model
-      .toLowerCase()
-      .replace(/[^a-z0-9.]+/g, '-')
-      .slice(0, 60)}`,
+    id: `${startedAt.slice(0, 16).replace(/[-:]/g, '').toLowerCase()}-${named(plan)}`,
     startedAt,
     office: { version: version(), ...head() },
-    model: options.model,
+    model: plan.model,
+    ...(swapped === undefined
+      ? {}
+      : { swap: { ...swapped.of, against: swapped.base.id } }),
     runs: local ? 'local' : 'hosted',
     server,
     ...given('hardware', options.hardware),
@@ -303,8 +438,12 @@ async function main(options: Options): Promise<void> {
   if (fs.existsSync(file)) throw new Refused(`${file} is already there`);
   fs.mkdirSync(folder, { recursive: true });
   say(
-    `${options.model}: ${projects.length} test${projects.length === 1 ? '' : 's'}, ${options.rounds} time${options.rounds === 1 ? '' : 's'}${maxCost === undefined ? '' : `, for $${maxCost} at most`}. This can take hours; each project's result is saved as it ends.`
+    `${modelsOf(result)}: ${projects.length} test${projects.length === 1 ? '' : 's'}, ${options.rounds} time${options.rounds === 1 ? '' : 's'}${maxCost === undefined ? '' : `, for $${maxCost} at most`}. This can take hours; each project's result is saved as it ends.`
   );
+
+  if (swapped !== undefined) {
+    for (const difference of differences(swapped.base)) say(difference);
+  }
 
   const pictures: Record<string, string[]> = {};
   const spent = () =>
@@ -319,7 +458,7 @@ async function main(options: Options): Promise<void> {
     );
     fs.writeFileSync(
       path.join(folder, 'report.md'),
-      runReport(result, { pictures, missing })
+      runReport(result, { pictures, missing, base: swapped?.base })
     );
   };
 
@@ -340,6 +479,9 @@ async function main(options: Options): Promise<void> {
         priced,
         maxCost: left,
         minutes: options.minutes,
+        ...(swapped === undefined
+          ? {}
+          : { team: teamOf(swapped.base, swapped.of, project.test, round) }),
         folder,
         keep: options.keep === true,
         say,
@@ -377,6 +519,23 @@ Report: ${path.join(folder, 'report.md')}
 The web UI shows it under Benchmarks. To share it, read the result file first:
 it is all that gets shared. Then:
   npm run benchmark:share -- ${result.id}`);
+  if (swapped === undefined && result.results.some(run => run.hired)) {
+    say(`
+To see what another model for one position does, in the same teams:
+  npm run benchmark -- --against ${result.id} --swap <position>=<model>`);
+  }
+}
+
+/** The models in a file's name. */
+function named({ model, swap: swapped }: Plan): string {
+  const plain = (text: string, most: number) =>
+    text
+      .toLowerCase()
+      .replace(/[^a-z0-9.]+/g, '-')
+      .slice(0, most);
+  return swapped === undefined
+    ? plain(model, 60)
+    : `${plain(model, 30)}-${plain(`${swapped.of.position}-${swapped.of.model}`, 50)}`;
 }
 
 function line(run: BenchmarkRun): string {

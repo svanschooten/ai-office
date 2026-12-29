@@ -1054,7 +1054,7 @@ Goal: a result that says who used what, and what it may be compared with.
 - [x] **Result format 2:** a version per test, the team with the model of each
       position and its template as shipped or changed, and the numbers per position.
       Results of today stay readable.
-- [ ] **Models per position** in `npm run benchmark`: a base run with one model, and a
+- [x] **Models per position** in `npm run benchmark`: a base run with one model, and a
       swap of one position, with the team of the run it is compared with.
 - [ ] **Your own configuration** as the default, copied into the temporary office, keys
       included, and deleted with it; `--base` for the shipped one.

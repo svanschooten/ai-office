@@ -5,12 +5,20 @@ import {
   type BenchmarkRun,
   type BenchmarkSummary,
   type BenchmarkTest,
+  eraOf,
   ofEra,
   type PositionSummary,
   summarizeBenchmark,
 } from '@svanschooten/ai-office-core/benchmarks';
 import { ranked, share } from './chart';
-import { duration, madeOn, money, TEST_NAMES, thousands } from './format';
+import {
+  duration,
+  madeOn,
+  modelsOf,
+  money,
+  TEST_NAMES,
+  thousands,
+} from './format';
 
 const ENDS: Record<BenchmarkRun['ended'], string> = {
   completed: 'yes',
@@ -76,10 +84,15 @@ function summaryCells(result: BenchmarkResult, s: BenchmarkSummary): string[] {
 /** One run, for the person who made it. */
 export function runReport(
   result: BenchmarkResult,
-  extra: { pictures: Record<string, string[]>; missing?: string | undefined }
+  extra: {
+    pictures: Record<string, string[]>;
+    missing?: string | undefined;
+    /** Of a swap. */
+    base?: BenchmarkResult | undefined;
+  }
 ): string {
   const lines = [
-    `# Benchmark: ${cell(result.model)}`,
+    `# Benchmark: ${cell(modelsOf(result))}`,
     '',
     `Ran on ${cell(madeOn(result))}, started ${result.startedAt.slice(0, 16).replace('T', ' ')} UTC, with AI.Office ${result.office.version}${result.office.commit === undefined ? '' : ` (${result.office.commit})`}.`,
     '',
@@ -96,6 +109,7 @@ export function runReport(
       ])
     ),
     '',
+    ...comparedWith(extra.base, result),
     ...perPosition(result),
     '## Per round',
     '',
@@ -134,6 +148,37 @@ export function runReport(
     }
   }
   return `${lines.join('\n').trimEnd()}\n`;
+}
+
+/** A swap beside its base run, for the tests both did. */
+function comparedWith(
+  base: BenchmarkResult | undefined,
+  result: BenchmarkResult
+): string[] {
+  if (base === undefined) return [];
+  const before = summarizeBenchmark({
+    ...base,
+    results: base.results.filter(run => eraOf(run) === 'current'),
+  });
+  return [
+    '## Compared with its base run',
+    '',
+    `The base run is \`${base.id}\`, with ${cell(base.model)} for every position. The teams were the same. A model does not do the same twice: over a few rounds, a difference is a hint and no more.`,
+    '',
+    ...table(
+      ['Test', 'Run', ...COLUMNS],
+      summarizeBenchmark(result).flatMap(own => {
+        const its = before.find(({ test }) => test === own.test);
+        return [
+          ...(its === undefined
+            ? []
+            : [[TEST_NAMES[own.test], 'Base', ...summaryCells(base, its)]]),
+          [TEST_NAMES[own.test], 'Swap', ...summaryCells(result, own)],
+        ];
+      })
+    ),
+    '',
+  ];
 }
 
 /** `read_file 3 of 20`, the tool that failed most first. */
@@ -202,6 +247,9 @@ const WHAT: Record<BenchmarkTest, string> = {
   website: 'a one-page website, with six workers',
 };
 
+/** Swaps are for beside their base run, in the tables per test. */
+export const isBase = (result: BenchmarkResult) => result.swap === undefined;
+
 const percent = (part: number) => `${Math.floor(part * 100)}%`;
 
 /** Each result in one row: how much of each test's checks passed. */
@@ -214,7 +262,7 @@ function overview(results: BenchmarkResult[]): string[] {
       'Completed',
       'When and by whom',
     ],
-    ranked(results).map(({ result, tests }) => [
+    ranked(results.filter(isBase)).map(({ result, tests }) => [
       cell(result.model),
       cell(madeOn(result)),
       ...BENCHMARK_TESTS.map(test => {
@@ -235,7 +283,7 @@ function perTest(results: BenchmarkResult[]): string[] {
       tests
         .filter(summary => summary.test === test)
         .map(summary => [
-          cell(result.model),
+          cell(modelsOf(result)),
           cell(madeOn(result)),
           ...summaryCells(result, summary),
         ])
@@ -330,7 +378,7 @@ function notes(results: BenchmarkResult[]): string[] {
     .filter(result => result.note !== undefined)
     .map(
       result =>
-        `- ${cell(result.model)}, ${result.startedAt.slice(0, 10)}: ${cell(result.note!)}`
+        `- ${cell(modelsOf(result))}, ${result.startedAt.slice(0, 10)}: ${cell(result.note!)}`
     );
   return lines.length === 0 ? [] : ['Notes:', '', ...lines, ''];
 }

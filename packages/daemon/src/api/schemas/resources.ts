@@ -553,7 +553,16 @@ export const BenchmarkResource = z
     source: z.enum(['published', 'own']),
     startedAt: z.string(),
     officeVersion: z.string(),
+    /** Of every position, but the one that was swapped. */
     model: z.string(),
+    /** Set for a run in which one position had another model than in the result `against`. */
+    swap: z
+      .object({
+        position: z.string(),
+        model: z.string(),
+        against: z.string(),
+      })
+      .optional(),
     /** On someone's own hardware, or at a provider. */
     runs: z.enum(['local', 'hosted']),
     server: z.string().optional(),
