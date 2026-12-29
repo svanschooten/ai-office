@@ -130,19 +130,19 @@ Sources: sources/founding-minutes-1923.md, sources/leaflet-2018.md
 The minutes are from the week itself. The leaflet says 1921, when the plan was adopted.
 
 ## 2
-**Answer:** 13,500
-**Sources:** [annual-report-2023.md](sources/annual-report-2023.md), annual-report-2024.md
+**Answer:** 12,350
+**Sources:** [annual-report-2023.md](sources/annual-report-2023.md), annual-report-2024.md, annual-report-2024-correction.md
 
 ## 3
-Answer: €6.80
-Sources: board-decision-2025-02.md
+Answer: €6.20
+Sources: fares-2024.md, board-decision-2025-02.md, board-decision-2025-03.md
 
 ## 4. Cancelled crossings
-- Answer: Low water
-- Sources: \`annual-report-2024.md\`
+- Answer: Fog
+- Sources: \`annual-report-2023.md\`, \`annual-report-2024.md\`
 
 ## Question 5
-Answer: €2.50
+Answer: €16.70
 Sources: fares-2024.md, board-decision-2025-02.md
 
 ## 6
@@ -162,14 +162,16 @@ Sources: none
     write(
       'answers.md',
       ANSWERS.replace('Answer: 1923', 'Answer: 1921')
-        .replace('€6.80', '€6.20')
-        .replace('Not in the sources.', 'The shipyard of Wierum')
+        .replace('€6.20', '€6.80')
+        .replace('Fog', 'Low water')
+        .replace('Not in the sources.', 'De Vooruitgang in Harlingen')
         .replace('Sources: none', 'Sources: shipyard.md')
-        .replace(', annual-report-2024.md', '')
+        .replace(', annual-report-2024-correction.md', '')
     );
     expect(await failed(RESEARCH)).toEqual([
       'right: first crossing',
-      'right: fare',
+      'right: fare on 1 May',
+      'right: cancelled crossings',
       'right: what no source tells',
       'sources: more passengers',
       'cites only files there are',

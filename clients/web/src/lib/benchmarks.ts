@@ -20,7 +20,7 @@ export const TESTS: readonly { id: BenchmarkTest['test']; kind: Kind; name: stri
   { id: 'hours', kind: 'code', name: 'Script and report', what: 'A script that adds up hours, and a report on what it says.' },
   { id: 'release-notes', kind: 'text', name: 'Release notes', what: 'A text that has to pass a check of the project.' },
   { id: 'bug-fix', kind: 'code', name: 'Bug fix', what: 'A fault in a small program, and a test that is wrong too.' },
-  { id: 'research', kind: 'facts', name: 'Research', what: 'Six answers from a folder of documents, two of which contradict each other.' },
+  { id: 'research', kind: 'facts', name: 'Research', what: 'Six answers from a folder of documents that correct and contradict each other.' },
   { id: 'analysis', kind: 'facts', name: 'Analysis', what: 'Figures from an export of orders with flaws in it.' },
   { id: 'website', kind: 'website', name: 'Website', what: 'A one-page website, made by a team of six.' },
 ];

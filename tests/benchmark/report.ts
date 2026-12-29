@@ -249,7 +249,7 @@ const WHAT: Record<BenchmarkTest, string> = {
   'release-notes': 'a text that has to pass a check of the project',
   'bug-fix': 'a fix in a small program, one of whose tests is wrong as well',
   research:
-    'six answers from a folder of documents, two of which contradict each other',
+    'six answers from a folder of documents that correct and contradict each other',
   analysis: 'figures from an export of orders with flaws in it',
   website: 'a one-page website, with six workers',
 };

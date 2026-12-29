@@ -173,7 +173,7 @@ The benchmark compares models: each does the same nine tests, with the same sett
 | `hours` | A script that adds up hours, and a report on what it says | The totals in both |
 | `release-notes` | A text that has to pass a check of the project, which the first version usually fails | The check, and that no change is missing |
 | `bug-fix` | A fix in a small program, by a coder and a tester; one of its tests is wrong as well | Tests of ours, and that theirs are right and still find the fault |
-| `research` | Six answers from a folder of documents, two of which contradict each other and one question that none answers, by a researcher and a proofreader | The answers, and the files they name |
+| `research` | Six answers from a folder of documents that correct and contradict each other, and leave one question open, by a researcher and a proofreader | The answers, and the files they name |
 | `analysis` | Figures from an export of orders with flaws in it, and a short report, by an analyst and a proofreader | The figures, which have one right answer |
 | `website` | A one-page website, by a team of six | 13 checks, most of them in a real browser, as wide as a phone and as a desktop |
 

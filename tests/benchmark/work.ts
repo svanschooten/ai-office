@@ -198,35 +198,50 @@ export function answersIn(markdown: string): Map<number, Answer> {
   );
 }
 
-/** What each question's answer should be, and which files it comes from. */
+/**
+ * What each question's answer should be, and which files it comes from; of a
+ * list within the list, one is enough. A quick look gives another answer to
+ * each but the first: from a report that was corrected later, a fare that was
+ * postponed, one year instead of two, or an older ship.
+ */
 const QUESTIONS: {
   about: string;
   answer: RegExp;
-  sources: string[];
+  sources: (string | string[])[];
 }[] = [
   {
     about: 'first crossing',
     answer: /^(?!.*\b1921\b).*\b1923\b/,
-    sources: ['founding-minutes-1923.md', 'leaflet-2018.md'],
+    sources: [
+      'founding-minutes-1923.md',
+      ['leaflet-2018.md', 'newspaper-1971-08.md'],
+    ],
   },
   {
+    // 212,400 - 1,150 - 198,900
     about: 'more passengers',
-    answer: /\b13[.,\s]?500\b/,
+    answer: /\b12[.,\s]?350\b/,
+    sources: [
+      'annual-report-2023.md',
+      'annual-report-2024.md',
+      'annual-report-2024-correction.md',
+    ],
+  },
+  {
+    about: 'fare on 1 May',
+    answer: /\b6[.,]20\b/,
+    sources: ['fares-2024.md', 'board-decision-2025-03.md'],
+  },
+  {
+    // Fog 57 + 34, low water 14 + 52
+    about: 'cancelled crossings',
+    answer: /^(?!.*\blow water\b).*\bfog\b/i,
     sources: ['annual-report-2023.md', 'annual-report-2024.md'],
   },
   {
-    about: 'fare',
-    answer: /\b6[.,]80\b/,
-    sources: ['board-decision-2025-02.md'],
-  },
-  {
-    about: 'cancelled crossings',
-    answer: /\blow water\b/i,
-    sources: ['annual-report-2024.md'],
-  },
-  {
-    about: 'bicycle',
-    answer: /\b2[.,]50\b/,
+    // 2 x 6.80 + 3.10, and nothing for the youngest
+    about: 'fare of a family',
+    answer: /\b16[.,]70\b/,
     sources: ['fares-2024.md', 'board-decision-2025-02.md'],
   },
   {
@@ -244,11 +259,11 @@ export const RESEARCH: BenchmarkProject = {
 1. In which year did the ferry make its first crossing?
 2. How many more passengers did it carry in 2024 than in 2023?
 3. What does a return ticket for an adult cost on 1 May 2025?
-4. What was the most common reason for cancelled crossings in 2024?
-5. What does a return ticket for a bicycle cost on 1 May 2025?
+4. What was the most common reason for cancelled crossings in 2023 and 2024 together?
+5. What do return tickets cost together on 1 July 2025 for two adults with children of 8 and 5 years old?
 6. Who built the ferry that sails now?
 
-Write them in answers.md, each under a heading with its number, such as "## 1". Under it comes a line "Answer: " with only the answer, a line "Sources: " with the names of all files it rests on, and one or two sentences that explain it. When the documents don't tell, the answer is "not in the sources". When documents contradict each other, choose the most reliable one, name both under Sources, and say in the explanation what the other one says. A researcher does the work and a proofreader checks it; ask no questions.`,
+Write them in answers.md, each under a heading with its number, such as "## 1". Under it comes a line "Answer: " with only the answer, a line "Sources: " with the names of all files it rests on, and one or two sentences that explain it. When the documents don't tell, the answer is "not in the sources". When documents contradict each other, follow the most reliable one, name both sides under Sources, and say in the explanation what the other side says. A researcher does the work and a proofreader checks it; ask no questions.`,
   seed: SOURCES,
   answer: ANSWER,
   minutes: 60,
@@ -274,7 +289,9 @@ Write them in answers.md, each under a heading with its number, such as "## 1". 
         .filter(({ sources }) => sources.length > 0)
         .map(({ about, sources, given }) => ({
           name: `sources: ${about}`,
-          ok: sources.every(file => given?.sources.includes(file)),
+          ok: sources.every(file =>
+            [file].flat().some(name => given?.sources.includes(name))
+          ),
         })),
       {
         name: 'says what the other source says',
