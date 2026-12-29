@@ -188,12 +188,13 @@ npm run benchmark -- --model qwen3.5-4b --context 32768 --hardware "RTX 3060, 12
 | Option | Meaning |
 |---|---|
 | `--model` | The model, as its server names it |
+| `--swap`, `--against` | Another model for one position than in a base run: see [below](#swap-one-position) |
 | `--provider`, `--url` | What serves it: `lmstudio` (the default), `ollama`, `openai-compatible`, `anthropic` or `openai`; and its address, when it isn't the usual one |
 | `--api-key-env` | The environment variable with the key; `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` by default for those two |
 | `--tests` | Only these, such as `haiku,website`. `haiku` alone needs no container |
 | `--rounds` | How often to do each: once by default, 3 to publish |
 | `--hardware`, `--context`, `--by`, `--note` | What the model runs on, its context window, your name and anything else, as you want them in the result. None is filled in for you |
-| `--max-cost`, `--price` | The run stops before it costs more, $5 unless you say otherwise. It goes by the model's price: give that for one the office doesn't know, as dollars per million tokens, `input/cached/output` |
+| `--max-cost`, `--price` | The run stops before it costs more, $5 unless you say otherwise. It goes by the model's price: give that for one the office doesn't know, as dollars per million tokens, `input/cached/output`. `--swap-price` is the same for the model of a swap |
 | `--answer-tokens` | The longest answer: 4096 tokens for a local model, else 16384. It is in the result |
 | `--minutes` | Time for each project, instead of the usual 45 minutes for `haiku`, 180 for `website` and 60 for each of the others |
 | `--keep` | Leave the temporary offices, to look into |
@@ -205,6 +206,22 @@ Each result is a file in `~/.ai-office/benchmarks/`, saved after every project. 
 For each position that took part, the result says which model it had, whether its template is the one that comes with the office, and what it did: its turns, and those cut short at their limit; time, tokens and cost; tool calls that failed, by tool; and its tasks that were done, sent back or blocked. That shows where the time, the money and the failures are. It is no grade: the checks judge what the team made, not who made it. Results from before 0.5.0 don't have these numbers.
 
 Each test has a version in `TEST_VERSIONS` (`packages/core/src/benchmarks.ts`). A change to a test, its settings or its checks raises it, as only results of one version can be compared. The results of the other tests stay valid. [ADR-028](../DESIGN.md) has the reasons.
+
+### Swap one position
+
+A run with one model for every position is a *base run*. A *swap* does it again with another model for one position, and shows where a better model pays off, or where a cheaper one will do:
+
+```bash
+npm run benchmark -- --against 20261229t1208-qwen3.5-4b --swap coder=qwen3.5-9b
+```
+
+`--against` is the id of the base run, yours or a published one. The provider, the model of the others, the length of an answer and the tests come from it: every test in which that position took part, or the ones you name with `--tests`. Use `ceo` for the CEO. Do as many rounds as the base run had, as few rounds say little.
+
+The CEO chooses the team, and may choose another each time. So a swap hires the teams that the base run had, one round after the other, without the rounds in which the position took no part. Only rounds with the same team are compared. The CEO still analyses the project, and can have a worker specialize in something else. For this the base run has to say which team it had, which those from before 0.5.0 don't.
+
+Both models come from the same provider. A model in LM Studio has to be there under the name you give; load both beforehand with a large enough context, or LM Studio loads the second with its own settings, when there is room.
+
+The report puts the swap beside its base run. Against a base run on other hardware, the times don't compare; the report says so. The graph shows base runs only.
 
 ### Share a result
 

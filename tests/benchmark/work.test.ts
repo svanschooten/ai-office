@@ -73,6 +73,17 @@ describe('bug-fix', () => {
     expect(await failed(BUG_FIX)).toEqual([]);
   });
 
+  it('takes a wrong test that was moved to the next minute', async () => {
+    seeded(BUG_FIX);
+    fixProgram();
+    edit('fee.test.js', 'fee(30), 250', 'fee(31), 250');
+    write(
+      'changes.md',
+      'The maximum was of the whole stay, and a test was wrong.'
+    );
+    expect(await failed(BUG_FIX)).toEqual([]);
+  });
+
   it('gives nothing for the program as it was', async () => {
     seeded(BUG_FIX);
     expect(await failed(BUG_FIX)).toHaveLength(9);

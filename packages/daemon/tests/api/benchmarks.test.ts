@@ -107,6 +107,49 @@ describe('/api/v1/benchmarks', () => {
     ]);
   });
 
+  it('gives a swap what its base run came to with the same team', async () => {
+    const hired = (position: string) => [
+      { position: 'project-manager', count: 1 },
+      { position, count: 1 },
+    ];
+    const save = (id: string, more: object) =>
+      fs.writeFileSync(
+        path.join(home, 'benchmarks', `${id}.json`),
+        JSON.stringify({
+          format: 2,
+          id,
+          startedAt: '2026-12-29T10:00:00.000Z',
+          office: { version: '0.5.0' },
+          model: 'some-model',
+          runs: 'local',
+          settings: {},
+          ...more,
+        })
+      );
+    const one = { ...run, version: 1 };
+    save('base', {
+      results: [
+        { ...one, hired: hired('coder') },
+        { ...one, round: 2, hired: hired('writer') },
+      ],
+    });
+    const swap = { position: 'writer', model: 'other', against: 'base' };
+    const results = [{ ...one, hired: hired('writer').reverse() }];
+    save('swap', { swap, results });
+    save('elsewhere', { swap, results, hardware: 'another PC' });
+    save('gone', { swap: { ...swap, against: 'nothing' }, results });
+
+    const { body } = await get();
+
+    const base = (id: string) =>
+      body.items.find((b: { id: string }) => b.id === id).tests[0].base;
+    const same = { rounds: 1, completed: 1, checksPassed: 4, checksTotal: 5 };
+    expect(base('swap')).toEqual({ ...same, seconds: 60 });
+    expect(base('elsewhere')).toEqual(same);
+    expect(base('gone')).toBeUndefined();
+    expect(base('base')).toBeUndefined();
+  });
+
   it('is not for a token limited to projects', async () => {
     expect((await get(['p1'])).status).toBe(403);
   });

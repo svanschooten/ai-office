@@ -63,6 +63,10 @@ export function duration(seconds: number): string {
   return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
+/** What did the tests: a model, or in a swap a model and another. */
+export const modelsOf = ({ model, swap }: Benchmark): string =>
+  swap === undefined ? model : `${model}, with ${swap.model} as ${swap.position}`;
+
 /** Where the model ran, for people. */
 export function ranOn({ runs, server, hardware }: Benchmark): string {
   if (runs === 'hosted') return server ?? 'A provider';

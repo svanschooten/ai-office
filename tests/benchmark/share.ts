@@ -26,6 +26,15 @@ fs.copyFileSync(
   path.join(getBenchmarksDir(), name),
   path.join(PUBLISHED_BENCHMARKS_DIR, name)
 );
+const base = result.swap?.against;
+if (
+  base !== undefined &&
+  !fs.existsSync(path.join(PUBLISHED_BENCHMARKS_DIR, `${base}.json`))
+) {
+  say(`Its base run is not shared yet, and it says little without: share that too, with
+  npm run benchmark:share -- ${base}
+`);
+}
 say(`This is everything that is shared:
 
 ${JSON.stringify(result, null, 2)}

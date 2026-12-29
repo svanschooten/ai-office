@@ -107,6 +107,18 @@ const BenchmarkRunSchema = z.strictObject({
   cost: z.number().min(0).optional(),
   /** What it wrote, where people judge it: the haiku. */
   text: z.string().max(1000).optional(),
+  /**
+   * The team that was approved, by position; staff that was asked for later is
+   * not in it. Not in the first format.
+   */
+  hired: z
+    .array(
+      z.strictObject({
+        position: PositionId,
+        count: z.number().int().min(1).max(50),
+      })
+    )
+    .optional(),
   /** By position, in the order they came to work. Not in the first format. */
   positions: z.array(PositionRunSchema).optional(),
 });
@@ -123,10 +135,12 @@ const PositionSetupSchema = z.strictObject({
 });
 export type PositionSetup = z.infer<typeof PositionSetupSchema>;
 
+const ResultId = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,99}$/);
+
 export const BenchmarkResultSchema = z.strictObject({
   format: z.literal(2),
   /** The file's name, without `.json`. */
-  id: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,99}$/),
+  id: ResultId,
   startedAt: z.iso.datetime(),
   office: z.strictObject({
     version: Line,
@@ -136,7 +150,15 @@ export const BenchmarkResultSchema = z.strictObject({
       .regex(/^[0-9a-f]+(-dirty)?$/)
       .optional(),
   }),
+  /** Of every position, but the one that was swapped. */
   model: Line,
+  /**
+   * Set for a swap: one position had another model, in the team of the base
+   * run it is to be compared with. Without it, this is a base run.
+   */
+  swap: z
+    .strictObject({ position: PositionId, model: Line, against: ResultId })
+    .optional(),
   /** Whether the model ran on someone's own hardware or at a provider. */
   runs: z.enum(['local', 'hosted']),
   /** What served it, such as `LM Studio` or `Anthropic`. */
@@ -164,10 +186,13 @@ export type BenchmarkResult = z.infer<typeof BenchmarkResultSchema>;
  */
 const FirstFormatSchema = z
   .strictObject({
-    ...BenchmarkResultSchema.omit({ format: true, team: true }).shape,
+    ...BenchmarkResultSchema.omit({ format: true, team: true, swap: true })
+      .shape,
     version: Count,
     results: z
-      .array(BenchmarkRunSchema.omit({ version: true, positions: true }))
+      .array(
+        BenchmarkRunSchema.omit({ version: true, positions: true, hired: true })
+      )
       .min(1),
   })
   .transform(({ version, results, ...rest }): BenchmarkResult => ({
@@ -394,6 +419,37 @@ export function summarizeBenchmark(
     };
   });
 }
+
+/** A team as text: the same for the same one, whatever its order. */
+const teamKey = (team: NonNullable<BenchmarkRun['hired']>) =>
+  team
+    .map(({ position, count }) => `${position}:${count}`)
+    .sort()
+    .join(' ');
+
+/**
+ * The runs of its base run that a swap can be compared with: those of the
+ * same test and version, by a team that the swap had too. A base run may have
+ * had another team in each round.
+ */
+export function baseRunsOf(
+  base: Pick<BenchmarkResult, 'results'>,
+  swapped: Pick<BenchmarkResult, 'results'>
+): BenchmarkRun[] {
+  const key = ({ test, version, hired }: BenchmarkRun) =>
+    hired && `${test} ${version} ${teamKey(hired)}`;
+  const had = new Set(swapped.results.map(key));
+  return base.results.filter(
+    run => run.hired !== undefined && had.has(key(run))
+  );
+}
+
+/** Whether the time of two results says something: not of other hardware. */
+export const sameMachine = (
+  a: Pick<BenchmarkResult, 'runs' | 'hardware'>,
+  b: Pick<BenchmarkResult, 'runs' | 'hardware'>
+): boolean =>
+  a.runs === b.runs && (a.runs === 'hosted' || a.hardware === b.hardware);
 
 function summarizePositions(
   runs: BenchmarkRun[],

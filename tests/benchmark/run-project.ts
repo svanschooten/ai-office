@@ -12,6 +12,7 @@ import { type OfficeOptions, TestOffice } from '../e2e/harness';
 import { measure } from '../eval/measure';
 import type { Check } from '../eval/projects';
 import { CEO, type Costs, positionsOf, setupsOf, workerIds } from './positions';
+import { changesTo, type Hired, hiredOf } from './swap';
 import { containerEnv, pictures, sandbox, type SandboxRun } from './sandbox';
 import { type BenchmarkProject, OFFICE } from './tests';
 
@@ -64,6 +65,8 @@ export interface ProjectOptions {
   maxCost?: number | undefined;
   /** Instead of the project's own time. */
   minutes?: number | undefined;
+  /** The team to hire, instead of the one the CEO proposes. */
+  team?: Hired | undefined;
   /** Where its pictures go. */
   folder: string;
   /** Leave the office, to look into. */
@@ -136,9 +139,12 @@ async function runIn(
 ): Promise<ProjectOutcome> {
   const { round, say } = options;
   let error: unknown;
+  let hired: Hired | undefined;
   const answering = answerQuestions(office, project.answer, say);
   try {
-    await inTime(minutes, () => workOn(office, project, options));
+    await inTime(minutes, () =>
+      workOn(office, project, options, team => (hired = team))
+    );
   } catch (thrown) {
     // Stuck, or out of time or money: what it got to is the result
     error = thrown;
@@ -177,6 +183,7 @@ async function runIn(
       sentBack: metrics.tasks.sentBack + metrics.checkRuns.sentBack,
       ...(cost === undefined ? {} : { cost: Math.round(cost * 1e4) / 1e4 }),
       ...(text === undefined ? {} : { text }),
+      ...(hired === undefined ? {} : { hired }),
       positions,
     },
     team: setupsOf(
@@ -200,13 +207,20 @@ async function runIn(
 async function workOn(
   office: TestOffice,
   project: BenchmarkProject,
-  { maxCost }: ProjectOptions
+  { maxCost, team }: ProjectOptions,
+  onHired: (team: Hired) => void
 ): Promise<void> {
   const { id } = await office.createProject(
     project.name,
     project.description,
     project.seed
   );
+  const api = office.api();
+  let proposal = await api.getProjectsByIdTeamProposal(id);
+  const operations = team === undefined ? [] : changesTo(proposal.slots, team);
+  if (operations.length > 0) {
+    proposal = await api.patchProjectsByIdTeamProposal(id, { operations });
+  }
   await office.cli(
     'approve',
     'team',
@@ -215,6 +229,7 @@ async function workOn(
     String(TOKENS),
     ...(maxCost === undefined ? [] : ['--budget-cost', maxCost.toFixed(4)])
   );
+  onHired(hiredOf(proposal.slots));
   await office.status(id, 'awaiting_plan_approval');
   await office.cli('approve', 'plan', id);
   await office.status(id, 'completed');

@@ -3,7 +3,7 @@
 import { ChevronDown, ChevronRight } from '@lucide/vue';
 import { ref } from 'vue';
 import BenchmarkPositions from './BenchmarkPositions.vue';
-import { duration, ranOn, type Row } from '@/lib/benchmarks';
+import { duration, modelsOf, ranOn, type Row } from '@/lib/benchmarks';
 import { cost, tokens } from '@/lib/format';
 
 defineProps<{ name: string; rows: readonly Row[] }>();
@@ -43,7 +43,7 @@ function toggle(id: string) {
                 @click="toggle(result.id)"
               >
                 <component :is="opened.has(result.id) ? ChevronDown : ChevronRight" aria-hidden="true" />
-                <span class="mono">{{ result.model }}</span>
+                <span class="mono">{{ modelsOf(result) }}</span>
               </button>
               <span v-if="result.source === 'own'" class="badge tone-accent">Yours</span>
             </td>
@@ -68,6 +68,21 @@ function toggle(id: string) {
                   >, and work was sent back {{ test.sentBack }} {{ test.sentBack === 1 ? 'time' : 'times' }}</template
                   >.<template v-if="test.cachedTokens"> {{ tokens(test.cachedTokens) }} of the tokens in came from the cache.</template>
                 </p>
+                <template v-if="result.swap">
+                  <p v-if="test.base">
+                    A swap: the {{ result.swap.position }} had another model than in the base run. With the same team, the
+                    base run passed {{ test.base.checksPassed }} of {{ test.base.checksTotal }} checks and completed
+                    {{ test.base.completed }} of {{ test.base.rounds }}<template v-if="test.base.seconds !== undefined">,
+                    in {{ duration(test.base.seconds) }} a round</template><template v-if="test.base.cost !== undefined">,
+                    for {{ cost(test.base.cost) }} a round</template>.<template v-if="test.base.seconds === undefined">
+                    It ran on other hardware, so the times don't compare.</template> Over a few rounds, a difference is a
+                    hint and no more.
+                  </p>
+                  <p v-else>
+                    A swap: the {{ result.swap.position }} had another model than in its base run
+                    <code>{{ result.swap.against }}</code>, of which there is no round with the same team here.
+                  </p>
+                </template>
                 <p v-if="result.note" class="muted">{{ result.note }}</p>
                 <div v-if="test.failedChecks.length">
                   <h4>Checks that didn't pass</h4>

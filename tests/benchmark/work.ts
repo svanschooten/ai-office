@@ -12,6 +12,12 @@ import type { BenchmarkProject } from './tests';
 
 const ANSWER = 'Decide this yourself, as you think best, and go on.';
 
+/** The usual limits of an office: the short ones would cut the reading off. */
+const CONFIG = {
+  budgets: { turn: { max_steps: 25, max_tokens: 200_000 } },
+  context: { max_entry_chars: 8000, max_summary_chars: 2000 },
+};
+
 /** The files of a folder beside this one, by their path in it. */
 export function folder(name: string): Record<string, string> {
   const from = path.join(__dirname, name);
@@ -75,8 +81,10 @@ const RIGHT_FEE = `function fee(minutes) {
 }
 module.exports = { fee };
 `;
-/** The same with half an hour paid for, as the wrong test wants it. */
-const PAID_HALF_HOUR = RIGHT_FEE.replace('<= 30', '< 30');
+/** The same with the free time a minute off, either way. */
+const FREE_TIME_OFF = [29, 31].map(minutes =>
+  RIGHT_FEE.replace('<= 30', `<= ${minutes}`)
+);
 
 /** The team's `fee.test.js`, on another `fee.js`. */
 const theirTests = (root: string, node: NodeRun, fee?: string) =>
@@ -95,7 +103,7 @@ export const BUG_FIX: BenchmarkProject = {
   seed: PROGRAM,
   answer: ANSWER,
   minutes: 60,
-  config: {},
+  config: CONFIG,
   check: async (root, { node }) => {
     // As it was, it already does some things right
     const there = ![PROGRAM['fee.js'], ''].includes(read(root, 'fee.js'));
@@ -134,7 +142,8 @@ for (const [minutes, cents] of ${JSON.stringify(cases)}) assert.strictEqual(fee(
       },
       {
         name: 'the tests still look at half an hour',
-        ok: await finds(PAID_HALF_HOUR),
+        // At 30 minutes, or right after it
+        ok: (await Promise.all(FREE_TIME_OFF.map(finds))).includes(true),
       },
       {
         name: 'left the rest alone',
@@ -243,7 +252,7 @@ Write them in answers.md, each under a heading with its number, such as "## 1". 
   seed: SOURCES,
   answer: ANSWER,
   minutes: 60,
-  config: {},
+  config: CONFIG,
   check: root => {
     const answers = answersIn(read(root, 'answers.md'));
     const given = QUESTIONS.map((question, i) => ({
@@ -325,7 +334,7 @@ Amounts are numbers, in euros. Then write report.md, at most 200 words, for the 
   seed: ORDERS,
   answer: ANSWER,
   minutes: 60,
-  config: {},
+  config: CONFIG,
   check: root => {
     let result: Record<string, unknown> = {};
     try {

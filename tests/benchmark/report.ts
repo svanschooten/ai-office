@@ -1,5 +1,6 @@
 /** The benchmark's results for people: one run's report, and the comparison. */
 import {
+  baseRunsOf,
   BENCHMARK_TESTS,
   type BenchmarkResult,
   type BenchmarkRun,
@@ -7,10 +8,18 @@ import {
   type BenchmarkTest,
   ofEra,
   type PositionSummary,
+  sameMachine,
   summarizeBenchmark,
 } from '@svanschooten/ai-office-core/benchmarks';
 import { ranked, share } from './chart';
-import { duration, madeOn, money, TEST_NAMES, thousands } from './format';
+import {
+  duration,
+  madeOn,
+  modelsOf,
+  money,
+  TEST_NAMES,
+  thousands,
+} from './format';
 
 const ENDS: Record<BenchmarkRun['ended'], string> = {
   completed: 'yes',
@@ -76,10 +85,15 @@ function summaryCells(result: BenchmarkResult, s: BenchmarkSummary): string[] {
 /** One run, for the person who made it. */
 export function runReport(
   result: BenchmarkResult,
-  extra: { pictures: Record<string, string[]>; missing?: string | undefined }
+  extra: {
+    pictures: Record<string, string[]>;
+    missing?: string | undefined;
+    /** Of a swap. */
+    base?: BenchmarkResult | undefined;
+  }
 ): string {
   const lines = [
-    `# Benchmark: ${cell(result.model)}`,
+    `# Benchmark: ${cell(modelsOf(result))}`,
     '',
     `Ran on ${cell(madeOn(result))}, started ${result.startedAt.slice(0, 16).replace('T', ' ')} UTC, with AI.Office ${result.office.version}${result.office.commit === undefined ? '' : ` (${result.office.commit})`}.`,
     '',
@@ -96,6 +110,7 @@ export function runReport(
       ])
     ),
     '',
+    ...comparedWith(extra.base, result),
     ...perPosition(result),
     '## Per round',
     '',
@@ -134,6 +149,39 @@ export function runReport(
     }
   }
   return `${lines.join('\n').trimEnd()}\n`;
+}
+
+/** A swap beside its base run, for the tests both did. */
+function comparedWith(
+  base: BenchmarkResult | undefined,
+  result: BenchmarkResult
+): string[] {
+  if (base === undefined) return [];
+  const runs = baseRunsOf(base, result);
+  const before = summarizeBenchmark({ ...base, results: runs });
+  const tests = new Set(result.results.map(({ test }) => test));
+  const left = base.results.filter(
+    run => tests.has(run.test) && !runs.includes(run)
+  ).length;
+  return [
+    '## Compared with its base run',
+    '',
+    `The base run is \`${base.id}\`, with ${cell(base.model)} for every position. Only its rounds with a team that the swap had too are counted${left === 0 ? '' : `, so ${left} ${left === 1 ? 'is' : 'are'} left out`}; what the CEO has a worker specialize in can still differ.${sameMachine(base, result) ? '' : ' It ran on other hardware, so the times and speeds do not compare.'} A model does not do the same twice: over a few rounds, a difference is a hint and no more.`,
+    '',
+    ...table(
+      ['Test', 'Run', ...COLUMNS],
+      summarizeBenchmark(result).flatMap(own => {
+        const its = before.find(({ test }) => test === own.test);
+        return [
+          ...(its === undefined
+            ? []
+            : [[TEST_NAMES[own.test], 'Base', ...summaryCells(base, its)]]),
+          [TEST_NAMES[own.test], 'Swap', ...summaryCells(result, own)],
+        ];
+      })
+    ),
+    '',
+  ];
 }
 
 /** `read_file 3 of 20`, the tool that failed most first. */
@@ -206,11 +254,14 @@ const WHAT: Record<BenchmarkTest, string> = {
   website: 'a one-page website, with six workers',
 };
 
+/** Swaps are for beside their base run, in the tables per test. */
+export const isBase = (result: BenchmarkResult) => result.swap === undefined;
+
 const percent = (part: number) => `${Math.floor(part * 100)}%`;
 
 /** Each result in one row: how much of each test's checks passed. */
 function overview(results: BenchmarkResult[]): string[] {
-  const rows = ranked(results);
+  const rows = ranked(results.filter(isBase));
   // A test nobody ran yet would only be a column of dashes
   const tests = BENCHMARK_TESTS.filter(test =>
     rows.some(row => row.tests.some(s => s.test === test))
@@ -244,7 +295,7 @@ function perTest(results: BenchmarkResult[]): string[] {
       tests
         .filter(summary => summary.test === test)
         .map(summary => [
-          cell(result.model),
+          cell(modelsOf(result)),
           cell(madeOn(result)),
           ...summaryCells(result, summary),
         ])
@@ -344,7 +395,7 @@ function notes(results: BenchmarkResult[]): string[] {
     .filter(result => result.note !== undefined)
     .map(
       result =>
-        `- ${cell(result.model)}, ${result.startedAt.slice(0, 10)}: ${cell(result.note!)}`
+        `- ${cell(modelsOf(result))}, ${result.startedAt.slice(0, 10)}: ${cell(result.note!)}`
     );
   return lines.length === 0 ? [] : ['Notes:', '', ...lines, ''];
 }
