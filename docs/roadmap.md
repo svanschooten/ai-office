@@ -1136,8 +1136,10 @@ small text file. Above a limit it shows only the numbers, and buttons to open it
 - **Opening is off, unless the office knows that you sit at its computer.** The address
   alone doesn't tell: any other than `localhost` counts as elsewhere, but through an SSH
   tunnel it is `localhost` too. So `ai-office open` settles it: when it opens the browser
-  itself, outside an SSH session, and can read the office's own data folder, it marks that
-  browser as being on this computer. For a browser that signed in some other way you can
+  itself, outside an SSH session, and proves that it is on the office's computer, it marks
+  that browser as being on this computer. The proof is a random value that the office
+  writes in its own data folder and that works once: a laptop can have an office of its
+  own, so a folder that can be read is not enough. For a browser that signed in some other way you can
   say so yourself. The API refuses the request too, it is not only a hidden button.
 - **It looks first:** a file that is gone, or a path that leads outside the project, gives
   a message and opens nothing. In Docker, or without a desktop, opening is off as well.
@@ -1154,6 +1156,15 @@ saved, nor are files above a size limit; the office says which. The files come f
 workers, so git runs without hooks and without your own git configuration. Going back
 first shows what will change, your own edits included, and makes a save point, so that
 it can be undone. It needs the project to be paused.
+
+- **A change to `.gitignore` is reported.** A worker can edit that file, and what it adds
+  would drop out of the diff and the save points. So the office keeps every `.gitignore`
+  as it was when the project started, and shows a later change, and the files it hides,
+  with the changes and at each checkpoint. A setting has it notify you as well; it is
+  off by default (decided 2026-12-29).
+- **The board goes back too.** Tasks finished after the save point are listed before you
+  go back, and are open again afterwards: "done" would be wrong for work that is gone.
+  The project manager hears which, and why.
 
 **Asking for a change.** A completed project gets *Accept* and *Ask for a change*. A
 change goes back to the project manager with the project document, the board and your
@@ -1323,7 +1334,11 @@ Goal: see what was made, and go on from there.
 
 - [ ] An ADR for save points and for opening files on the desktop: what is saved, how
       git runs, and what may be started.
-- [ ] **Save points,** with `list`, `diff` and going back in the CLI.
+- [ ] **Save points,** with `list`, `diff` and going back in the CLI, the tasks on the
+      board included.
+- [ ] **Changes to `.gitignore`** since the start of the project, reported with the files
+      they hide; a setting to be notified of them, off by default, in the CLI, the web UI
+      and the building.
 - [ ] **Files and changes** in the API, the web UI and the building: a small diff there,
       a large one as numbers, and downloads.
 - [ ] **Open on the desktop:** the file browser and the editor of this computer, WSL
