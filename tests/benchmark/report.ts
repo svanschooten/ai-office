@@ -253,6 +253,10 @@ const WHAT: Record<BenchmarkTest, string> = {
   announcement: 'a short text for colleagues about an office move',
   hours: 'a script that adds up hours, and a report on what it says',
   'release-notes': 'a text that has to pass a check of the project',
+  'bug-fix': 'a fix in a small program, one of whose tests is wrong as well',
+  research:
+    'six answers from a folder of documents that correct and contradict each other',
+  analysis: 'figures from an export of orders with flaws in it',
   website: 'a one-page website, with six workers',
 };
 
@@ -264,22 +268,27 @@ const percent = (part: number) => `${Math.floor(part * 100)}%`;
 
 /** Each result in one row: how much of each test's checks passed. */
 function overview(results: BenchmarkResult[]): string[] {
+  const rows = ranked(results.filter(isBase));
+  // A test nobody ran yet would only be a column of dashes
+  const tests = BENCHMARK_TESTS.filter(test =>
+    rows.some(row => row.tests.some(s => s.test === test))
+  );
   return table(
     [
       'Model',
       'Ran on',
-      ...BENCHMARK_TESTS.map(test => TEST_NAMES[test]),
+      ...tests.map(test => TEST_NAMES[test]),
       'Completed',
       'When and by whom',
     ],
-    ranked(results.filter(isBase)).map(({ result, tests }) => [
+    rows.map(({ result, tests: done }) => [
       cell(result.model),
       cell(madeOn(result)),
-      ...BENCHMARK_TESTS.map(test => {
-        const own = tests.find(s => s.test === test);
+      ...tests.map(test => {
+        const own = done.find(s => s.test === test);
         return own === undefined ? '–' : percent(share(own));
       }),
-      `${tests.reduce((n, s) => n + s.completed, 0)} of ${result.results.length}`,
+      `${done.reduce((n, s) => n + s.completed, 0)} of ${result.results.length}`,
       `${result.startedAt.slice(0, 10)}, ${result.by === undefined ? 'not named' : cell(result.by)}`,
     ])
   );
@@ -319,7 +328,7 @@ export function comparisonPage(results: BenchmarkResult[]): string {
     '',
     '# Benchmark results',
     '',
-    'How well a team of AI workers does with one model, on the same six tests: [run the benchmark](testing.md#benchmark) on yours, and [share the result](testing.md#share-a-result). Your own results also show in the web UI, next to these.',
+    'How well a team of AI workers does with one model, on the same tests: [run the benchmark](testing.md#benchmark) on yours, and [share the result](testing.md#share-a-result). Your own results also show in the web UI, next to these.',
     '',
     ...(current.length === 0
       ? ['No results yet. Yours can be the first.', '']

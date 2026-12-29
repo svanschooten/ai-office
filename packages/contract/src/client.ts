@@ -109,6 +109,9 @@ export type BenchmarkTest = {
     | 'announcement'
     | 'hours'
     | 'release-notes'
+    | 'bug-fix'
+    | 'research'
+    | 'analysis'
     | 'website';
   version: number;
   era: 'current' | 'newer' | 'older' | 'before';

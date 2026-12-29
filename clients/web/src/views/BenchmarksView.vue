@@ -7,7 +7,7 @@ import BenchmarkResults from '@/components/benchmarks/BenchmarkResults.vue';
     <div class="page-head">
       <div class="grow">
         <h1>Benchmarks</h1>
-        <p class="sub">How well a team does with one model, on the same six tests: published results, and yours.</p>
+        <p class="sub">How well a team does with one model, on the same tests: published results, and yours.</p>
       </div>
     </div>
     <BenchmarkResults />

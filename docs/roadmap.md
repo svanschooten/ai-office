@@ -1271,7 +1271,7 @@ Goal: a result that says who used what, and what it may be compared with.
 
 ## Phase 16: Tests that cover more
 
-- [ ] `bug-fix`, `research` and `analysis`, tried on a cloud model and the 4B model: a
+- [x] `bug-fix`, `research` and `analysis`, tried on a cloud model and the 4B model: a
       test that every model passes, or none, tells nothing.
 - [ ] `review`, `missing-fact` and `planted-orders`, likewise.
 - [ ] A quick and a full set, with the time and cost of each in the
@@ -1400,6 +1400,9 @@ Not planned; picked up only when there is a wish for it.
 - [x] **Moving a project from the clients:** `ai-office project move`, and *Change
       folder* in the web UI and the building, while the project is paused
       ([how](operations.md#moving-a-projects-folder), 2026-12-29).
+- **Comparing results yourself:** a page with what two models made of the same test side
+  by side, where you say which is better. The checks find what is missing or wrong, not
+  whether a text is clear or a solution simple. No model judges it (2026-12-29).
 - **Notifications on a phone,** if it is easy to set up, with a simple page there of
   what waits for you: see the [design](#notifications).
 - **Opening files on a laptop** while the office runs on another PC, by a

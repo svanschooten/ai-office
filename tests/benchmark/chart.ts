@@ -6,17 +6,17 @@ import {
   type BenchmarkTest,
   summarizeBenchmark,
 } from '@svanschooten/ai-office-core/benchmarks';
-import { duration, madeOn, money, TEST_NAMES } from './format';
+import { duration, KINDS, madeOn, money } from './format';
 
 type Mode = 'light' | 'dark';
 
 /**
- * A color for each test, in the order they are stacked: neighbours stay
- * apart for color-blind readers. `clients/web` has the same ones.
+ * A color for each kind of work, in the order they are stacked: neighbours
+ * stay apart for color-blind readers. `clients/web` has the same ones.
  */
 const COLORS: Record<Mode, string[]> = {
-  light: ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17'],
-  dark: ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23'],
+  light: ['#257de0', '#f47230', '#00b894', '#f2a600'],
+  dark: ['#338ced', '#e76624', '#00a888', '#d28e05'],
 };
 const INKS: Record<
   Mode,
@@ -49,6 +49,9 @@ interface Row {
 /** The share of its checks that passed, so that each test counts the same. */
 export const share = (s: BenchmarkSummary): number =>
   s.checksTotal === 0 ? 0 : s.checksPassed / s.checksTotal;
+
+const kindOf = (test: BenchmarkTest) =>
+  KINDS.findIndex(kind => kind.tests.includes(test));
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
@@ -131,9 +134,9 @@ export function comparisonChart(
   ) =>
     `<text x="${x.toFixed(1)}" y="${y}" font-size="${size}" fill="${muted ? ink.muted : ink.text}"${bold ? ' font-weight="600"' : ''}>${xml(content)}</text>`;
 
-  const legend = BENCHMARK_TESTS.map((test, i) => {
+  const legend = KINDS.map(({ name }, i) => {
     const x = 12 + i * 146;
-    return `<rect x="${x}" y="14" width="12" height="12" rx="3" fill="${COLORS[mode][i]}"/>${text(x + 18, 24, TEST_NAMES[test])}`;
+    return `<rect x="${x}" y="14" width="12" height="12" rx="3" fill="${COLORS[mode][i]}"/>${text(x + 18, 24, name)}`;
   });
 
   const panels = PANELS.flatMap((panel, i) => {
@@ -157,7 +160,9 @@ export function comparisonChart(
         if (own === undefined) {
           return [text(left + 6, y + 12, 'no price', { muted: true })];
         }
-        const shown = own.filter(part => part.value > 0);
+        const shown = own
+          .filter(part => part.value > 0)
+          .sort((a, b) => kindOf(a.test) - kindOf(b.test));
         let x = left;
         return [
           ...shown.map((part, k) => {
@@ -167,7 +172,7 @@ export function comparisonChart(
             const gap = last ? 0 : Math.min(2, width / 4);
             const path = piece(x, y, width - gap, last);
             x += width;
-            return `<path d="${path}" fill="${COLORS[mode][BENCHMARK_TESTS.indexOf(part.test)]}"/>`;
+            return `<path d="${path}" fill="${COLORS[mode][kindOf(part.test)]}"/>`;
           }),
           text(
             x + 6,

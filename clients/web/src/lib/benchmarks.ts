@@ -2,13 +2,27 @@
 import type { Benchmark, BenchmarkTest } from '@svanschooten/ai-office-contract';
 import { cost } from './format';
 
-export const TESTS: readonly { id: BenchmarkTest['test']; name: string; what: string }[] = [
-  { id: 'haiku', name: 'Haiku', what: 'A haiku about a dragon and math.' },
-  { id: 'library', name: 'Code library', what: 'A small JavaScript library, with its own tests.' },
-  { id: 'announcement', name: 'Announcement', what: 'A short text for colleagues about an office move.' },
-  { id: 'hours', name: 'Script and report', what: 'A script that adds up hours, and a report on what it says.' },
-  { id: 'release-notes', name: 'Release notes', what: 'A text that has to pass a check of the project.' },
-  { id: 'website', name: 'Website', what: 'A one-page website, made by a team of six.' },
+/** What kind of work a test is: a color for every test would be more than people can tell apart. */
+export type Kind = 'text' | 'code' | 'facts' | 'website';
+
+/** In the order the graph stacks them. `tests/benchmark/format.ts` has the same ones. */
+export const KINDS: readonly { id: Kind; name: string }[] = [
+  { id: 'text', name: 'Texts' },
+  { id: 'code', name: 'Code' },
+  { id: 'facts', name: 'Facts and figures' },
+  { id: 'website', name: 'Website' },
+];
+
+export const TESTS: readonly { id: BenchmarkTest['test']; kind: Kind; name: string; what: string }[] = [
+  { id: 'haiku', kind: 'text', name: 'Haiku', what: 'A haiku about a dragon and math.' },
+  { id: 'library', kind: 'code', name: 'Code library', what: 'A small JavaScript library, with its own tests.' },
+  { id: 'announcement', kind: 'text', name: 'Announcement', what: 'A short text for colleagues about an office move.' },
+  { id: 'hours', kind: 'code', name: 'Script and report', what: 'A script that adds up hours, and a report on what it says.' },
+  { id: 'release-notes', kind: 'text', name: 'Release notes', what: 'A text that has to pass a check of the project.' },
+  { id: 'bug-fix', kind: 'code', name: 'Bug fix', what: 'A fault in a small program, and a test that is wrong too.' },
+  { id: 'research', kind: 'facts', name: 'Research', what: 'Six answers from a folder of documents that correct and contradict each other.' },
+  { id: 'analysis', kind: 'facts', name: 'Analysis', what: 'Figures from an export of orders with flaws in it.' },
+  { id: 'website', kind: 'website', name: 'Website', what: 'A one-page website, made by a team of six.' },
 ];
 
 /** What one result did in one test. */
@@ -72,12 +86,15 @@ export interface Bar {
   total: string;
   /** Its length, as a part of the longest there can be. */
   length: number;
-  parts: { test: BenchmarkTest['test']; name: string; /** Of the bar. */ part: number; label: string }[];
+  parts: { test: BenchmarkTest['test']; kind: Kind; name: string; /** Of the bar. */ part: number; label: string }[];
 }
 
 const sum = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
 const share = (t: BenchmarkTest) => (t.checksTotal === 0 ? 0 : t.checksPassed / t.checksTotal);
 const passed = (result: Benchmark) => sum(result.tests.map(share));
+
+/** The tests as the graph stacks them, those of a kind together. */
+const STACKED = KINDS.flatMap(kind => TESTS.filter(test => test.kind === kind.id));
 
 /** What the graph shows of each result, the best first. */
 export function chartOf(results: readonly Benchmark[]): { result: Benchmark; bars: Bar[] }[] {
@@ -91,10 +108,10 @@ export function chartOf(results: readonly Benchmark[]): { result: Benchmark; bar
     .map(result => {
       const parts = (value: (t: BenchmarkTest) => number, label: (t: BenchmarkTest) => string) => {
         const whole = sum(result.tests.map(value)) || 1;
-        return TESTS.flatMap(({ id, name }) =>
+        return STACKED.flatMap(({ id, kind, name }) =>
           result.tests
             .filter(t => t.test === id)
-            .map(t => ({ test: id, name, part: value(t) / whole, label: label(t) }))
+            .map(t => ({ test: id, kind, name, part: value(t) / whole, label: label(t) }))
         );
       };
       const total = spent(result);

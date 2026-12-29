@@ -10,6 +10,7 @@ import type { BenchmarkTest } from '@svanschooten/ai-office-core/benchmarks';
 import { SMALL_PROJECT_CONFIG } from '../e2e/real-model';
 import { type Check, PROJECTS } from '../eval/projects';
 import type { SandboxRun } from './sandbox';
+import { ANALYSIS, BUG_FIX, RESEARCH } from './work';
 
 export interface BenchmarkProject {
   test: BenchmarkTest;
@@ -270,4 +271,11 @@ One task per step and worker. Only tasks that hand in the page name the check \`
   },
 };
 
-export const BENCHMARK: BenchmarkProject[] = [HAIKU, ...SMALL, SITE];
+export const BENCHMARK: BenchmarkProject[] = [
+  HAIKU,
+  ...SMALL,
+  BUG_FIX,
+  RESEARCH,
+  ANALYSIS,
+  SITE,
+];

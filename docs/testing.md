@@ -7,7 +7,7 @@
 | `npm run test:e2e` | The built office as real processes, driven through the CLI and API, with a scripted model backend | Node, no network |
 | `npm run test:smoke` | One small project with a real model | A model backend |
 | `npm run eval` | Four fixed projects with a real model, scored by checks, to compare models and changes by | A model backend |
-| `npm run benchmark` | [Six fixed tests](#benchmark) with your own office, or with `--base` a model of your choice, to compare them by; the result is saved, and can be shared | A model, and Docker or Podman |
+| `npm run benchmark` | [Nine fixed tests](#benchmark) with your own office, or with `--base` a model of your choice, to compare them by; the result is saved, and can be shared | A model, and Docker or Podman |
 | `npm run bench:scheduler` | What one scheduler round costs at 10, 50 and 200 idle agents, in database queries and time, alone and while a turn keeps writing; `npm run check:bench` type-checks the benchmarks | Node |
 
 Run these from the repository root. `npx vitest --project core|contract|daemon|cli|system` runs the tests of one package (`system` is `tests/`, which spans packages); tests import `@svanschooten/ai-office-*` from source, so they need no build, but e2e, smoke and eval run the built output.
@@ -163,7 +163,7 @@ Changing a project changes what its results mean: compare only runs of the same 
 
 ## Benchmark
 
-The benchmark gives an office six tests, always the same. It tells how well your own office works, or how well a model does in the office as it comes. The [results](benchmarks.md) of models are published. Yours is welcome, also from slow or old hardware.
+The benchmark gives an office nine tests, always the same. It tells how well your own office works, or how well a model does in the office as it comes. The [results](benchmarks.md) of models are published. Yours is welcome, also from slow or old hardware.
 
 | Test | What the team makes | Checked by |
 |---|---|---|
@@ -172,6 +172,9 @@ The benchmark gives an office six tests, always the same. It tells how well your
 | `announcement` | A text for colleagues about an office move, by a writer and a proofreader | Its length, and that no fact is missing |
 | `hours` | A script that adds up hours, and a report on what it says | The totals in both |
 | `release-notes` | A text that has to pass a check of the project, which the first version usually fails | The check, and that no change is missing |
+| `bug-fix` | A fix in a small program, by a coder and a tester; one of its tests is wrong as well | Tests of ours, and that theirs are right and still find the fault |
+| `research` | Six answers from a folder of documents that correct and contradict each other, and leave one question open, by a researcher and a proofreader | The answers, and the files they name |
+| `analysis` | Figures from an export of orders with flaws in it, and a short report, by an analyst and a proofreader | The figures, which have one right answer |
 | `website` | A one-page website, by a team of six | 13 checks, most of them in a real browser, as wide as a phone and as a desktop |
 
 You need the source of AI.Office, built once (`npm ci`), and Docker or Podman, started: what a team makes runs in a container. The first website test downloads a browser of about 1 GB. Then test [your own office](#your-own-office):
@@ -186,7 +189,7 @@ Or test a model with the configuration that comes with AI.Office, here one in LM
 npm run benchmark -- --base --model qwen3.5-4b --context 32768 --hardware "RTX 3060, 12 GB"
 ```
 
-The four tests between the haiku and the website are the projects of the [evals](#evals). Load the model with a context of 32k tokens or more. A round takes from half an hour with a fast model to many hours with a slow one. The tests run in temporary offices, and your own goes on. Where both use a model on your own hardware, stop yours, or its work slows the test down.
+`library`, `announcement`, `hours` and `release-notes` are the projects of the [evals](#evals). Load the model with a context of 32k tokens or more. A round takes from half an hour with a fast model to many hours with a slow one. The tests run in temporary offices, and your own goes on. Where both use a model on your own hardware, stop yours, or its work slows the test down.
 
 | Option | Meaning |
 |---|---|
