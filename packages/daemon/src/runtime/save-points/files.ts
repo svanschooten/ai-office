@@ -19,6 +19,7 @@ import {
   DEFAULT_MAX_FILE_BYTES,
   matchesForbidden,
 } from '@svanschooten/ai-office-core/fs-guard';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import type {
   FileChange,
   LeftOut,
@@ -101,7 +102,9 @@ const foldersOf = (file: string): string[] =>
     .map((_, i, parts) => parts.slice(0, i + 1).join('/'));
 
 /** Only for you or the office to write, so going back leaves it alone. */
-function isOffices(file: string): boolean {
+function isOffices(name: string): boolean {
+  // The office writes such a file beside the real one, and then renames it
+  const file = name.replace(/(\.ai-office\/.+)\.[\w-]+\.tmp$/i, '$1');
   return (
     /(^|\/)\.ai-office\/notes(\/|$)/i.test(file) ||
     DEFAULT_FORBIDDEN_PATHS.some(
@@ -121,6 +124,17 @@ const names = (output: Buffer): string[] =>
   output.toString('utf8').split('\0').slice(0, -1);
 
 const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code;
+
+/** Give permissions, where they differ. True unless they can't be given. */
+function permit(file: string, now: number, mode: number): boolean {
+  if ((now & PERMISSIONS) === mode) return true;
+  try {
+    fs.chmodSync(file, mode);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** What is at a path, not following a link; undefined for nothing. */
 function at(file: string): fs.Stats | undefined {
@@ -506,18 +520,30 @@ export class SavedFolder {
         paths.map(name => [name, Number.parseInt(mode, 8)] as const)
       )
     );
+    // The files are back: one that keeps other permissions is no reason to
+    // stop here, before the board is
+    const refused: string[] = [];
     for (const file of files) {
       const full = path.join(root, file);
       const stats = at(full);
       if (stats?.isFile() !== true) continue;
       const usual = stats.mode & 0o100 ? RUNNABLE_MODE : FILE_MODE;
-      fs.chmodSync(full, known.get(file) ?? usual);
+      const mode = known.get(file) ?? usual;
+      if (!permit(full, stats.mode, mode)) refused.push(file);
     }
     // The innermost first: one may be closed to whoever changes it
     for (const folder of folders.sort().reverse()) {
       const full = path.join(root, folder);
-      if (at(full)?.isDirectory() !== true) continue;
-      fs.chmodSync(full, known.get(`${folder}/`) ?? FOLDER_MODE);
+      const stats = at(full);
+      if (stats?.isDirectory() !== true) continue;
+      const mode = known.get(`${folder}/`) ?? FOLDER_MODE;
+      if (!permit(full, stats.mode, mode)) refused.push(`${folder}/`);
+    }
+    if (refused.length > 0) {
+      Logger.warn('Could not give files the permissions they had', {
+        count: refused.length,
+        files: refused.slice(0, 5),
+      });
     }
   }
 

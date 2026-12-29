@@ -122,6 +122,8 @@ describe('the saved files of a project', () => {
     write('node_modules/a/index.js', 'x');
     write('.ai-office/project.md', 'x');
     write('.ai-office/checks.yaml', 'x');
+    write('.ai-office/project.md.58bb248f-bd40.tmp', 'x');
+    write('.ai-office/checks.yaml.58bb248f-bd40.tmp', 'x');
     write('.ai-office/notes/worker-1.md', 'x');
     write('.ai-office/wiki.md', 'x');
     write('big.bin', Buffer.alloc(2000));
