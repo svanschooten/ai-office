@@ -321,6 +321,41 @@ tools:
     expect(message).toContain('default_brave_mode of position writer');
   });
 
+  it('names fields it does not know, and never what is in them', async () => {
+    loadOfficeConfig({ home, env: {} });
+    expect(
+      named(await diagnose({ home, env: {} }), 'unknown fields')
+    ).toBeUndefined();
+
+    configure('config', { scheduler: { max_paralel: 2 } });
+    configure('backends', {
+      backends: {
+        mine: {
+          type: 'openai-compatible',
+          base_url: 'http://127.0.0.1:1/v1',
+          apikey: 'sk-secret',
+          pricing: { m: { input_per_mtok: 1, output_per_mtok: 1, cashed: 1 } },
+        },
+      },
+    });
+    fs.writeFileSync(path.join(home, 'positions', 'mine.yml'), 'colour: red');
+    const { status, message } = named(
+      await diagnose({ home, env: {} }),
+      'unknown fields'
+    )!;
+    expect(status).toBe('warn');
+    expect(message).toContain(
+      `scheduler.max_paralel in ${path.join('config', 'config.yaml')}`
+    );
+    expect(message).toContain(
+      'backends.mine.base_url, backends.mine.apikey, backends.mine.pricing.m.cashed in '
+    );
+    expect(message).toContain(
+      `colour in ${path.join('positions', 'mine.yml')}`
+    );
+    expect(message).not.toContain('secret');
+  });
+
   it('reports an invalid configuration and checks what it can', async () => {
     configure('config', { max_total_workers: 'many' });
     const checks = await diagnose({ home, env: {} });

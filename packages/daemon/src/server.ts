@@ -1,3 +1,4 @@
+import { unknownFieldsWarning } from '@svanschooten/ai-office-core/config/unknown-fields';
 import type { LoggingSettings } from './composition';
 import { Daemon } from './daemon';
 import { previousConfig, type RefusedSettings } from './runtime/last-settings';
@@ -85,6 +86,8 @@ async function main() {
         { error: refused.error }
       );
     }
+    const unknown = unknownFieldsWarning(getAIOfficeHome());
+    if (unknown !== undefined) Logger.warn(`Daemon: ${unknown}`);
     await daemon.start();
   } catch (error) {
     const message = errorMessage(error);

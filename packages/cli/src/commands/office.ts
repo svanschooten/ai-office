@@ -5,6 +5,7 @@ import {
   ContextStore,
   LOCAL_CONTEXT,
 } from '@svanschooten/ai-office-core/contexts';
+import { unknownFieldsWarning } from '@svanschooten/ai-office-core/config/unknown-fields';
 import { readLog } from '@svanschooten/ai-office-core/log-files';
 import * as fs from 'fs';
 import { ChildProcess, execFile, spawn } from 'child_process';
@@ -213,6 +214,7 @@ async function startDaemon(
   const endpoint = readEndpoint(context.home);
   const current = new ContextStore(context.home).read().current;
   const logs = readLogLocation(context.home) ?? logsDir;
+  const unknown = unknownFieldsWarning(context.home);
   return {
     data: {
       state: outcome,
@@ -221,6 +223,7 @@ async function startDaemon(
       serverTrial: endpoint?.trial,
       fingerprint: endpoint?.fingerprint,
       context: current ?? LOCAL_CONTEXT,
+      unknownFields: unknown,
       logs,
     },
     text: [
@@ -233,6 +236,7 @@ async function startDaemon(
               `It can't start with the saved settings, so it runs with the previous ones: ${endpoint.warning}`
             ),
           ]),
+      ...(unknown === undefined ? [] : [chalk.yellow(unknown)]),
       ...(endpoint?.trial === true
         ? [
             chalk.yellow(
