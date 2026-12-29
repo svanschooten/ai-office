@@ -42,7 +42,7 @@ The main fields:
 
 | Field | Meaning |
 |---|---|
-| `id` | Unique identifier, such as `coder` |
+| `id` | Unique identifier, such as `coder`. It is public when you [share a benchmark](testing.md#share-a-result) in which the position took part |
 | `name` | Readable title, such as `Senior Developer` |
 | `role` | `worker` (default) or `project_manager` |
 | `system_prompt` | The core instructions for the model |

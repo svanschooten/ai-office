@@ -124,7 +124,12 @@ const PositionSetupSchema = z.strictObject({
   model: Line,
   /** Whether its template is the one that comes with the office. */
   template: z.enum(['shipped', 'changed']),
-  /** Of its template, without the backend and the model: see `guidanceHash`. */
+  /** What else of it is not as it comes with the office. */
+  changes: z.array(z.enum(['playbooks', 'lessons', 'messages'])).optional(),
+  /**
+   * Of its template, without the backend and the model: see `guidanceHash`;
+   * and of the text of those changes.
+   */
   hash: z.string().regex(/^[0-9a-f]{16}$/),
 });
 export type PositionSetup = z.infer<typeof PositionSetupSchema>;
@@ -144,8 +149,16 @@ export const BenchmarkResultSchema = z.strictObject({
       .regex(/^[0-9a-f]+(-dirty)?$/)
       .optional(),
   }),
-  /** Of every position, but the one that was swapped. */
+  /**
+   * Of every position, but the one that was swapped. For someone's own office
+   * the models its team had, as one line: `team` has them by position.
+   */
   model: Line,
+  /**
+   * Set when it had the configuration of someone's own office, in place of
+   * the one that comes with AI.Office.
+   */
+  own: z.literal(true).optional(),
   /**
    * Set for a swap: one position had another model, in the team of the base
    * run it is to be compared with. Without it, this is a base run.
@@ -180,8 +193,12 @@ export type BenchmarkResult = z.infer<typeof BenchmarkResultSchema>;
  */
 const FirstFormatSchema = z
   .strictObject({
-    ...BenchmarkResultSchema.omit({ format: true, team: true, swap: true })
-      .shape,
+    ...BenchmarkResultSchema.omit({
+      format: true,
+      team: true,
+      swap: true,
+      own: true,
+    }).shape,
     version: Count,
     results: z
       .array(
@@ -286,6 +303,8 @@ export interface PositionSummary {
   position: string;
   model?: string | undefined;
   template?: PositionSetup['template'] | undefined;
+  /** What else is not as it comes with the office. */
+  changes?: PositionSetup['changes'] | undefined;
   rounds: number;
   /** The median of those rounds, as are the tokens and the cost. */
   modelSeconds: number;
@@ -438,12 +457,16 @@ export function baseRunsOf(
   );
 }
 
-/** Whether the time of two results says something: not of other hardware. */
+/**
+ * Whether the time of two results says something: not of other hardware.
+ * Someone's own office can use a provider and hardware of theirs together.
+ */
 export const sameMachine = (
-  a: Pick<BenchmarkResult, 'runs' | 'hardware'>,
-  b: Pick<BenchmarkResult, 'runs' | 'hardware'>
+  a: Pick<BenchmarkResult, 'runs' | 'hardware' | 'own'>,
+  b: Pick<BenchmarkResult, 'runs' | 'hardware' | 'own'>
 ): boolean =>
-  a.runs === b.runs && (a.runs === 'hosted' || a.hardware === b.hardware);
+  a.runs === b.runs &&
+  (a.hardware === b.hardware || (a.runs === 'hosted' && a.own !== true));
 
 function summarizePositions(
   runs: BenchmarkRun[],
@@ -462,7 +485,11 @@ function summarizePositions(
       position,
       ...(setup === undefined
         ? {}
-        : { model: setup.model, template: setup.template }),
+        : {
+            model: setup.model,
+            template: setup.template,
+            ...(setup.changes === undefined ? {} : { changes: setup.changes }),
+          }),
       rounds: rounds.length,
       modelSeconds: middle(own => own.modelSeconds),
       inputTokens: Math.round(middle(own => own.tokens.input)),

@@ -10,6 +10,9 @@ import {
   PUBLISHED_BENCHMARKS_DIR,
   readBenchmarks,
 } from '@svanschooten/ai-office-core/benchmarks';
+import { positionFiles } from './positions';
+
+const SHIPPED = path.resolve(__dirname, '../../packages/core');
 
 const say = (text: string) => void process.stdout.write(`${text}\n`);
 const id = process.argv[2];
@@ -33,6 +36,14 @@ if (
 ) {
   say(`Its base run is not shared yet, and it says little without: share that too, with
   npm run benchmark:share -- ${base}
+`);
+}
+const shipped = positionFiles(SHIPPED);
+const made = (result.team ?? [])
+  .map(({ position }) => position)
+  .filter(position => !shipped.has(position));
+if (made.length > 0) {
+  say(`Positions you made yourself are shared by name: ${made.join(', ')}. What they say is not.
 `);
 }
 say(`This is everything that is shared:

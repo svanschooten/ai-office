@@ -89,6 +89,18 @@ function comparable(base: BenchmarkResult, position: string): BenchmarkRun[] {
   );
 }
 
+/** A swap for the model the position had already costs time and says nothing. */
+export function refuseSame(base: BenchmarkResult, swap: Swap): void {
+  const had =
+    base.team?.find(({ position }) => position === swap.position)?.model ??
+    base.model;
+  if (had === swap.model) {
+    throw new Refused(
+      `${swap.model} is what the ${swap.position} had already in ${base.id}`
+    );
+  }
+}
+
 /** The tests to do, and why a swap can't be compared with this result. */
 export function testsOfSwap(
   base: BenchmarkResult,
@@ -100,11 +112,7 @@ export function testsOfSwap(
       `${base.id} is a swap itself: compare with its base run, ${base.swap.against}`
     );
   }
-  if (base.model === swap.model) {
-    throw new Refused(
-      `${swap.model} is what the ${swap.position} had already in ${base.id}`
-    );
-  }
+  refuseSame(base, swap);
   if (!base.results.some(run => run.hired !== undefined)) {
     throw new Refused(
       `${base.id} doesn't say which team it had: do the base run again with this version`

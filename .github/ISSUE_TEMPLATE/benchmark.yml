@@ -11,7 +11,7 @@ body:
     id: result
     attributes:
       label: The result file
-      description: The whole of `~/.ai-office/benchmarks/<id>.json`. This is public, so read it first.
+      description: The whole of `~/.ai-office/benchmarks/<id>.json`. This is public, so read it first. Positions you made yourself are in it by name.
       render: json
     validations:
       required: true

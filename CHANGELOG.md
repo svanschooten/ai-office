@@ -4,6 +4,7 @@
 
 - **Benchmarks per position:** a result shows what each position did: its model, time, tokens and cost, the tool calls that failed, and its tasks that were sent back or blocked. Each test has its own version now, so a new test leaves older results of the others valid.
 - **Swap one position:** `npm run benchmark -- --against <result> --swap coder=<model>` does a benchmark again with another model for one position and the same teams, to see where a better or cheaper model pays off.
+- **Benchmark your own office:** `npm run benchmark` now tests your own office, with its templates, playbooks, lessons and models, in a temporary copy. To test one model with the shipped configuration, as before, add `--base`.
 
 ### Fixed
 

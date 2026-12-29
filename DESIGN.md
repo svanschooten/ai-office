@@ -1527,7 +1527,9 @@ one of changed ones. The full plan is in
   still proposes one, and the benchmark corrects it before it approves. Rounds
   of the base run with a team that the swap didn't have are not compared.
 - A run uses the user's own configuration, copied into a temporary office and
-  deleted with it. `--base` uses the shipped one.
+  deleted with it, keys included. `--base` uses the shipped one.
+- The tests keep their own settings: limits, time and the sandbox. Of the
+  user's `config.yaml` only the choice of models goes along.
 
 **What makes results comparable**
 
@@ -1553,10 +1555,11 @@ one of changed ones. The full plan is in
 - Shared are the model, what the user typed in, the version of the office, the
   measurements and the text of the haiku, also of a run with the user's own
   configuration: it is the sample that people judge a model by. Of a changed
-  template only that it is changed, and its hash; never its text. Positions,
-  tools and playbooks the user made are called "own", unless they choose to
-  name them. No keys, addresses, folders or
-  computer names.
+  template only that it is changed, and its hash; never its text. A position
+  the user made is shared by its name, as the numbers of a position say
+  little without it. That is all of it: its text is not, nor the names of
+  tools and playbooks the user made. No keys, addresses, folders or computer
+  names.
 - The user reads the file and opens the pull request. Nothing is sent by
   itself.
 
