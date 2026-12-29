@@ -67,12 +67,17 @@ export function duration(seconds: number): string {
 }
 
 /** What did the tests: a model, or in a swap a model and another. */
-export const modelsOf = ({ model, swap }: Benchmark): string =>
-  swap === undefined ? model : `${model}, with ${swap.model} as ${swap.position}`;
+export function modelsOf({ model, own, swap }: Benchmark): string {
+  const base = own ? `own office (${model})` : model;
+  return swap === undefined ? base : `${base}, with ${swap.model} as ${swap.position}`;
+}
+
+/** Swaps and someone's own office are for the tables, not the graph. */
+export const isBase = ({ own, swap }: Benchmark): boolean => swap === undefined && !own;
 
 /** Where the model ran, for people. */
 export function ranOn({ runs, server, hardware }: Benchmark): string {
-  if (runs === 'hosted') return server ?? 'A provider';
+  if (runs === 'hosted') return [server ?? 'A provider', hardware].filter(part => part !== undefined).join(', ');
   return [server, hardware ?? 'hardware not given'].filter(part => part !== undefined).join(', ');
 }
 

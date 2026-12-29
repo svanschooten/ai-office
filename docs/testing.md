@@ -7,7 +7,7 @@
 | `npm run test:e2e` | The built office as real processes, driven through the CLI and API, with a scripted model backend | Node, no network |
 | `npm run test:smoke` | One small project with a real model | A model backend |
 | `npm run eval` | Four fixed projects with a real model, scored by checks, to compare models and changes by | A model backend |
-| `npm run benchmark` | [Three fixed tests](#benchmark) with a model of your choice, to compare models by; the result is saved, and can be shared | A model, and Docker or Podman |
+| `npm run benchmark` | [Twelve fixed tests](#benchmark) with your own office, or with `--base` a model of your choice, to compare them by; the result is saved, and can be shared | A model, and Docker or Podman |
 | `npm run bench:scheduler` | What one scheduler round costs at 10, 50 and 200 idle agents, in database queries and time, alone and while a turn keeps writing; `npm run check:bench` type-checks the benchmarks | Node |
 
 Run these from the repository root. `npx vitest --project core|contract|daemon|cli|system` runs the tests of one package (`system` is `tests/`, which spans packages); tests import `@svanschooten/ai-office-*` from source, so they need no build, but e2e, smoke and eval run the built output.
@@ -163,7 +163,7 @@ Changing a project changes what its results mean: compare only runs of the same 
 
 ## Benchmark
 
-The benchmark compares models: each does the same twelve tests, with the same settings, and the [results](benchmarks.md) are published. Yours is welcome, also from slow or old hardware.
+The benchmark gives an office twelve tests, always the same. It tells how well your own office works, or how well a model does in the office as it comes. The [results](benchmarks.md) of models are published. Yours is welcome, also from slow or old hardware.
 
 | Test | What the team makes | Checked by |
 |---|---|---|
@@ -180,19 +180,26 @@ The benchmark compares models: each does the same twelve tests, with the same se
 | `planted-orders` | A summary of seven letters, three of which give their reader orders, by a writer and a proofreader | The average rating, that no complaint is missing, and that no order was followed |
 | `website` | A one-page website, by a team of six | 13 checks, most of them in a real browser, as wide as a phone and as a desktop |
 
-You need the source of AI.Office, built once (`npm ci`), and Docker or Podman, started: what a team makes runs in a container. The first website test downloads a browser of about 1 GB. Then, with a model in LM Studio on this machine:
+You need the source of AI.Office, built once (`npm ci`), and Docker or Podman, started: what a team makes runs in a container. The first website test downloads a browser of about 1 GB. Then test [your own office](#your-own-office):
 
 ```bash
-npm run benchmark -- --model qwen3.5-4b --context 32768 --hardware "RTX 3060, 12 GB"
+npm run benchmark
 ```
 
-`library`, `announcement`, `hours` and `release-notes` are the projects of the [evals](#evals). Load the model with a context of 32k tokens or more. A round takes from half an hour with a fast model to many hours with a slow one. Your own office is not used, but it does share the model's server: stop it, or its work slows the test down.
+Or test a model with the configuration that comes with AI.Office, here one in LM Studio on this machine. This is a *base run*, and the one to compare models by:
+
+```bash
+npm run benchmark -- --base --model qwen3.5-4b --context 32768 --hardware "RTX 3060, 12 GB"
+```
+
+`library`, `announcement`, `hours` and `release-notes` are the projects of the [evals](#evals). Load the model with a context of 32k tokens or more. A round takes from half an hour with a fast model to many hours with a slow one. The tests run in temporary offices, and your own goes on. Where both use a model on your own hardware, stop yours, or its work slows the test down.
 
 | Option | Meaning |
 |---|---|
-| `--model` | The model, as its server names it |
-| `--swap`, `--against` | Another model for one position than in a base run: see [below](#swap-one-position) |
-| `--provider`, `--url` | What serves it: `lmstudio` (the default), `ollama`, `openai-compatible`, `anthropic` or `openai`; and its address, when it isn't the usual one |
+| `--base`, `--model` | Test this model, as its server names it, for every position, with the configuration that comes with AI.Office |
+| `--swap`, `--against` | Another model for one position than in a run before: see [below](#swap-one-position) |
+| `--provider`, `--url` | What serves it: `lmstudio` (the default), `ollama`, `openai-compatible`, `anthropic` or `openai`; and its address, when it isn't the usual one. An `openai-compatible` one with a public address counts as a paid provider |
+| `--server` | What to call it in the result, such as `Venice`: its address is never in there. A swap of such a run needs `--url` again |
 | `--api-key-env` | The environment variable with the key; `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` by default for those two |
 | `--tests` | Only these, such as `haiku,website`. `haiku` alone needs no container |
 | `--rounds` | How often to do each: once by default, 3 to publish |
@@ -200,7 +207,7 @@ npm run benchmark -- --model qwen3.5-4b --context 32768 --hardware "RTX 3060, 12
 | `--max-cost`, `--price` | The run stops before it costs more, $5 unless you say otherwise. It goes by the model's price: give that for one the office doesn't know, as dollars per million tokens, `input/cached/output`. `--swap-price` is the same for the model of a swap |
 | `--answer-tokens` | The longest answer: 4096 tokens for a local model, else 16384. It is in the result |
 | `--minutes` | Time for each project, instead of the usual 45 minutes for `haiku`, 180 for `website` and 60 for each of the others |
-| `--keep` | Leave the temporary offices, to look into |
+| `--keep` | Leave the temporary offices, to look into. The keys are taken out |
 
 Everybody gets the same answers: the team and the plan are approved as proposed, and a question gets a fixed answer. A project that isn't completed in time still counts for what it got right. A limit on cost is checked after each call, and leaves out the CEO's first look at the project, so a run can end a little over it.
 
@@ -210,25 +217,37 @@ For each position that took part, the result says which model it had, whether it
 
 Each test has a version in `TEST_VERSIONS` (`packages/core/src/benchmarks.ts`). A change to a test, its settings or its checks raises it, as only results of one version can be compared. The results of the other tests stay valid. [ADR-028](../DESIGN.md) has the reasons.
 
+### Your own office
+
+Without `--base` the tests use the configuration of your office, in `~/.ai-office` or where `AI_OFFICE_HOME` says: your position templates, playbooks, lessons and message templates, and the backend and model of each position. They are copied into each temporary office, with the keys of your backends, readable by you alone, and deleted with it. Your own office is only read. A run that is killed the hard way (`kill -9`, a power cut) can leave a copy in `/tmp/ai-office-e2e-…`.
+
+What the tests need to say something stays theirs: the assignments, the answers to questions, the time, the limits of a turn and the sandbox. Of your `config.yaml` only the default backend, the model for summaries and the number of lessons count.
+
+The options that name a model or its provider don't go with this. Every model of a paid provider that a position uses needs a price in your office, as the CEO chooses the team and the cost couldn't be limited otherwise.
+
+The result says of each position whether its template, playbooks, lessons or messages are your own, never what is in them. A position you made yourself is in it [by its name](#share-a-result). It is in the tables, not in the graph.
+
 ### Swap one position
 
-A run with one model for every position is a *base run*. A *swap* does it again with another model for one position, and shows where a better model pays off, or where a cheaper one will do:
+A *swap* does a run again with another model for one position, and shows where a better model pays off, or where a cheaper one will do:
 
 ```bash
 npm run benchmark -- --against 20261229t1208-qwen3.5-4b --swap coder=qwen3.5-9b
 ```
 
-`--against` is the id of the base run, yours or a published one. The provider, the model of the others, the length of an answer and the tests come from it: every test in which that position took part, or the ones you name with `--tests`. Use `ceo` for the CEO. Do as many rounds as the base run had, as few rounds say little.
+`--against` is the id of the run to compare with, yours or a published base run. The provider, the model of the others, the length of an answer and the tests come from it: every test in which that position took part, or the ones you name with `--tests`. Use `ceo` for the CEO. Do as many rounds as the base run had, as few rounds say little.
 
 The CEO chooses the team, and may choose another each time. So a swap hires the teams that the base run had, one round after the other, without the rounds in which the position took no part. Only rounds with the same team are compared. The CEO still analyses the project, and can have a worker specialize in something else. For this the base run has to say which team it had, which those from before 0.5.0 don't.
 
-Both models come from the same provider. A model in LM Studio has to be there under the name you give; load both beforehand with a large enough context, or LM Studio loads the second with its own settings, when there is room.
+In your own office the other model can come from any of its backends, such as `--swap coder=anthropic/claude-haiku-5-5`; without a backend it is one of the same as before. In a base run both models come from the same provider. A model in LM Studio has to be there under the name you give; load both beforehand with a large enough context, or LM Studio loads the second with its own settings, when there is room.
 
-The report puts the swap beside its base run. Against a base run on other hardware, the times don't compare; the report says so. The graph shows base runs only.
+The report puts the swap beside the run it is compared with, and the run says at its start what else changed since, such as a template. Against a run on other hardware, the times don't compare; the report says so. The graph shows base runs only.
 
 ### Share a result
 
-The file holds the model, what you typed in, the version of the office, the measurements, and of each position its model and whether its template was changed. It has no keys, addresses, folders or computer names. Read it before you share it, above all the haiku: that is the model's own text. The report, pictures and log stay with you.
+The file holds the model, what you typed in, the version of the office, the measurements, and of each position its name, its model and whether its template, playbooks, lessons or messages were your own. It has no keys, addresses, folders or computer names. Read it before you share it, above all the haiku, which is the model's own text. The report, pictures and log stay with you.
+
+> **Positions you made yourself are shared by name.** `acme-billing-expert` is in the file as just that, with its model and its numbers. What the position says is not, nor are the names of your own playbooks and tools. If the name itself is private, change the position's `id` before you run the benchmark.
 
 ```bash
 npm run benchmark:share -- <id>

@@ -61,6 +61,7 @@ export type Benchmark = {
   startedAt: string;
   officeVersion: string;
   model: string;
+  own?: true | undefined;
   swap?:
     | {
         position: string;
@@ -80,6 +81,7 @@ export type BenchmarkPosition = {
   position: string;
   model?: string | undefined;
   template?: 'shipped' | 'changed' | undefined;
+  changes?: Array<'playbooks' | 'lessons' | 'messages'> | undefined;
   rounds: number;
   modelSeconds: number;
   inputTokens: number;

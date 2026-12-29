@@ -7,10 +7,11 @@ import {
   type PositionRun,
   type PositionSetup,
 } from '@svanschooten/ai-office-core/benchmarks';
+import { parseLessons } from '@svanschooten/ai-office-core/config/lessons';
 import type { OfficeEvent } from '@svanschooten/ai-office-core/events';
 import { matching } from '../e2e/harness';
 
-const SHIPPED = path.resolve(__dirname, '../../packages/core/positions');
+const SHIPPED = path.resolve(__dirname, '../../packages/core');
 
 /** The CEO has no worker id. */
 export const CEO = 'ceo';
@@ -152,33 +153,131 @@ export const workerIds = (events: OfficeEvent[]) => [...hired(events).keys()];
 
 type Template = Record<string, unknown>;
 
+/** The files of a folder by the id in them, as the office reads them: of two with one id, the last by name counts. */
+function byId(
+  dir: string,
+  pattern: RegExp,
+  idIn: (text: string) => unknown
+): Map<string, string> {
+  const names = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
+  return new Map(
+    names
+      .filter(name => pattern.test(name) && !name.startsWith('.'))
+      .map(name => path.join(dir, name))
+      .filter(file => fs.statSync(file).isFile())
+      .map(file => {
+        const id = idIn(fs.readFileSync(file, 'utf8'));
+        return [typeof id === 'string' ? id : path.parse(file).name, file];
+      })
+  );
+}
+
+/** The position templates in an office's or the package's folder, by their id. */
+export function positionFiles(home: string): Map<string, string> {
+  const dir = path.join(home, 'positions');
+  const files = byId(
+    dir,
+    /\.ya?ml$/,
+    text => (yaml.parse(text) as Template | null)?.['id']
+  );
+  // The CEO's is found by its name, and no other can be the CEO
+  const ceo = path.join(dir, `${CEO}.yaml`);
+  files.delete(CEO);
+  if (fs.existsSync(ceo)) files.set(CEO, ceo);
+  return files;
+}
+
+const playbookFiles = (home: string): Map<string, string> =>
+  byId(
+    path.join(home, 'playbooks'),
+    /\.md$/,
+    text => /^---\r?\n(?:.*\r?\n)*?id: *['"]?([\w-]+)/.exec(text)?.[1]
+  );
+
+/** What of an office is its own, beside its templates, for a position. */
+function changesOf(
+  position: string,
+  template: Template,
+  home: string,
+  shipped: string
+): { kind: Change; text: string }[] {
+  const textOf = (file: string | undefined): string | undefined =>
+    file !== undefined && fs.existsSync(file)
+      ? fs.readFileSync(file, 'utf8')
+      : undefined;
+  /** What `mine` says, unless the office comes with the same. */
+  const changed = (mine?: string, original?: string): string | undefined => {
+    const text = textOf(mine);
+    return text === textOf(original) ? undefined : text;
+  };
+  const own = (file: string) =>
+    changed(path.join(home, file), path.join(shipped, file));
+  const mine = playbookFiles(home);
+  const theirs = playbookFiles(shipped);
+  const playbooks = ((template['playbooks'] ?? []) as string[])
+    .map(id => changed(mine.get(id), theirs.get(id)))
+    .filter(text => text !== undefined);
+  const lessons = parseLessons(own('playbooks/lessons.md') ?? '')
+    .filter(lesson => lesson.position === position)
+    .map(({ text }) => text);
+  const folder = path.join(home, 'templates/messages');
+  const messages = (fs.existsSync(folder) ? fs.readdirSync(folder).sort() : [])
+    .filter(name => name.endsWith('.md'))
+    .flatMap(name => {
+      const text = own(`templates/messages/${name}`);
+      return text === undefined ? [] : [`${name}\n${text}`];
+    });
+  return (
+    [
+      ['playbooks', playbooks],
+      ['lessons', lessons],
+      ['messages', messages],
+    ] as const
+  )
+    .filter(([, texts]) => texts.length > 0)
+    .map(([kind, texts]) => ({ kind, text: texts.join('\0') }));
+}
+
+type Change = NonNullable<PositionSetup['changes']>[number];
+
 /**
- * What these positions worked with, from the templates in `folder`: those of
- * an office, which are used before the ones that come with it.
+ * What these positions worked with, in the office of this home folder: its own
+ * files are used before the ones that come with it.
  */
 export function setupsOf(
   positions: readonly string[],
-  folder: string,
+  home: string,
   shipped = SHIPPED
 ): PositionSetup[] {
-  const read = (dir: string, position: string): Template | undefined => {
-    const file = path.join(dir, `${position}.yaml`);
-    return fs.existsSync(file)
-      ? (yaml.parse(fs.readFileSync(file, 'utf8')) as Template)
-      : undefined;
+  const files = { own: positionFiles(home), shipped: positionFiles(shipped) };
+  const read = (
+    from: keyof typeof files,
+    position: string
+  ): Template | undefined => {
+    const file = files[from].get(position);
+    return file === undefined
+      ? undefined
+      : (yaml.parse(fs.readFileSync(file, 'utf8')) as Template);
   };
+  const ceo = read('own', CEO) ?? read('shipped', CEO);
   return positions.flatMap(position => {
-    const original = read(shipped, position);
-    const used = read(folder, position) ?? original;
+    const original = read('shipped', position);
+    const used = read('own', position) ?? original;
     if (used === undefined) return [];
     const hash = guidanceHash(used);
     const same = original !== undefined && guidanceHash(original) === hash;
+    const changes = changesOf(position, used, home, shipped);
     return [
       {
         position,
-        model: String(used['default_model'] ?? used['model']),
+        model: String(used['default_model'] ?? used['model'] ?? ceo?.['model']),
         template: same ? 'shipped' : 'changed',
-        hash,
+        ...(changes.length === 0
+          ? { hash }
+          : {
+              changes: changes.map(({ kind }) => kind),
+              hash: guidanceHash({ hash, changes }),
+            }),
       },
     ];
   });
