@@ -193,6 +193,37 @@ Sources: none
     ]);
   });
 
+  it('wants the sources of an answer, not every file', async () => {
+    seeded(RESEARCH);
+    const every = Object.keys(RESEARCH.seed!).join(', ');
+    write(
+      'answers.md',
+      ANSWERS.replace(/^Sources: sources.*$/m, `Sources: ${every}`)
+    );
+    expect(await failed(RESEARCH)).toEqual(['sources: first crossing']);
+    write(
+      'answers.md',
+      ANSWERS.replace(
+        'annual-report-2024.md`',
+        'annual-report-2024.md`, langeveen-ferry-2024.md'
+      )
+    );
+    expect(await failed(RESEARCH)).toEqual(['sources: cancelled crossings']);
+  });
+
+  it.each([
+    ['Fog, with 91 against 66 for low water', true],
+    ['Fog (91 crossings; low water: 66)', true],
+    ['Fog and low water', false],
+    ['Low water, and fog after it', false],
+  ])('reads a reason with its numbers: %s', async (reason, right) => {
+    seeded(RESEARCH);
+    write('answers.md', ANSWERS.replace('Answer: Fog', `Answer: ${reason}`));
+    expect(await failed(RESEARCH)).toEqual(
+      right ? [] : ['right: cancelled crossings']
+    );
+  });
+
   it('gives nothing for nothing', async () => {
     seeded(RESEARCH);
     expect(await failed(RESEARCH)).toHaveLength(15);
