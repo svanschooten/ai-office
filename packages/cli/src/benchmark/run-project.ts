@@ -90,6 +90,8 @@ export interface ProjectOutcome {
   team: PositionSetup[];
   /** Why it ended early. May name folders: not for the result. */
   error?: string;
+  /** Set when a model couldn't be used any more, with the reason. */
+  unusable?: string;
   /** Files in `folder`. */
   pictures: string[];
   /** Where the office was kept. */
@@ -97,6 +99,8 @@ export interface ProjectOutcome {
 }
 
 class OutOfTime extends Error {}
+/** Its model can't be used: that says nothing of the model. */
+class Unusable extends Error {}
 
 export function runProject(
   project: BenchmarkProject,
@@ -170,14 +174,21 @@ async function runIn(
   const { round, say } = options;
   let error: unknown;
   let hired: Hired | undefined;
+  const startedAt = new Date().toISOString();
   const answering = answerQuestions(office, project.answer, say);
+  const watching = watchModels(office);
   try {
     await inTime(minutes, () =>
-      workOn(office, project, options, team => (hired = team))
+      Promise.race([
+        workOn(office, project, options, team => (hired = team)),
+        watching.unusable,
+      ])
     );
   } catch (thrown) {
     // Stuck, or out of time or money: what it got to is the result
     error = thrown;
+  } finally {
+    watching.stop();
   }
   await answering.stop();
   const root = office.projectRoot(project.name);
@@ -200,6 +211,7 @@ async function runIn(
       test: project.test,
       version: TEST_VERSIONS[project.test],
       round,
+      startedAt,
       ended: metrics.completed ? 'completed' : endOf(error),
       checks: {
         passed: checks.length - failed.length,
@@ -223,6 +235,7 @@ async function runIn(
     ...(errors.length === 0
       ? {}
       : { error: errors.map(errorMessage).join('\n') }),
+    ...(error instanceof Unusable ? { unusable: error.message } : {}),
     pictures:
       project.browser === true && unchecked === undefined
         ? await pictures(
@@ -290,6 +303,44 @@ async function inTime(
     clearTimeout(timer);
   }
 }
+
+/**
+ * Rejects once the office has put a model aside, as when the key is refused
+ * or the credit is used up: it waits for someone to fix that, and here nobody
+ * does.
+ */
+export function watchModels(
+  office: Pick<TemporaryOffice, 'api'>,
+  everyMs = 3000
+): { unusable: Promise<never>; stop(): void } {
+  let timer: NodeJS.Timeout | undefined;
+  const unusable = new Promise<never>((_, reject) => {
+    timer = setInterval(() => {
+      void office
+        .api()
+        .getOfficeStatus({})
+        .then(({ scheduler: { faults } }) => {
+          const [fault] = faults;
+          if (fault === undefined) return;
+          reject(
+            new Unusable(
+              `${REASONS[fault.failure.reason] ?? fault.failure.reason}: ${fault.failure.message}`
+            )
+          );
+        })
+        // Busy or stopping; the next look tells
+        .catch(() => undefined);
+    }, everyMs);
+  });
+  unusable.catch(() => undefined);
+  return { unusable, stop: () => clearInterval(timer) };
+}
+
+const REASONS: Record<string, string> = {
+  auth: 'the server refused the API key, or got none',
+  quota: 'the credit or quota is used up',
+  model_not_found: 'the server does not have the model',
+};
 
 /** Items of the inbox that the office makes up itself have such an id. */
 const OWN_ITEM = /^(q-|resume-)/;

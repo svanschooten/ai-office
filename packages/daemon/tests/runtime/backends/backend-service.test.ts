@@ -411,6 +411,37 @@ describe('BackendService models, limits and pricing', () => {
       expect((await testKey()).ok).toBe(true);
       expect(requests).toEqual(['GET /v1/models']);
     });
+
+    it('sees that a provider wants a key and has none', async () => {
+      const config: any = {
+        type: 'openai-compatible',
+        url: 'https://models.example.org/v1',
+      };
+      const sent: RequestInit[] = [];
+      vi.stubGlobal('fetch', (url: string, init: RequestInit) => {
+        if (url.endsWith('/models')) {
+          return Promise.resolve(Response.json({ data: [{ id: 'a' }] }));
+        }
+        sent.push(init);
+        return Promise.resolve(Response.json({}, { status: answer }));
+      });
+      const test = () =>
+        new BackendService({ get: () => config, ids: () => ['open'] }).test(
+          'open'
+        );
+
+      // Venice says 402, as it also sells calls one by one
+      for (answer of [401, 402, 403]) {
+        expect(await test()).toMatchObject({
+          ok: false,
+          error: expect.stringContaining('it wants an API key, and has none'),
+        });
+      }
+      expect(sent[0]!.headers).not.toHaveProperty('Authorization');
+      // One that needs none says what is missing in the request
+      answer = 400;
+      expect((await test()).ok).toBe(true);
+    });
   });
 });
 

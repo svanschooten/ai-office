@@ -5,7 +5,6 @@ import * as yaml from 'yaml';
 import {
   assign,
   copyOffice,
-  isLocalServer,
   readOwnOffice,
   removeKeys,
   serverName,
@@ -13,6 +12,7 @@ import {
   withAssignment,
 } from '../../src/benchmark/own';
 import { setupsOf } from '../../src/benchmark/positions';
+import { isLocalServer } from '@svanschooten/ai-office-core/config/providers';
 
 const PRICE = { input_per_mtok: 1, output_per_mtok: 2 };
 

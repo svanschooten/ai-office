@@ -33,7 +33,7 @@ Stop the office, run `npm install -g @svanschooten/ai-office@latest`, and start 
 
 ### Fixed
 
-- A wrong or old API key went unnoticed with a server that lists its models for anyone, such as Venice or OpenRouter: the office said that the backend answers, and work then waited. `ai-office backend test`, connecting a provider and `ai-office doctor` now check the key as well, without running a model. `npm run benchmark` stops right away instead of waiting out its time.
+- A wrong or old API key went unnoticed with a server that lists its models for anyone, such as Venice or OpenRouter: the office said that the backend answers, and work then waited. `ai-office backend test`, connecting a provider and `ai-office doctor` now check the key as well, without running a model. `npm run benchmark` stops right away instead of waiting out its time. The same goes for a provider that wants a key when none is set.
 
 ## 0.4.1 (2026-12-29)
 

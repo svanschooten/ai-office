@@ -1,0 +1,7 @@
+# The provider refuses every call, as the credit is used up
+rules:
+  - name: everything
+    reply:
+      error:
+        status: 402
+        message: Payment Required

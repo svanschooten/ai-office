@@ -6,9 +6,9 @@ import {
   WebGuardError,
   WebPolicy,
   guardedFetch,
-  isPrivateAddress,
   readTextLimited,
 } from '../../src/tools/web-guard';
+import { isPrivateAddress } from '@svanschooten/ai-office-core/addresses';
 
 const PUBLIC = [{ address: '93.184.216.34', family: 4 as const }];
 const policy = (over: Partial<WebPolicy> = {}): WebPolicy => ({

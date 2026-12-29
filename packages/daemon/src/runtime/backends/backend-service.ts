@@ -7,6 +7,7 @@ import {
 import type { BackendConfig } from '@svanschooten/ai-office-core/config/backends';
 import {
   cacheRates,
+  isLocalServer,
   longPromptRates,
   DEFAULT_URLS,
   seesImages,
@@ -25,6 +26,9 @@ export interface ResolvedModel {
 }
 
 const INVALID_KEY = 'Authentication failed: Invalid API key';
+const NO_KEY = 'Authentication failed: it wants an API key, and has none';
+/** What a server answers without one; 402 where a call can be paid apart. */
+const WANTS_KEY = [401, 402, 403];
 
 /** Ends a request at the backend's timeout, or when the caller gives up. */
 function requestSignal(
@@ -205,8 +209,9 @@ export class BackendService {
   }
 
   /**
-   * Fails when a server refuses the key. Some, such as Venice and OpenRouter,
-   * list their models for anyone, so a list alone says nothing about the key.
+   * Fails when a server refuses the key, or wants one and there is none. Some,
+   * such as Venice and OpenRouter, list their models for anyone, so a list
+   * alone says nothing about the key.
    * A chat request without a model or messages is refused for what is missing
    * when the key is good, so it runs no model and costs nothing.
    */
@@ -214,14 +219,19 @@ export class BackendService {
     const config = this.getBackend(id);
     if (config.type !== 'openai-compatible') return;
     const apiKey = nonEmpty(resolveApiKey(config));
-    if (apiKey === undefined) return;
     const url = nonEmpty(config.url) ?? DEFAULT_URLS.openai;
+    // A server of your own seldom wants a key
+    if (apiKey === undefined && isLocalServer({ type: config.type, url })) {
+      return;
+    }
     let status: number;
     try {
       const response = await fetch(`${url}/chat/completions`, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${apiKey}`,
+          ...(apiKey === undefined
+            ? {}
+            : { Authorization: `Bearer ${apiKey}` }),
           'Content-Type': 'application/json',
         },
         body: '{}',
@@ -233,7 +243,9 @@ export class BackendService {
       // It listed its models, and this tells nothing about the key
       return;
     }
-    if (status === 401) throw new BackendError(id, INVALID_KEY);
+    if (apiKey === undefined) {
+      if (WANTS_KEY.includes(status)) throw new BackendError(id, NO_KEY);
+    } else if (status === 401) throw new BackendError(id, INVALID_KEY);
   }
 
   /**

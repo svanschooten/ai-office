@@ -11,7 +11,7 @@ import { parseSwap, type Swap } from './swap';
 export type Price = {
   input_per_mtok: number;
   output_per_mtok: number;
-  cache_read_per_mtok?: number;
+  cache_read_per_mtok?: number | undefined;
 };
 
 export interface RunOptions {

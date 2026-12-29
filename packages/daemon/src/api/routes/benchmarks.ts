@@ -59,6 +59,7 @@ function resource(
     settings: _,
     format: _f,
     team: _t,
+    prices: _p,
     results,
     ...rest
   } = result;

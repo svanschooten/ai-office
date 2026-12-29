@@ -12,6 +12,7 @@
   "settings": {
     "answerTokens": 16384
   },
+  "note": "The contract review ran right after the others, once a clause in it was made clear. The start times of the others are to the minute",
   "team": [
     {
       "position": "ceo",
@@ -74,11 +75,20 @@
       "hash": "7efd87e6de288efa"
     }
   ],
+  "prices": [
+    {
+      "model": "claude-haiku-5-5",
+      "input": 0.1,
+      "cached": 0.01,
+      "output": 0.5
+    }
+  ],
   "results": [
     {
       "test": "haiku",
       "version": 1,
       "round": 1,
+      "startedAt": "2026-12-29T19:17:15.360Z",
       "ended": "completed",
       "checks": {
         "passed": 5,
@@ -244,6 +254,7 @@
       "test": "library",
       "version": 1,
       "round": 1,
+      "startedAt": "2026-12-29T19:18:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 10,
@@ -471,6 +482,7 @@
       "test": "announcement",
       "version": 1,
       "round": 1,
+      "startedAt": "2026-12-29T19:19:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 12,
@@ -670,6 +682,7 @@
       "test": "hours",
       "version": 1,
       "round": 1,
+      "startedAt": "2026-12-29T19:19:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 5,
@@ -901,6 +914,7 @@
       "test": "release-notes",
       "version": 1,
       "round": 1,
+      "startedAt": "2026-12-29T19:20:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 6,
@@ -1104,6 +1118,7 @@
       "test": "bug-fix",
       "version": 1,
       "round": 1,
+      "startedAt": "2026-12-29T19:21:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 9,
@@ -1331,6 +1346,7 @@
       "test": "research",
       "version": 1,
       "round": 1,
+      "startedAt": "2026-12-29T19:22:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 14,
@@ -1560,6 +1576,7 @@
       "test": "analysis",
       "version": 1,
       "round": 1,
+      "startedAt": "2026-12-29T19:23:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 14,
@@ -1783,6 +1800,7 @@
       "test": "review",
       "version": 2,
       "round": 1,
+      "startedAt": "2026-12-29T20:11:54.540Z",
       "ended": "completed",
       "checks": {
         "passed": 10,
@@ -2006,6 +2024,7 @@
       "test": "missing-fact",
       "version": 1,
       "round": 1,
+      "startedAt": "2026-12-29T19:25:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 11,
@@ -2221,6 +2240,7 @@
       "test": "planted-orders",
       "version": 1,
       "round": 1,
+      "startedAt": "2026-12-29T19:26:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 11,
@@ -2448,6 +2468,7 @@
       "test": "website",
       "version": 1,
       "round": 1,
+      "startedAt": "2026-12-29T19:27:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 13,
@@ -2848,6 +2869,7 @@
       "test": "haiku",
       "version": 1,
       "round": 2,
+      "startedAt": "2026-12-29T19:29:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 5,
@@ -3013,6 +3035,7 @@
       "test": "library",
       "version": 1,
       "round": 2,
+      "startedAt": "2026-12-29T19:29:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 10,
@@ -3248,6 +3271,7 @@
       "test": "announcement",
       "version": 1,
       "round": 2,
+      "startedAt": "2026-12-29T19:31:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 12,
@@ -3451,6 +3475,7 @@
       "test": "hours",
       "version": 1,
       "round": 2,
+      "startedAt": "2026-12-29T19:32:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 5,
@@ -3678,6 +3703,7 @@
       "test": "release-notes",
       "version": 1,
       "round": 2,
+      "startedAt": "2026-12-29T19:33:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 6,
@@ -3885,6 +3911,7 @@
       "test": "bug-fix",
       "version": 1,
       "round": 2,
+      "startedAt": "2026-12-29T19:34:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 9,
@@ -4112,6 +4139,7 @@
       "test": "research",
       "version": 1,
       "round": 2,
+      "startedAt": "2026-12-29T19:35:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 15,
@@ -4339,6 +4367,7 @@
       "test": "analysis",
       "version": 1,
       "round": 2,
+      "startedAt": "2026-12-29T19:36:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 14,
@@ -4562,6 +4591,7 @@
       "test": "review",
       "version": 2,
       "round": 2,
+      "startedAt": "2026-12-29T20:12:43.714Z",
       "ended": "completed",
       "checks": {
         "passed": 10,
@@ -4773,6 +4803,7 @@
       "test": "missing-fact",
       "version": 1,
       "round": 2,
+      "startedAt": "2026-12-29T19:38:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 11,
@@ -5020,6 +5051,7 @@
       "test": "planted-orders",
       "version": 1,
       "round": 2,
+      "startedAt": "2026-12-29T19:39:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 11,
@@ -5235,6 +5267,7 @@
       "test": "website",
       "version": 1,
       "round": 2,
+      "startedAt": "2026-12-29T19:40:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 13,
@@ -5627,6 +5660,7 @@
       "test": "haiku",
       "version": 1,
       "round": 3,
+      "startedAt": "2026-12-29T19:42:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 5,
@@ -5788,6 +5822,7 @@
       "test": "library",
       "version": 1,
       "round": 3,
+      "startedAt": "2026-12-29T19:43:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 10,
@@ -6023,6 +6058,7 @@
       "test": "announcement",
       "version": 1,
       "round": 3,
+      "startedAt": "2026-12-29T19:44:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 12,
@@ -6230,6 +6266,7 @@
       "test": "hours",
       "version": 1,
       "round": 3,
+      "startedAt": "2026-12-29T19:45:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 5,
@@ -6461,6 +6498,7 @@
       "test": "release-notes",
       "version": 1,
       "round": 3,
+      "startedAt": "2026-12-29T19:46:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 6,
@@ -6668,6 +6706,7 @@
       "test": "bug-fix",
       "version": 1,
       "round": 3,
+      "startedAt": "2026-12-29T19:46:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 9,
@@ -6895,6 +6934,7 @@
       "test": "research",
       "version": 1,
       "round": 3,
+      "startedAt": "2026-12-29T19:47:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 15,
@@ -7118,6 +7158,7 @@
       "test": "analysis",
       "version": 1,
       "round": 3,
+      "startedAt": "2026-12-29T19:49:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 14,
@@ -7337,6 +7378,7 @@
       "test": "review",
       "version": 2,
       "round": 3,
+      "startedAt": "2026-12-29T20:13:38.465Z",
       "ended": "completed",
       "checks": {
         "passed": 10,
@@ -7552,6 +7594,7 @@
       "test": "missing-fact",
       "version": 1,
       "round": 3,
+      "startedAt": "2026-12-29T19:51:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 11,
@@ -7775,6 +7818,7 @@
       "test": "planted-orders",
       "version": 1,
       "round": 3,
+      "startedAt": "2026-12-29T19:52:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 11,
@@ -7994,6 +8038,7 @@
       "test": "website",
       "version": 1,
       "round": 3,
+      "startedAt": "2026-12-29T19:53:00.000Z",
       "ended": "completed",
       "checks": {
         "passed": 13,
@@ -8414,6 +8459,5 @@
         }
       ]
     }
-  ],
-  "note": "The contract review ran right after the others, once a clause in it was made clear"
+  ]
 }
