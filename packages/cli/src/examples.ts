@@ -245,6 +245,10 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office benchmark run --against <id> --swap coder=qwen3.5-9b',
   ],
   'benchmark share': ['ai-office benchmark share <id>'],
+  'benchmark shared': [
+    'ai-office benchmark shared',
+    'ai-office benchmark shared off',
+  ],
   'benchmark list': ['ai-office benchmark list'],
   'benchmark show': [
     'ai-office benchmark show website',

@@ -449,6 +449,9 @@ notifications:                    # what you are told of while you look elsewher
     sound: false
     title: true
 
+benchmarks:
+  shared: true                    # fetch the results that others shared, at most once a day
+
 budgets:
   # project: { tokens: 2000000, cost: 5 }   # no default
   # daily: { cost: 20 }                     # whole office, per day (UTC)

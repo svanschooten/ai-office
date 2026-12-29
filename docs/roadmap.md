@@ -1,13 +1,10 @@
 # Roadmap
 
-As of 2026-12-29. Phases 0 to 14 are done, and 0.4.0 is released: it made
-the office [easier to start and reach](#easier-to-start-and-reach-research).
-Phase 15, [measuring per position](#phase-15-measure-per-position), is done too. Next
-is phase 20, [notifications](#notifications), and with it release 0.5.0. After that come
-phases 21 to 25: [seeing and changing results, checkpoints you choose, and small
-jobs](#after-done-research-and-design). The rest of the
-[benchmarks](#shared-benchmarks-research-and-design), phases 16 to 19, waits until it
-is picked up again (2026-12-29); the phases keep their numbers. What may still follow is
+As of 2026-12-29. Phases 0 to 16 are done, and so is phase 20, but for trying
+[notifications](#notifications) on two more systems. 0.5.0 is released, with both. Now the
+rest of the [benchmarks](#shared-benchmarks-research-and-design) is built, phases 17 to 19.
+After that come phases 21 to 25: [seeing and changing results, checkpoints you choose,
+and small jobs](#after-done-research-and-design). What may still follow is
 under
 [Optional, for later](#optional-for-later). Every item below ships as its own
 pull request.
@@ -1267,7 +1264,7 @@ away.
 More users, a marketplace, dozens of chat apps, and companies that run themselves. Others
 do those, and they don't suit an office for one person who stays in charge.
 
-## Phase 15: Measure per position
+## Phase 15: Measure per position (done)
 
 Goal: a result that says who used what, and what it may be compared with.
 
@@ -1281,7 +1278,7 @@ Goal: a result that says who used what, and what it may be compared with.
 - [x] **Your own configuration** as the default, copied into the temporary office, keys
       included, and deleted with it; `--base` for the shipped one.
 
-## Phase 16: Tests that cover more
+## Phase 16: Tests that cover more (done)
 
 - [x] `bug-fix`, `research` and `analysis`, tried on a cloud model and the 4B model: a
       test that every model passes, or none, tells nothing.
@@ -1294,8 +1291,6 @@ Goal: a result that says who used what, and what it may be compared with.
 ## Phase 17: Run it from the CLI and the web UI
 
 Goal: a benchmark without a clone of the source.
-
-The rest is on hold, with phases 18 and 19 (2026-12-29).
 
 - [x] **In the packages:** the tests and what runs them come with the office.
 - [x] **`ai-office benchmark list` and `show`:** the results, and how they compare in one
@@ -1315,16 +1310,16 @@ The rest is on hold, with phases 18 and 19 (2026-12-29).
 The base runs take many hours and cost money. The two views and the page on the website
 need none: they start with the results that are there.
 
-- [ ] **Base runs** of the full set, three rounds each: Claude Haiku 5.5, GPT-6 Luna
-      and Qwen3.5 4B on the GTX 1070. Then swaps between the 4B model and a cloud
-      model, one position at a time.
+- [ ] **Base runs** of the full set, three rounds each: Claude Haiku 5.5 and GPT-6 Luna
+      are done and published (2026-12-29); Qwen3.5 4B on the GTX 1070 is not.
+- [ ] **Swaps** between the 4B model and a cloud model, one position at a time.
 - [x] **By test and by model** in the web UI, with the filters, and the same on the
       building's benchmark board. Your own runs are shown from the start, with a badge;
       swaps, offices of others and earlier results are added by a filter (2026-12-29).
-- [ ] **The shared results on the website,** one file per version of the format, built
+- [x] **The shared results on the website,** one file per version of the format, built
       after each merge.
-- [ ] **A page on the website** with the same two views.
-- [ ] **The office fetches it,** with the setting in the CLI and the web UI, and shows
+- [x] **A page on the website** with the same two views, from the same components.
+- [x] **The office fetches it,** with the setting in the CLI and the web UI, and shows
       your own runs beside it.
 
 ## Phase 19: Share results
@@ -1348,11 +1343,12 @@ Goal: you hear of what waits for you without looking.
       building.
 - [x] **In the CLI:** `ai-office inbox --watch --notify`, and a test of each way. Tried in
       WSL, with a popup of Windows.
-- [ ] Try it over a real SSH connection, on a Linux desktop and on a Mac.
+- [x] Tried over a real SSH connection (2026-12-29).
+- [ ] Try it on a Linux desktop and on a Mac.
 - [x] **In the web UI and the building:** desktop notifications, allowed with a click,
       once for all open tabs, a sound, and the number in the title of the tab, with a test
       of each. Where the address doesn't permit them, it says why.
-- [ ] Release 0.5.0: documentation, versions, changelog, tag, GitHub release, npm and the
+- [x] Release 0.5.0 (2026-12-29): documentation, versions, changelog, tag, GitHub release, npm and the
       website.
 
 ## Phase 21: Results and changes

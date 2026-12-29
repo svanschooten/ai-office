@@ -17,6 +17,7 @@
     "dev:web": "npm run dev -w clients/web",
     "start": "node packages/cli/dist/index.js",
     "build:web": "npm run build -w clients/web",
+    "build:site-benchmarks": "npm run build:site -w clients/web && tsx scripts/build-site-benchmarks.ts",
     "start:web": "npm run preview -w clients/web",
     "test": "vitest",
     "test:clean": "rm -rf test-data coverage",

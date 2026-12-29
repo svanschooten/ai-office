@@ -391,14 +391,14 @@ export function useBenchmarks() {
   return useQuery({
     queryKey: keys.benchmarks,
     queryFn: async ({ signal }) => {
-      let invalid: readonly { file: string; error: string }[] = [];
+      let rest: Pick<Awaited<ReturnType<typeof api.getBenchmarks>>, 'invalid' | 'shared'> | undefined;
       const results = await capped(async query => {
         const page = await api.getBenchmarks(query, { signal });
-        ({ invalid } = page);
+        rest = page;
         return page;
       });
       results.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-      return { results, invalid };
+      return { results, invalid: rest?.invalid ?? [], shared: rest?.shared };
     },
     // A run adds its results while the page is open, and in no event
     refetchInterval: 60_000,

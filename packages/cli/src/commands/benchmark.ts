@@ -82,16 +82,46 @@ const costOf = (tests: readonly BenchmarkTest[]) =>
     ? sum(tests.map(({ cost }) => cost!))
     : undefined;
 
+type Shared = Awaited<ReturnType<ApiClient['getBenchmarks']>>['shared'];
+
 async function read(client: ApiClient) {
   let invalid: { file: string; error: string }[] = [];
+  let shared: Shared | undefined;
   const results = await allPages(async page => {
     const found = await client.getBenchmarks(page);
-    ({ invalid } = found);
+    ({ invalid, shared } = found);
     return found;
   });
   // The API pages by id
   results.sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-  return { results, invalid };
+  return { results, invalid, shared };
+}
+
+/** What there is of the results on the website. */
+function aboutShared(shared: Shared | undefined): string[] {
+  // A daemon of before 0.6.0 doesn't fetch them
+  if (shared === undefined) return [];
+  if (!shared.enabled) {
+    return [
+      'Without the results that others shared: ai-office benchmark shared on',
+    ];
+  }
+  const { checkedAt, newer, error } = shared;
+  return [
+    ...(checkedAt === undefined
+      ? []
+      : [
+          `With the results that others shared, of ${checkedAt.slice(0, 16).replace('T', ' ')} UTC.`,
+        ]),
+    ...(newer === 0
+      ? []
+      : [
+          `${times(newer, 'shared result')} take a newer AI.Office to show all.`,
+        ]),
+    ...(error === undefined
+      ? []
+      : [chalk.yellow(`The shared results were not fetched: ${error}`)]),
+  ];
 }
 
 /** Lines for each group of runs that can be compared, under what it is. */
@@ -109,9 +139,9 @@ function perEra(
 }
 
 async function list(context: CommandContext): Promise<Outcome> {
-  const { results, invalid } = await read(context.client);
+  const { results, invalid, shared } = await read(context.client);
   return {
-    data: { results, invalid },
+    data: { results, invalid, shared },
     text: [
       ...(results.length === 0
         ? ['No benchmark results.']
@@ -130,6 +160,7 @@ async function list(context: CommandContext): Promise<Outcome> {
             )
           )),
       ...invalid.map(bad => chalk.red(`invalid: ${bad.file}\n  ${bad.error}`)),
+      ...(context.options.quiet === true ? [] : aboutShared(shared)),
       ...(context.options.quiet === true || results.length === 0
         ? []
         : [
@@ -392,6 +423,24 @@ async function share(context: CommandContext, id: string): Promise<Outcome> {
   return { data, text };
 }
 
+/** Whether the office shows what others shared, and a switch for it. */
+async function sharedResults(
+  context: CommandContext,
+  to: string | undefined
+): Promise<Outcome> {
+  if (to !== undefined && to !== 'on' && to !== 'off') {
+    throw new UsageError(`Unknown: ${to}. Choose on or off`);
+  }
+  if (to !== undefined) {
+    await context.client.patchSettings({ benchmarks: { shared: to === 'on' } });
+  }
+  const { shared } = await read(context.client);
+  return {
+    data: shared ?? null,
+    text: aboutShared(shared),
+  };
+}
+
 export function registerBenchmarkCommands(program: Command, run: Runner) {
   const benchmark = program
     .command('benchmark')
@@ -408,6 +457,14 @@ export function registerBenchmarkCommands(program: Command, run: Runner) {
     .argument('<id>', 'The id of a result, or the name of a test')
     .argument('[test]', 'Of a result: everything about this test')
     .action(run.action(show));
+
+  benchmark
+    .command('shared')
+    .description(
+      'Whether the office fetches the results that others shared from the website of AI.Office'
+    )
+    .argument('[on|off]', 'Switch it on or off')
+    .action(run.action(sharedResults));
 
   const tests = benchmark
     .command('run')

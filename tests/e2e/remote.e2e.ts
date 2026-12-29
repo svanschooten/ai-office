@@ -211,6 +211,10 @@ describe('the CLI against a remote office', () => {
     await cli('playbook', 'list');
     await cli('playbook', 'show', 'write-tests');
     await cli('playbook', 'validate');
+    // Off first, so that no test goes to the website
+    expect(await cli('benchmark', 'shared', 'off')).toMatchObject({
+      enabled: false,
+    });
     await cli('benchmark', 'list');
     await cli('benchmark', 'show', 'haiku');
     const lesson = async (...args: string[]) =>

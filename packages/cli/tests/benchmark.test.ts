@@ -108,6 +108,8 @@ describe('ai-office benchmark', () => {
     save('my-swap.json', swap);
     const config = loadOfficeConfig({ home, env: {} });
     config.server.port = 0;
+    // No test goes to the website
+    config.global.benchmarks.shared = false;
     app = createOffice(config, {
       database: new OfficeDatabase(':memory:'),
       embeddings: stubEmbedder(),
@@ -141,6 +143,18 @@ describe('ai-office benchmark', () => {
     expect(invalid).toEqual([
       { file: 'broken.json', error: expect.any(String) },
     ]);
+  });
+
+  it('switches the shared results on and off', async () => {
+    const { out } = await cli('shared');
+    expect(out).toContain('ai-office benchmark shared on');
+    expect((await cli('list')).out).toContain(out.trim());
+
+    expect(await json('shared', 'off')).toEqual({ enabled: false, newer: 0 });
+    expect(
+      fs.readFileSync(path.join(home, 'config', 'config.yaml'), 'utf8')
+    ).toMatch(/benchmarks:\n +shared: false/);
+    expect((await cli('shared', 'maybe')).code).toBe(EXIT.usage);
   });
 
   it('compares the results in one test', async () => {

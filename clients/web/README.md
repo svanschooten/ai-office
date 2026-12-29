@@ -11,7 +11,7 @@ The web UI of [AI.Office](https://github.com/svanschooten/ai-office): the office
 | Workers | Everyone hired, their state, and pause, resume, terminate or change the model |
 | Lessons | What earlier reviews taught: the drafts that wait, to change, approve or reject, and the lessons of the office and of each project, to add, edit, make one of several or remove |
 | Building (preview, desktop) | The office building of [design/GAME.md](../../design/GAME.md): the whole building, an elevator with a floor per project, the workers at their desks by state, chat with them, and panels for the tasks, the plan and the messages; a lobby with the directory, the mail room and what happened while you were away, a penthouse with the CEO and your tray, and floors for accounting, HR, the library, the test lab, breaks, the archive and the engine room |
-| Benchmarks | Your own benchmark results beside the published ones |
+| Benchmarks | Your own benchmark results beside the published and shared ones, by test or by model. `site/` has the page that shows them on the website |
 | Activity | The office's events as they happen |
 | Usage | Tokens and cost by project and model, and budgets |
 | Audit | The hash-chained event log and its verification |

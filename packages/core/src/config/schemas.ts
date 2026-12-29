@@ -223,6 +223,16 @@ const picksModel = (of: string, description: string) => ({
   'x-backend': of,
 });
 
+const BenchmarksConfigSchema = z.object({
+  shared: z
+    .boolean()
+    .optional()
+    .default(true)
+    .describe(
+      'Show the benchmark results that others shared. The office fetches them from the website of AI.Office when someone opens the benchmarks, at most once a day, and sends nothing about you or your office.'
+    ),
+});
+
 // What earlier reviews taught (see config/lessons.ts)
 const LessonsConfigSchema = z.object({
   /**
@@ -781,6 +791,7 @@ export const GlobalConfigSchema = z.object({
   stall: StallConfigSchema.prefault({}),
   lessons: LessonsConfigSchema.prefault({}),
   notifications: NotificationsConfigSchema.prefault({}),
+  benchmarks: BenchmarksConfigSchema.prefault({}),
   model_calls: ModelCallsConfigSchema.prefault({}),
   budgets: BudgetsConfigSchema.prefault({}),
   context: ContextConfigSchema.prefault({}),

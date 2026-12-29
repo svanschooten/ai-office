@@ -1,4 +1,3 @@
-import type { listBenchmarks } from '@svanschooten/ai-office-core/benchmarks';
 import type { Check } from '@svanschooten/ai-office-core/diagnosis';
 import type { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
 import type { SecretStore } from '@svanschooten/ai-office-core/config/secret-store';
@@ -28,6 +27,7 @@ import type { WebSearcher } from '../../tools/web-search';
 import type { Scheduler } from '../../runtime/scheduler';
 import type { EventRepository } from '../../store/repositories/events';
 import type { MessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
+import type { SharedBenchmarks } from '../../runtime/shared-benchmarks';
 import type { OfficeNotifications } from '../../agents/ceo/notifications';
 import type { MessageRepository } from '../../store/repositories/messages';
 import type { WorkerRepository } from '../../store/repositories/workers';
@@ -70,8 +70,8 @@ export interface ApiDeps {
   templates: TemplateRegistry;
   /** Behind `/playbooks`. */
   playbooks: PlaybookRegistry;
-  /** Behind `/benchmarks`: the published results and the office's own. */
-  benchmarks: () => ReturnType<typeof listBenchmarks>;
+  /** Behind `/benchmarks`: the published and shared results and the office's own. */
+  benchmarks: Pick<SharedBenchmarks, 'list'>;
   /** Behind `/lessons`. */
   lessons: LessonBook;
   /** Behind `/lessons/proposals`. */

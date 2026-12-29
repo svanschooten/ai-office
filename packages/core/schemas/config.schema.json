@@ -443,6 +443,17 @@
         }
       }
     },
+    "benchmarks": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "shared": {
+          "default": true,
+          "description": "Show the benchmark results that others shared. The office fetches them from the website of AI.Office when someone opens the benchmarks, at most once a day, and sends nothing about you or your office.",
+          "type": "boolean"
+        }
+      }
+    },
     "model_calls": {
       "default": {},
       "type": "object",

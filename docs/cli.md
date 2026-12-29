@@ -2074,6 +2074,8 @@ Options:
 Commands:
   list              List the results, the published ones and your own
   show <id> [test]  Show a result, or how the results compare in one test
+  shared [on|off]   Whether the office fetches the results that others shared from the
+                    website of AI.Office
   run [options]     Let your office do the tests, or with --base any model, each in a
                     temporary office, and save the result
   share <id>        Show what sharing one of your results tells, and how to
@@ -2114,6 +2116,24 @@ Examples:
   $ ai-office benchmark show website
   $ ai-office benchmark show 20261225t0959-claude-haiku-5-5
   $ ai-office benchmark show 20261225t0959-claude-haiku-5-5 website
+```
+
+## ai-office benchmark shared
+
+```text
+Usage: ai-office benchmark shared [options] [on|off]
+
+Whether the office fetches the results that others shared from the website of AI.Office
+
+Arguments:
+  on|off      Switch it on or off
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office benchmark shared
+  $ ai-office benchmark shared off
 ```
 
 ## ai-office benchmark run

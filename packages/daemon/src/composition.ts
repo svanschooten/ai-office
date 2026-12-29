@@ -3,7 +3,7 @@
  * Every dependency is created here and passed in; nothing is looked up
  * globally.
  */
-import { listBenchmarks } from '@svanschooten/ai-office-core/benchmarks';
+import { SharedBenchmarks } from './runtime/shared-benchmarks';
 import {
   opensNetwork,
   sandboxOf,
@@ -659,7 +659,10 @@ export function createOffice(
       scheduler,
       templates,
       playbooks,
-      benchmarks: () => listBenchmarks(paths.home),
+      benchmarks: new SharedBenchmarks({
+        home: paths.home,
+        enabled: () => global.benchmarks.shared,
+      }),
       lessons,
       lessonProposals: database.lessonProposals,
       messageTemplates,
