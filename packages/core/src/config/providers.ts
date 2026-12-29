@@ -3,6 +3,8 @@
  * needs: hosted ones with an API key, local servers with their address.
  * One table, for the API, the CLI and the web UI.
  */
+import { isIP } from 'node:net';
+import { isPrivateAddress } from '../addresses';
 
 export interface ProviderModel {
   id: string;
@@ -110,6 +112,27 @@ export const DEFAULT_URLS: Readonly<Record<Provider['type'], string>> = {
   'openai-compatible': 'https://api.openai.com/v1',
   ollama: 'http://localhost:11434',
 };
+
+/**
+ * Whether a backend is a server on this machine or network. A name that is
+ * not an address is taken for one when it has no dot, or an ending that is
+ * for that.
+ */
+export function isLocalServer({
+  type,
+  url = DEFAULT_URLS[type as keyof typeof DEFAULT_URLS],
+}: {
+  type: string;
+  url?: string | undefined;
+}): boolean {
+  if (url === undefined) return true;
+  const host = new URL(url).hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (isIP(host) !== 0) return isPrivateAddress(host);
+  return (
+    !host.includes('.') ||
+    /\.(local|localhost|lan|home|internal|home\.arpa)$/.test(host)
+  );
+}
 
 export function findProvider(id: string): Provider | undefined {
   return PROVIDERS.find(p => p.id === id);

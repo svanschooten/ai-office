@@ -171,11 +171,14 @@ export class TestOffice extends TemporaryOffice {
   /** The calls the fake backend got. */
   calls(): FakeCall[] {
     if (!fs.existsSync(this.record)) return [];
-    return fs
-      .readFileSync(this.record, 'utf8')
-      .split('\n')
-      .filter(line => line !== '')
-      .map(line => JSON.parse(line) as FakeCall);
+    return (
+      fs
+        .readFileSync(this.record, 'utf8')
+        .split('\n')
+        // What follows the last newline is still being written
+        .slice(0, -1)
+        .map(line => JSON.parse(line) as FakeCall)
+    );
   }
 
   /** The project's worker of a position. */

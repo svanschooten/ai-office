@@ -15,11 +15,14 @@ import {
   type BenchmarkTest,
   getBenchmarksDir,
   type BenchmarkEntry,
+  type BenchmarkPrice,
   listBenchmarks,
   type PositionSetup,
   sameMachine,
 } from '@svanschooten/ai-office-core/benchmarks';
 import {
+  cacheRates,
+  isLocalServer,
   PROVIDERS,
   findProvider,
 } from '@svanschooten/ai-office-core/config/providers';
@@ -32,7 +35,6 @@ import { setupsOf } from './positions';
 import {
   assign,
   copyOffice,
-  isLocalServer,
   modelsInUse,
   type OwnOffice,
   readOwnOffice,
@@ -236,6 +238,7 @@ interface Setup {
   office: Pick<OfficeOptions, 'model' | 'prepare'>;
   config?: Record<string, unknown>;
   priced: boolean;
+  prices: BenchmarkPrice[];
   answerTokens?: number;
   /** The models it needs, by the id of their backend. */
   needs: Map<string, Set<string>>;
@@ -281,6 +284,9 @@ function shippedSetup(main: string, { swap: swapped, options }: Plan): Setup {
   const answerTokens = options.answerTokens ?? (local ? 4096 : 16_384);
   return {
     priced,
+    prices: Object.entries(pricing).map(([id, price]) =>
+      priceFor(provider.type, id, price)
+    ),
     answerTokens,
     needs: new Map([
       ['lmstudio', new Set([main, ...(swapped ? [swapped.of.model] : [])])],
@@ -327,6 +333,13 @@ function ownSetup(own: OwnOffice): Setup {
   return {
     needs,
     priced: [...needs.keys()].some(id => !isLocal(id)),
+    prices: [...needs].flatMap(([id, models]) =>
+      [...models].flatMap(model => {
+        const { type, pricing } = own.backends[id]!;
+        const price = pricing?.[model];
+        return price === undefined ? [] : [priceFor(type, model, price)];
+      })
+    ),
     config: own.config,
     office: { prepare: (home, env) => copyOffice(own, home, env) },
     served: positions => {
@@ -341,6 +354,17 @@ function ownSetup(own: OwnOffice): Setup {
       };
     },
   };
+}
+
+/** With the rate for cached input that the office counts with. */
+function priceFor(type: string, model: string, price: Price): BenchmarkPrice {
+  const { input_per_mtok: input, output_per_mtok: output } = price;
+  const rate = cacheRates(type, model)?.read;
+  const cached =
+    price.cache_read_per_mtok ??
+    // Without the noise of the multiplication
+    (rate === undefined ? undefined : Number((input * rate).toPrecision(12)));
+  return { model, input, ...(cached === undefined ? {} : { cached }), output };
 }
 
 /** Fail now, and not after an hour, when a model can't be reached. */
@@ -568,6 +592,12 @@ It takes ${longest(projects, options)} at most, and much less with a fast model.
       });
       // What the office got to while it was stopped is no result
       if (ending !== undefined) await ending;
+      if (outcome.unusable !== undefined && outcome.run.ended !== 'completed') {
+        missing = `Stopped, as a model can't be used: ${outcome.unusable.slice(0, 500)}. The project it was at is left out.`;
+        if (result.results.length === 0) throw new Refused(missing);
+        say(missing);
+        break rounds;
+      }
       if (outcome.run.tokens.input + outcome.run.tokens.output === 0) {
         // Says something of the server, nothing of the model
         throw new Refused(
@@ -581,6 +611,9 @@ It takes ${longest(projects, options)} at most, and much less with a fast model.
         result,
         setup.served(result.team.map(({ position }) => position))
       );
+      const using = new Set(result.team.map(({ model }) => model));
+      const prices = setup.prices.filter(({ model }) => using.has(model));
+      if (prices.length > 0) result.prices = prices;
       if (plan.own !== undefined && swapped === undefined) {
         const models = new Set(result.team.map(({ model }) => model));
         result.model = [...models].join(', ').slice(0, 200);

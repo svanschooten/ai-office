@@ -14,6 +14,7 @@ import * as yaml from 'yaml';
 import { packageRoot } from '@svanschooten/ai-office-core/config/defaults';
 import type { OfficeEvent } from '@svanschooten/ai-office-core/events';
 import { ApiClient } from '../api/client';
+import type { Price } from './options';
 
 /** The built command, also when this runs from src/. */
 export const CLI = path.resolve(__dirname, '../../dist/index.js');
@@ -30,7 +31,7 @@ export interface RealModel {
     url?: string;
     api_key_env?: string;
     limits?: Record<string, number>;
-    pricing?: Record<string, Record<string, number>>;
+    pricing?: Record<string, Price>;
   };
 }
 

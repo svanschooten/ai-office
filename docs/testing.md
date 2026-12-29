@@ -213,9 +213,11 @@ It first says which models it can use, how long it takes at most and, at a paid 
 
 Everybody gets the same answers: the team and the plan are approved as proposed, and a question gets a fixed answer. A project that isn't completed in time still counts for what it got right. A limit on cost is checked after each call, and leaves out the CEO's first look at the project, so a run can end a little over it.
 
+A run ends early when a model can't be used any more, such as when the credit is used up or the key is refused, and says why. The project it was at is left out, as that says nothing of the model.
+
 Each result is a file in `~/.ai-office/benchmarks/`, saved after every project. Ctrl+C stops the run and its office, and keeps what was saved. The folder of the same name has a report, pictures of the websites and, when something ended early, a log. The web UI shows your results beside the published ones, under *Benchmarks* and on the Test lab floor of the building. In a terminal, `ai-office benchmark list` lists them, `ai-office benchmark show <test>` compares them in one test, and `ai-office benchmark show <id>` shows one, with a test after it to see everything about that, such as what each position did. None of these runs a model.
 
-For each position that took part, the result says which model it had, whether its template is the one that comes with the office, and what it did: its turns, and those cut short at their limit; time, tokens and cost; tool calls that failed, by tool; and its tasks that were done, sent back or blocked. That shows where the time, the money and the failures are. It is no grade: the checks judge what the team made, not who made it. Results from before 0.5.0 don't have these numbers.
+For each position that took part, the result says which model it had, whether its template is the one that comes with the office, and what it did: its turns, and those cut short at their limit; time, tokens and cost; tool calls that failed, by tool; and its tasks that were done, sent back or blocked. That shows where the time, the money and the failures are. It is no grade: the checks judge what the team made, not who made it. It also says when each project began, and the prices the cost was counted with, in dollars per million tokens. A provider can charge more for a long prompt: that is in the cost, not in the prices. Results from before 0.5.0 have none of this.
 
 Each test has a version in `TEST_VERSIONS` (`packages/core/src/benchmarks.ts`). A change to a test, its settings or its checks raises it, as only results of one version can be compared. The results of the other tests stay valid. [ADR-028](../DESIGN.md) has the reasons.
 
@@ -264,7 +266,7 @@ The report puts the swap beside the run it is compared with, and the run says at
 
 ### Share a result
 
-The file holds the model, what you typed in, the version of the office, the measurements, and of each position its name, its model and whether its template, playbooks, lessons or messages were your own. It has no keys, addresses, folders or computer names. Read it before you share it, above all the haiku, which is the model's own text. The report, pictures and log stay with you.
+The file holds the model and its prices, what you typed in, the version of the office, the measurements with their dates and times, and of each position its name, its model and whether its template, playbooks, lessons or messages were your own. It has no keys, addresses, folders or computer names. Read it before you share it, above all the haiku, which is the model's own text. The report, pictures and log stay with you.
 
 > **Positions you made yourself are shared by name.** `acme-billing-expert` is in the file as just that, with its model and its numbers. What the position says is not, nor are the names of your own playbooks and tools. If the name itself is private, change the position's `id` before you run the benchmark.
 

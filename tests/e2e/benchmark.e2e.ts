@@ -48,6 +48,7 @@ describe('a project of the benchmark', () => {
     expect(result).toMatchObject({
       test: 'haiku',
       round: 1,
+      startedAt: expect.stringMatching(/^20.*Z$/),
       ended: 'completed',
       checks: { passed: 5, total: 5, failed: [] },
       sentBack: 0,
@@ -68,6 +69,13 @@ describe('a project of the benchmark', () => {
       checks: { passed: 0, total: 5 },
     });
     expect(result).not.toHaveProperty('text');
+  });
+
+  it('ends a project whose model can not be used any more, and says why', async () => {
+    const { run: result, unusable } = await run(['no-credit.yaml'], 2);
+
+    expect(result).toMatchObject({ ended: 'stopped', checks: { passed: 0 } });
+    expect(unusable).toContain('the credit or quota is used up');
   });
 
   it('stops an office that is still starting', async () => {
@@ -106,6 +114,10 @@ describe('ai-office benchmark run', () => {
 
   it('tests your office, saves the result and says how to share it', async () => {
     fakeModel(['haiku.yaml', 'happy.yaml'])(home);
+    fs.appendFileSync(
+      path.join(home, 'config/backends.yaml'),
+      '    pricing: { fake: { input_per_mtok: 1, output_per_mtok: 2, cache_read_per_mtok: 0.1 } }\n'
+    );
     // The only model the fake backend has
     const shipped = path.join(packageRoot(), 'positions');
     fs.mkdirSync(path.join(home, 'positions'));
@@ -124,6 +136,7 @@ describe('ai-office benchmark run', () => {
     const { result, file, report } = JSON.parse(stdout);
     expect(result).toMatchObject({
       own: true,
+      prices: [{ model: 'fake', input: 1, cached: 0.1, output: 2 }],
       results: [{ test: 'haiku', ended: 'completed' }],
     });
     expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual(result);
