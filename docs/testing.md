@@ -209,7 +209,7 @@ ai-office benchmark run --base --model qwen3.5-4b --context-tokens 32768 --hardw
 | `--minutes` | Time for each project, instead of the usual 45 minutes for `haiku`, 180 for `website` and 60 for each of the others |
 | `--keep` | Leave the temporary offices, to look into. The keys are taken out |
 
-It first says which models it can use, how long it takes at most and, at a paid provider, what it costs at most. Then it asks whether to go on: `--yes` does so without asking, such as in a script. It works on the machine you type it on, so without the CLI's own `--context`.
+It first says which models it can use, how long it takes at most and, at a paid provider, at what cost it stops. Then it asks whether to go on: `--yes` does so without asking, such as in a script. It works on the machine you type it on, so without the CLI's own `--context`.
 
 Everybody gets the same answers: the team and the plan are approved as proposed, and a question gets a fixed answer. A project that isn't completed in time still counts for what it got right. A limit on cost is checked after each call, and leaves out the CEO's first look at the project, so a run can end a little over it.
 

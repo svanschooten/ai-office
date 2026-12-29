@@ -502,11 +502,11 @@ async function runTests(
   say(
     `${plan.own !== undefined && swapped === undefined ? 'Your own office' : modelsOf(result)}: ${count(projects.length, 'test')}, ${count(options.rounds, 'time')}.
 It can use ${used.join(', ')}.
-It takes ${longest(projects, options)} at most, and much less with a fast model. Each project's result is saved as it ends.${maxCost === undefined ? '' : `\nIt costs $${maxCost} at most, and stops there.`}`
+It takes ${longest(projects, options)} at most, and much less with a fast model. Each project's result is saved as it ends.${maxCost === undefined ? '' : `\nIt stops once it has cost $${maxCost}, and can end a little over that: a call that has started is finished, and the CEO's first look at a project is not limited.`}`
   );
   if (
     maxCost !== undefined &&
-    !(await confirm(`spend up to $${maxCost} on this benchmark`))
+    !(await confirm(`spend about $${maxCost} at most on this benchmark`))
   ) {
     return undefined;
   }
@@ -515,10 +515,9 @@ It takes ${longest(projects, options)} at most, and much less with a fast model.
     await fetchBrowser(program!, say);
   const run = await sandbox(program);
 
+  result.id = claimId(getBenchmarksDir(home), result.id);
   const file = path.join(getBenchmarksDir(home), `${result.id}.json`);
   const folder = path.join(getBenchmarksDir(home), result.id);
-  if (fs.existsSync(file)) throw new Refused(`${file} is already there`);
-  fs.mkdirSync(folder, { recursive: true });
   if (swapped !== undefined) {
     for (const difference of differences(swapped, result, plan.own)) {
       say(difference);
@@ -620,6 +619,24 @@ It takes ${longest(projects, options)} at most, and much less with a fast model.
         : []),
     ],
   };
+}
+
+/**
+ * Make the folder of a result, and give its id: with a number after it when
+ * another run began in the same minute, which may still be at work.
+ */
+export function claimId(dir: string, id: string): string {
+  fs.mkdirSync(dir, { recursive: true });
+  for (let n = 1; ; n++) {
+    const free = n === 1 ? id : `${id}-${n}`;
+    if (fs.existsSync(path.join(dir, `${free}.json`))) continue;
+    try {
+      fs.mkdirSync(path.join(dir, free));
+      return free;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+  }
 }
 
 /** The models in a file's name. */
