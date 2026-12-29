@@ -102,6 +102,21 @@ describe('bug-fix', () => {
     ]);
   });
 
+  it('sees a fee that is right for whole days only', async () => {
+    seeded(BUG_FIX);
+    // As a model wrote it: more than two days counted as three
+    edit(
+      'fee.js',
+      'return Math.min(hours * HOUR_CENTS, DAY_CENTS);',
+      `if (hours <= 24) return Math.min(hours * HOUR_CENTS, DAY_CENTS);
+  const rest = Math.min((hours - 24) * HOUR_CENTS, DAY_CENTS);
+  return Math.floor((hours - 1) / 24) * DAY_CENTS + rest;`
+    );
+    fixTest();
+    write('changes.md', 'The maximum of a day, and a test');
+    expect(await failed(BUG_FIX)).toEqual(['hidden: several days']);
+  });
+
   it('sees tests that were taken out', async () => {
     seeded(BUG_FIX);
     fixProgram();

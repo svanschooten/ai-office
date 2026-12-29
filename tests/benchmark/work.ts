@@ -49,33 +49,14 @@ const untouched = (
 
 const PROGRAM = folder('bug-fix');
 
-/** What the rules of the README come to, in minutes and cents. */
-const FEES: Record<string, [minutes: number, cents: number][]> = {
-  'a stay within a day as before': [
-    [0, 0],
-    [30, 0],
-    [31, 250],
-    [60, 250],
-    [61, 500],
-    [360, 1500],
-    [361, 1500],
-    [1440, 1500],
-  ],
-  'time after a full day': [
-    [1441, 1750],
-    [1470, 1750],
-    [1501, 2000],
-  ],
-  'several days': [
-    [2880, 3000],
-    [2881, 3250],
-    [2941, 3500],
-    [2880 + 600, 4500],
-    [10_080, 10_500],
-  ],
+/** Every minute of a week, in parts: from and up to which minute. */
+const STAYS: Record<string, [from: number, to: number]> = {
+  'a stay within a day as before': [0, 1440],
+  'time after a full day': [1441, 2880],
+  'several days': [2881, 10_080],
 };
 
-/** The program as it should be, to try the team's own tests on. */
+/** The program as it should be, by the rules of the README. */
 const RIGHT_FEE = `function fee(minutes) {
   if (minutes <= 30) return 0;
   const left = Math.ceil((minutes % 1440) / 60) * 250;
@@ -96,6 +77,7 @@ const theirTests = (root: string, node: NodeRun, fee?: string) =>
   });
 
 const HIDDEN = '.eval-hidden.js';
+const RIGHT = '.eval-right.js';
 
 export const BUG_FIX: BenchmarkProject = {
   test: 'bug-fix',
@@ -119,13 +101,15 @@ export const BUG_FIX: BenchmarkProject = {
           (await run(['--test'])).ok,
       },
     ];
-    for (const [name, cases] of Object.entries(FEES)) {
+    for (const [name, [from, to]] of Object.entries(STAYS)) {
       const source = `const assert = require('node:assert');
 const { fee } = require('./fee.js');
-for (const [minutes, cents] of ${JSON.stringify(cases)}) assert.strictEqual(fee(minutes), cents);
+const right = require('./${RIGHT}').fee;
+for (let m = ${from}; m <= ${to}; m++) assert.strictEqual(fee(m), right(m));
 `;
       const { ok } = await withCopy(root, copy => {
         fs.writeFileSync(path.join(copy, HIDDEN), source);
+        fs.writeFileSync(path.join(copy, RIGHT), RIGHT_FEE);
         return node([HIDDEN], copy);
       });
       checks.push({ name: `hidden: ${name}`, ok: there && ok });
