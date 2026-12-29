@@ -119,6 +119,52 @@ describe('a pull request with results of someone else', () => {
     expect(check(content).join('\n')).toContain(problem);
   });
 
+  it.each([
+    ['a terminal code in a model', { model: 'a\u001b[2Jb' }, 'model: has'],
+    ['text in reverse', { by: 'a\u202eb' }, 'by: has'],
+    [
+      'a terminal code in what a model wrote',
+      { results: [{ ...mine.results[0]!, text: 'one\n\u001b]0;x\u0007' }] },
+      'results.0.text: has',
+    ],
+    [
+      'more checks than there are',
+      {
+        results: [
+          { ...mine.results[0]!, checks: { passed: 9, total: 5, failed: [] } },
+        ],
+      },
+      'more checks than there were',
+    ],
+    [
+      'more failed calls than calls',
+      {
+        results: [{ ...mine.results[0]!, toolCalls: { total: 1, failed: 2 } }],
+      },
+      'more failed tool calls',
+    ],
+    [
+      'more cached tokens than tokens',
+      {
+        results: [
+          {
+            ...mine.results[0]!,
+            tokens: { input: 1, cached: 2, output: 1 },
+          },
+        ],
+      },
+      'more cached tokens',
+    ],
+  ])('refuses %s', (_, change, problem) => {
+    expect(check({ ...mine, ...change }).join('\n')).toContain(problem);
+  });
+
+  it('takes what a model wrote in lines, and an emoji', () => {
+    const text = 'one\r\n\ttwo\nthree 👩‍💻';
+    const results = [{ ...mine.results[0]!, text }];
+    expect(check({ ...mine, results })).toEqual([]);
+  });
+
   it('refuses an id that is taken', () => {
     const others = [...published, { ...mine, model: 'other' }];
     expect(check(mine, { others }).join()).toContain('this id already');

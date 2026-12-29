@@ -274,7 +274,7 @@ The file holds the model and its prices, what you typed in, the version of the o
 ai-office benchmark share <id>
 ```
 
-This shows everything that is shared, and sends nothing. To share it, paste the file in the [form](https://github.com/svanschooten/ai-office/issues/new?template=benchmark.yml).
+This shows everything that is shared, and sends nothing. To share a short one, such as of `--tests quick`, paste the file in the [form](https://github.com/svanschooten/ai-office/issues/new?template=benchmark.yml); all tests in three rounds are too long for it.
 
 Or open a pull request: put the file in [benchmarks](../benchmarks/README.md), and nothing else with it. The README there has the steps, and what is checked. Once it is merged, it shows on [the website](https://svanschooten.github.io/ai-office/benchmarks/) and in offices.
 

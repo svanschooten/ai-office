@@ -13,6 +13,7 @@ import * as path from 'path';
 import {
   type BenchmarkResult,
   BenchmarkResultSchema,
+  type BenchmarkRun,
   eraOf,
   PUBLISHED_BENCHMARKS_DIR,
   readBenchmarks,
@@ -70,6 +71,49 @@ export function checkShared(
   return problems;
 }
 
+/**
+ * Characters that steer a terminal or reorder what is shown: every office
+ * gets these results, and prints them.
+ */
+const HIDDEN = /[\p{Cc}\p{Zl}\p{Zp}\u200e\u200f\u202a-\u202e\u2066-\u2069]/u;
+
+/** The first text in a result that holds one, by its place. */
+function hiddenIn(value: unknown, at: string[] = []): string | undefined {
+  if (typeof value === 'string') {
+    // What a model wrote can have lines
+    const text = at.at(-1) === 'text' ? value.replace(/\r?\n|\t/g, '') : value;
+    return HIDDEN.test(text) ? at.join('.') : undefined;
+  }
+  if (typeof value !== 'object' || value === null) return undefined;
+  for (const [key, own] of Object.entries(value)) {
+    const found = hiddenIn(own, [...at, key]);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
+/** Counts of which a part is more than the whole. */
+function impossible({
+  checks,
+  tokens,
+  toolCalls,
+  positions = [],
+}: BenchmarkRun): string[] {
+  const all = [{ tokens, toolCalls }, ...positions];
+  return [
+    ...(checks.passed + checks.failed.length > checks.total ? ['checks'] : []),
+    ...(all.some(own => own.tokens.cached > own.tokens.input)
+      ? ['cached tokens']
+      : []),
+    ...([
+      ...all.map(own => own.toolCalls),
+      ...positions.flatMap(own => Object.values(own.tools)),
+    ].some(({ total, failed }) => failed > total)
+      ? ['failed tool calls']
+      : []),
+  ];
+}
+
 function checkFile(
   file: string,
   mode: string,
@@ -114,7 +158,16 @@ function checkFile(
   if (new Date(result.startedAt).getTime() > now.getTime() + 86_400_000) {
     problems.push('it began in the future');
   }
+  const hidden = hiddenIn(result);
+  if (hidden !== undefined) {
+    problems.push(`${hidden}: has characters that can't be seen`);
+  }
   for (const run of result.results) {
+    for (const what of impossible(run)) {
+      problems.push(
+        `${run.test}, round ${run.round}: more ${what} than there were`
+      );
+    }
     if (eraOf(run) === 'newer') {
       problems.push(`${run.test} has version ${run.version}, not known here`);
     }
