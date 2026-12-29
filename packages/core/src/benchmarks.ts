@@ -29,6 +29,15 @@ export const BENCHMARK_TESTS = [
 export type BenchmarkTest = (typeof BENCHMARK_TESTS)[number];
 
 /**
+ * Tests to do together. The quick ones are for a first look at a model: short
+ * projects that a weaker model gets partly wrong. All tests are for publishing.
+ */
+export const BENCHMARK_SETS = {
+  quick: ['bug-fix', 'review', 'missing-fact', 'planted-orders'],
+  full: BENCHMARK_TESTS,
+} as const satisfies Record<string, readonly BenchmarkTest[]>;
+
+/**
  * The version of each test, with its settings and its checks. Any change that
  * can change a result raises it: only results of one version are compared.
  */

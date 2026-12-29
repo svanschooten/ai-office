@@ -192,7 +192,7 @@ Or test a model with the configuration that comes with AI.Office, here one in LM
 npm run benchmark -- --base --model qwen3.5-4b --context 32768 --hardware "RTX 3060, 12 GB"
 ```
 
-`library`, `announcement`, `hours` and `release-notes` are the projects of the [evals](#evals). Load the model with a context of 32k tokens or more. A round takes from half an hour with a fast model to many hours with a slow one. The tests run in temporary offices, and your own goes on. Where both use a model on your own hardware, stop yours, or its work slows the test down.
+`library`, `announcement`, `hours` and `release-notes` are the projects of the [evals](#evals). Load the model with a context of 32k tokens or more. The tests run in temporary offices, and your own goes on. Where both use a model on your own hardware, stop yours, or its work slows the test down.
 
 | Option | Meaning |
 |---|---|
@@ -201,7 +201,7 @@ npm run benchmark -- --base --model qwen3.5-4b --context 32768 --hardware "RTX 3
 | `--provider`, `--url` | What serves it: `lmstudio` (the default), `ollama`, `openai-compatible`, `anthropic` or `openai`; and its address, when it isn't the usual one. An `openai-compatible` one with a public address counts as a paid provider |
 | `--server` | What to call it in the result, such as `Venice`: its address is never in there. A swap of such a run needs `--url` again |
 | `--api-key-env` | The environment variable with the key; `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` by default for those two |
-| `--tests` | Only these, such as `haiku,website`. `haiku` alone needs no container |
+| `--tests` | Only these, such as `haiku,website`, or the [set](#a-quick-look-or-all-of-it) `quick`. `haiku` alone needs no container |
 | `--rounds` | How often to do each: once by default, 3 to publish |
 | `--hardware`, `--context`, `--by`, `--note` | What the model runs on, its context window, your name and anything else, as you want them in the result. None is filled in for you |
 | `--max-cost`, `--price` | The run stops before it costs more, $5 unless you say otherwise. It goes by the model's price: give that for one the office doesn't know, as dollars per million tokens, `input/cached/output`. `--swap-price` is the same for the model of a swap |
@@ -216,6 +216,23 @@ Each result is a file in `~/.ai-office/benchmarks/`, saved after every project. 
 For each position that took part, the result says which model it had, whether its template is the one that comes with the office, and what it did: its turns, and those cut short at their limit; time, tokens and cost; tool calls that failed, by tool; and its tasks that were done, sent back or blocked. That shows where the time, the money and the failures are. It is no grade: the checks judge what the team made, not who made it. Results from before 0.5.0 don't have these numbers.
 
 Each test has a version in `TEST_VERSIONS` (`packages/core/src/benchmarks.ts`). A change to a test, its settings or its checks raises it, as only results of one version can be compared. The results of the other tests stay valid. [ADR-028](../DESIGN.md) has the reasons.
+
+### A quick look or all of it
+
+Without `--tests` you do the full set, all twelve: that is the one to publish, in three rounds. For a first look at a model or a change to your office there is a quick one:
+
+```bash
+npm run benchmark -- --base --model qwen3.5-4b --context 32768 --tests quick
+```
+
+| Set | Tests | A round with Qwen 4 35B A3B in the cloud | A round with Qwen3.5 4B on a GTX 1070 |
+|---|---|---|---|
+| `quick` | `bug-fix`, `review`, `missing-fact` and `planted-orders` | 15 minutes, $0.08 | About 40 minutes |
+| `full` | All twelve | 30 minutes, $0.22 | Almost 3 hours, one of them for `analysis` |
+
+The first is one round of all twelve, the second is added up from separate runs (both 2026-12-29). Times differ a lot from round to round: `bug-fix` took the 4B model 7 minutes once, and 19 another time.
+
+The quick tests are short projects that the 4B model gets partly wrong, so they soon show where a weaker model falls short. They don't tell strong models apart: the cloud model got all twelve tests right. Nor do they say how a model does at longer work, such as `analysis` or a website. A quick result can go beside others, test by test.
 
 ### Your own office
 

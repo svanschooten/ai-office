@@ -12,6 +12,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import {
+  BENCHMARK_SETS,
   BENCHMARK_TESTS,
   type BenchmarkResult,
   BenchmarkResultSchema,
@@ -54,7 +55,7 @@ import {
   teamOf,
   testsOfSwap,
 } from './swap';
-import { BENCHMARK } from './tests';
+import { BENCHMARK, testsNamed } from './tests';
 
 const ROOT = path.resolve(__dirname, '../..');
 
@@ -73,16 +74,13 @@ function whole(text: string): number {
 }
 
 function tests(text: string): BenchmarkTest[] {
-  const names = text.split(',').map(name => name.trim());
-  const unknown = names.filter(
-    name => !(BENCHMARK_TESTS as readonly string[]).includes(name)
-  );
+  const { known, unknown } = testsNamed(text);
   if (unknown.length > 0) {
     throw new InvalidArgumentError(
-      `No test ${unknown.join(', ')}: there are ${BENCHMARK_TESTS.join(', ')}.`
+      `No test ${unknown.join(', ')}: there are ${BENCHMARK_TESTS.join(', ')}, and the sets ${Object.keys(BENCHMARK_SETS).join(' and ')}.`
     );
   }
-  return names as BenchmarkTest[];
+  return known;
 }
 
 function swap(text: string): Swap {
@@ -181,7 +179,7 @@ const program = new Command()
   )
   .option(
     '--tests <names>',
-    `Only these, with commas between, of ${BENCHMARK_TESTS.join(', ')}`,
+    `Only these, with commas between: quick for a first look at a model (${BENCHMARK_SETS.quick.join(', ')}), or any of ${BENCHMARK_TESTS.join(', ')}`,
     tests
   )
   .option('--rounds <n>', 'How often to do each; 3 to publish', whole, 1)
