@@ -102,6 +102,17 @@ export type BenchmarkPosition = {
   tasksBlocked: number;
 };
 
+export type BenchmarkShare = {
+  id: string;
+  fileName: string;
+  content: string;
+  positions: Array<string>;
+  texts: Array<string>;
+  missingBase?: string | undefined;
+  newFileUrl: string;
+  formUrl: string;
+};
+
 export type BenchmarkTest = {
   test:
     | 'haiku'
@@ -2066,6 +2077,8 @@ export type GetBenchmarksResponse = {
   };
 };
 
+export type GetBenchmarksByIdShareResponse = BenchmarkShare;
+
 export type GetMessageTemplatesResponse = {
   items: Array<MessageTemplate>;
   invalid: Array<InvalidMessageTemplate>;
@@ -3548,6 +3561,17 @@ export abstract class ApiClient extends ApiTransport {
       query,
       ...options,
       route: '/benchmarks',
+    });
+  }
+
+  /** All that sharing one of the office's own results makes public, and where to send it; sends nothing */
+  getBenchmarksByIdShare(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetBenchmarksByIdShareResponse> {
+    return this.request('GET', `/benchmarks/${encodeURIComponent(id)}/share`, {
+      ...options,
+      route: '/benchmarks/{id}/share',
     });
   }
 

@@ -52,7 +52,17 @@ let results: Benchmark[];
 let invalid: { file: string; error: string }[] = [];
 type Shared = Awaited<ReturnType<ApiClient['getBenchmarks']>>['shared'];
 let shared: Shared = { enabled: true, newer: 0 };
+const share = {
+  id: 'mine',
+  fileName: 'mine.json',
+  content: '{ "id": "mine" }\n',
+  positions: ['billing-expert'],
+  texts: ['A dragon counts', 'A dragon counts'],
+  newFileUrl: 'https://github.com/new?filename=mine.json',
+  formUrl: 'https://github.com/form',
+};
 const api = {
+  getBenchmarksByIdShare: vi.fn(async () => share),
   getBenchmarks: vi.fn(async () => ({ items: results, invalid, shared })),
   patchSettings: vi.fn(async (patch: { benchmarks: { shared: boolean } }) => {
     shared = { enabled: patch.benchmarks.shared, newer: 0 };
@@ -244,6 +254,34 @@ describe('the benchmarks page', () => {
     await flushPromises();
     expect(api.patchSettings).toHaveBeenCalledWith({ benchmarks: { shared: false } });
     expect((view.get('.shared input').element as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('shares a result of yours only once you have read what gets public', async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    results = [result('mine', { source: 'own' }), result('a')];
+    const view = await open();
+    const panel = view.get('.share');
+    expect(panel.findAll('option')).toHaveLength(2);
+
+    await panel.get('select').setValue('mine');
+    await flushPromises();
+    expect(panel.text()).toContain('shared by name: billing-expert');
+    expect(panel.findAll('pre').map(pre => pre.text())).toEqual(['A dragon counts', '{ "id": "mine" }']);
+    expect(panel.find('a').exists()).toBe(false);
+
+    await panel.get('input[type=checkbox]').setValue(true);
+    expect(panel.get('a').attributes('href')).toBe(share.newFileUrl);
+    await panel.findAll('button')[0]!.trigger('click');
+    await flushPromises();
+    expect(writeText).toHaveBeenCalledWith(share.content);
+    expect(panel.text()).toContain('Copied');
+    vi.unstubAllGlobals();
+  });
+
+  it('has nothing to share without a result of yours', async () => {
+    results = [result('a')];
+    expect((await open()).find('.share').exists()).toBe(false);
   });
 
   it('keeps what you choose in its address', async () => {

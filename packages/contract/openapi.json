@@ -7349,6 +7349,60 @@
         }
       }
     },
+    "/benchmarks/{id}/share": {
+      "get": {
+        "operationId": "getBenchmarksByIdShare",
+        "summary": "All that sharing one of the office's own results makes public, and where to send it; sends nothing",
+        "tags": [
+          "benchmarks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkShare"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/message-templates": {
       "get": {
         "operationId": "getMessageTemplates",
@@ -10877,6 +10931,51 @@
           "tasksDone",
           "tasksSentBack",
           "tasksBlocked"
+        ],
+        "additionalProperties": false
+      },
+      "BenchmarkShare": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "fileName": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "texts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "missingBase": {
+            "type": "string"
+          },
+          "newFileUrl": {
+            "type": "string"
+          },
+          "formUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "fileName",
+          "content",
+          "positions",
+          "texts",
+          "newFileUrl",
+          "formUrl"
         ],
         "additionalProperties": false
       },

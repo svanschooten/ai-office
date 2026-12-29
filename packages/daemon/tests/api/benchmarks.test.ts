@@ -21,7 +21,10 @@ const run = {
 describe('/api/v1/benchmarks', () => {
   let home: string;
   let close: () => Promise<unknown>;
-  let get: (projects?: string[]) => Promise<{ status: number; body: any }>;
+  let get: (
+    projects?: string[],
+    path?: string
+  ) => Promise<{ status: number; body: any }>;
 
   beforeEach(async () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'benchmarks-api-'));
@@ -42,15 +45,18 @@ describe('/api/v1/benchmarks', () => {
     });
     close = () => new Promise(resolve => server.close(resolve));
     const { port } = server.address() as AddressInfo;
-    get = async projects => {
+    get = async (projects, path = '') => {
       const { secret } = await auth.tokens.create({
         name: 'test',
         scopes: ['read'],
         ...(projects === undefined ? {} : { projects }),
       });
-      const res = await fetch(`http://127.0.0.1:${port}/api/v1/benchmarks`, {
-        headers: bearer(secret),
-      });
+      const res = await fetch(
+        `http://127.0.0.1:${port}/api/v1/benchmarks${path}`,
+        {
+          headers: bearer(secret),
+        }
+      );
       return { status: res.status, body: await res.json() };
     };
   });
@@ -164,5 +170,39 @@ describe('/api/v1/benchmarks', () => {
 
   it('is not for a token limited to projects', async () => {
     expect((await get(['p1'])).status).toBe(403);
+  });
+
+  it('tells what sharing a result of yours makes public', async () => {
+    const mine = {
+      format: 2,
+      id: 'mine',
+      startedAt: '2026-12-29T10:00:00.000Z',
+      office: { version: '0.5.0' },
+      model: 'm',
+      runs: 'local',
+      settings: {},
+      swap: { position: 'coder', model: 'n', against: 'my-base' },
+      team: ['coder', 'billing-expert'].map(position => ({
+        position,
+        model: 'm',
+        template: 'changed',
+        hash: 'ab'.repeat(8),
+      })),
+      results: [{ ...run, version: 1 }],
+    };
+    fs.writeFileSync(
+      path.join(home, 'benchmarks/mine.json'),
+      JSON.stringify(mine)
+    );
+    const { status, body } = await get(undefined, '/mine/share');
+    expect(status).toBe(200);
+    expect(JSON.parse(body.content)).toEqual(mine);
+    expect(body).toMatchObject({
+      fileName: 'mine.json',
+      positions: ['billing-expert'],
+      texts: ['A dragon counts'],
+      missingBase: 'my-base',
+    });
+    expect((await get(undefined, '/none/share')).status).toBe(404);
   });
 });

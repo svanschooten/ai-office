@@ -281,10 +281,20 @@ The file holds the model and its prices, what you typed in, the version of the o
 
 > **Positions you made yourself are shared by name.** `acme-billing-expert` is in the file as just that, with its model and its numbers. What the position says is not, nor are the names of your own playbooks and tools. If the name itself is private, change the position's `id` before you run the benchmark.
 
+The easiest way is in the web UI, under *Benchmarks* or on the Test lab floor: *Share your results* shows all that gets public, and then helps you to send it. In a terminal:
+
 ```bash
 ai-office benchmark share <id>
 ```
 
-This shows everything that is shared, and sends nothing. To share it, paste the file in the [form](https://github.com/svanschooten/ai-office/issues/new?template=benchmark.yml).
+This shows everything that is shared, and sends nothing; without an id it lists the results nobody else sees yet. Whichever way you take, you send it with your own GitHub account, and the office needs no key for that:
 
-With the source of AI.Office you can open a pull request instead: `npm run benchmark:share -- <id>` also copies the file to `packages/core/benchmarks/`, and says which commands to run. There `npm run benchmark -- <options>` builds first, and runs the tests as you changed them.
+| Way | What you do |
+|---|---|
+| **In your browser** | Open the page it names and paste the file there. GitHub makes the pull request with you |
+| **With [`gh`](https://cli.github.com)** | Add `--pull-request`. It shows the file, says which account shares it and asks; then it makes the pull request from a fork |
+| **Without a pull request** | Paste the file in the [form](https://github.com/svanschooten/ai-office/issues/new?template=benchmark.yml) |
+
+A swap says little without the run it is compared with, so share that one too: first in the browser, or together with `ai-office benchmark share <base> <swap> --pull-request`.
+
+With the source of AI.Office, `npm run benchmark:share -- <id>` copies the file to `packages/core/benchmarks/`, where the project's own results are, and says which commands to run. There `npm run benchmark -- <options>` builds first, and runs the tests as you changed them.
