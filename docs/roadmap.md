@@ -1008,9 +1008,17 @@ engineer have the same tools, the same playbook and the same steps, in other wor
 Architect, HR, legal, manager, marketer, researcher, writer and proofreader share one
 set of tools too, but their work differs more.
 
-`analysis`, done by each of those six, will tell. If they do equally well, one position
-with a specialty to fill in can replace them, which also shortens the list the CEO
-chooses from. It does little harm to keep them, so this has no hurry.
+`analysis`, done with the instructions of each of those six, showed no difference: 14 of
+14 checks in all 36 rounds, three per position with GPT-6 Luna and with Claude Haiku 5.5
+(2026-12-29). That says they calculate equally well. It says nothing about knowledge of
+engineering or physics, and the 4B model, which may show more, wasn't tried.
+
+One position with a specialty to fill in could replace them, which also shortens the
+list the CEO chooses from. But the CEO can't fill in a specialty: it gives a position, a
+number and a reason, and each worker starts with the default specialty of its template.
+Merged now, an economist and a civil engineer would become two equal analysts. It does
+little harm to keep them, so they stay until that is
+[looked into](#optional-for-later).
 
 ### Publishing and sharing
 
@@ -1276,7 +1284,8 @@ Goal: a result that says who used what, and what it may be compared with.
 - [ ] `review`, `missing-fact` and `planted-orders`, likewise.
 - [ ] A quick and a full set, with the time and cost of each in the
       [documentation](testing.md#benchmark).
-- [ ] Compare the six calculating positions with `analysis`, and decide which stay.
+- [x] Compare the six calculating positions with `analysis`, and decide which stay: all
+      six, for now ([why](#are-there-positions-too-many), 2026-12-29).
 
 ## Phase 17: Run it from the CLI and the web UI
 
@@ -1403,6 +1412,12 @@ Not planned; picked up only when there is a wish for it.
 - **Comparing results yourself:** a page with what two models made of the same test side
   by side, where you say which is better. The checks find what is missing or wrong, not
   whether a text is clear or a solution simple. No model judges it (2026-12-29).
+- **Specialties chosen by the CEO, and fewer positions:** let the CEO give each worker it
+  proposes a specialty, such as "bridge loads" for one analyst and "building costs" for
+  another, or "React" for a coder. To find out: whether a small model fills these in
+  well, and whether an analyst with a specialty does as well on questions of engineering
+  and economics as the positions of today. Only then merge the
+  [six that calculate](#are-there-positions-too-many) (2026-12-29).
 - **Notifications on a phone,** if it is easy to set up, with a simple page there of
   what waits for you: see the [design](#notifications).
 - **Opening files on a laptop** while the office runs on another PC, by a
