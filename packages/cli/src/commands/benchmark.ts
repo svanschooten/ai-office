@@ -340,7 +340,8 @@ async function show(
 
 /** The tests read and run on this machine, whichever daemon you talk to. */
 function onlyHere(context: CommandContext, what: string): void {
-  if (context.options.context === undefined) return;
+  const { context: daemon } = context.options;
+  if (daemon === undefined || daemon === 'local') return;
   throw new UsageError(
     `${what} works on this machine only, without --context. The model's context window is --context-tokens`
   );

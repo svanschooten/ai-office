@@ -128,6 +128,11 @@ describe('ai-office benchmark run', () => {
     });
     expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual(result);
     expect(fs.readFileSync(report, 'utf8')).toContain('Haiku');
+
+    const shared = await cli('share', result.id, '--context', 'lab').catch(
+      (error: { stderr: string }) => error
+    );
+    expect(shared.stderr).toContain('works on this machine only');
   });
 
   it('refuses what it could not do, before it starts anything', async () => {

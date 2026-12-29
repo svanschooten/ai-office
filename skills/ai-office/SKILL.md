@@ -64,7 +64,7 @@ The files are in the project's folder: `ai-office project status --json` has it 
 
 ## Which model is good enough
 
-`ai-office benchmark list --json` has how models did in the same twelve tests, on which hardware and at what cost; `ai-office benchmark show <test or result>` has more of one. Looking runs no model and costs nothing.
+`ai-office benchmark list --json` has how models did in the same twelve tests, on which hardware and at what cost; `ai-office benchmark show <id>`, with the id of a result or the name of a test, has more of one. Looking runs no model and costs nothing.
 
 A run of the tests (`ai-office benchmark run`) takes from minutes to hours, slows down an office that uses the same model, and costs money at a paid provider. So it is the user's decision: say which tests, that `--tests quick` is the short set, and what `--max-cost` would limit it to, and give them the command for their own terminal, where it says what it can cost and asks. Never add `--yes` yourself unless they told you to for that one run. `ai-office benchmark share <id>` sends nothing: whether to publish a result is theirs too.
 
