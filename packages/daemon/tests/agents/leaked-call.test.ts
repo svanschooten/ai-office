@@ -29,6 +29,27 @@ describe('withoutLeakedCalls', () => {
     ]);
   });
 
+  it('leaves the same tags in a file as they are', () => {
+    for (const text of [
+      '<api>\n<function name="f">\n<parameter name="a">x</parameter>\n</function>\n<function name="g"/>\n</api>\n',
+      '<function><parameter>x</parameter></function>',
+      "const END = '</parameter></function>';\nrun(END);\n",
+      // Closed where nothing was opened, but the file goes on
+      'x</parameter>\n</function>\n</api>\n',
+    ]) {
+      expect(withoutLeakedCalls({ content: text }).args.content).toBe(text);
+    }
+    const xml = '<function><parameter name="a">x</parameter></function>\n';
+    expect(withoutLeakedCalls(`${xml}${END}`).args).toBe(xml.trimEnd());
+  });
+
+  it('cuts it off when the call was not closed itself', () => {
+    expect(withoutLeakedCalls('x</parameter>\n</function>\n').args).toBe('x');
+    expect(
+      withoutLeakedCalls('x</parameter></function><function=respond>')
+    ).toEqual({ args: 'x', lost: ['respond'] });
+  });
+
   it('leaves text about such calls as it is', () => {
     const example = `Write:\n<tool_call>\n<function=respond>\n<parameter=response>\nYes\n${END}\nand end your turn.`;
     for (const text of [
