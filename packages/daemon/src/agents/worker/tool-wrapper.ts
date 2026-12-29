@@ -1,9 +1,9 @@
 /**
  * What happens around every tool a worker runs: it is refused once the
  * worker is terminated or its turn is stopped, its file writes are checked
- * and noted, it is logged and recorded as a `tool.call` event, the turn
- * waits for it before it ends, and a result from outside the office is
- * marked as data (ADR-024).
+ * and noted, the end of the call is taken out of its arguments, it is logged
+ * and recorded as a `tool.call` event, the turn waits for it before it ends,
+ * and a result from outside the office is marked as data (ADR-024).
  */
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { externalSource } from '@svanschooten/ai-office-core/tool-catalog';
@@ -14,6 +14,7 @@ import {
   unmarkExternal,
 } from '@svanschooten/ai-office-core/external-content';
 import { errorMessage } from '@svanschooten/ai-office-core/errors';
+import { withoutLeakedCalls } from '../leaked-call';
 
 /** How many marks a worker remembers, to take them out of its arguments. */
 const MAX_MARKS = 1000;
@@ -57,6 +58,8 @@ export interface ToolWrapperContext {
   track<T>(run: Promise<T>): Promise<T>;
   /** A call ran without error: the turn and the board note what it did. */
   succeeded?(toolId: string, args: unknown, result: unknown): Promise<void>;
+  /** Calls written inside this one's arguments: they did not run. */
+  lost?(toolIds: readonly string[]): void;
   /** Record the call as a `tool.call` event. */
   recordCall(data: {
     tool: string;
@@ -182,7 +185,9 @@ export function wrapTools<T extends Record<string, unknown>>(
     wrappedTools[toolId] = {
       ...(tool as object),
       execute: async (given: unknown, context?: ToolCallContext) => {
-        const args = unmarkArguments(given, marks);
+        const { args, lost } = withoutLeakedCalls(
+          unmarkArguments(given, marks)
+        );
         const name = ctx.name();
         Logger.info(`Worker ${name} is using tool: ${toolId}`);
         Logger.debug(`Worker ${name} tool ${toolId} arguments`, {
@@ -236,6 +241,9 @@ export function wrapTools<T extends Record<string, unknown>>(
             error: errorDetails(error),
           });
           throw error;
+        } finally {
+          // Last: the call itself may be of the same tool as one it lost
+          if (lost.length > 0) ctx.lost?.(lost);
         }
       },
     };

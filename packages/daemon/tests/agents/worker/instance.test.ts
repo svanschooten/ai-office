@@ -495,6 +495,7 @@ describe('WorkerInstance', () => {
       marked: false,
       actions: [],
       ran: new Set(),
+      lost: new Set(),
     };
     try {
       await expect(
@@ -542,6 +543,7 @@ describe('WorkerInstance', () => {
       marked: false,
       actions: [],
       ran: new Set(),
+      lost: new Set(),
     };
     try {
       await expect(

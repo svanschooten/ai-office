@@ -37,6 +37,22 @@ describe('File Tools (Sandboxed)', () => {
       expect(result.content).toBe('hello world');
     });
 
+    it('numbers the lines of code, and write_file takes them out', async () => {
+      const file = path.join(sandboxRoot, 'a.js');
+      fs.writeFileSync(file, 'a();\nb();\nc();\n');
+      const { content } = await createReadFileTool(sandboxRoot).execute({
+        path: 'a.js',
+      });
+      expect(content).toBe('1| a();\n2| b();\n3| c();\n');
+
+      const written = await createWriteFileTool(sandboxRoot).execute({
+        path: 'a.js',
+        content,
+      });
+      expect(written.note).toContain('Left out the line numbers');
+      expect(fs.readFileSync(file, 'utf8')).toBe('a();\nb();\nc();\n');
+    });
+
     it('should throw error if file is outside sandbox', async () => {
       const tool = createReadFileTool(sandboxRoot);
       await expect(tool.execute({ path: '../outside.txt' })).rejects.toThrow(
