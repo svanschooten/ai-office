@@ -239,6 +239,12 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   ],
   'events verify': ['ai-office events verify'],
   benchmark: ['ai-office benchmark list'],
+  'benchmark run': [
+    'ai-office benchmark run --tests quick',
+    'ai-office benchmark run --base --model qwen3.5-4b --hardware "RTX 3060, 12 GB"',
+    'ai-office benchmark run --against <id> --swap coder=qwen3.5-9b',
+  ],
+  'benchmark share': ['ai-office benchmark share <id>'],
   'benchmark list': ['ai-office benchmark list'],
   'benchmark show': [
     'ai-office benchmark show website',

@@ -35,7 +35,7 @@ const restrict = (files, patterns, paths = []) => ({
  * One exception: `ai-office start` runs the daemon, so the cli package depends
  * on @svanschooten/ai-office-daemon and finds its entry point with `require.resolve` (see
  * packages/cli/src/daemon-entry.ts). It runs the program but imports none of
- * its code.
+ * its code; only packages/cli/src/benchmark/ uses its sandbox.
  */
 
 /** Modules only Node has: the contract may use none of them. */
@@ -96,6 +96,9 @@ const layerRules = [
     ['packages/cli/src/**/*.ts'],
     forbidPackages(['daemon'], 'The CLI reaches the daemon only through the API.')
   ),
+  // The benchmark runs what a team made in the daemon's own sandbox. Its
+  // command loads it when a run starts, not with every command
+  restrict(['packages/cli/src/benchmark/**/*.ts'], []),
 ];
 
 export default tseslint.config(

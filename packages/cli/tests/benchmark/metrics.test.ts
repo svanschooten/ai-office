@@ -1,6 +1,6 @@
 import type { OfficeEvent } from '@svanschooten/ai-office-core/events';
-import { metrics } from './metrics';
-import { NODE_18 } from './projects';
+import { metrics } from '../../src/benchmark/metrics';
+import { NODE_18 } from '../../src/benchmark/small-projects';
 
 let seq = 0;
 /** An event at `second` seconds into the run. */

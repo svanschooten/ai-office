@@ -4,7 +4,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import type { RealModel } from './harness';
+import type { RealModel } from '@svanschooten/ai-office-cli/benchmark/office';
 
 /** The shipped positions, by id. */
 const POSITIONS = fs
@@ -93,17 +93,3 @@ export function realModel(prefix: string): RealModel {
     },
   };
 }
-
-/**
- * The office settings for a small project with a real model: a short context
- * keeps each call quick, also for a small model on a CPU, and a confused turn
- * ends instead of looping.
- */
-export const SMALL_PROJECT_CONFIG = {
-  turns: { mail_batch: 3, mail_tokens: 1500 },
-  budgets: { turn: { max_steps: 8, max_tokens: 40_000 } },
-  context: { max_entry_chars: 2000, max_summary_chars: 1000 },
-  // A call to a small model takes up to about 2 minutes; one that hangs is
-  // tried again well before the step's time is up
-  model_calls: { timeout_seconds: 240 },
-};

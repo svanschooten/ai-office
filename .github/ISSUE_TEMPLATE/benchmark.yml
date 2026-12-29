@@ -1,5 +1,5 @@
 name: Benchmark result
-description: Share what `npm run benchmark` measured of a model
+description: Share what `ai-office benchmark run` measured of a model
 title: 'Benchmark: '
 body:
   - type: markdown

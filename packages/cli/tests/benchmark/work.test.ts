@@ -1,9 +1,15 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { nodeRunner } from '../eval/sandbox';
-import type { BenchmarkProject } from './tests';
-import { ANALYSIS, answersIn, BUG_FIX, FIGURES, RESEARCH } from './work';
+import { nodeRunner } from '../../src/benchmark/node-sandbox';
+import type { BenchmarkProject } from '../../src/benchmark/tests';
+import {
+  ANALYSIS,
+  answersIn,
+  BUG_FIX,
+  FIGURES,
+  RESEARCH,
+} from '../../src/benchmark/work';
 
 let root: string;
 beforeEach(() => {

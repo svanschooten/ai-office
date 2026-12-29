@@ -1297,16 +1297,18 @@ Goal: a benchmark without a clone of the source.
 
 The rest is on hold, with phases 18 and 19 (2026-12-29).
 
-- [ ] **In the packages:** the tests and what runs them come with the office.
+- [x] **In the packages:** the tests and what runs them come with the office.
 - [x] **`ai-office benchmark list` and `show`:** the results, and how they compare in one
       test, also of an office on another machine.
-- [ ] **`ai-office benchmark run`:** says beforehand what it uses, how long it may
-      take and what it may cost, and stops at a limit you set. It goes on where it
-      stopped.
+- [x] **`ai-office benchmark run`:** says beforehand which models it can use, how long it
+      takes and what it costs at most, asks before it spends, and stops at the limit you
+      set. `benchmark share` shows what sharing a result tells.
+- [ ] A run that was stopped goes on where it stopped. An estimate of the time and the
+      cost, not only the most there can be.
 - [ ] **In the API, the web UI and the building:** start, follow and stop a run
       (`admin`), one at a time. It warns when your office uses the same model server,
       as both get slower.
-- [ ] The skill for assistants tells how, and that a run can cost money.
+- [x] The skill for assistants tells how, and that a run can cost money.
 
 ## Phase 18: Base runs, graphs and the website
 

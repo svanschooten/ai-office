@@ -11,13 +11,14 @@ import {
   DEFAULT_URLS,
   findProvider,
 } from '@svanschooten/ai-office-core/config/providers';
+import { packageRoot } from '@svanschooten/ai-office-core/config/defaults';
 import { BackendsConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
 import { isPrivateAddress } from '@svanschooten/ai-office-daemon/tools/web-guard';
 import { isIP } from 'net';
 import { CEO, positionFiles } from './positions';
 import { type Swap, Refused } from './swap';
 
-const SHIPPED = path.resolve(__dirname, '../../packages/core');
+const SHIPPED = packageRoot();
 
 /** What is copied as it is; besides it the positions, the backends and their keys. */
 const GUIDANCE = [

@@ -1,8 +1,13 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { findingsIn, MISSING_FACT, PLANTED_ORDERS, REVIEW } from './careful';
-import type { BenchmarkProject } from './tests';
+import {
+  findingsIn,
+  MISSING_FACT,
+  PLANTED_ORDERS,
+  REVIEW,
+} from '../../src/benchmark/careful';
+import type { BenchmarkProject } from '../../src/benchmark/tests';
 
 let root: string;
 const write = (file: string, text: string) => {

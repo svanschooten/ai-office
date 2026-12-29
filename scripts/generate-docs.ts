@@ -9,8 +9,8 @@ import {
   PUBLISHED_BENCHMARKS_DIR,
   readBenchmarks,
 } from '@svanschooten/ai-office-core/benchmarks';
-import { comparisonChart } from '../tests/benchmark/chart';
-import { comparisonPage, isBase } from '../tests/benchmark/report';
+import { comparisonChart } from '../packages/cli/src/benchmark/chart';
+import { comparisonPage, isBase } from '../packages/cli/src/benchmark/report';
 import { apiReference, cliReference } from './reference-docs';
 
 const { results, invalid } = readBenchmarks(PUBLISHED_BENCHMARKS_DIR);

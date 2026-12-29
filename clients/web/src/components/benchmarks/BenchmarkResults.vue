@@ -59,12 +59,12 @@ const HEADINGS: Record<Era, string> = {
   <section class="panel stack">
     <h2>Test a model yourself</h2>
     <p>
-      It runs from the source of AI.Office, in temporary offices, and can take hours. Your result shows up here, and
+      It runs in a terminal on the machine of your office, in temporary offices, and can take hours. Your result shows up here, and
       nobody else sees it until you share it. <a :href="GUIDE" target="_blank" rel="noopener noreferrer">How it works</a>
     </p>
-    <pre class="mono">npm run benchmark -- --base --model qwen3.5-4b --hardware "RTX 3060, 12 GB"</pre>
+    <pre class="mono">ai-office benchmark run --base --model qwen3.5-4b --hardware "RTX 3060, 12 GB"</pre>
     <p>Or test your own office, with its templates and models:</p>
-    <pre class="mono">npm run benchmark</pre>
+    <pre class="mono">ai-office benchmark run</pre>
   </section>
 </template>
 

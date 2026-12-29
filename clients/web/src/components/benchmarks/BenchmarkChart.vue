@@ -53,7 +53,7 @@ const spoken = (bar: Bar) =>
 <style scoped>
 /*
  * A color for each kind of work, in the order they are stacked: neighbours stay apart
- * for color-blind readers. `tests/benchmark/chart.ts` has the same ones.
+ * for color-blind readers. `packages/cli/src/benchmark/chart.ts` has the same ones.
  */
 .chart { --text: #257de0; --code: #f47230; --facts: #00b894; --website: #f2a600; }
 [data-mode='dark'] .chart { --text: #338ced; --code: #e76624; --facts: #00a888; --website: #d28e05; }
