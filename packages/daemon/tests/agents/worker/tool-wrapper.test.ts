@@ -187,6 +187,23 @@ describe('wrapTools', () => {
     expect(marks.size).toBe(1);
   });
 
+  it('runs a call without the end of it in its arguments, and tells what was lost', async () => {
+    const lost = vi.fn();
+    const execute = vi.fn(async (_args: unknown) => ({ success: true }));
+    const tools = wrapTools({ escalate: { execute } }, context({ lost }));
+    await call(tools.escalate, { message: 'Stuck.' });
+    expect(lost).not.toHaveBeenCalled();
+    await call(tools.escalate, {
+      message:
+        'Stuck.</parameter>\n</function>\n</tool_call>\n<tool_call>\n<function=notify_worker>\n<parameter=message>\nWait',
+    });
+    expect(execute).toHaveBeenLastCalledWith(
+      { message: 'Stuck.' },
+      expect.anything()
+    );
+    expect(lost).toHaveBeenCalledExactlyOnceWith(['notify_worker']);
+  });
+
   it('refuses to run once the worker is terminated', async () => {
     vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
     const execute = vi.fn();

@@ -506,6 +506,41 @@ describe("a worker's prompt", () => {
     expect(backend.requests).toHaveLength(2);
   });
 
+  it('asks once for a call that was lost inside another', async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-trim-'));
+    const end = '</parameter>\n</function>\n</tool_call>\n<tool_call>\n';
+    try {
+      const bus = await start(
+        [
+          {
+            text: '',
+            tool: {
+              name: 'write_file',
+              arguments: {
+                path: 'a.md',
+                content: `Hello${end}<function=write_file>\n<parameter=path>\nb.md`,
+              },
+            },
+          },
+          { text: 'Both are written.' },
+          { text: 'I leave b.md out.' },
+        ],
+        ['read_file', 'write_file'],
+        root
+      );
+      await delegate(bus, 'm1');
+      await eventually(() => expect(backend.requests).toHaveLength(3));
+      expect(fs.readFileSync(path.join(root, 'a.md'), 'utf8')).toBe('Hello');
+      expect(sent(2)).toContain(
+        'You wrote a call of write_file inside the arguments of another call, so it did not run.'
+      );
+      await new Promise(resolve => setTimeout(resolve, 300));
+      expect(backend.requests).toHaveLength(3);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('keeps the answer it asked about when the retry says nothing', async () => {
     const bus = await start(
       [{ text: 'Check write_file(path: a.md) for the notes.' }, { text: '' }],

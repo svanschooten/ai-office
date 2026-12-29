@@ -23,6 +23,7 @@ import type { Project } from '@svanschooten/ai-office-core/types';
 import type { OfficeDatabase } from '../store/office-database';
 import type { WorkerRecord } from '../store/repositories/workers';
 import { CheckScripts } from './check-scripts';
+import { tail } from './execution/output';
 import type { ExecutionRunner, RunResult } from './execution/types';
 import type { ExecutionService } from './execution/service';
 import { notifyUser, resolveNotices } from './user-notices';
@@ -415,18 +416,3 @@ function neverStarted(result: RunResult): boolean {
     result.stderr.startsWith('bwrap: ')
   );
 }
-
-/* eslint-disable no-control-regex -- terminal codes are what it removes */
-/** The end of an output, without terminal codes. */
-function tail(text: string, max: number): string {
-  const plain = text
-    .replace(
-      /\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007\u001b]*(?:\u0007|\u001b\\)?|[@-_])/g,
-      ''
-    )
-    .replace(/\r\n?/g, '\n')
-    .replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '')
-    .trim();
-  return plain.length <= max ? plain : `…${plain.slice(1 - max)}`;
-}
-/* eslint-enable no-control-regex */

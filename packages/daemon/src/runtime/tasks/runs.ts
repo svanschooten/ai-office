@@ -6,6 +6,8 @@
 import type { TaskRun } from '@svanschooten/ai-office-core/tasks';
 import { wrapExternal } from '@svanschooten/ai-office-core/external-content';
 
+import { succeeded } from './reruns';
+
 /** Longest a command is shown. */
 const MAX_COMMAND = 200;
 
@@ -32,7 +34,7 @@ export function lastRunLine(
   const flat = run.command.replace(/\s+/g, ' ').trim();
   const command =
     flat.length > MAX_COMMAND ? `${flat.slice(0, MAX_COMMAND - 1)}…` : flat;
-  const good = run.exitCode === 0 && !run.timedOut;
+  const good = succeeded(run);
   return (
     `\n\nThe last command run for this task ${outcomeOf(run)}: ${wrapExternal(command, 'worker', run.by)}` +
     (run.changedSince ? ' Files were written after it.' : '') +

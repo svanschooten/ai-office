@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   checkClaims,
   claimNote,
+  lostActions,
+  lostNote,
   claimsTooMuch,
 } from '../../../src/agents/worker/claims';
 
@@ -106,6 +108,22 @@ describe('claims in an answer', () => {
     ).toContain('called task_update and notify_worker, but they did not run');
     expect(claimNote({ unbacked: [], markup: true, text: '' })).toContain(
       'a tool call written as text'
+    );
+  });
+});
+
+describe('lostActions', () => {
+  it('asks only for tools that do something and that the worker has', () => {
+    const lost = new Set([
+      'mark_handled',
+      'read_file',
+      'write_file',
+      'made_up',
+    ]);
+    const tools = ['mark_handled', 'read_file', 'write_file', 'respond'];
+    expect(lostActions(lost, tools)).toEqual(['write_file']);
+    expect(lostNote(['write_file', 'respond'])).toContain(
+      'write_file and respond inside the arguments of another call, so they did not run. Call them now'
     );
   });
 });

@@ -34,6 +34,8 @@ export interface TurnState {
   actions: string[];
   /** The tools that ran without error, lookups too. */
   ran: Set<string>;
+  /** Tools called inside another call's arguments, and not run since. */
+  lost: Set<string>;
   /** The turn reached its limit on steps or tokens, or is about to. */
   cutShort: boolean;
 }

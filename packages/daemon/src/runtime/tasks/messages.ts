@@ -136,14 +136,22 @@ export class TaskMessages {
     task.messageId = undefined;
   }
 
+  /** Take back news a manager has not started on, as newer news replaces it. */
+  async replace(id: string | undefined): Promise<void> {
+    if (id === undefined) return;
+    await this.deps.database.messages.setStatus(id, 'cancelled', ['pending']);
+  }
+
+  /** The id of the message, if it was sent. */
   async tellManager(
     projectId: ProjectId,
     from: string,
     message: Pick<Message, 'subject' | 'markdown' | 'metadata'>
-  ): Promise<void> {
+  ): Promise<string | undefined> {
+    const id = newId();
     try {
       await this.deps.messageBus.publish({
-        id: newId(),
+        id,
         from: from === 'system' ? 'ceo' : (from as Address),
         to: `pm:${projectId}`,
         intent: 'inform',
@@ -152,11 +160,13 @@ export class TaskMessages {
         metadata: { ...message.metadata, projectId },
         createdAt: new Date().toISOString(),
       });
+      return id;
     } catch (error) {
       Logger.warn('Could not tell the project manager', {
         projectId,
         error: errorMessage(error),
       });
+      return undefined;
     }
   }
 }
