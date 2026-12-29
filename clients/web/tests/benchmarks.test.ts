@@ -300,6 +300,36 @@ describe('the benchmarks page', () => {
     expect((await open()).findAll('.chart .name')).toHaveLength(2);
   });
 
+  it('keeps an earlier result of more rounds than the newer one', async () => {
+    const haiku = result('a').tests[0]!;
+    const newer = { model: 'model-a', startedAt: '2026-12-28T10:00:00.000Z' };
+    results = [result('a'), result('short', { ...newer, tests: [{ ...haiku, rounds: 1 }] })];
+    expect((await open('?test=haiku')).findAll('.test-chart .name')).toHaveLength(2);
+  });
+
+  it('shows the result of your own office from the start, and those of others with a filter', async () => {
+    results = [
+      result('mine', { own: true, source: 'own', model: 'model-m' }),
+      result('theirs', { own: true, model: 'model-t' }),
+    ];
+    const view = await open('?test=haiku');
+    const names = () => view.findAll('.test-chart .name').map(name => name.text());
+    expect(names()).toEqual([expect.stringMatching(/own office \(model-m\).*Yours/)]);
+
+    await view.get('input[type=checkbox]').setValue(true);
+    await flushPromises();
+    expect(names()).toHaveLength(2);
+  });
+
+  it('works with an office of before 0.6.0, which does not tell the rounds', async () => {
+    results = [result('a', { tests: [{ ...result('a').tests[0]!, perRound: undefined as never }] })];
+    const view = await open('?test=haiku');
+    expect(view.get('.test-chart .round-bar').text()).toBe('13/15');
+    expect(view.findAll('.mark')).toHaveLength(0);
+    unmount();
+    expect((await open('?by=model')).get('.models tbody td').text()).toBe('13/15');
+  });
+
   it('marks each round where they differ', async () => {
     results = [result('a')];
     const view = await open('?test=haiku');

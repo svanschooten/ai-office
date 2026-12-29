@@ -1315,7 +1315,7 @@ need none: they start with the results that are there.
 - [ ] **Swaps** between the 4B model and a cloud model, one position at a time.
 - [x] **By test and by model** in the web UI, with the filters, and the same on the
       building's benchmark board. Your own runs are shown from the start, with a badge;
-      swaps, own offices and earlier results are added by a filter (2026-12-29).
+      swaps, offices of others and earlier results are added by a filter (2026-12-29).
 - [x] **The shared results on the website,** one file per version of the format, built
       after each merge.
 - [x] **A page on the website** with the same two views, from the same components.

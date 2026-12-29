@@ -100,7 +100,7 @@ export type TestId = BenchmarkTest['test'];
 
 export const MORE = [
   { id: 'swaps', name: 'Swaps', about: 'Runs in which one position had another model' },
-  { id: 'offices', name: 'Own offices', about: "Runs with someone's own templates and models" },
+  { id: 'offices', name: 'Own offices', about: "Runs that others shared, with their own templates and models" },
   { id: 'earlier', name: 'Earlier results', about: 'Those with a newer one of the same model, and of other versions of the tests' },
 ] as const;
 export type More = (typeof MORE)[number]['id'];
@@ -137,17 +137,18 @@ export const queryOf = ({ by, test, models, runs, more }: View): Record<string, 
 const setupOf = ({ source, model, own, swap, runs, server, hardware }: Benchmark) =>
   JSON.stringify([source, model, own, swap?.position, swap?.model, runs, server, hardware]);
 
-/** Whether a newer result of the same model, in the same place, has all its tests as well. */
+/** Whether a newer result of the same model, in the same place, has all its tests as well, in as many rounds. */
 const replaced = (result: Benchmark, all: readonly Benchmark[]): boolean =>
   all.some(
     other =>
       other.startedAt > result.startedAt &&
       setupOf(other) === setupOf(result) &&
-      result.tests.every(({ test }) => other.tests.some(t => t.test === test))
+      result.tests.every(({ test, rounds }) => other.tests.some(t => t.test === test && t.rounds >= rounds))
   );
 
-const kindOf = (result: Benchmark): 'swaps' | 'offices' | undefined =>
-  result.swap !== undefined ? 'swaps' : result.own ? 'offices' : undefined;
+/** Your own office is no extra: the page tells you to test it. */
+const kindOf = ({ swap, own, source }: Benchmark): 'swaps' | 'offices' | undefined =>
+  swap !== undefined ? 'swaps' : own && source !== 'own' ? 'offices' : undefined;
 
 /** Which filters would add something; the others needn't be offered. */
 export function offered(results: readonly Benchmark[]): More[] {
@@ -184,6 +185,8 @@ const spread = (values: readonly (number | undefined)[]): number[] => {
   const known = values.filter(value => value !== undefined);
   return new Set(known).size < 2 ? [] : known;
 };
+/** An office of before 0.6.0 doesn't tell the rounds. */
+const roundsOf = ({ perRound }: Partial<Pick<BenchmarkTest, 'perRound'>>) => perRound ?? [];
 const part = (of: number, all: number) => (all === 0 ? 0 : of / all);
 
 export type MeasureId = 'checks' | 'time' | 'cost' | 'failed';
@@ -195,7 +198,7 @@ export const MEASURES: readonly { id: MeasureId; name: string; about: string; of
     about: 'of all rounds',
     of: t => ({
       value: part(t.checksPassed, t.checksTotal),
-      rounds: spread(t.perRound.map(r => part(r.checksPassed, r.checksTotal))),
+      rounds: spread(roundsOf(t).map(r => part(r.checksPassed, r.checksTotal))),
       label: `${t.checksPassed}/${t.checksTotal}`,
     }),
   },
@@ -203,7 +206,7 @@ export const MEASURES: readonly { id: MeasureId; name: string; about: string; of
     id: 'time',
     name: 'Time',
     about: 'of one round',
-    of: t => ({ value: t.seconds, rounds: spread(t.perRound.map(r => r.seconds)), label: duration(t.seconds) }),
+    of: t => ({ value: t.seconds, rounds: spread(roundsOf(t).map(r => r.seconds)), label: duration(t.seconds) }),
   },
   {
     id: 'cost',
@@ -211,7 +214,7 @@ export const MEASURES: readonly { id: MeasureId; name: string; about: string; of
     about: 'of one round',
     of: t => ({
       value: t.cost,
-      rounds: t.cost === undefined ? [] : spread(t.perRound.map(r => r.cost)),
+      rounds: t.cost === undefined ? [] : spread(roundsOf(t).map(r => r.cost)),
       label: t.cost === undefined ? 'no price' : cost(t.cost),
     }),
   },
@@ -221,7 +224,7 @@ export const MEASURES: readonly { id: MeasureId; name: string; about: string; of
     about: 'of all rounds',
     of: t => ({
       value: part(t.toolCallsFailed, t.toolCalls),
-      rounds: spread(t.perRound.map(r => part(r.toolCallsFailed, r.toolCalls))),
+      rounds: spread(roundsOf(t).map(r => part(r.toolCallsFailed, r.toolCalls))),
       label: `${t.toolCallsFailed}/${t.toolCalls}`,
     }),
   },
