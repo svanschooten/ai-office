@@ -7,10 +7,12 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
-import { findProvider } from '@svanschooten/ai-office-core/config/providers';
+import {
+  findProvider,
+  isLocalServer,
+} from '@svanschooten/ai-office-core/config/providers';
 import { packageRoot } from '@svanschooten/ai-office-core/config/defaults';
 import { BackendsConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
-import { isLocalServer } from '@svanschooten/ai-office-daemon/runtime/backends/local-server';
 import { CEO, positionFiles } from './positions';
 import { type Swap, Refused } from './swap';
 

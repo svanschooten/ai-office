@@ -22,6 +22,7 @@ import {
 } from '@svanschooten/ai-office-core/benchmarks';
 import {
   cacheRates,
+  isLocalServer,
   PROVIDERS,
   findProvider,
 } from '@svanschooten/ai-office-core/config/providers';
@@ -31,7 +32,6 @@ import type { Price, RunOptions } from './options';
 import { commit } from './measure';
 import { duration, modelsOf, madeOn, TEST_NAMES } from './format';
 import { setupsOf } from './positions';
-import { isLocalServer } from '@svanschooten/ai-office-daemon/runtime/backends/local-server';
 import {
   assign,
   copyOffice,

@@ -7,6 +7,7 @@ import {
 import type { BackendConfig } from '@svanschooten/ai-office-core/config/backends';
 import {
   cacheRates,
+  isLocalServer,
   longPromptRates,
   DEFAULT_URLS,
   seesImages,
@@ -14,7 +15,6 @@ import {
 import { resolveApiKey } from '@svanschooten/ai-office-core/config/secrets';
 import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import { fakeModel, FakeProvider } from './fake/model';
-import { isLocalServer } from './local-server';
 import { loadFakeScript, ScriptPlayer } from './fake/script';
 
 /** A Mastra model config and the backend type it came from. */
@@ -209,8 +209,9 @@ export class BackendService {
   }
 
   /**
-   * Fails when a server refuses the key, or wants one and there is none. Some, such as Venice and OpenRouter,
-   * list their models for anyone, so a list alone says nothing about the key.
+   * Fails when a server refuses the key, or wants one and there is none. Some,
+   * such as Venice and OpenRouter, list their models for anyone, so a list
+   * alone says nothing about the key.
    * A chat request without a model or messages is refused for what is missing
    * when the key is good, so it runs no model and costs nothing.
    */
