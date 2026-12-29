@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.4.1 (2026-12-29)
+
+Projects that no longer get stuck on a check, and folders you can move.
+
+- **Checks:** a project manager can correct which checks a task has to pass, so a wrong choice no longer blocks the project.
+- **Check scripts:** you are told when the script behind a check was changed during the work, and accept the change or not.
+- **Folders:** move a project's folder, and tell the office where it is now.
+
+### Upgrading from 0.4.0
+
+Stop the office, run `npm install -g @svanschooten/ai-office@latest`, and start it again with `ai-office start --web`. If it runs as a service, restart that instead. The database stays as it is.
+
 ### Added
 
 - Tell the office where a project's folder is after you moved it: `ai-office project move <folder> [id]`, and *Change folder* on the project's page in the web UI and beside its floor in the building. This needed the API. The project has to be paused, and the office moves no files itself.
