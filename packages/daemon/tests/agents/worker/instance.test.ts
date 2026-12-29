@@ -748,6 +748,53 @@ describe('WorkerInstance', () => {
       expect(tools).toContain('execute_command');
     });
 
+    it('give the board a way to run a command again, without a network', async () => {
+      const ended = {
+        stdout: '',
+        stderr: '',
+        exitCode: 1,
+        truncated: false,
+        timedOut: false,
+      };
+      const run = vi.fn(async (_request: object) => ended);
+      const service = new ExecutionService({ runner: 'auto' } as any);
+      vi.spyOn(service, 'runner').mockResolvedValue({ kind: 'docker', run });
+      const noteRun = vi.fn();
+      const instance = new WorkerInstance(
+        { ...mockConfig, current_project: 'p1' } as any,
+        {
+          ...mockPosition,
+          execution: { network: 'egress' },
+          tools: {
+            ...allowed,
+            execute_command: { allowed_commands: ['node'] },
+          },
+        } as any,
+        mockDb,
+        workerDeps(messageBus, { execution: service })
+      );
+      (instance as any).board = { noteRun };
+      const setup = vi
+        .spyOn(instance as any, 'setupMastraAgent')
+        .mockImplementation(() => {});
+      await instance.initialize();
+      const { tools } = setup.mock.calls[0]![0] as any;
+      await tools.execute_command.execute({ command: 'node --test' }, {});
+      await tools.execute_code.execute(
+        { language: 'javascript', code: '1' },
+        {}
+      );
+
+      expect(noteRun).toHaveBeenCalledTimes(2);
+      const again = noteRun.mock.calls[0]![2];
+      expect(await again()).toMatchObject({ exitCode: 1 });
+      const [first, , second] = run.mock.calls.map(([request]) => request);
+      expect(first).toMatchObject({ network: 'egress' });
+      expect(second).toEqual({ ...first, network: 'none', signal: undefined });
+      // A script is not run again
+      expect(noteRun.mock.calls[1]![2]).toBeUndefined();
+    });
+
     it('do not detect a runner for positions without execution tools', async () => {
       const service = withRunner();
       const instance = new WorkerInstance(

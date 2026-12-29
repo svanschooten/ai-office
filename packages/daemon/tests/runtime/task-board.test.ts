@@ -444,6 +444,106 @@ describe('task board', () => {
     expect(text).not.toContain('x'.repeat(200));
   });
 
+  describe('the command a blocked task failed on', () => {
+    const failed = { command: 'node --test', exitCode: 1, timedOut: false };
+    const ends = (exitCode: number | null, stdout = '') => ({
+      exitCode,
+      timedOut: false,
+      stdout,
+      stderr: '',
+    });
+    const news = async () => (await mail('worker-lead')).at(-1)!.markdown;
+
+    beforeEach(async () => {
+      await create('code', { owner: 'Ada' });
+      await create('tests', { owner: 'Bob', dependsOn: ['T1'] });
+      await board.start(ada, 'T1');
+    });
+
+    it('runs again at the block, when files were written after it', async () => {
+      const again = vi.fn(async () => ends(1, 'line 7: 0 != 8'));
+      await board.noteRun(ada, failed, again);
+      await board.noteWrite(ada, 'a.js');
+      await board.block(ada, 'T1', 'Stuck');
+      expect(again).toHaveBeenCalledTimes(1);
+      expect(await news()).toContain('failed (exit code 1)');
+      expect(await news()).toContain('line 7: 0 != 8');
+      expect(await news()).not.toContain('written after it');
+    });
+
+    it('does not run again when nothing was written, or the block is refused', async () => {
+      const again = vi.fn(async () => ends(0));
+      await board.noteRun(ada, failed, again);
+      await expect(board.block(bob, 'T1', 'Not mine')).rejects.toThrow();
+      await board.block(ada, 'T1', 'Stuck');
+      await board.recheckBlocked(bob);
+      expect(again).not.toHaveBeenCalled();
+    });
+
+    it('tells the manager once when a colleague mended it', async () => {
+      const again = vi.fn(async () => ends(1));
+      await board.noteRun(ada, failed, again);
+      await board.block(ada, 'T1', 'Stuck');
+
+      // Still failing: the manager knows that
+      await board.noteWrite(bob, 'a.test.js');
+      await board.recheckBlocked(bob);
+      expect(again).toHaveBeenCalledTimes(1);
+      expect(await subjects('worker-lead')).toEqual(['Task T1 blocked: code']);
+
+      again.mockResolvedValue(ends(0));
+      await board.noteRun(bob, { ...failed, exitCode: 0 });
+      await board.recheckBlocked(bob);
+      // The old news is taken back
+      expect(await subjects('worker-lead')).toEqual([
+        'Task T1 still blocked: code',
+      ]);
+      expect(await news()).toContain('succeeded (exit code 0)');
+      expect((await mail('worker-lead'))[0]!.metadata).toMatchObject({
+        taskId: 'T1',
+      });
+      expect((await board.list('p1'))[0]!.status).toBe('blocked');
+
+      await board.noteWrite(bob, 'a.test.js');
+      await board.recheckBlocked(bob);
+      expect(again).toHaveBeenCalledTimes(2);
+    });
+
+    it('says nothing of a task the manager decided on meanwhile', async () => {
+      const again = vi.fn(async () => {
+        await board.update(lead, 'T1', { status: 'ready' });
+        return ends(0);
+      });
+      await board.noteRun(ada, failed, again);
+      await board.block(ada, 'T1', 'Stuck');
+      await board.noteWrite(ada, 'a.js');
+      await board.recheckBlocked(ada);
+      expect(again).toHaveBeenCalledTimes(1);
+      expect(await subjects('worker-lead')).toEqual(['Task T1 blocked: code']);
+      await board.noteWrite(ada, 'a.js');
+      await board.recheckBlocked(ada);
+      expect(again).toHaveBeenCalledTimes(1);
+    });
+
+    it('tries later when it could not run', async () => {
+      const again = vi
+        .fn()
+        .mockRejectedValueOnce(new Error('no sandbox'))
+        .mockResolvedValueOnce(ends(null))
+        .mockResolvedValueOnce(ends(0));
+      await board.noteRun(ada, failed, again);
+      await board.block(ada, 'T1', 'Stuck');
+      await board.noteWrite(ada, 'a.js');
+      await board.recheckBlocked(ada);
+      await board.recheckBlocked(ada);
+      expect(await subjects('worker-lead')).toEqual(['Task T1 blocked: code']);
+      await board.recheckBlocked(ada);
+      expect(await subjects('worker-lead')).toEqual([
+        'Task T1 still blocked: code',
+      ]);
+    });
+  });
+
   it('hands an unfinished task back to its owner twice, then blocks it', async () => {
     await create('poem', { owner: 'Ada' });
     await board.start(ada, 'T1');

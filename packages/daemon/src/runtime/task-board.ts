@@ -26,6 +26,7 @@ import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
 import {
   CLOSED_TASK_STATUSES,
   NewTask,
+  RunAgain,
   Task,
   TaskActor,
   TaskBoard,
@@ -44,6 +45,13 @@ import { BoardChecks } from './tasks/checks';
 import { MAX_HAND_BACKS, TaskCounts } from './tasks/counts';
 import { LessonsFor, TaskMessages } from './tasks/messages';
 import { lastRunLine } from './tasks/runs';
+import {
+  NotedRun,
+  StuckRuns,
+  outputNote,
+  runAgain,
+  succeeded,
+} from './tasks/reruns';
 import { TaskReviews, failures } from './tasks/reviews';
 import {
   WORKER_MOVES,
@@ -84,7 +92,9 @@ export class TaskBoardService implements TaskBoard {
   /** Files written per task (`project/task`); in memory, for reviews. */
   private readonly written = new Map<string, Set<string>>();
   /** The last command run per task, kept likewise. */
-  private readonly runs = new Map<string, TaskRun>();
+  private readonly runs = new Map<string, NotedRun>();
+  /** The blocked tasks whose command failed. */
+  private readonly stuck = new StuckRuns();
 
   private readonly counts: TaskCounts;
   private readonly team: TaskTeam;
@@ -390,8 +400,49 @@ export class TaskBoardService implements TaskBoard {
     return this.work(actor, taskId, 'start', undefined);
   }
 
-  block(actor: TaskActor, taskId: string, reason: string): Promise<Task> {
-    return this.work(actor, taskId, 'block', required('reason', reason));
+  async block(actor: TaskActor, taskId: string, reason: string): Promise<Task> {
+    const why = required('reason', reason);
+    await this.refreshRun(actor, taskId);
+    return this.work(actor, taskId, 'block', why);
+  }
+
+  /**
+   * How the last command of a task ends now, if it failed before files were
+   * written: its manager decides by it. Outside the queue of changes, as it
+   * can take a minute.
+   */
+  private async refreshRun(actor: TaskActor, taskId: string): Promise<void> {
+    const key = `${actor.projectId}/${taskId}`;
+    const run = this.runs.get(key);
+    if (run === undefined || succeeded(run) || !run.changedSince) return;
+    const mine = await this.mine(actor);
+    if (!mine.some(t => t.id === taskId && WORKED_ON.includes(t.status))) {
+      return;
+    }
+    const now = await runAgain(run);
+    if (now !== undefined && this.runs.get(key) === run) {
+      this.runs.set(key, now);
+    }
+  }
+
+  async recheckBlocked(actor: TaskActor, signal?: AbortSignal): Promise<void> {
+    const { projectId } = actor;
+    for (const { taskId, run, told } of await this.stuck.mended(
+      projectId,
+      signal
+    )) {
+      await this.settle(projectId, async tasks => {
+        const task = tasks.find(t => t.id === taskId);
+        if (task?.status !== 'blocked') return;
+        this.runs.set(`${projectId}/${taskId}`, run);
+        await this.messages.replace(told);
+        await this.messages.tellManager(projectId, 'system', {
+          subject: `Task ${taskId} still blocked: ${task.title}`,
+          markdown: `Task ${taskId} is still blocked, but the command that failed for it succeeds now. Files were changed since, and the office ran it again.${this.lastRun(task, 'manager')}\n\nThis replaces what you heard before of that command. If nothing else stops the task, hand it back to its owner with task_update status 'ready', and a note that the command succeeds and the task can be handed in.`,
+          metadata: { taskId },
+        });
+      });
+    }
   }
 
   /**
@@ -518,16 +569,20 @@ export class TaskBoardService implements TaskBoard {
       const run = this.runs.get(key);
       if (run !== undefined) run.changedSince = true;
     }
+    this.stuck.changed(actor.projectId);
   }
 
   async noteRun(
     actor: TaskActor,
-    run: Pick<TaskRun, 'command' | 'exitCode' | 'timedOut'>
+    run: Pick<TaskRun, 'command' | 'exitCode' | 'timedOut'>,
+    again?: RunAgain
   ): Promise<void> {
     for (const key of await this.workedOn(actor)) {
       const by = `worker:${actor.workerId}`;
-      this.runs.set(key, { ...run, by, changedSince: false });
+      this.runs.set(key, { ...run, by, changedSince: false, again });
     }
+    // It may have written files, too
+    this.stuck.changed(actor.projectId);
   }
 
   /** The keys of the tasks a worker is on; a ready one only if none is started. */
@@ -685,24 +740,31 @@ export class TaskBoardService implements TaskBoard {
         // The worker's own words are material for the manager (ADR-024)
         const said =
           note === undefined ? '' : wrapExternal(note, 'worker', from);
-        await this.messages.tellManager(actor.projectId, from, {
-          subject: `Task ${task.id} ${verb}: ${task.title}`,
-          markdown:
-            move === 'block'
-              ? `Task ${task.id} is blocked: ${said}${this.lastRun(task)}${failures(task)}`
-              : (submission?.render(task) ??
-                  `Task ${task.id} is ready for review.\n\n${said}`) +
-                this.lastRun(task) +
-                this.reviews.findings(task),
-          metadata:
-            submission === undefined
-              ? { taskId: task.id }
-              : {
-                  template: 'task_submission',
-                  fields: submission.fields,
-                  taskId: task.id,
-                },
-        });
+        const key = `${task.projectId}/${task.id}`;
+        const messageId = await this.messages.tellManager(
+          actor.projectId,
+          from,
+          {
+            subject: `Task ${task.id} ${verb}: ${task.title}`,
+            markdown:
+              move === 'block'
+                ? `Task ${task.id} is blocked: ${said}${this.lastRun(task)}${outputNote(this.runs.get(key))}${failures(task)}`
+                : (submission?.render(task) ??
+                    `Task ${task.id} is ready for review.\n\n${said}`) +
+                  this.lastRun(task) +
+                  this.reviews.findings(task),
+            metadata:
+              submission === undefined
+                ? { taskId: task.id }
+                : {
+                    template: 'task_submission',
+                    fields: submission.fields,
+                    taskId: task.id,
+                  },
+          }
+        );
+        if (move === 'block')
+          this.stuck.add(key, this.runs.get(key), messageId);
       }
       return task;
     });
@@ -781,6 +843,9 @@ export class TaskBoardService implements TaskBoard {
       await this.repo.save(task);
     } else {
       await this.save(task);
+    }
+    if (task.status !== 'blocked') {
+      this.stuck.forget(`${task.projectId}/${task.id}`);
     }
     if (closed) {
       this.written.delete(`${task.projectId}/${task.id}`);

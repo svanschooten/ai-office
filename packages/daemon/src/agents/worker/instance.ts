@@ -17,6 +17,8 @@ import { ToolId } from '@svanschooten/ai-office-core/tool-catalog';
 import {
   EXECUTION_TOOL_IDS,
   ExecutionContext,
+  ToolContext,
+  WorkerTool,
   buildTools,
   validatePositionTools,
 } from '../../tools/registry';
@@ -64,7 +66,12 @@ import { phaseTools } from './phase-tools';
 import { TurnNotes } from '../turn-notes';
 import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templates';
 import { builtinMessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
-import type { TaskActor, TaskBoard } from '@svanschooten/ai-office-core/tasks';
+import type {
+  CommandOutcome,
+  RunAgain,
+  TaskActor,
+  TaskBoard,
+} from '@svanschooten/ai-office-core/tasks';
 import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import { TurnLedger } from './turn-ledger';
 import {
@@ -219,6 +226,8 @@ export class WorkerInstance extends BaseAgent {
   private mayRetire: WorkerDeps['mayRetire'];
   private oversight: WorkerDeps['oversight'];
   private board: WorkerDeps['board'];
+  /** Runs a command as `execute_command` does, but never with a network. */
+  private rerunTool: WorkerTool | undefined;
   private readonly project: WorkerDeps['project'];
   private messageTemplates: MessageRenderer;
   /** The tools the model agent was built with, by name. */
@@ -446,13 +455,29 @@ export class WorkerInstance extends BaseAgent {
         const run = runOf(toolId, args, result);
         if (run !== undefined) {
           await this.tellBoard('a command', (board, actor) =>
-            board.noteRun(actor, run)
+            board.noteRun(actor, run, this.runsAgain(toolId, args))
           );
         }
       },
       recordCall: data =>
         this.record({ type: 'tool.call', ...this.eventScope(), data }),
     };
+  }
+
+  /**
+   * How to run a command once more, for the board. Not a script: the board
+   * shows a command, and a manager can't tell what a script was for.
+   */
+  private runsAgain(toolId: string, args: unknown): RunAgain | undefined {
+    const tool = this.rerunTool;
+    if (toolId !== 'execute_command' || tool?.execute === undefined) {
+      return undefined;
+    }
+    const execute = tool.execute as (
+      args: unknown,
+      context: { abortSignal?: AbortSignal | undefined }
+    ) => Promise<CommandOutcome>;
+    return signal => execute(args, { abortSignal: signal });
   }
 
   /** This turn's ledger; a new turn starts a new one. */
@@ -513,7 +538,7 @@ export class WorkerInstance extends BaseAgent {
     const builtIds = execution
       ? granted
       : granted.filter(id => !EXECUTION_TOOL_IDS.includes(id));
-    const rawTools = buildTools(builtIds, {
+    const toolContext: ToolContext = {
       workerId: this.config.id,
       rootDirectory: this.config.root_directory,
       fsPolicy,
@@ -551,7 +576,16 @@ export class WorkerInstance extends BaseAgent {
           sentBack: () => this.turnLedger().allowRewrites(),
         }),
       },
-    });
+    };
+    const rawTools = buildTools(builtIds, toolContext);
+    // Nobody asked for the second run: it reaches nothing outside the project
+    this.rerunTool =
+      execution && builtIds.includes('execute_command')
+        ? buildTools(['execute_command'], {
+            ...toolContext,
+            execution: { ...execution, network: 'none' },
+          })['execute_command']
+        : undefined;
 
     // Wrap tools with logging
     const wrappedTools = wrapTools(rawTools, this.toolWrapperContext());
@@ -815,6 +849,9 @@ export class WorkerInstance extends BaseAgent {
       }
 
       await this.unfinished.carryOn(task, state);
+      await this.tellBoard('the end of a turn', (board, actor) =>
+        board.recheckBlocked(actor, turn.signal)
+      );
       // A submission whose task waits in review, or a block whose task is
       // still blocked, comes back in a later turn
       const undecided = await this.unfinished.undecided([...state.mail]);
