@@ -154,6 +154,8 @@ const BenchmarkRunSchema = z.strictObject({
   /** Of the test, from `TEST_VERSIONS`; 0 for runs from before the benchmark. */
   version: Count,
   round: z.number().int().min(1),
+  /** When the project began. Not in the first format. */
+  startedAt: z.iso.datetime().optional(),
   ended: z.enum(BENCHMARK_ENDS),
   checks: z.strictObject({
     passed: Count,
@@ -189,6 +191,21 @@ const BenchmarkRunSchema = z.strictObject({
   positions: z.array(PositionRunSchema).optional(),
 });
 export type BenchmarkRun = z.infer<typeof BenchmarkRunSchema>;
+
+const Price = z.number().min(0);
+/**
+ * What a model cost when it ran, in US dollars per million tokens, to tell
+ * where a cost came from. A provider can charge more for a long prompt, which
+ * is counted in the cost and not told here.
+ */
+const PriceSchema = z.strictObject({
+  model: Line,
+  input: Price,
+  /** Of input the provider still had; the price of input when unset. */
+  cached: Price.optional(),
+  output: Price,
+});
+export type BenchmarkPrice = z.infer<typeof PriceSchema>;
 
 /** What a position worked with, the same in every project of a result. */
 const PositionSetupSchema = z.strictObject({
@@ -253,6 +270,8 @@ export const BenchmarkResultSchema = z.strictObject({
     /** The model's context window, as typed in by who ran it. */
     contextTokens: z.number().int().min(1).optional(),
   }),
+  /** Of the models its team had, those with a price. Not in the first format. */
+  prices: z.array(PriceSchema).optional(),
   /** The positions that took part in any of its projects. */
   team: z.array(PositionSetupSchema).optional(),
   results: z.array(BenchmarkRunSchema).min(1),
@@ -268,13 +287,19 @@ const FirstFormatSchema = z
     ...BenchmarkResultSchema.omit({
       format: true,
       team: true,
+      prices: true,
       swap: true,
       own: true,
     }).shape,
     version: Count,
     results: z
       .array(
-        BenchmarkRunSchema.omit({ version: true, positions: true, hired: true })
+        BenchmarkRunSchema.omit({
+          version: true,
+          startedAt: true,
+          positions: true,
+          hired: true,
+        })
       )
       .min(1),
   })

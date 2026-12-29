@@ -24,8 +24,8 @@ Notes:
 
 - claude-haiku-5-5, 2026-12-25: The haiku and the website ran right after the others, once these two tests were corrected
 - gpt-6-luna, 2026-12-25: The haiku and the website ran right after the others, once these two tests were corrected
-- claude-haiku-5-5, 2026-12-29: The contract review ran right after the others, once a clause in it was made clear
-- gpt-6-luna, 2026-12-29: The contract review ran right after the others, once a clause in it was made clear
+- claude-haiku-5-5, 2026-12-29: The contract review ran right after the others, once a clause in it was made clear. The start times of the others are to the minute
+- gpt-6-luna, 2026-12-29: The contract review ran right after the others, once a clause in it was made clear. The start times of the others are to the minute
 
 ## How to read this
 

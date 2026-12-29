@@ -1543,6 +1543,11 @@ one of changed ones. The full plan is in
 - Each project has numbers per position: turns, and those cut off at their
   limit; tokens, model time and cost; tool calls by tool, with the failed
   ones; tasks done, sent back and blocked.
+- A result has the prices its cost was counted with, as they change and can be
+  typed in, and each project has the time it began, as a test can be done
+  again later than the rest.
+- A project during which the model could no longer be used is no result: it
+  ends the run.
 - A position gets no grade. The checks judge what the team made, not who made
   it. What a position adds shows only in a swap.
 
@@ -1552,9 +1557,9 @@ one of changed ones. The full plan is in
   and is read as one of the second, its one version given to each test. What
   is read is checked strictly, and a file of a format the office doesn't know
   is refused with the reason.
-- Shared are the model, what the user typed in, the version of the office, the
-  measurements and the text of the haiku, also of a run with the user's own
-  configuration: it is the sample that people judge a model by. Of a changed
+- Shared are the model and its prices, what the user typed in, the version of
+  the office, the measurements with their times and the text of the haiku, also
+  of a run with the user's own configuration: it is the sample that people judge a model by. Of a changed
   template only that it is changed, and its hash; never its text. A position
   the user made is shared by its name, as the numbers of a position say
   little without it. That is all of it: its text is not, nor the names of

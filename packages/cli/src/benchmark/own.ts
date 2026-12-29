@@ -7,14 +7,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
-import {
-  DEFAULT_URLS,
-  findProvider,
-} from '@svanschooten/ai-office-core/config/providers';
+import { findProvider } from '@svanschooten/ai-office-core/config/providers';
 import { packageRoot } from '@svanschooten/ai-office-core/config/defaults';
 import { BackendsConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
-import { isPrivateAddress } from '@svanschooten/ai-office-daemon/tools/web-guard';
-import { isIP } from 'net';
+import { isLocalServer } from '@svanschooten/ai-office-daemon/runtime/backends/local-server';
 import { CEO, positionFiles } from './positions';
 import { type Swap, Refused } from './swap';
 
@@ -98,27 +94,6 @@ export function readOwnOffice(home: string): OwnOffice {
       lessons: given({ max_per_position }),
     },
   };
-}
-
-/**
- * Whether a backend is a server on this machine or network. A name that is
- * not an address is taken for one when it has no dot, or an ending that is
- * for that.
- */
-export function isLocalServer({
-  type,
-  url = DEFAULT_URLS[type as keyof typeof DEFAULT_URLS],
-}: {
-  type: string;
-  url?: string | undefined;
-}): boolean {
-  if (url === undefined) return true;
-  const host = new URL(url).hostname.replace(/^\[|\]$/g, '').toLowerCase();
-  if (isIP(host) !== 0) return isPrivateAddress(host);
-  return (
-    !host.includes('.') ||
-    /\.(local|localhost|lan|home|internal|home\.arpa)$/.test(host)
-  );
 }
 
 /** What serves it, for a result: never an address or a name you gave it. */
