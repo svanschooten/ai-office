@@ -657,6 +657,16 @@ ai-office approve plan</code></pre>
           </div>
           </div>
           <div>
+          <h3>Which model is good enough?</h3>
+          <p>The benchmark gives your office twelve small projects and checks the results. This does the four short ones that tell the most:</p>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-11">Test your office</span></div>
+            <pre role="group" aria-label="Code: Test your office"><code>ai-office benchmark run --tests quick
+ai-office benchmark list</code></pre>
+          </div>
+          <p>It says first how long it takes and what it costs at most, and asks before it uses a model that charges you. Some checks run code, so it needs Docker or Podman.</p>
+          </div>
+          <div>
           <h3>Optional: use your coding assistant</h3>
           <p>Claude Code, and other assistants that read skills, can hand work to the office, follow it and show you what waits for you. You still approve the team and the plan yourself. To install the skill for Claude Code:</p>
           <div class="code">
