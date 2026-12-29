@@ -35,6 +35,7 @@ This document records the architectural decisions, patterns, and rationale behin
 | [025](#adr-025-lessons-from-reviews) | Lessons from Reviews | Accepted |
 | [026](#adr-026-what-a-worker-remembers-between-turns) | What a Worker Remembers Between Turns | Accepted |
 | [027](#adr-027-settings-managed-from-clients) | Settings Managed From Clients | Accepted |
+| [029](#adr-029-save-points-and-opening-files-on-the-desktop) | Save Points, and Opening Files on the Desktop | Accepted |
 
 After the decisions: [Patterns](#patterns), [Anti-Patterns Avoided](#anti-patterns-avoided), [Future Considerations](#future-considerations), [References](#references).
 
