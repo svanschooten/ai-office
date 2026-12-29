@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- A worker could look at the wrong line when a test failed: an error names a line by its number, and `read_file` showed none. It now numbers the lines of code, and `write_file` leaves the numbers out when a model copies them. Texts such as Markdown are shown as they are.
 - Tests could start beside the code they test, and working code was then changed to fit a wrong test. The project manager is now told to let tests and reviews wait for the work, and, when a test and the code disagree, that what you asked for decides which one is wrong. A tester leaves the code to its owner, and the CEO's breakdown of a project has to repeat exactly what you fixed, such as what a function takes. Positions you copied to change them keep their own text.
 - A project could get stuck on a check that a task was never meant to pass, such as the check of a web page on the task that writes its text: the project manager chose a task's checks when it made the task, and could not change them. It now can, with `task_update`, and is told so when a check fails. The required checks still run on the result before a project is completed.
 

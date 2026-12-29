@@ -13,6 +13,7 @@ import {
   assertNotOfficeWritten,
 } from '@svanschooten/ai-office-core/fs-guard';
 import { imageType, readImage } from '@svanschooten/ai-office-core/images';
+import { numbered, withoutNumbers } from '../line-numbers';
 import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
 
 /** Whether, and how often, a worker can be shown images. */
@@ -81,7 +82,7 @@ export const createReadFileTool = (
   return createTool({
     id: 'read_file',
     description:
-      'Read a file in the workspace. A PNG, JPEG, GIF or WebP image is shown to you as a picture.',
+      'Read a file in the workspace. Each line of code comes after its number, as in `12| `, to find the line an error names; the numbers are not in the file. A PNG, JPEG, GIF or WebP image is shown to you as a picture.',
     inputSchema,
     outputSchema: z.object({
       content: z.string(),
@@ -121,7 +122,7 @@ export const createReadFileTool = (
           image: bytes,
         };
       }
-      return { content: bytes.toString('utf8') };
+      return { content: numbered(filePath, bytes.toString('utf8')) };
     },
   });
 };
@@ -160,7 +161,7 @@ export const createWriteFileTool = (
     }),
     execute: async ({
       path: filePath,
-      content,
+      content: given,
       mode,
     }: z.infer<typeof inputSchema>) => {
       const fullPath = resolveInside(rootDirectory, filePath, {
@@ -168,6 +169,7 @@ export const createWriteFileTool = (
         checkExtension: true,
       });
       assertNotOfficeWritten(rootDirectory, fullPath);
+      const content = withoutNumbers(filePath, given);
       const append = mode === 'append';
       const existingBytes = fs.existsSync(fullPath)
         ? fs.statSync(fullPath).size
@@ -184,12 +186,19 @@ export const createWriteFileTool = (
           ? undefined
           : lineCount(rootDirectory, fullPath, effective);
       writeFileGuarded(rootDirectory, fullPath, content, { append });
-      return replaced === undefined
+      const notes = [
+        ...(replaced === undefined
+          ? []
+          : [
+              `Replaced the existing ${filePath}, which had ${replaced} lines. To add to a file, use mode 'append'.`,
+            ]),
+        ...(content === given
+          ? []
+          : ['Left out the line numbers that read_file shows.']),
+      ];
+      return notes.length === 0
         ? { success: true }
-        : {
-            success: true,
-            note: `Replaced the existing ${filePath}, which had ${replaced} lines. To add to a file, use mode 'append'.`,
-          };
+        : { success: true, note: notes.join(' ') };
     },
   });
 };

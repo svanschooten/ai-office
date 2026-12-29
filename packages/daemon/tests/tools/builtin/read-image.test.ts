@@ -30,9 +30,9 @@ describe('read_file on an image', () => {
     );
     expect(Buffer.compare(result.image, fs.readFileSync(lobby))).toBe(0);
     fs.writeFileSync(path.join(root, 'notes.png'), 'just text');
-    expect(await read('notes.png')).toEqual({ content: 'just text' });
+    expect(await read('notes.png')).toEqual({ content: '1| just text' });
     fs.writeFileSync(path.join(root, 'a.svg'), '<svg/>');
-    expect(await read('a.svg')).toEqual({ content: '<svg/>' });
+    expect(await read('a.svg')).toEqual({ content: '1| <svg/>' });
     expect(images.show).toHaveBeenCalledTimes(1);
   });
 
