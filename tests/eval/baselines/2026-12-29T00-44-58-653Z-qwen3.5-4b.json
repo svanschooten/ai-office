@@ -1,0 +1,125 @@
+{
+  "startedAt": "2026-12-29T00:44:58.653Z",
+  "commit": "42007563",
+  "model": "qwen3.5-4b",
+  "models": {},
+  "backend": "openai-compatible",
+  "settings": {
+    "minutes": 20,
+    "tokens": 3000000,
+    "runner": "auto"
+  },
+  "projects": [
+    {
+      "project": "library",
+      "reached": "executing",
+      "checks": {
+        "passed": 8,
+        "total": 10,
+        "each": [
+          {
+            "name": "own tests pass",
+            "ok": false
+          },
+          {
+            "name": "hidden: merge of nothing",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of overlapping",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge sorts",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of touching",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of contained",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge leaves its input",
+            "ok": false
+          },
+          {
+            "name": "hidden: overlaps when sharing a part",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps not when apart",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when touching",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": false,
+        "seconds": 1120,
+        "tasks": {
+          "created": 4,
+          "done": 1,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 28,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 30,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 130,
+          "failed": 17
+        },
+        "deadMessages": 0,
+        "redeliveries": 3,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 896090,
+          "output": 38137,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2255,
+            "output": 581,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 326083,
+            "output": 11813,
+            "cached": 0
+          },
+          "coder": {
+            "input": 138260,
+            "output": 9083,
+            "cached": 0
+          },
+          "tester": {
+            "input": 429492,
+            "output": 16660,
+            "cached": 0
+          }
+        }
+      },
+      "error": "Timed out waiting for 1 project.status_changed {\"projectId\":\"9bf97209-09ec-4a88-bcc4-41f3ad4cafee\",\"to\":\"completed\"}. The log ends with:\n324 tool.call {\"tool\":\"read_file\",\"durationMs\":0,\"ok\":true}\n325 tool.call {\"tool\":\"read_file\",\"durationMs\":1,\"ok\":true}\n326 tool.call {\"tool\":\"execute_command\",\"durationMs\":0,\"ok\":false,\"error\":\"Nothing ran: there is no shell here, so no pipes, redirects, variables or several commands in one. Give one program as command, such as node, and each of its arguments in args.\"}\n327 tool.call {\"tool\":\"execute_command\",\"durationMs\":758,\"ok\":true}\n328 tool.call {\"tool\":\"execute_code\",\"durationMs\":765,\"ok\":true}\n329 tool.call {\"tool\":\"execute_code\",\"durationMs\":752,\"ok\":true}\n330 llm.call {\"backend\":\"lmstudio\",\"model\":\"qwen3.5-4b\",\"durationMs\":44013,\"ok\":true,\"inputTokens\":42514,\"outputTokens\":1315,\"cachedTokens\":0}\n331 message.sent {\"messageId\":\"ea802320-0f47-4d0c-87bb-e04abbbd3d07\",\"from\":\"worker:worker-6109d002-135c-4d78-8031-b6a9ae186807\",\"to\":\"worker:worker-6109d002-135c-4d78-8031-b6a9ae186807\",\"intent\":\"delegate\",\"subject\":\"Task T2 (continued): Write tests for intervals.js\"}\n332 message.delivered {\"messageId\":\"ea802320-0f47-4d0c-87bb-e04abbbd3d07\",\"from\":\"worker:worker-6109d002-135c-4d78-8031-b6a9ae186807\",\"to\":\"worker:worker-6109d002-135c-4d78-8031-b6a9ae186807\",\"intent\":\"delegate\",\"subject\":\"Task T2 (continued): Write tests for intervals.js\"}\n333 worker.status_changed {\"from\":\"working\",\"to\":\"idle\"}\n334 turn.finished {\"turnId\":\"8aac66ef-f00f-48e2-bd82-4d57a5b81d77\",\"messageId\":\"688e9bdd-d20d-4732-8dda-7344ffe4e2d3\",\"messageType\":\"task\",\"messageIds\":[\"688e9bdd-d20d-4732-8dda-7344ffe4e2d3\"],\"ok\":true,\"durationMs\":44027}\n335 turn.started {\"turnId\":\"0c28a811-cadf-4f1c-9ed1-eb16fb168e69\",\"messageId\":\"ea802320-0f47-4d0c-87bb-e04abbbd3d07\",\"messageType\":\"task\",\"messageIds\":[\"ea802320-0f47-4d0c-87bb-e04abbbd3d07\"]}\n336 worker.status_changed {\"from\":\"idle\",\"to\":\"working\"}\n337 tool.call {\"tool\":\"read_file\",\"durationMs\":0,\"ok\":true}\n338 tool.call…",
+      "office": "/tmp/ai-office-e2e-nrtCut/home"
+    }
+  ]
+}

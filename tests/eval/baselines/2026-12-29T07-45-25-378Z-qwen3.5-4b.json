@@ -1,0 +1,124 @@
+{
+  "startedAt": "2026-12-29T07:45:25.378Z",
+  "commit": "9501c977",
+  "model": "qwen3.5-4b",
+  "models": {},
+  "backend": "openai-compatible",
+  "settings": {
+    "minutes": 20,
+    "tokens": 3000000,
+    "runner": "auto"
+  },
+  "projects": [
+    {
+      "project": "library",
+      "reached": "completed",
+      "checks": {
+        "passed": 9,
+        "total": 10,
+        "each": [
+          {
+            "name": "own tests pass",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of nothing",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of overlapping",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge sorts",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of touching",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of contained",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge leaves its input",
+            "ok": false
+          },
+          {
+            "name": "hidden: overlaps when sharing a part",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps not when apart",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when touching",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 531,
+        "tasks": {
+          "created": 3,
+          "done": 3,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 11,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 11,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 48,
+          "failed": 2
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 281957,
+          "output": 18624,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2255,
+            "output": 800,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 137214,
+            "output": 4462,
+            "cached": 0
+          },
+          "coder": {
+            "input": 36136,
+            "output": 4011,
+            "cached": 0
+          },
+          "tester": {
+            "input": 106352,
+            "output": 9351,
+            "cached": 0
+          }
+        }
+      },
+      "office": "/tmp/ai-office-e2e-ZSkS5e/home"
+    }
+  ]
+}
