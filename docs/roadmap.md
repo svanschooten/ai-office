@@ -1112,8 +1112,8 @@ and only if it turns out easy.
   that covers this computer, an SSH tunnel and Tailscale Serve, but not a plain
   `http://` address in your network. The title of the tab shows the number too, which
   always works.
-- **Without a page open** the CLI does it, as an option of `ai-office inbox --watch`, with the
-  notifications of the system, or of the terminal. A terminal gets them as text, so this
+- **Without a page open** the CLI does it, as an option of `ai-office inbox --watch`, with
+  the notifications of the system, or of the terminal. A terminal gets them as text, so this
   should work over SSH as well, but support differs: Windows Terminal
   [has it](https://github.com/microsoft/terminal/pull/20012) in its preview, not yet in
   the normal version.
@@ -1131,15 +1131,19 @@ small text file. Above a limit it shows only the numbers, and buttons to open it
 | Where the office runs | What the buttons can do |
 |---|---|
 | On the computer you sit at | Show the file in the file browser, or open the file or the diff in your editor. From WSL this opens Windows' own |
-| On another PC, reached over SSH | Open the file or folder in VS Code on your laptop, by a [link](https://code.visualstudio.com/docs/configure/command-line) that connects over SSH. It needs the Remote - SSH extension and the name your laptop knows the PC by |
-| Anywhere | Download a file, or the changes as a patch |
+| Anywhere else | Download a file, or the changes as a patch |
 
-- **The office can't see which it is:** through an SSH tunnel its address is `localhost`
-  too. So a button names the computer ("Open on *game-pc*"), and you set once that you
-  work elsewhere. In Docker, or without a desktop, only the last row is there.
+- **Opening is off, unless the office knows that you sit at its computer.** The address
+  alone doesn't tell: any other than `localhost` counts as elsewhere, but through an SSH
+  tunnel it is `localhost` too. So `ai-office open` settles it: when it opens the browser
+  itself, outside an SSH session, and can read the office's own data folder, it marks that
+  browser as being on this computer. For a browser that signed in some other way you can
+  say so yourself. The API refuses the request too, it is not only a hidden button.
+- **It looks first:** a file that is gone, or a path that leads outside the project, gives
+  a message and opens nothing. In Docker, or without a desktop, opening is off as well.
 - **It never starts a file a worker made.** Showing it in its folder is safe; opening a
   script or program with its default program would run it. Only the editor and the file
-  browser are started, for paths inside the project, and only for the `admin` scope.
+  browser are started, and only for the `admin` scope.
 - **You pick the editor from those the office found.** A free command would let anyone
   with the web UI's token run anything outside the sandbox.
 
@@ -1162,12 +1166,19 @@ answering is fine: a project without a final checkpoint is complete as it is tod
 three ways:
 
 - **The plan proposes them,** where one helps: often one on the design, before the
-  expensive work. At most two, each with a reason, and you keep, change or drop them
-  when you approve the plan.
+  expensive work. Each has a reason and says what you will look at, and you keep, change
+  or drop them when you approve the plan.
 - **You add them,** when you create the project, with the plan, or while it runs, from a
   short list (design, every milestone, final result, above an amount) or in your own
   words: *"when the first chapter is ready for review"*.
 - **Your default,** for all new projects, in the settings. It starts empty.
+
+**How many a plan may propose is a setting,** two at first, and none at 0. A project can
+have its own number, set when you create it or later. Long research may need more, and
+more specific ones: the question and scope, the sources, the outline, the first findings.
+A plan that needs more than it may propose says so and why, and you can raise the number
+for that project. Your own checkpoints don't count towards it. Useful proposals take a
+capable model; with a small one, 0 and your own checkpoints may work better.
 
 Each has one checkbox, **Require my approval before continuing.** Off, it only notifies
 you and the work goes on.
@@ -1316,7 +1327,7 @@ Goal: see what was made, and go on from there.
 - [ ] **Files and changes** in the API, the web UI and the building: a small diff there,
       a large one as numbers, and downloads.
 - [ ] **Open on the desktop:** the file browser and the editor of this computer, WSL
-      included, and the link for VS Code over SSH.
+      included. Off for a browser elsewhere, tested through an SSH tunnel too.
 - [ ] **Accept, or ask for a change,** after which a completed project goes on. First
       in the CLI, then in the clients, with the delivery table.
 
@@ -1329,8 +1340,10 @@ Goal: involved where you want to be, and nowhere else.
 - [ ] **Your own checkpoints,** from the list or in your own words, with or without
       approval: when creating a project, with the plan and while it runs. First in the
       CLI, then in the clients.
-- [ ] **Proposed in the plan,** at most two and each with a reason, to change or drop
-      with the approval. Tried on the 4B model too.
+- [ ] **Proposed in the plan,** each with a reason, to change or drop with the approval.
+      Tried with a long research project on a capable model, and on the 4B model.
+- [ ] **How many it may propose:** a setting, two at first, and a number per project that
+      goes before it, in the CLI and the clients.
 - [ ] **Your default** for new projects as a setting; it starts empty.
 - [ ] They notify you, and show the changes since the last save point.
 
@@ -1372,5 +1385,8 @@ Not planned; picked up only when there is a wish for it.
       ([how](operations.md#moving-a-projects-folder), 2026-12-29).
 - **Notifications on a phone,** if it is easy to set up, with a simple page there of
   what waits for you: see the [design](#notifications).
+- **Opening files on a laptop** while the office runs on another PC, by a
+  [link](https://code.visualstudio.com/docs/configure/command-line) that has VS Code
+  connect over SSH.
 - **A password or passkey,** for a browser without SSH at hand, and **a desktop
   app**: see the [research](#easier-to-start-and-reach-research).
