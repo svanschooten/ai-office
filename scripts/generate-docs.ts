@@ -5,7 +5,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import {
-  BENCHMARK_VERSION,
+  ofEra,
   PUBLISHED_BENCHMARKS_DIR,
   readBenchmarks,
 } from '@svanschooten/ai-office-core/benchmarks';
@@ -21,7 +21,7 @@ if (invalid.length > 0) {
   process.exit(1);
 }
 
-const current = results.filter(r => r.version === BENCHMARK_VERSION);
+const current = ofEra(results, 'current');
 const files = {
   'docs/cli.md': cliReference(),
   'docs/api.md': apiReference(),

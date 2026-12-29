@@ -5,18 +5,19 @@ import { useBenchmarks } from '@/api/queries';
 import BenchmarkChart from '@/components/benchmarks/BenchmarkChart.vue';
 import BenchmarkTable from '@/components/benchmarks/BenchmarkTable.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
-import { byVersion } from '@/lib/benchmarks';
+import { byEra, type Era } from '@/lib/benchmarks';
 
 const GUIDE = 'https://github.com/svanschooten/ai-office/blob/master/docs/testing.md#benchmark';
 
 const benchmarks = useBenchmarks();
-const groups = computed(() => byVersion(benchmarks.data.value?.results ?? []));
-const current = computed(() => benchmarks.data.value?.currentVersion);
+const groups = computed(() => byEra(benchmarks.data.value?.results ?? []));
 
-function heading(version: number): string {
-  if (version === current.value) return 'Results';
-  return version === 0 ? 'Earlier numbers' : `Version ${version} of the tests`;
-}
+const HEADINGS: Record<Era, string> = {
+  current: 'Results',
+  newer: 'Newer versions of the tests',
+  older: 'Older versions of the tests',
+  before: 'Earlier numbers',
+};
 </script>
 
 <template>
@@ -25,21 +26,24 @@ function heading(version: number): string {
     <span><code>{{ file.file }}</code> is not a valid result: {{ file.error }}</span>
   </div>
 
-  <p v-if="benchmarks.data.value && groups[0]?.version !== current" class="empty">
+  <p v-if="benchmarks.data.value && groups[0]?.era !== 'current'" class="empty">
     Nobody has published a result of these tests yet, and you have none.
   </p>
-  <section v-for="group in groups" :key="group.version" class="stack-3" :aria-label="heading(group.version)">
+  <section v-for="group in groups" :key="group.era" class="stack-3" :aria-label="HEADINGS[group.era]">
     <div>
-      <h2>{{ heading(group.version) }}</h2>
+      <h2>{{ HEADINGS[group.era] }}</h2>
       <p class="muted">
-        <template v-if="group.version === current">
+        <template v-if="group.era === 'current'">
           Time, tokens and cost are of one round, the median when there were more. A model never does quite the same
           twice, so small differences say little.
+        </template>
+        <template v-else-if="group.era === 'newer'">
+          Made by a newer office, with tests that changed since. Update yours to compare with them.
         </template>
         <template v-else>Made with other tests or settings, so don't compare these with newer results.</template>
       </p>
     </div>
-    <div v-if="group.version === current" class="panel">
+    <div v-if="group.era === 'current'" class="panel">
       <h3>At a glance</h3>
       <BenchmarkChart :results="group.results" />
     </div>

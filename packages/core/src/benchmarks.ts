@@ -5,16 +5,12 @@
  * be shared, so it holds only what this schema names: no keys, addresses,
  * computer names or folders.
  */
+import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { z } from 'zod';
+import { canonicalJson } from './events';
 import { getAIOfficeHome } from './paths';
-
-/**
- * The version of the tests, their settings and their checks. Any change that
- * can change a result raises it: only results of one version are compared.
- */
-export const BENCHMARK_VERSION = 1;
 
 export const BENCHMARK_TESTS = [
   'haiku',
@@ -25,6 +21,19 @@ export const BENCHMARK_TESTS = [
   'website',
 ] as const;
 export type BenchmarkTest = (typeof BENCHMARK_TESTS)[number];
+
+/**
+ * The version of each test, with its settings and its checks. Any change that
+ * can change a result raises it: only results of one version are compared.
+ */
+export const TEST_VERSIONS: Readonly<Record<BenchmarkTest, number>> = {
+  haiku: 1,
+  library: 1,
+  announcement: 1,
+  hours: 1,
+  'release-notes': 1,
+  website: 1,
+};
 
 /** How a project ended: `stopped` when it failed, or the office gave up. */
 const BENCHMARK_ENDS = [
@@ -42,8 +51,36 @@ const Line = z
   .max(200)
   .regex(/^[^\r\n]*$/, 'must be one line');
 
+/** The id of a position, such as `coder`; `ceo` for the CEO. */
+const PositionId = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/);
+const Tokens = z.strictObject({ input: Count, cached: Count, output: Count });
+const Calls = z.strictObject({ total: Count, failed: Count });
+
+/** What the workers of one position did in a project, together. */
+const PositionRunSchema = z.strictObject({
+  position: PositionId,
+  /** How many there were. */
+  workers: z.number().int().min(1),
+  turns: z.strictObject({
+    total: Count,
+    failed: Count,
+    /** Those that reached their limit on steps or tokens. */
+    cutShort: Count,
+  }),
+  tokens: Tokens,
+  modelSeconds: z.number().min(0),
+  cost: z.number().min(0).optional(),
+  toolCalls: Calls,
+  /** The same, by the tool's id. */
+  tools: z.record(z.string().regex(/^[a-z0-9_-]{1,64}$/), Calls),
+  tasks: z.strictObject({ done: Count, sentBack: Count, blocked: Count }),
+});
+export type PositionRun = z.infer<typeof PositionRunSchema>;
+
 const BenchmarkRunSchema = z.strictObject({
   test: z.enum(BENCHMARK_TESTS),
+  /** Of the test, from `TEST_VERSIONS`; 0 for runs from before the benchmark. */
+  version: Count,
   round: z.number().int().min(1),
   ended: z.enum(BENCHMARK_ENDS),
   checks: z.strictObject({
@@ -54,24 +91,36 @@ const BenchmarkRunSchema = z.strictObject({
   }),
   /** From the project's creation to its completion, or to when it was stopped. */
   seconds: Count,
-  tokens: z.strictObject({ input: Count, cached: Count, output: Count }),
+  tokens: Tokens,
   /** How long the model took over all its calls together. */
   modelSeconds: z.number().min(0).optional(),
-  toolCalls: z.strictObject({ total: Count, failed: Count }),
+  toolCalls: Calls,
   /** Times work was handed back to be done again. */
   sentBack: Count.optional(),
   /** Estimated, in US dollars; unset for a model without a price. */
   cost: z.number().min(0).optional(),
   /** What it wrote, where people judge it: the haiku. */
   text: z.string().max(1000).optional(),
+  /** By position, in the order they came to work. Not in the first format. */
+  positions: z.array(PositionRunSchema).optional(),
 });
 export type BenchmarkRun = z.infer<typeof BenchmarkRunSchema>;
 
+/** What a position worked with, the same in every project of a result. */
+const PositionSetupSchema = z.strictObject({
+  position: PositionId,
+  model: Line,
+  /** Whether its template is the one that comes with the office. */
+  template: z.enum(['shipped', 'changed']),
+  /** Of its template, without the backend and the model: see `guidanceHash`. */
+  hash: z.string().regex(/^[0-9a-f]{16}$/),
+});
+export type PositionSetup = z.infer<typeof PositionSetupSchema>;
+
 export const BenchmarkResultSchema = z.strictObject({
+  format: z.literal(2),
   /** The file's name, without `.json`. */
   id: z.string().regex(/^[a-z0-9][a-z0-9._-]{0,99}$/),
-  /** `BENCHMARK_VERSION` it ran with; 0 for runs from before the benchmark. */
-  version: z.number().int().min(0),
   startedAt: z.iso.datetime(),
   office: z.strictObject({
     version: Line,
@@ -97,9 +146,84 @@ export const BenchmarkResultSchema = z.strictObject({
     /** The model's context window, as typed in by who ran it. */
     contextTokens: z.number().int().min(1).optional(),
   }),
+  /** The positions that took part in any of its projects. */
+  team: z.array(PositionSetupSchema).optional(),
   results: z.array(BenchmarkRunSchema).min(1),
 });
 export type BenchmarkResult = z.infer<typeof BenchmarkResultSchema>;
+
+/**
+ * The first format, up to 0.4.1: one version for all tests, and nothing about
+ * positions.
+ */
+const FirstFormatSchema = z
+  .strictObject({
+    ...BenchmarkResultSchema.omit({ format: true, team: true }).shape,
+    version: Count,
+    results: z
+      .array(BenchmarkRunSchema.omit({ version: true, positions: true }))
+      .min(1),
+  })
+  .transform(({ version, results, ...rest }): BenchmarkResult => ({
+    ...rest,
+    format: 2,
+    results: results.map(run => ({ ...run, version })),
+  }));
+
+/** A result file of either format, as one of the second. */
+export function parseBenchmark(content: unknown): BenchmarkResult {
+  const second =
+    typeof content === 'object' && content !== null && 'format' in content;
+  return (second ? BenchmarkResultSchema : FirstFormatSchema).parse(content);
+}
+
+/**
+ * A position's template by what it tells and allows the worker, without the
+ * backend and the model: those are what a benchmark changes.
+ */
+export function guidanceHash(
+  template: Readonly<Record<string, unknown>>
+): string {
+  const {
+    backend: _,
+    model: _model,
+    default_backend: _backend,
+    default_model: _defaultModel,
+    ...guidance
+  } = template;
+  return createHash('sha256')
+    .update(canonicalJson(guidance))
+    .digest('hex')
+    .slice(0, 16);
+}
+
+/**
+ * What a run can be compared with: those of the tests as they are now, those
+ * of a newer version than this office knows or of an older one, or nothing,
+ * from before the benchmark.
+ */
+export const BENCHMARK_ERAS = ['current', 'newer', 'older', 'before'] as const;
+export type BenchmarkEra = (typeof BENCHMARK_ERAS)[number];
+
+export function eraOf(
+  run: Pick<BenchmarkRun, 'test' | 'version'>
+): BenchmarkEra {
+  if (run.version === 0) return 'before';
+  const now = TEST_VERSIONS[run.test];
+  if (run.version === now) return 'current';
+  return run.version > now ? 'newer' : 'older';
+}
+
+/** The results with only their runs of one era; those without any left out. */
+export function ofEra(
+  results: readonly BenchmarkResult[],
+  era: BenchmarkEra
+): BenchmarkResult[] {
+  return results.flatMap(result => {
+    const runs = result.results.filter(run => eraOf(run) === era);
+    return runs.length === 0 ? [] : [{ ...result, results: runs }];
+  });
+}
 
 /** A result, and whether it ships with the office or is your own. */
 export interface BenchmarkEntry {
@@ -110,6 +234,8 @@ export interface BenchmarkEntry {
 /** What one test came to, over its rounds. */
 export interface BenchmarkSummary {
   test: BenchmarkTest;
+  /** Of the test. */
+  version: number;
   rounds: number;
   /** Rounds in which the project was completed. */
   completed: number;
@@ -126,6 +252,32 @@ export interface BenchmarkSummary {
   toolCalls: number;
   toolCallsFailed: number;
   sentBack?: number | undefined;
+  /** Empty where it wasn't measured. */
+  positions: PositionSummary[];
+}
+
+/** What one position came to in a test, over the rounds it took part in. */
+export interface PositionSummary {
+  position: string;
+  model?: string | undefined;
+  template?: PositionSetup['template'] | undefined;
+  rounds: number;
+  /** The median of those rounds, as are the tokens and the cost. */
+  modelSeconds: number;
+  inputTokens: number;
+  cachedTokens: number;
+  outputTokens: number;
+  cost?: number | undefined;
+  /** Of all those rounds together, as is the rest. */
+  turns: number;
+  turnsCutShort: number;
+  toolCalls: number;
+  toolCallsFailed: number;
+  /** The tools with calls that failed, most failures first. */
+  failedTools: { tool: string; total: number; failed: number }[];
+  tasksDone: number;
+  tasksSentBack: number;
+  tasksBlocked: number;
 }
 
 /** Your own results. */
@@ -151,9 +303,7 @@ export function readBenchmarks(dir: string): {
   for (const name of names.filter(n => n.endsWith('.json'))) {
     const file = path.join(dir, name);
     try {
-      const result = BenchmarkResultSchema.parse(
-        JSON.parse(fs.readFileSync(file, 'utf8'))
-      );
+      const result = parseBenchmark(JSON.parse(fs.readFileSync(file, 'utf8')));
       if (`${result.id}.json` !== name) {
         throw new Error(`its id is "${result.id}", not the file's name`);
       }
@@ -196,7 +346,7 @@ export function listBenchmarks(
 
 /** What each test of a result came to, in the order of the tests. */
 export function summarizeBenchmark(
-  result: Pick<BenchmarkResult, 'results'>
+  result: Pick<BenchmarkResult, 'results' | 'team'>
 ): BenchmarkSummary[] {
   return BENCHMARK_TESTS.flatMap(test => {
     const runs = result.results.filter(run => run.test === test);
@@ -209,6 +359,7 @@ export function summarizeBenchmark(
     const modelSeconds = timed.reduce((sum, r) => sum + r.modelSeconds!, 0);
     return {
       test,
+      version: runs[0]!.version,
       rounds: runs.length,
       completed: runs.filter(run => run.ended === 'completed').length,
       checksPassed: total(run => run.checks.passed),
@@ -233,6 +384,52 @@ export function summarizeBenchmark(
       ...(runs.every(run => run.sentBack !== undefined)
         ? { sentBack: total(run => run.sentBack!) }
         : {}),
+      positions: summarizePositions(runs, result.team ?? []),
+    };
+  });
+}
+
+function summarizePositions(
+  runs: BenchmarkRun[],
+  team: PositionSetup[]
+): PositionSummary[] {
+  const all = runs.flatMap(run => run.positions ?? []);
+  return [...new Set(all.map(own => own.position))].map(position => {
+    const rounds = all.filter(own => own.position === position);
+    const setup = team.find(member => member.position === position);
+    const middle = (value: (own: PositionRun) => number) =>
+      median(rounds.map(value));
+    const total = (value: (own: PositionRun) => number) =>
+      rounds.reduce((sum, own) => sum + value(own), 0);
+    const tools = [...new Set(rounds.flatMap(own => Object.keys(own.tools)))];
+    return {
+      position,
+      ...(setup === undefined
+        ? {}
+        : { model: setup.model, template: setup.template }),
+      rounds: rounds.length,
+      modelSeconds: middle(own => own.modelSeconds),
+      inputTokens: Math.round(middle(own => own.tokens.input)),
+      cachedTokens: Math.round(middle(own => own.tokens.cached)),
+      outputTokens: Math.round(middle(own => own.tokens.output)),
+      ...(rounds.every(own => own.cost !== undefined)
+        ? { cost: middle(own => own.cost!) }
+        : {}),
+      turns: total(own => own.turns.total),
+      turnsCutShort: total(own => own.turns.cutShort),
+      toolCalls: total(own => own.toolCalls.total),
+      toolCallsFailed: total(own => own.toolCalls.failed),
+      failedTools: tools
+        .map(tool => ({
+          tool,
+          total: total(own => own.tools[tool]?.total ?? 0),
+          failed: total(own => own.tools[tool]?.failed ?? 0),
+        }))
+        .filter(({ failed }) => failed > 0)
+        .sort((a, b) => b.failed - a.failed),
+      tasksDone: total(own => own.tasks.done),
+      tasksSentBack: total(own => own.tasks.sentBack),
+      tasksBlocked: total(own => own.tasks.blocked),
     };
   });
 }

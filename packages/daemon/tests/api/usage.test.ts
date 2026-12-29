@@ -53,6 +53,11 @@ describe('GET /api/v1/usage', () => {
         since: '2026-11-01T00:00:00.000Z',
       });
 
+      await api.get('?worker=w1');
+      expect(api.report).toHaveBeenLastCalledWith(
+        expect.objectContaining({ workerId: 'w1' })
+      );
+
       await api.get('');
       expect(api.report).toHaveBeenLastCalledWith({
         projectId: undefined,

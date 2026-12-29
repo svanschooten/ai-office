@@ -24,7 +24,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 
 | Route | What | Scope | Takes |
 |---|---|---|---|
-| `GET /usage` | Token usage and estimated cost | `read` | `?project?` `?since?` |
+| `GET /usage` | Token usage and estimated cost | `read` | `?project?` `?worker?` `?since?` |
 
 ## auth
 

@@ -5,7 +5,11 @@ import {
   type BenchmarkResult,
   BenchmarkResultSchema,
   type BenchmarkRun,
+  guidanceHash,
   listBenchmarks,
+  ofEra,
+  parseBenchmark,
+  type PositionRun,
   PUBLISHED_BENCHMARKS_DIR,
   readBenchmarks,
   summarizeBenchmark,
@@ -13,6 +17,7 @@ import {
 
 const run = (over: Partial<BenchmarkRun> = {}): BenchmarkRun => ({
   test: 'haiku',
+  version: 1,
   round: 1,
   ended: 'completed',
   checks: { passed: 5, total: 5, failed: [] },
@@ -25,8 +30,8 @@ const run = (over: Partial<BenchmarkRun> = {}): BenchmarkRun => ({
 });
 
 const result = (over: Partial<BenchmarkResult> = {}): BenchmarkResult => ({
+  format: 2,
   id: 'a',
-  version: 1,
   startedAt: '2026-12-25T10:00:00.000Z',
   office: { version: '0.3.0' },
   model: 'some-model',
@@ -149,6 +154,115 @@ describe('benchmark results', () => {
     });
     expect(second).toMatchObject({ test: 'hours', rounds: 2, seconds: 15 });
     expect(second!.cost).toBeCloseTo(0.02);
+  });
+
+  it('sums up each position over the rounds it took part in', () => {
+    const own = (over: Partial<PositionRun> = {}): PositionRun => ({
+      position: 'coder',
+      workers: 1,
+      turns: { total: 4, failed: 0, cutShort: 1 },
+      tokens: { input: 100, cached: 0, output: 10 },
+      modelSeconds: 10,
+      cost: 0.1,
+      toolCalls: { total: 5, failed: 1 },
+      tools: {
+        read_file: { total: 4, failed: 0 },
+        write_file: { total: 1, failed: 1 },
+      },
+      tasks: { done: 1, sentBack: 0, blocked: 0 },
+      ...over,
+    });
+    const [haiku] = summarizeBenchmark(
+      result({
+        team: [
+          {
+            position: 'coder',
+            model: 'other-model',
+            template: 'changed',
+            hash: '0123456789abcdef',
+          },
+        ],
+        results: [
+          run({ positions: [own({ position: 'ceo' }), own()] }),
+          run({
+            round: 2,
+            positions: [
+              own({
+                tokens: { input: 300, cached: 0, output: 10 },
+                tools: { read_file: { total: 5, failed: 3 } },
+                toolCalls: { total: 5, failed: 3 },
+              }),
+            ],
+          }),
+          run({ round: 3 }),
+        ],
+      })
+    );
+
+    const [ceo, coder] = haiku!.positions;
+    expect(ceo).toMatchObject({ position: 'ceo', rounds: 1 });
+    expect(ceo).not.toHaveProperty('model');
+    expect(coder).toMatchObject({
+      position: 'coder',
+      model: 'other-model',
+      template: 'changed',
+      rounds: 2,
+      inputTokens: 200,
+      cost: 0.1,
+      turns: 8,
+      turnsCutShort: 2,
+      toolCallsFailed: 4,
+      failedTools: [
+        { tool: 'read_file', total: 9, failed: 3 },
+        { tool: 'write_file', total: 1, failed: 1 },
+      ],
+      tasksDone: 2,
+    });
+  });
+
+  it('reads the first format, with its version at each test', () => {
+    const { format: _, ...rest } = result();
+    const { version: _version, ...old } = run();
+    const first = { ...rest, version: 0, results: [old] };
+
+    expect(parseBenchmark(first)).toEqual(
+      result({ results: [run({ version: 0 })] })
+    );
+    // A file is one or the other
+    expect(() => parseBenchmark({ ...first, team: [] })).toThrow(/team/);
+    expect(() => parseBenchmark({ ...first, format: 2 })).toThrow(/version/);
+    expect(() => parseBenchmark({ ...result(), format: 3 })).toThrow(/format/);
+  });
+
+  it('keeps runs apart by what they can be compared with', () => {
+    const mixed = result({
+      results: [
+        run(),
+        run({ test: 'library', version: 99 }),
+        // Every test is at 1 today, so an older one has to be made up
+        run({ test: 'website', version: 0.5 }),
+        run({ test: 'hours', version: 0 }),
+      ],
+    });
+
+    const tests = (era: Parameters<typeof ofEra>[1]) =>
+      ofEra([mixed], era).map(r => r.results.map(({ test }) => test));
+    expect(tests('current')).toEqual([['haiku']]);
+    expect(tests('newer')).toEqual([['library']]);
+    expect(tests('older')).toEqual([['website']]);
+    expect(tests('before')).toEqual([['hours']]);
+    expect(ofEra([result()], 'older')).toEqual([]);
+  });
+
+  it('knows a template by all but its backend and model', () => {
+    const template = { id: 'coder', default_model: 'a', system_prompt: 'x' };
+    const hash = guidanceHash(template);
+
+    expect(
+      guidanceHash({ ...template, default_model: 'b', default_backend: 'c' })
+    ).toBe(hash);
+    expect(guidanceHash({ ...template, system_prompt: 'y' })).not.toBe(hash);
+    expect(hash).toMatch(/^[0-9a-f]{16}$/);
   });
 
   it('gives no cost or speed that only some runs have', () => {

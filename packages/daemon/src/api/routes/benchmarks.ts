@@ -1,9 +1,9 @@
 import * as path from 'path';
 import { z } from 'zod';
 import {
-  BENCHMARK_VERSION,
   type BenchmarkEntry,
   type BenchmarkRun,
+  eraOf,
   summarizeBenchmark,
 } from '@svanschooten/ai-office-core/benchmarks';
 import { PageQuery, pageOf, paginate } from '../pagination';
@@ -23,7 +23,14 @@ function failedChecks(runs: BenchmarkRun[]) {
 }
 
 function resource({ result, source }: BenchmarkEntry) {
-  const { office, settings: _, results, ...rest } = result;
+  const {
+    office,
+    settings: _,
+    format: _f,
+    team: _t,
+    results,
+    ...rest
+  } = result;
   return {
     ...rest,
     source,
@@ -32,6 +39,7 @@ function resource({ result, source }: BenchmarkEntry) {
       const runs = results.filter(run => run.test === summary.test);
       return {
         ...summary,
+        era: eraOf(summary),
         failedChecks: failedChecks(runs),
         texts: runs.flatMap(run => run.text ?? []),
       };
@@ -50,15 +58,12 @@ export function benchmarkRoutes(deps: ApiDeps): Route[] {
       access: 'read',
       query: PageQuery,
       response: pageOf(BenchmarkResource).extend({
-        /** The version of the tests that new results are made with. */
-        currentVersion: z.number(),
         invalid: z.array(z.object({ file: z.string(), error: z.string() })),
       }),
       handler: ({ query }) => {
         const { entries, invalid } = deps.benchmarks();
         return {
           ...paginate(entries.map(resource), query, b => b.id),
-          currentVersion: BENCHMARK_VERSION,
           invalid: invalid.map(({ file, error }) => ({
             file: path.basename(file),
             error,

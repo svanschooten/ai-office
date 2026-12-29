@@ -1,4 +1,4 @@
-/** Benchmark results as the page shows them: by version of the tests, then by test. */
+/** Benchmark results as the page shows them: by what they compare with, then by test. */
 import type { Benchmark, BenchmarkTest } from '@svanschooten/ai-office-contract';
 import { cost } from './format';
 
@@ -17,28 +17,29 @@ export interface Row {
   test: BenchmarkTest;
 }
 
-export interface VersionGroup {
-  version: number;
+export type Era = BenchmarkTest['era'];
+
+export interface EraGroup {
+  era: Era;
   results: Benchmark[];
   tests: { id: BenchmarkTest['test']; name: string; what: string; rows: Row[] }[];
 }
 
-/** The newest version first; tests nobody ran are left out. */
-export function byVersion(results: readonly Benchmark[]): VersionGroup[] {
-  const versions = [...new Set(results.map(r => r.version))].sort((a, b) => b - a);
-  return versions.map(version => ({
-    version,
-    results: results.filter(r => r.version === version),
-    tests: TESTS.map(test => ({
+/** The tests as they are now first; eras without results and tests nobody ran are left out. */
+export function byEra(results: readonly Benchmark[]): EraGroup[] {
+  return (['current', 'newer', 'older', 'before'] as const).flatMap(era => {
+    const own = results
+      .map(result => ({ ...result, tests: result.tests.filter(t => t.era === era) }))
+      .filter(result => result.tests.length > 0);
+    if (own.length === 0) return [];
+    const tests = TESTS.map(test => ({
       ...test,
-      rows: results
-        .filter(r => r.version === version)
-        .flatMap(result => {
-          const own = result.tests.find(t => t.test === test.id);
-          return own === undefined ? [] : [{ result, test: own }];
-        }),
-    })).filter(test => test.rows.length > 0),
-  }));
+      rows: own.flatMap(result =>
+        result.tests.filter(t => t.test === test.id).map(t => ({ result, test: t }))
+      ),
+    })).filter(test => test.rows.length > 0);
+    return [{ era, results: own, tests }];
+  });
 }
 
 /** `46 min`, `2 h 5 min`. */

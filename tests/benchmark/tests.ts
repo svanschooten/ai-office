@@ -1,8 +1,8 @@
 /**
  * The benchmark's tests: the project a team gets in each, the settings of its
  * office and what its work is checked for. A change to any of it, or to the
- * projects of `tests/eval/projects.ts`, can change results: raise
- * `BENCHMARK_VERSION` with it.
+ * projects of `tests/eval/projects.ts`, can change results: raise the test's
+ * number in `TEST_VERSIONS` with it.
  */
 import * as fs from 'fs';
 import * as path from 'path';

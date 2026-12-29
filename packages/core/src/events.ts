@@ -122,6 +122,8 @@ export interface EventDataMap {
     ok: boolean;
     durationMs: number;
     error?: string | undefined;
+    /** It reached its limit on steps or tokens. */
+    cutShort?: true | undefined;
   };
   /** An answer claimed a call that did not run. */
   'turn.unbacked_claim': {

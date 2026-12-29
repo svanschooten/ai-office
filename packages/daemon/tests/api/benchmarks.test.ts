@@ -82,7 +82,6 @@ describe('/api/v1/benchmarks', () => {
       {
         id: 'a',
         source: 'own',
-        version: 1,
         startedAt: '2026-12-25T10:00:00.000Z',
         officeVersion: '0.3.0',
         model: 'some-model',
@@ -90,11 +89,14 @@ describe('/api/v1/benchmarks', () => {
         tests: [
           expect.objectContaining({
             test: 'haiku',
+            version: 1,
+            era: 'current',
             rounds: 2,
             checksPassed: 8,
             checksTotal: 10,
             failedChecks: [{ name: 'three lines', times: 2 }],
             texts: ['A dragon counts', 'A dragon counts'],
+            positions: [],
           }),
         ],
       },

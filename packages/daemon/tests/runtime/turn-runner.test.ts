@@ -401,6 +401,19 @@ describe('TurnRunner', () => {
       return state;
     };
 
+    it('says that a turn reached its limit', async () => {
+      await send('a');
+      let turns = 0;
+      const agent = new FakeAgent(async () => ({ cutShort: ++turns === 1 }));
+
+      const [first] = (await runOnce(agent)).finished;
+      await send('b');
+      const [second] = (await runOnce(agent)).finished;
+
+      expect(first).toMatchObject({ ok: true, cutShort: true });
+      expect(second).not.toHaveProperty('cutShort');
+    });
+
     it('says that a turn it could not save failed, and tries it again', async () => {
       await send('a');
       const { finished } = await runOnce(failSaving(3));

@@ -892,6 +892,7 @@ export class WorkerInstance extends BaseAgent {
             )
           : undefined;
       return {
+        cutShort: state.cutShort,
         asked: state.asked,
         handled,
         ...(await this.unfinished.stopWaking(turn.mail, undecided, state)),
