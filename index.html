@@ -223,7 +223,7 @@
             </div>
             <div class="floor-text">
               <div><h3>Test lab</h3><p class="stands">Checks on finished work</p></div>
-              <p>Each project has a <a class="t" href="#pin-bench"><span class="n">bench<b aria-hidden="true">1</b></span></a>. Its screen shows how your own checks went on the work that was handed in: a check mark, an exclamation mark or a cross. The <a class="t" href="#pin-scores"><span class="n">board<b aria-hidden="true">2</b></span></a> on the wall opens the benchmarks, which compare AI models on the same six tests.</p>
+              <p>Each project has a <a class="t" href="#pin-bench"><span class="n">bench<b aria-hidden="true">1</b></span></a>. Its screen shows how your own checks went on the work that was handed in: a check mark, an exclamation mark or a cross. The <a class="t" href="#pin-scores"><span class="n">board<b aria-hidden="true">2</b></span></a> on the wall opens the benchmarks, which compare AI models on the same twelve tests and show how well your own office does.</p>
             </div>
           </article>
 
@@ -287,7 +287,7 @@
             </div>
             <div class="floor-text">
               <div><h3>Engine room</h3><p class="stands">AI models and settings</p></div>
-              <p>Each AI model service you connect has a <a class="t" href="#pin-racks"><span class="n">rack<b aria-hidden="true">1</b></span></a>. It is lit while it works and red when the office can't use it. The <a class="t" href="#pin-control">control <span class="n">panel<b aria-hidden="true">2</b></span></a> opens the settings, a health check and the log. The <a class="t" href="#pin-workbench"><span class="n">workbench<b aria-hidden="true">3</b></span></a> has the tools that need setting up, such as web search.</p>
+              <p>Each AI model service you connect has a <a class="t" href="#pin-racks"><span class="n">rack<b aria-hidden="true">1</b></span></a>. It is lit while it works and red when the office can't use it. The <a class="t" href="#pin-control">control <span class="n">panel<b aria-hidden="true">2</b></span></a> opens the settings, the notifications, a health check and the log. The <a class="t" href="#pin-workbench"><span class="n">workbench<b aria-hidden="true">3</b></span></a> has the tools that need setting up, such as web search.</p>
             </div>
           </article>
         </div>
@@ -383,6 +383,24 @@
         </div>
       </article>
 
+      <article class="stop">
+        <div class="stop-text">
+          <h3>Be told when it is your turn</h3>
+          <p>Do something else while the team works. The office tells you when something waits for you or a project is done, and you choose <a class="t" href="#pin-n-what"><span class="n">what<b aria-hidden="true">1</b></span></a> it tells you and <a class="t" href="#pin-n-how"><span class="n">how<b aria-hidden="true">2</b></span></a>: a popup, a sound or a number in the title. <a class="t" href="#pin-n-test"><span class="n">Try<b aria-hidden="true">3</b></span></a> each one first. In the browser this works while a page of the office is open, also in the background. A terminal can do it too.</p>
+        </div>
+        <div class="stop-pic">
+          <div class="shot ui-shot notifications-shot">
+            <div class="clip"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="img/ui-notifications-cyber-dark.webp">
+              <img data-pic="ui-notifications" src="img/ui-notifications-cyber-light.webp" width="1512" height="1236" loading="lazy" alt="Switches for what to tell you, such as approvals, questions and finished projects, and for how: popup, sound and title. Each has a Test button.">
+            </picture></div>
+            <span class="pin" id="pin-n-what" aria-hidden="true">1</span>
+            <span class="pin" id="pin-n-how" aria-hidden="true">2</span>
+            <span class="pin" id="pin-n-test" aria-hidden="true">3</span>
+          </div>
+        </div>
+      </article>
+
       <article class="stop flip">
         <div class="stop-text">
           <h3>Know your team by name</h3>
@@ -423,7 +441,7 @@
         </div>
       </article>
 
-      <p class="version">For now, the web interface runs from the source code. <a href="https://github.com/svanschooten/ai-office/blob/HEAD/clients/web/README.md">How to start it</a></p>
+      <p class="version">The web interface comes with ai.office. <a href="#start">How to start it</a></p>
     </div>
   </section>
 
@@ -631,6 +649,11 @@ ai-office office watch</code></pre>
             <pre role="group" aria-label="Code: Approve"><code>ai-office inbox
 ai-office approve team
 ai-office approve plan</code></pre>
+          </div>
+          <p>No need to keep looking. This tells you when something waits for you, also over SSH if your terminal supports it:</p>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-10">Be told</span></div>
+            <pre role="group" aria-label="Code: Be told"><code>ai-office inbox --watch --notify</code></pre>
           </div>
           </div>
           <div>
