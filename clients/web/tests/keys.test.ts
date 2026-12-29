@@ -19,7 +19,7 @@ describe('staleAfter', () => {
 
   it('refreshes the inbox and the threads on a message', () => {
     expect(keysOf('message.sent', 'p1')).toEqual([
-      { key: keys.inbox, exact: true },
+      { key: keys.inbox, exact: false },
       { key: keys.mail, exact: false },
       { key: keys.threads('p1'), exact: false },
     ]);
@@ -44,7 +44,7 @@ describe('staleAfter', () => {
   it('refreshes the lessons, and the inbox that names drafts, on a lesson event', () => {
     expect(keysOf('lesson.approved', 'p1')).toEqual([
       { key: keys.lessons, exact: false },
-      { key: keys.inbox, exact: true },
+      { key: keys.inbox, exact: false },
     ]);
     const lessons = { key: keys.lessons, exact: false };
     expect(keysOf('project.deleted', 'p1')).toContainEqual(lessons);

@@ -12,6 +12,7 @@ vi.mock('@/api/queries', () => ({
   useProjects: () => query([]),
   usePendingStaff: () => query([]),
   useLessonProposals: () => query([]),
+  useNotifications: () => query(undefined),
 }));
 vi.mock('@/api/client', () => ({ may: () => true, session: {}, signOut: vi.fn() }));
 const live = reactive({ status: 'live', restarting: undefined as 'quiet' | 'now' | undefined });
@@ -32,13 +33,13 @@ it.each([
     activeWorkersCount: 3,
     scheduler: { running: ['w1', 'w2'], faults: [], ...more },
   } as unknown as OfficeStatus;
-  const stubs = { RouterLink: true, RouterView: true, RestartBanner: true, TrialBanner: true, ThemeSwitch: true };
+  const stubs = { RouterLink: true, RouterView: true, RestartBanner: true, TrialBanner: true, ThemeSwitch: true, NotificationBell: true };
   const view = mount(AppShell, { global: { stubs } });
   expect(view.text()).toContain(shown);
 });
 
 it('still says in fullscreen, without the top bar, that the office restarts or is offline', async () => {
-  const view = mount(AppShell, { global: { plugins: [VueQueryPlugin], stubs: { RouterLink: true, ThemeSwitch: true } } });
+  const view = mount(AppShell, { global: { plugins: [VueQueryPlugin], stubs: { RouterLink: true, ThemeSwitch: true, NotificationBell: true } } });
   const notices = () => view.get('.notices').text();
   live.status = 'offline';
   await nextTick();

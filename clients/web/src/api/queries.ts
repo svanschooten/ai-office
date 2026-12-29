@@ -82,6 +82,15 @@ export function useInbox() {
   });
 }
 
+/** What to tell of, and how; an office before 0.5.0 has none. */
+export function useNotifications() {
+  return useQuery({
+    queryKey: keys.notifications,
+    queryFn: ({ signal }) => api.getNotifications({ signal }),
+    retry: false,
+  });
+}
+
 export function useProjects() {
   return useQuery({
     queryKey: keys.projects,
