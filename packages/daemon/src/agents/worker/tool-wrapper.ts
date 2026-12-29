@@ -1,9 +1,9 @@
 /**
  * What happens around every tool a worker runs: it is refused once the
  * worker is terminated or its turn is stopped, its file writes are checked
- * and noted, the end of the call is taken out of its arguments, it is logged and recorded as a `tool.call` event, the turn
- * waits for it before it ends, and a result from outside the office is
- * marked as data (ADR-024).
+ * and noted, the end of the call is taken out of its arguments, it is logged
+ * and recorded as a `tool.call` event, the turn waits for it before it ends,
+ * and a result from outside the office is marked as data (ADR-024).
  */
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { externalSource } from '@svanschooten/ai-office-core/tool-catalog';

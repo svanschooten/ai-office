@@ -4,9 +4,14 @@
  * the closing tags, and any call written after them, for the argument's text.
  */
 
-const OPENING = /<parameter=[\w-]+>/g;
-/** Two tags in a row, as nothing but the end of a call has them. */
-const CLOSING = /\n?<\/parameter>\s*<\/function>/g;
+/** Also as XML has it, `<parameter name="a">`: files hold such tags, too. */
+const OPENING = /<parameter(?:=[\w-]+|\s[^>]*)?(?<!\/)>/g;
+/**
+ * The end of a call: both tags, and then the end of the text, of the call or
+ * the start of another. Followed by anything else they are a file's own.
+ */
+const CLOSING =
+  /\n?<\/parameter>\s*<\/function>(?=\s*(?:$|<\/?tool_call>|<function=))/g;
 const CALL = /<function=([\w-]+)>/g;
 
 /**
