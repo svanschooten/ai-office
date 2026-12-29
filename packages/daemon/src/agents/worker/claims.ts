@@ -51,6 +51,13 @@ const CALL_ARGUMENT = `\\(\\s*\\{?\\s*(?:["']?(?:${ARGUMENTS.join('|')})["']?\\s
 /** A tool call the backend couldn't parse comes back as text. */
 const MARKUP = /<tool_call>[\s\S]*?<\/tool_call>|<\/?tool_call>/g;
 
+/** The tools that do something, rather than look it up or keep the books. */
+function actionsOf(tools: readonly string[]): string[] {
+  return tools.filter(
+    tool => !LOOKUP_TOOLS.includes(tool) && !BOOKKEEPING.includes(tool)
+  );
+}
+
 export interface Claims {
   /** Tools the answer says were called that didn't run in the turn. */
   unbacked: string[];
@@ -79,10 +86,7 @@ export function checkClaims(
   const claiming = copies.filter(
     ([copy]) => !(copy.startsWith('[Office record]') && shown.includes(copy))
   );
-  const actions = tools.filter(
-    tool => !LOOKUP_TOOLS.includes(tool) && !BOOKKEEPING.includes(tool)
-  );
-  const claimed = actions.filter(
+  const claimed = actionsOf(tools).filter(
     tool =>
       new RegExp(`\\b${tool}${CALL_ARGUMENT}`).test(text) ||
       claiming.some(([copy]) => new RegExp(`\\b${tool}\\b`).test(copy))
@@ -97,6 +101,20 @@ export function checkClaims(
     text:
       copies.length === 0 ? text : cleaned.replace(/\n{3,}/g, '\n\n').trim(),
   };
+}
+
+/** Of the calls that were lost inside another, those worth asking for. */
+export function lostActions(
+  lost: ReadonlySet<string>,
+  tools: readonly string[]
+): string[] {
+  return actionsOf(tools).filter(tool => lost.has(tool));
+}
+
+/** The note for calls that were written inside another call. */
+export function lostNote(tools: readonly string[]): string {
+  const [them, they] = tools.length === 1 ? ['it', 'it'] : ['them', 'they'];
+  return `You wrote a call of ${tools.join(' and ')} inside the arguments of another call, so ${they} did not run. Call ${them} now if you still mean to.`;
 }
 
 /** Whether the answer claims something no call backs. */

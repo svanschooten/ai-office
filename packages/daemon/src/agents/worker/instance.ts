@@ -57,7 +57,13 @@ import type { Embedder } from '../../runtime/embedding-service';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { isProjectManager, roleOf } from '@svanschooten/ai-office-core/roles';
 import type { ProjectOversight } from '@svanschooten/ai-office-core/services';
-import { checkClaims, claimNote, claimsTooMuch } from './claims';
+import {
+  checkClaims,
+  claimNote,
+  claimsTooMuch,
+  lostActions,
+  lostNote,
+} from './claims';
 import { createManagerTools } from './manager-tools';
 import { createTaskTools } from './task-tools';
 import { phaseTools } from './phase-tools';
@@ -440,6 +446,7 @@ export class WorkerInstance extends BaseAgent {
       },
       succeeded: async (toolId, args, result) => {
         this.currentTurn?.ran.add(toolId);
+        this.currentTurn?.lost.delete(toolId);
         if (isAction(toolId, args)) {
           this.currentTurn?.actions.push(describeAction(toolId, args, result));
         }
@@ -449,6 +456,13 @@ export class WorkerInstance extends BaseAgent {
             board.noteRun(actor, run)
           );
         }
+      },
+      lost: toolIds => {
+        Logger.warn(
+          `Worker ${this.config.name}: calls written inside another did not run`,
+          { tools: toolIds }
+        );
+        for (const id of toolIds) this.currentTurn?.lost.add(id);
       },
       recordCall: data =>
         this.record({ type: 'tool.call', ...this.eventScope(), data }),
@@ -766,6 +780,7 @@ export class WorkerInstance extends BaseAgent {
       marked: false,
       actions: [],
       ran: new Set(),
+      lost: new Set(),
       cutShort: false,
     };
     // Paused after the scheduler chose this turn, before it claimed its
@@ -900,7 +915,8 @@ export class WorkerInstance extends BaseAgent {
     let toldToComplete = false;
     // And for a lead that plans the project and doesn't submit the plan
     let toldToSubmitPlan = false;
-    // An answer that claims a call that didn't run is asked once for the call
+    // An answer that claims a call that didn't run, or a call that was lost
+    // inside another, is asked for once
     let nudged = false;
     // The answer that was asked about, kept if the retry says nothing
     let challenged: string | undefined;
@@ -971,6 +987,13 @@ export class WorkerInstance extends BaseAgent {
         nudged = true;
         challenged = answer.text;
         note = claimNote(claims);
+        urgent.push(note);
+      }
+      const lost = lostActions(state.lost, this.toolNames);
+      if (note === undefined && !nudged && lost.length > 0) {
+        nudged = true;
+        challenged = answer.text;
+        note = lostNote(lost);
         urgent.push(note);
       }
       if (note === undefined && !reminded && state.asked.length === 0) {

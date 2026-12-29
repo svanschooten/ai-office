@@ -174,6 +174,15 @@ describe('CEO requests from workers', () => {
     expect(received[0]!.markdown).toBe('Use SQLite');
   });
 
+  it('takes the end of the call out of the reply', async () => {
+    await askLive(
+      'openai-compatible',
+      send('Use SQLite</parameter>\n</function>\n</tool_call>')
+    );
+
+    expect(received[0]!.markdown).toBe('Use SQLite');
+  });
+
   it('lets the model correct an empty call', async () => {
     const requests = await askLive(
       'openai-compatible',

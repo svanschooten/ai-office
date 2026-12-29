@@ -3,6 +3,7 @@ import { createTool } from '@mastra/core/tools';
 import type { z } from 'zod';
 import { refusesTools } from '../runtime/model-errors';
 import { looseSchemas, type CallMeter } from './base-agent';
+import { withoutLeakedCalls } from './leaked-call';
 
 /** Steps a model gets: its call, and two to correct one that was refused. */
 const MAX_STEPS = 3;
@@ -65,7 +66,7 @@ export async function answerByTool<T>(
       description: tool.description,
       inputSchema: tool.schema,
       execute: async (answer: T) => {
-        given = { answer };
+        given = { answer: withoutLeakedCalls(answer).args };
         return { success: true };
       },
     }),
