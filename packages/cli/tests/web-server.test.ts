@@ -164,16 +164,21 @@ describe('stop', () => {
     await cli(['start', '--web']);
     // The daemon is this process: that it is gone is seen by its health
     fs.rmSync(path.join(home, 'endpoint.json'));
+    // Once: a timer for each line of output would close the next test's daemon
+    let closed: Promise<void> | undefined;
     const stopped = runCli(['stop'], {
       home,
       env: api.env,
       onOutput: out => {
         if (out.includes('Stopping the daemon')) {
-          setTimeout(() => void api.close(), 300);
+          closed ??= new Promise<void>(resolve => {
+            setTimeout(resolve, 300);
+          }).then(() => api.close());
         }
       },
     });
     expect((await stopped).out).toContain('Web UI stopped.');
+    await closed;
     expect(fs.existsSync(webRecordFile(home))).toBe(false);
     await expect(fetch(`http://127.0.0.1:${port}`)).rejects.toThrow();
   });
