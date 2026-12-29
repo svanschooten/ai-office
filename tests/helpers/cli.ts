@@ -1,10 +1,19 @@
 import { Command, CommanderError } from 'commander';
+import { readEndpoint } from '@svanschooten/ai-office-core/endpoint';
 import { buildCli } from '@svanschooten/ai-office-cli/program';
 
 export interface CliRun {
   code: number;
   out: string;
   err: string;
+}
+
+/**
+ * Without a daemon in its home, the CLI tries the usual port. The developer's
+ * own office may listen there, so tests get one that nothing answers on.
+ */
+function unlessRunning(home: string): NodeJS.ProcessEnv {
+  return readEndpoint(home) === undefined ? { AI_OFFICE_PORT: '1' } : {};
 }
 
 /** Run a command as `ai-office` would, collecting what it prints. */
@@ -30,7 +39,11 @@ export async function runCli(
   let out = '';
   let err = '';
   const { program, runner } = buildCli({
-    env: { AI_OFFICE_HOME: options.home, ...options.env },
+    env: {
+      AI_OFFICE_HOME: options.home,
+      ...unlessRunning(options.home),
+      ...options.env,
+    },
     cwd: options.cwd ?? options.home,
     interrupted: () => options.interrupted ?? new AbortController().signal,
     io: {

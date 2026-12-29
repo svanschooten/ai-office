@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as net from 'net';
 import * as os from 'os';
 import * as path from 'path';
+import { readEndpoint } from '@svanschooten/ai-office-core/endpoint';
 import { EXIT } from '../src/errors';
 import { readWebRecord, stopWeb, webRecordFile } from '../src/web-server';
 import { runCli } from '../../../tests/helpers/cli';
@@ -111,6 +112,8 @@ describe('start --web', () => {
     // A service that starts the daemon, in place of systemd: the record of ours
     const bin = path.join(home, 'bin');
     const endpoint = path.join(home, 'endpoint.json');
+    // Named, as the command starts without a record of it
+    const AI_OFFICE_PORT = new URL(readEndpoint(home)!.url).port;
     fs.renameSync(endpoint, `${endpoint}.off`);
     fs.mkdirSync(bin);
     fs.writeFileSync(
@@ -119,7 +122,11 @@ describe('start --web', () => {
       { mode: 0o755 }
     );
     const PATH = `${bin}:/usr/bin:/bin`;
-    const started = await cli(['start', '--web'], { ...env, PATH });
+    const started = await cli(['start', '--web'], {
+      ...env,
+      PATH,
+      AI_OFFICE_PORT,
+    });
     expect(started.err).toBe('');
     expect(started.out).toBe(
       `The daemon runs already.\nThe web UI runs already, on http://127.0.0.1:${port}\n`
