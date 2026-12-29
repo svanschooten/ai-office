@@ -63,21 +63,25 @@ export function estimateBenchmark(
   tests: ReadonlyMap<BenchmarkTest, number>,
   price?: BenchmarkPrice
 ): BenchmarkEstimate | undefined {
-  const results = entries.map(({ result }) => result);
   /** A swap changes one position: the run it goes against is the closest. */
-  const isSame = (result: BenchmarkResult) =>
+  const isSame = ({ result, source }: BenchmarkEntry) =>
     sameMachine(result, planned) &&
     (planned.swap === undefined
       ? result.swap === undefined &&
         result.own === planned.own &&
-        // Which models an own office uses is only known afterwards
-        (planned.own === true || result.model === planned.model)
+        // Which models an own office uses is only known afterwards; one that
+        // someone else shared is another office
+        (planned.own === true
+          ? source === 'own'
+          : result.model === planned.model)
       : result.id === planned.swap.against);
-  const isOther = (result: BenchmarkResult) =>
+  const isOther = ({ result }: BenchmarkEntry) =>
     result.swap === undefined && result.runs === planned.runs;
 
   const by = (from: BenchmarkEstimate['from']) => {
-    const chosen = results.filter(from === 'same' ? isSame : isOther);
+    const chosen = entries
+      .filter(from === 'same' ? isSame : isOther)
+      .map(({ result }) => result);
     const seconds: Range[] = [];
     const costs: (Range | undefined)[] = [];
     for (const [test, times] of tests) {

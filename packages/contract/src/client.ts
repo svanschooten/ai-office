@@ -152,7 +152,7 @@ export type BenchmarkShare = {
   texts: Array<string>;
   missingBase?: string | undefined;
   newFileUrl: string;
-  formUrl: string;
+  formUrl?: string | undefined;
 };
 
 export type BenchmarkTest = {

@@ -16,6 +16,7 @@ jobs:
     outputs:
       node: ${{ steps.areas.outputs.node }}
       web: ${{ steps.areas.outputs.web }}
+      results: ${{ steps.areas.outputs.results }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -117,6 +118,35 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           comment-tag: 'fallow-report'
 
+  # Benchmark results that someone shares: only new ones that are valid, and
+  # nothing else beside them
+  shared-results:
+    needs: changes
+    if: needs.changes.outputs.results == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22.2'
+          cache: 'npm'
+
+      - run: npm ci
+
+      - run: npm run build
+
+      - name: Check the results
+        env:
+          BASE: origin/${{ github.base_ref || 'master' }}
+          # The owner may also correct a result, or take one away
+          ROLE: ${{ github.event.pull_request.author_association == 'OWNER' && '--maintainer' || '' }}
+        run: npm run check:shared-benchmarks -- "$BASE" $ROLE
+
   # The web UI: lint, types, build and tests (clients/web)
   web:
     needs: changes
@@ -182,7 +212,7 @@ jobs:
   # passed, failed or cancelled ones do not
   ci-gate:
     if: always()
-    needs: [changes, build-and-test, web, static-analysis]
+    needs: [changes, build-and-test, shared-results, web, static-analysis]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that ran passed

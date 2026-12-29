@@ -1310,8 +1310,9 @@ Goal: a benchmark without a clone of the source.
 The base runs take many hours and cost money. The two views and the page on the website
 need none: they start with the results that are there.
 
-- [ ] **Base runs** of the full set, three rounds each: Claude Haiku 5.5 and GPT-6 Luna
-      are done and published (2026-12-29); Qwen3.5 4B on the GTX 1070 is not.
+- [ ] **Base runs** of the full set, three rounds each: Claude Haiku 5.5, GPT-6 Luna,
+      DeepSeek V4.1 Flash and GLM 5.3 Flash are done (2026-12-29); Qwen3.5 4B on the
+      GTX 1070 is not.
 - [ ] **Swaps** between the 4B model and a cloud model, one position at a time.
 - [x] **By test and by model** in the web UI, with the filters, and the same on the
       building's benchmark board. Your own runs are shown from the start, with a badge;
@@ -1326,9 +1327,9 @@ need none: they start with the results that are there.
 
 - [x] **`ai-office benchmark share`:** choose, read, open the pull request; then the
       wizard in the web UI and the building.
-- [ ] **CI for shared results:** only new files in the right format, within a limit on
-      size, and no two the same.
-- [ ] A guide for sharing, and for how to read the results.
+- [x] **CI for shared results:** only new files in the right format, within a limit on
+      size, and no two the same. They are in `benchmarks/`, apart from the project's own.
+- [x] A guide for sharing, and for how to read the results.
 - [ ] **Advice per position,** once there are enough swaps: beside the model of a
       position, what did well there and on how many runs that rests. It never changes
       a model by itself.

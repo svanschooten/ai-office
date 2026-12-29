@@ -1,4 +1,4 @@
-import type { ApiClient, Benchmark } from '@svanschooten/ai-office-contract';
+import type { ApiClient, Benchmark, BenchmarkShare } from '@svanschooten/ai-office-contract';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -52,7 +52,7 @@ let results: Benchmark[];
 let invalid: { file: string; error: string }[] = [];
 type Shared = Awaited<ReturnType<ApiClient['getBenchmarks']>>['shared'];
 let shared: Shared = { enabled: true, newer: 0 };
-const share = {
+const share: BenchmarkShare = {
   id: 'mine',
   fileName: 'mine.json',
   content: '{ "id": "mine" }\n',
@@ -358,6 +358,20 @@ describe('the benchmarks page', () => {
     await view.get('.run button').trigger('click');
     await flushPromises();
     expect(api.postBenchmarkRunsPreview).toHaveBeenLastCalledWith({ resume: 'r', maxCost: 3 });
+  });
+
+  it.each([
+    [share, true],
+    [{ ...share, formUrl: undefined }, false],
+  ])('offers the form only for a result that fits in it', async (found, offered) => {
+    api.getBenchmarksByIdShare.mockResolvedValueOnce(found);
+    results = [result('mine', { source: 'own' })];
+    const panel = (await open()).get('.share');
+    await panel.get('select').setValue('mine');
+    await flushPromises();
+    await panel.get('input[type=checkbox]').setValue(true);
+    expect(panel.text().includes('Paste it in the form')).toBe(offered);
+    expect(panel.text()).toContain('--pull-request');
   });
 
   it('has nothing to share without a result of yours', async () => {
