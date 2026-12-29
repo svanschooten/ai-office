@@ -148,6 +148,12 @@ describe('a swap of one position', () => {
     expect(team(1)).toEqual(TEAM);
     expect(team(2)).toEqual(second);
     expect(team(3)).toEqual(TEAM);
+
+    // Not those without the position
+    const without = base({
+      results: [run({ hired: [TEAM[0]!] }), run({ round: 2 })],
+    });
+    expect(teamOf(without, CODER, 'library', 1)).toEqual(TEAM);
   });
 
   it('is reported beside its base run', () => {
@@ -161,6 +167,20 @@ describe('a swap of one position', () => {
     expect(report).toContain('# Benchmark: model-a, with model-b as coder');
     expect(report).toContain('| Code library | Base | 1 of 1 | 9 of 10 |');
     expect(report).toContain('| Code library | Swap | 1 of 1 | 10 of 10 |');
+
+    // The base run had another team in a second round, without a coder
+    const mixed = base({
+      hardware: 'a big one',
+      results: [
+        run({ round: 1, hired: [TEAM[0]!, { position: 'writer', count: 1 }] }),
+        run({ round: 2, hired: [...TEAM].reverse() }),
+      ],
+    });
+    const beside = runReport(swapped, { pictures: {}, base: mixed });
+    expect(beside).toContain('| Code library | Base | 1 of 1 | 9 of 10 |');
+    expect(beside).toContain('so 1 is left out');
+    expect(beside).toContain('the times and speeds do not compare');
+    expect(report).not.toMatch(/left out|other hardware/);
 
     const page = comparisonPage([base(), swapped]);
     const [glance, tests] = page.split('## Test by test');

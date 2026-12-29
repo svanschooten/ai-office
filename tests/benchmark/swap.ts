@@ -134,8 +134,8 @@ export function testsOfSwap(
 }
 
 /**
- * The team for a round of a swap: that of the same round of the base run, and
- * from the first again where that had fewer.
+ * The team for a round of a swap: that of each round of the base run that had
+ * the position, in turn, and from the first again when they are used up.
  */
 export function teamOf(
   base: BenchmarkResult,

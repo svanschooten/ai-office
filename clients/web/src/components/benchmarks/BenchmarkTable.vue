@@ -6,11 +6,7 @@ import BenchmarkPositions from './BenchmarkPositions.vue';
 import { duration, modelsOf, ranOn, type Row } from '@/lib/benchmarks';
 import { cost, tokens } from '@/lib/format';
 
-const props = defineProps<{ name: string; rows: readonly Row[] }>();
-
-/** The base run of a swap, in the same test. */
-const baseOf = ({ swap }: Row['result']) =>
-  swap && props.rows.find(row => row.result.id === swap.against && row.test.positions.length > 0);
+defineProps<{ name: string; rows: readonly Row[] }>();
 
 const opened = ref<ReadonlySet<string>>(new Set());
 function toggle(id: string) {
@@ -73,17 +69,18 @@ function toggle(id: string) {
                   >.<template v-if="test.cachedTokens"> {{ tokens(test.cachedTokens) }} of the tokens in came from the cache.</template>
                 </p>
                 <template v-if="result.swap">
-                  <p v-if="baseOf(result)">
-                    A swap: the {{ result.swap.position }} had another model than in the base run, in the same team. The
-                    base run passed {{ baseOf(result)!.test.checksPassed }} of {{ baseOf(result)!.test.checksTotal }}
-                    checks and completed {{ baseOf(result)!.test.completed }} of {{ baseOf(result)!.test.rounds }}, in
-                    {{ duration(baseOf(result)!.test.seconds) }}<template v-if="baseOf(result)!.test.cost !== undefined">
-                    and for {{ cost(baseOf(result)!.test.cost) }}</template> a round. Over a few rounds, a difference is a
+                  <p v-if="test.base">
+                    A swap: the {{ result.swap.position }} had another model than in the base run. With the same team, the
+                    base run passed {{ test.base.checksPassed }} of {{ test.base.checksTotal }} checks and completed
+                    {{ test.base.completed }} of {{ test.base.rounds }}<template v-if="test.base.seconds !== undefined">,
+                    in {{ duration(test.base.seconds) }} a round</template><template v-if="test.base.cost !== undefined">,
+                    for {{ cost(test.base.cost) }} a round</template>.<template v-if="test.base.seconds === undefined">
+                    It ran on other hardware, so the times don't compare.</template> Over a few rounds, a difference is a
                     hint and no more.
                   </p>
                   <p v-else>
                     A swap: the {{ result.swap.position }} had another model than in its base run
-                    <code>{{ result.swap.against }}</code>, which is not here.
+                    <code>{{ result.swap.against }}</code>, of which there is no round with the same team here.
                   </p>
                 </template>
                 <p v-if="result.note" class="muted">{{ result.note }}</p>

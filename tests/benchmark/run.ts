@@ -21,6 +21,7 @@ import {
   type BenchmarkEntry,
   listBenchmarks,
   type PositionSetup,
+  sameMachine,
 } from '@svanschooten/ai-office-core/benchmarks';
 import {
   PROVIDERS,
@@ -29,7 +30,7 @@ import {
 import type { OfficeOptions } from '../e2e/harness';
 import { commit } from '../eval/measure';
 import { getAIOfficeHome } from '@svanschooten/ai-office-core/paths';
-import { duration, modelsOf, TEST_NAMES } from './format';
+import { duration, modelsOf, madeOn, TEST_NAMES } from './format';
 import { setupsOf } from './positions';
 import {
   assign,
@@ -156,7 +157,7 @@ const program = new Command()
   .addOption(
     new Option(
       '--provider <id>',
-      'What serves it; lmstudio by default'
+      'What serves it: lmstudio unless you say so, or that of the base run'
     ).choices(PROVIDERS.map(provider => provider.id))
   )
   .option(
@@ -307,18 +308,23 @@ function planOf(options: Options): Plan {
     }
     return given ?? had;
   };
-  const provider = providerOf(options);
-  const known = PROVIDERS.some(({ name }) => name === base.server);
-  if (known) same('--provider', provider.name, base.server);
+  // One that is not in our list was named with --server
+  const known = PROVIDERS.find(({ name }) => name === base.server);
+  const provider = options.provider ?? known?.id;
+  if (known !== undefined) {
+    same('--provider', findProvider(provider!)!.name, base.server);
+  }
   return {
     model: same('--model', model, base.model)!,
     tests,
     swap: { base, of },
     options: {
       ...typed,
-      server: known
-        ? options.server
-        : same('--server', options.server, base.server),
+      provider,
+      server:
+        known === undefined
+          ? same('--server', options.server, base.server)
+          : options.server,
       answerTokens: same(
         '--answer-tokens',
         options.answerTokens,
@@ -346,7 +352,8 @@ function baseOf(id: string): BenchmarkEntry {
 
 /** What else is not the same as in the base run. Worth knowing, no reason to stop. */
 function differences(
-  { result: base, of }: { result: BenchmarkResult; of: Swap },
+  { base, of }: { base: BenchmarkResult; of: Swap },
+  result: BenchmarkResult,
   own: OwnOffice | undefined
 ): string[] {
   const team = base.team ?? [];
@@ -384,6 +391,11 @@ function differences(
     ...(moved.length === 0
       ? []
       : [`Since the base run, these got another model: ${moved.join(', ')}.`]),
+    ...(sameMachine(base, result)
+      ? []
+      : [
+          `The base run ran on ${madeOn(base)}, and this on ${madeOn(result)}${result.hardware === undefined && result.runs === 'local' ? ' (name it with --hardware)' : ''}: the times will not compare.`,
+        ]),
   ];
 }
 
@@ -565,8 +577,11 @@ async function main(asked: Options): Promise<void> {
     ...(swapped === undefined
       ? {}
       : { swap: { ...swapped.of, against: swapped.base.id } }),
-    // Of your own office only known once a team was hired
-    ...setup.served(['ceo']),
+    // Of your own office only known for sure once a team was hired
+    ...setup.served([
+      'ceo',
+      ...(swapped?.base.team ?? []).map(({ position }) => position),
+    ]),
     ...given('hardware', options.hardware),
     ...given('by', options.by),
     ...given('note', options.note),
@@ -615,11 +630,9 @@ async function main(asked: Options): Promise<void> {
   );
 
   if (swapped !== undefined) {
-    for (const difference of differences(
-      { result: swapped.base, of: swapped.of },
-      plan.own
-    ))
+    for (const difference of differences(swapped, result, plan.own)) {
       say(difference);
+    }
   }
 
   const pictures: Record<string, string[]> = {};
