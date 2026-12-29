@@ -2,10 +2,13 @@
 
 As of 2026-12-29. Phases 0 to 14 are done, and 0.4.0 is released: it made
 the office [easier to start and reach](#easier-to-start-and-reach-research).
-Next is 0.5.0, phases 15 to 19: [benchmarks of your own office, in a shared
-database](#shared-benchmarks-research-and-design). After that come phases 20 to 25:
-[seeing and changing results, checkpoints you choose, and small
-jobs](#after-done-research-and-design). What may still follow is under
+Phase 15, [measuring per position](#phase-15-measure-per-position), is done too. Next
+is phase 20, [notifications](#notifications), and with it release 0.5.0. After that come
+phases 21 to 25: [seeing and changing results, checkpoints you choose, and small
+jobs](#after-done-research-and-design). The rest of the
+[benchmarks](#shared-benchmarks-research-and-design), phases 16 to 19, waits until it
+is picked up again (2026-12-29); the phases keep their numbers. What may still follow is
+under
 [Optional, for later](#optional-for-later). Every item below ships as its own
 pull request.
 
@@ -34,11 +37,10 @@ flowchart LR
   P --> S["17 · Run it from<br/>the CLI and web UI"]
   Q --> T["18 · Base runs,<br/>graphs, website"]
   S --> T
-  T --> U(("19 · Share results,<br/>0.5.0 release"))
-  U --> V["20 · Notifications"]
-  U --> W["21 · Results<br/>and changes"]
-  V --> X["22 · Checkpoints<br/>you choose"]
-  W --> X
+  T --> U["19 · Share results"]
+  P --> V(("20 · Notifications,<br/>0.5.0 release"))
+  V --> W["21 · Results<br/>and changes"]
+  W --> X["22 · Checkpoints<br/>you choose"]
   X --> Y(("23 · Small jobs,<br/>0.6.0 release"))
   Y --> Z["24 · Routines"]
   Z --> AA(("25 · Connections, memory,<br/>0.7.0 release"))
@@ -1108,12 +1110,14 @@ adds a question has to say why the office can't decide it.
 
 ### Notifications
 
-First on the desktop, from the web UI and the building; then from the CLI; a phone last,
-and only if it turns out easy.
+First from the CLI, then from the web UI and the building; a phone last, and only if it
+turns out easy.
 
 - **What for:** by default only what waits for you (an approval, a question, a
   checkpoint, a budget that ran out, a backend that is gone) and a project that ended.
   You choose the kinds. Several at once become one.
+- **How:** a popup, a sound, and the number that waits in the title of the terminal or
+  the tab. Each can be switched off, and tried with a test (2026-12-29).
 - **What it says:** the project's name and what is asked, not what is in it. A click
   opens the right page. Approving is done there, not in the notification.
 - **In the browser** it works while a page of the office is open, also in the
@@ -1291,6 +1295,9 @@ Goal: a result that says who used what, and what it may be compared with.
 
 Goal: a benchmark without a clone of the source.
 
+On hold, with phases 16, 18 and 19 (2026-12-29). `list` and `show` run no model, so they
+can come first.
+
 - [ ] **In the packages:** the tests and what runs them come with the office.
 - [ ] **`ai-office benchmark run`,** with `list` and `show`: says beforehand what it
       uses, how long it may take and what it may cost, and stops at a limit you set.
@@ -1301,6 +1308,9 @@ Goal: a benchmark without a clone of the source.
 - [ ] The skill for assistants tells how, and that a run can cost money.
 
 ## Phase 18: Base runs, graphs and the website
+
+On hold, as the base runs take many hours and cost money. The two views and the page on
+the website need none: they can start with the results that are there.
 
 - [ ] **Base runs** of the full set, three rounds each: Claude Haiku 5.5, GPT-6 Luna
       and Qwen3.5 4B on the GTX 1070. Then swaps between the 4B model and a cloud
@@ -1313,7 +1323,7 @@ Goal: a benchmark without a clone of the source.
 - [ ] **The office fetches it,** with the setting in the CLI and the web UI, and shows
       your own runs beside it.
 
-## Phase 19: Share results, and release 0.5.0
+## Phase 19: Share results
 
 - [ ] **`ai-office benchmark share`:** choose, read, open the pull request; then the
       wizard in the web UI and the building.
@@ -1323,20 +1333,22 @@ Goal: a benchmark without a clone of the source.
 - [ ] **Advice per position,** once there are enough swaps: beside the model of a
       position, what did well there and on how many runs that rests. It never changes
       a model by itself.
-- [ ] Release 0.5.0: versions, changelog, tag, GitHub release, npm and the website.
 
-## Phase 20: Notifications
+## Phase 20: Notifications, and release 0.5.0
 
 Goal: you hear of what waits for you without looking.
 [Design](#notifications).
 
-- [ ] **What counts,** decided in one place and served by the API, with the kinds you
-      choose as a setting in the CLI, the web UI and the building.
+- [ ] **What counts,** decided in one place and served by the API, with a switch per kind
+      and per way (popup, sound, title) in the settings: in the CLI, the web UI and the
+      building.
+- [ ] **In the CLI:** `ai-office inbox --watch --notify`, and a test of each way, tried on
+      Linux, in WSL and over SSH.
 - [ ] **In the web UI and the building:** desktop notifications, allowed with a click,
-      once for all open tabs, and the number in the title of the tab. Where the address
-      doesn't permit them, it says why.
-- [ ] **In the CLI:** `ai-office inbox --watch --notify`, tried on Linux, in WSL and
-      over SSH.
+      once for all open tabs, a sound, and the number in the title of the tab, with a test
+      of each. Where the address doesn't permit them, it says why.
+- [ ] Release 0.5.0: documentation, versions, changelog, tag, GitHub release, npm and the
+      website.
 
 ## Phase 21: Results and changes
 
