@@ -73,6 +73,8 @@ Commands:
   notifications       What you are told of while you look elsewhere, and how
   board               A project's tasks and who works on them
   task                Look at a project's tasks (--project, or this folder's)
+  save-point          See what changed in a project's files, and go back (--project, or
+                      this folder's)
   position            Work with position templates
   playbook            Work with playbooks, the know-how workers read when needed
   lesson              Work with lessons, what earlier reviews taught a position
@@ -1474,6 +1476,83 @@ Options:
 
 Examples:
   $ ai-office task accept-script site --project <id>
+```
+
+## ai-office save-point
+
+```text
+Usage: ai-office save-point [options] [command]
+
+See what changed in a project's files, and go back (--project, or this folder's)
+
+Options:
+  -h, --help                  display help for command
+
+Commands:
+  list                        List the save points the office made
+  diff [options] [from] [to]  Show what changed since a save point, or between two
+  restore [options] <id>      Take the files and tasks of a paused project back to a save
+                              point
+
+Examples:
+  $ ai-office save-point list
+  $ ai-office save-point diff
+  $ ai-office save-point restore S3 --dry-run
+```
+
+## ai-office save-point list
+
+```text
+Usage: ai-office save-point list [options]
+
+List the save points the office made
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office save-point list --project <id>
+```
+
+## ai-office save-point diff
+
+```text
+Usage: ai-office save-point diff [options] [from] [to]
+
+Show what changed since a save point, or between two
+
+Arguments:
+  from           A save point (default: the first)
+  to             Another one (default: the files as they are now)
+
+Options:
+  --patch        Show the changes themselves, not only their numbers
+  --file <path>  Only this file, by its path in the project
+  -h, --help     display help for command
+
+Examples:
+  $ ai-office save-point diff
+  $ ai-office save-point diff S2 S3
+  $ ai-office save-point diff S2 --file src/app.js --patch
+```
+
+## ai-office save-point restore
+
+```text
+Usage: ai-office save-point restore [options] <id>
+
+Take the files and tasks of a paused project back to a save point
+
+Arguments:
+  id          A save point
+
+Options:
+  --dry-run   Only show what would change
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office save-point restore S3 --dry-run
+  $ ai-office project pause && ai-office save-point restore S3
 ```
 
 ## ai-office position

@@ -263,6 +263,59 @@ describe('save points of a project', { timeout: 30_000 }, () => {
     ]);
   });
 
+  it('ask again for what waited then, and take back old news', async () => {
+    const app = await boot();
+    const id = await begun(app);
+    const { lead, coder } = actors(app, id);
+    const { board } = app.ceo;
+    const { messages } = app.office.getDatabase();
+    const make = (title: string) =>
+      board.create(lead, {
+        title,
+        description: title,
+        definitionOfDone: 'done',
+        owner: coder.workerId,
+      });
+    for (const title of ['handed in', 'stuck']) {
+      const { id: task } = await make(title);
+      await board.start(coder, task);
+    }
+    await board.submit(coder, 'T1', 'All of it is there');
+    await board.block(coder, 'T2', 'No key');
+    await finish(app, id, 'the page', () => put('index.html', 'second\n'));
+    // Decided on since, and one more is on its way to the manager
+    await board.update(lead, 'T1', { status: 'done' });
+    await eventually(async () =>
+      expect(await savePoints(app, id)).toHaveLength(3)
+    );
+    await make('later');
+    await board.start(coder, 'T4');
+    await board.submit(coder, 'T4', 'Also there');
+    put('index.html', 'third\n');
+
+    const { tasks } = await back(app, id, 'S2');
+    expect(tasks.map(t => [t.id, t.from, t.to])).toEqual([
+      ['T1', 'done', 'review'],
+      ['T2', 'blocked', 'todo'],
+      ['T4', 'review', 'todo'],
+    ]);
+    expect(await statuses(app, id)).toEqual({
+      T1: 'review',
+      T2: 'ready',
+      T3: 'done',
+      T4: 'ready',
+    });
+    const waiting = (await messages.forProject(id)).filter(
+      m => m.status === 'pending' && m.from !== 'ceo'
+    );
+    const told = waiting.find(m => m.subject.includes('went back'));
+    expect(told?.markdown).toContain('T1 handed in waits for your review');
+    expect(told?.markdown).toContain('All of it is there');
+    // T3 is as it was, and so is what was said of it
+    const about = waiting.map(m => m.metadata?.['taskId']);
+    expect(about.filter(Boolean)).toEqual(['T3']);
+  });
+
   it('are refused unless the project is paused, clear and as it was shown', async () => {
     const app = await boot();
     const id = await begun(app);

@@ -13,6 +13,7 @@ export const migration025: Migration = {
       task_id TEXT,
       restored TEXT,
       tree TEXT,
+      modes TEXT,
       files INTEGER NOT NULL DEFAULT 0,
       left_out TEXT NOT NULL DEFAULT '[]',
       left_out_count INTEGER NOT NULL DEFAULT 0,

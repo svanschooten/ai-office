@@ -51,6 +51,8 @@ const ATTRIBUTES =
   '* -text -eol -ident -filter -working-tree-encoding !diff !merge\n';
 /** Not walked through: a project without a `.gitignore` can have thousands. */
 const EXCLUDE = 'node_modules/\n';
+/** Names the repositories that were in the project at the first save. */
+const REPOSITORIES = 'repositories.json';
 
 const SETTINGS = [
   'core.hooksPath=/dev/null',
@@ -66,12 +68,37 @@ const SETTINGS = [
   'gc.autoDetach=false',
 ].flatMap(setting => ['-c', setting]);
 
+/** Paths by their permissions, such as `600`; a folder's ends with a slash. */
+type Modes = Record<string, string[]>;
+
 export interface SavedFiles {
   /** Names the files and what is in them: the same for the same files. */
   tree: string;
   files: number;
   leftOut: LeftOut[];
+  /** The permissions that git doesn't keep. */
+  modes: Modes;
 }
+
+/** Files that are held, to go back to. */
+export interface HeldFiles {
+  tree: string;
+  /** Where the repository has their permissions. */
+  modes: string;
+}
+
+/** What git makes of a file, and what most folders have. */
+const FILE_MODE = 0o644;
+const RUNNABLE_MODE = 0o755;
+const FOLDER_MODE = 0o755;
+const PERMISSIONS = 0o777;
+
+/** The folders a file is in, the outermost first. */
+const foldersOf = (file: string): string[] =>
+  file
+    .split('/')
+    .slice(0, -1)
+    .map((_, i, parts) => parts.slice(0, i + 1).join('/'));
 
 /** Only for you or the office to write, so going back leaves it alone. */
 function isOffices(file: string): boolean {
@@ -86,6 +113,9 @@ function isOffices(file: string): boolean {
 
 const isSecret = (file: string) =>
   ['.env', '.env.*'].some(pattern => matchesForbidden(file, pattern));
+
+const listOf = (files: readonly string[]) =>
+  files.map(file => `${file}\0`).join('');
 
 const names = (output: Buffer): string[] =>
   output.toString('utf8').split('\0').slice(0, -1);
@@ -103,7 +133,7 @@ function at(file: string): fs.Stats | undefined {
 }
 
 type Look =
-  | { keep: true; bytes: number }
+  | { keep: true; bytes: number; mode?: number | undefined }
   | { keep: false; why?: LeftOut['why'] | undefined };
 const NOT_THERE: Look = { keep: false };
 
@@ -158,9 +188,7 @@ export class SavedFolder {
       throw new ConflictError(`The project's folder ${root} is not there`);
     }
     const saved = names(await this.git(['ls-files', '-z']));
-    const others = names(
-      await this.git(['ls-files', '-z', '-o', '--exclude-standard'])
-    );
+    const others = await this.unsaved(root);
     if (saved.length + others.length > this.limits.files) {
       throw new AIOfficeError(
         `The project has more than ${this.limits.files} files. A .gitignore can leave out those that don't matter.`
@@ -170,6 +198,11 @@ export class SavedFolder {
     const drop: string[] = [];
     const leftOut: LeftOut[] = [];
     const throughLink = linkedFolders(root);
+    const modes: Modes = {};
+    const noted = new Set<string>();
+    const note = (name: string, mode: number, usual: number) => {
+      if (mode !== usual) (modes[mode.toString(8)] ??= []).push(name);
+    };
     let bytes = 0;
     let seen = 0;
     for (const file of new Set([...saved, ...others])) {
@@ -182,6 +215,15 @@ export class SavedFolder {
       if (found.keep) {
         keep.push(file);
         bytes += found.bytes;
+        if (found.mode === undefined) continue;
+        note(file, found.mode, found.mode & 0o100 ? RUNNABLE_MODE : FILE_MODE);
+        for (const folder of foldersOf(file)) {
+          if (noted.has(folder)) continue;
+          noted.add(folder);
+          const stats = at(path.join(root, folder));
+          if (stats?.isDirectory() !== true) continue;
+          note(`${folder}/`, stats.mode & PERMISSIONS, FOLDER_MODE);
+        }
         continue;
       }
       if (found.why !== undefined) leftOut.push({ path: file, why: found.why });
@@ -200,7 +242,64 @@ export class SavedFolder {
     }
     const tree = (await this.git(['write-tree'])).toString().trim();
     const files = names(await this.git(['ls-files', '-z'])).length;
-    return { tree, files, leftOut };
+    return { tree, files, leftOut, modes };
+  }
+
+  /**
+   * The files that aren't saved yet and aren't ignored. A repository inside
+   * the project is one entry, which ends with a slash, when it was there at
+   * the first save. Of a later one the files are given: tools that set up an
+   * app make one, and its work would be missed.
+   */
+  private async unsaved(root: string): Promise<string[]> {
+    const found = names(
+      await this.git(['ls-files', '-z', '-o', '--exclude-standard'])
+    );
+    const known = path.join(this.repository, REPOSITORIES);
+    if (!fs.existsSync(known)) {
+      const first = found.filter(file => file.endsWith('/'));
+      fs.writeFileSync(known, JSON.stringify(first));
+    }
+    const first = new Set(
+      JSON.parse(fs.readFileSync(known, 'utf8')) as string[]
+    );
+    const files: string[] = [];
+    const later = found.filter(file => {
+      if (file.endsWith('/') && !first.has(file)) return true;
+      files.push(file);
+      return false;
+    });
+    const within: string[] = [];
+    for (let next = later.pop(); next !== undefined; next = later.pop()) {
+      const listed = names(
+        await this.run(
+          [
+            `--git-dir=${this.repository}`,
+            `--work-tree=${path.join(root, next)}`,
+            ...SETTINGS,
+            ...['ls-files', '-z', '-o', '--exclude-standard'],
+          ],
+          // Those of the project are named otherwise
+          { index: path.join(this.repository, 'no-index') }
+        )
+      );
+      for (const file of listed) {
+        (file.endsWith('/') ? later : within).push(`${next}${file}`);
+      }
+      if (files.length + within.length > this.limits.files) break;
+    }
+    if (within.length === 0) return files;
+    // What a `.gitignore` above that repository says holds in it, too
+    const ignored = new Set(
+      names(
+        await this.git(['check-ignore', '-z', '--stdin'], {
+          input: listOf(within),
+          // For none
+          exitCodes: [1],
+        })
+      )
+    );
+    return [...files, ...within.filter(file => !ignored.has(file))];
   }
 
   private look(root: string, file: string): Look {
@@ -230,17 +329,34 @@ export class SavedFolder {
     } catch {
       return { keep: false, why: 'unreadable' };
     }
-    return { keep: true, bytes: stats.size };
+    return {
+      keep: true,
+      bytes: stats.size,
+      mode: stats.mode & PERMISSIONS,
+    };
   }
 
   /** Keep saved files, under a name. */
-  async hold(name: string, tree: string): Promise<void> {
+  async hold(name: string, { tree, modes }: SavedFiles): Promise<HeldFiles> {
+    const kept = await this.git(['hash-object', '-w', '--stdin'], {
+      input: JSON.stringify(modes),
+    });
+    const id = kept.toString().trim();
     await this.git(['update-ref', `refs/save-points/${name}`, tree]);
-    await this.git(['gc', '--auto', '--quiet'], RESTORE_TIMEOUT_MS);
+    await this.git(['update-ref', `refs/permissions/${name}`, id]);
+    return { tree, modes: id };
+  }
+
+  /** Pack what was saved, once there is much of it: it can take a while. */
+  async tidy(): Promise<void> {
+    await this.git(['gc', '--auto', '--quiet'], {
+      timeout: RESTORE_TIMEOUT_MS,
+    });
   }
 
   async release(name: string): Promise<void> {
     await this.git(['update-ref', '-d', `refs/save-points/${name}`]);
+    await this.git(['update-ref', '-d', `refs/permissions/${name}`]);
   }
 
   /** What changed from one to the other. */
@@ -318,9 +434,7 @@ export class SavedFolder {
         to,
         ...(file === undefined ? [] : ['--', file]),
       ],
-      SAVE_TIMEOUT_MS,
-      undefined,
-      maxOutput
+      { maxOutput }
     );
   }
 
@@ -365,18 +479,52 @@ export class SavedFolder {
 
   /**
    * Bring back the files. `now` is what `save` just gave: git refuses to
-   * touch a file that changed since, before it changes any.
+   * touch a file that changed since, before it changes any. With `all`, also
+   * the permissions of files that are the same: an earlier try may have
+   * stopped before it set them.
    */
-  async restore(now: string, then: string): Promise<void> {
-    await this.git(['read-tree', '-m', '-u', now, then], RESTORE_TIMEOUT_MS);
+  async restore(now: string, then: HeldFiles, all = false): Promise<void> {
+    const root = this.root();
+    const files = all
+      ? names(await this.git(['ls-tree', '-r', '-z', '--name-only', then.tree]))
+      : (await this.changes(now, then.tree))
+          .filter(({ change }) => change !== 'removed')
+          .map(({ path: file }) => file);
+    const modes = JSON.parse(
+      (await this.git(['cat-file', 'blob', then.modes])).toString('utf8')
+    ) as Modes;
+    const folders = [...new Set(files.flatMap(foldersOf))].filter(
+      folder => all || at(path.join(root, folder))?.isDirectory() !== true
+    );
+    // Private until they have their permissions
+    await this.git(['read-tree', '-m', '-u', now, then.tree], {
+      timeout: RESTORE_TIMEOUT_MS,
+      private: true,
+    });
+    const known = new Map(
+      Object.entries(modes).flatMap(([mode, paths]) =>
+        paths.map(name => [name, Number.parseInt(mode, 8)] as const)
+      )
+    );
+    for (const file of files) {
+      const full = path.join(root, file);
+      const stats = at(full);
+      if (stats?.isFile() !== true) continue;
+      const usual = stats.mode & 0o100 ? RUNNABLE_MODE : FILE_MODE;
+      fs.chmodSync(full, known.get(file) ?? usual);
+    }
+    // The innermost first: one may be closed to whoever changes it
+    for (const folder of folders.sort().reverse()) {
+      const full = path.join(root, folder);
+      if (at(full)?.isDirectory() !== true) continue;
+      fs.chmodSync(full, known.get(`${folder}/`) ?? FOLDER_MODE);
+    }
   }
 
   private async index(options: string[], files: string[]): Promise<void> {
-    await this.git(
-      ['update-index', '-z', ...options, '--stdin'],
-      SAVE_TIMEOUT_MS,
-      files.map(file => `${file}\0`).join('')
-    );
+    await this.git(['update-index', '-z', ...options, '--stdin'], {
+      input: listOf(files),
+    });
   }
 
   private async prepare(): Promise<void> {
@@ -394,12 +542,7 @@ export class SavedFolder {
     this.ready = true;
   }
 
-  private git(
-    args: string[],
-    timeout?: number,
-    input?: string,
-    maxOutput?: number
-  ): Promise<Buffer> {
+  private git(args: string[], options?: RunOptions): Promise<Buffer> {
     return this.run(
       [
         `--git-dir=${this.repository}`,
@@ -407,22 +550,29 @@ export class SavedFolder {
         ...SETTINGS,
         ...args,
       ],
-      timeout,
-      input,
-      maxOutput
+      options
     );
   }
 
   private run(
     args: string[],
-    timeout = SAVE_TIMEOUT_MS,
-    input = '',
-    maxBuffer = MAX_OUTPUT
+    {
+      timeout = SAVE_TIMEOUT_MS,
+      input = '',
+      maxOutput = MAX_OUTPUT,
+      exitCodes = [],
+      index,
+      private: isPrivate = false,
+    }: RunOptions = {}
   ): Promise<Buffer> {
+    // Node can't give a program a umask of its own
+    const [program, given] = isPrivate
+      ? ['/bin/sh', ['-c', 'umask 077; exec git "$@"', 'sh', ...args]]
+      : ['git', args];
     return new Promise((resolve, reject) => {
       const child = execFile(
-        'git',
-        args,
+        program,
+        given,
         {
           // Not in the project, where a relative PATH would find its programs
           cwd: this.repository,
@@ -435,17 +585,22 @@ export class SavedFolder {
             GIT_CONFIG_GLOBAL: '/dev/null',
             GIT_ATTR_NOSYSTEM: '1',
             GIT_TERMINAL_PROMPT: '0',
+            ...(index === undefined ? {} : { GIT_INDEX_FILE: index }),
           },
           encoding: 'buffer',
-          maxBuffer,
+          maxBuffer: maxOutput,
           timeout,
         },
         (error, stdout, stderr) => {
           if (error === null) return resolve(stdout);
-          if (codeOf(error) === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+          const code = codeOf(error) as string | number | undefined;
+          if (typeof code === 'number' && exitCodes.includes(code)) {
+            return resolve(stdout);
+          }
+          if (code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
             return reject(error);
           }
-          if (codeOf(error) === 'ENOENT') {
+          if (code === 'ENOENT') {
             return reject(
               new UnavailableError(
                 "Save points need git, and it isn't installed on the office's computer"
@@ -467,4 +622,16 @@ export class SavedFolder {
       child.stdin?.end(input);
     });
   }
+}
+
+interface RunOptions {
+  timeout?: number | undefined;
+  input?: string | undefined;
+  maxOutput?: number | undefined;
+  /** Next to 0, these are no failure. */
+  exitCodes?: readonly number[] | undefined;
+  /** An index other than the repository's. */
+  index?: string | undefined;
+  /** What it writes is for nobody else to read. */
+  private?: boolean | undefined;
 }

@@ -89,6 +89,10 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /staff-requests/{id}` | Staff proposed for a running team | `read` |  |
 | `POST /staff-requests/{id}/approve` | Approve staff proposed for a running team | `approve` |  |
 | `POST /staff-requests/{id}/reject` | Reject staff proposed for a running team | `approve` |  |
+| `GET /projects/{id}/save-points` | A project's save points, oldest first | `read` | `?cursor?` `?limit?` |
+| `GET /projects/{id}/changes` | What changed in the files between save points, or since one | `read` | `?from?` `?to?` `?file?` `?patch?` |
+| `GET /projects/{id}/save-points/{savePoint}/preview` | What going back to a save point would change | `read` |  |
+| `POST /projects/{id}/save-points/{savePoint}/restore` | Bring a paused project's files and tasks back to a save point, after making one of how it is now | `approve` | `version` |
 | `GET /projects/{id}/notes` | The notes the project's workers keep for later, one file each | `read` | `?cursor?` `?limit?` |
 | `GET /projects/{id}/notes/{notes}` | The notes of one worker, with their text | `read` |  |
 

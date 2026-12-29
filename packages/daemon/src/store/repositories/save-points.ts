@@ -20,6 +20,8 @@ export interface SavePointRecord extends SavePoint {
   number: number;
   /** The files, in the project's repository of save points. */
   tree?: string | undefined;
+  /** Their permissions, in the same place. */
+  modes?: string | undefined;
   board: TaskAt[];
 }
 
@@ -37,9 +39,9 @@ export class SavePointRepository {
   async add(point: SavePointRecord): Promise<void> {
     await this.db.execute({
       sql: `INSERT INTO save_points (project_id, number, created_at, reason,
-              task_id, restored, tree, files, left_out, left_out_count, board,
+              task_id, restored, tree, modes, files, left_out, left_out_count, board,
               error)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         point.projectId,
         point.number,
@@ -48,6 +50,7 @@ export class SavePointRepository {
         point.taskId ?? null,
         point.restored ?? null,
         point.tree ?? null,
+        point.modes ?? null,
         point.files,
         JSON.stringify(point.leftOut),
         point.leftOutCount,
@@ -85,6 +88,7 @@ function toRecord(row: Row): SavePointRecord {
     taskId: optStr(row, 'task_id'),
     restored: optStr(row, 'restored'),
     tree: optStr(row, 'tree'),
+    modes: optStr(row, 'modes'),
     files: Number(row['files']),
     leftOut: json<LeftOut[]>(row, 'left_out') ?? [],
     leftOutCount: Number(row['left_out_count']),

@@ -31,6 +31,13 @@ describe('the saved files of a project', () => {
       encoding: 'utf8',
     });
 
+  const held = async () => {
+    const files = await folder.save();
+    return folder.hold('S1', files);
+  };
+  const modeOf = (name: string) =>
+    (fs.statSync(at(name)).mode & 0o777).toString(8);
+
   beforeEach(() => {
     base = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-save-'));
     root = path.join(base, 'project');
@@ -53,13 +60,13 @@ describe('the saved files of a project', () => {
     );
     for (const [name, data] of Object.entries(files)) write(name, data);
     fs.symlinkSync('/etc/hostname', at('link'));
-    const { tree: then } = await folder.save();
+    const then = await held();
 
     for (const name of Object.keys(files)) write(name, 'other\n');
     fs.rmSync(at('link'));
     write('new/deep.txt', 'new\n');
     const { tree: now } = await folder.save();
-    expect(await folder.changes(then, now, 'id.js')).toEqual([
+    expect(await folder.changes(then.tree, now, 'id.js')).toEqual([
       { path: 'id.js', change: 'changed', added: 1, removed: 1 },
     ]);
     await folder.restore(now, then);
@@ -70,7 +77,7 @@ describe('the saved files of a project', () => {
     expect(fs.readlinkSync(at('link'))).toBe('/etc/hostname');
     expect(fs.existsSync(at('new'))).toBe(false);
     // The same files are the same save
-    expect((await folder.save()).tree).toBe(then);
+    expect((await folder.save()).tree).toBe(then.tree);
   });
 
   it('runs nothing the project or its git names, and leaves its git alone', async () => {
@@ -93,10 +100,10 @@ describe('the saved files of a project', () => {
       });
     const before = listing();
 
-    const { tree: then } = await folder.save();
+    const then = await held();
     write('a.txt', '2\n');
     const { tree: now } = await folder.save();
-    expect(await folder.patch(then, now)).toContain('+2');
+    expect(await folder.patch(then.tree, now)).toContain('+2');
     await folder.restore(now, then);
 
     expect(read('a.txt')).toBe('1\n');
@@ -148,14 +155,88 @@ describe('the saved files of a project', () => {
     return new SavedFolder(path.join(base, 'saved.git'), () => empty).save();
   }
 
+  it('saves the files of a repository that came later, not its git', async () => {
+    write('.gitignore', '*.log\n/app/build\n');
+    const then = await held();
+    fs.mkdirSync(at('app/inner'), { recursive: true });
+    git(at('app'), 'init', '-q');
+    git(at('app/inner'), 'init', '-q');
+    write('app/main.js', 'work\n');
+    git(at('app'), 'add', 'main.js');
+    git(
+      at('app'),
+      ...['-c', 'user.name=a', '-c', 'user.email=a@localhost'],
+      ...['commit', '-qm', 'made by a tool']
+    );
+    write('app/.gitignore', 'own\n');
+    write('app/own', 'x');
+    write('app/x.log', 'x');
+    write('app/build/out.js', 'x');
+    write('app/node_modules/a.js', 'x');
+    write('app/.env', 'KEY=1');
+    write('app/inner/deep.js', 'work\n');
+    const now = await folder.save();
+    expect(
+      (await folder.changes(then.tree, now.tree)).map(c => c.path)
+    ).toEqual(['app/.gitignore', 'app/inner/deep.js', 'app/main.js']);
+    expect(now.leftOut).toEqual([{ path: 'app/.env', why: 'secret' }]);
+    // A file made later is found as well
+    write('app/more.js', 'work\n');
+    const later = await folder.save();
+    expect(
+      (await folder.changes(now.tree, later.tree)).map(c => c.path)
+    ).toEqual(['app/more.js']);
+
+    await folder.restore(later.tree, then);
+    expect(fs.existsSync(at('app/main.js'))).toBe(false);
+    expect(fs.existsSync(at('app/.git/HEAD'))).toBe(true);
+  });
+
+  it('brings back the permissions, and never opens a private file', async () => {
+    write('secret/key.txt', 'private\n');
+    write('shared.txt', 'open\n');
+    write('run.sh', '#!/bin/sh\n');
+    write('tool/x', 'x\n');
+    fs.chmodSync(at('secret/key.txt'), 0o600);
+    fs.chmodSync(at('shared.txt'), 0o664);
+    fs.chmodSync(at('run.sh'), 0o755);
+    fs.chmodSync(at('secret'), 0o700);
+    fs.chmodSync(at('tool'), 0o775);
+    const then = await held();
+    fs.rmSync(at('secret'), { recursive: true });
+    fs.rmSync(at('tool'), { recursive: true });
+    fs.rmSync(at('run.sh'));
+    write('shared.txt', 'other\n');
+    const { tree: now } = await folder.save();
+    await folder.restore(now, then);
+    const modes = ['secret', 'secret/key.txt', 'tool', 'tool/x'];
+    expect([...modes, 'shared.txt', 'run.sh'].map(modeOf)).toEqual([
+      '700',
+      '600',
+      '775',
+      '644',
+      '664',
+      '755',
+    ]);
+
+    // As a stop leaves them, before they had their permissions
+    for (const file of ['shared.txt', 'run.sh']) {
+      fs.chmodSync(at(file), file === 'run.sh' ? 0o700 : 0o600);
+    }
+    const { tree: same } = await folder.save();
+    expect(same).toBe(then.tree);
+    await folder.restore(same, then, true);
+    expect(['shared.txt', 'run.sh'].map(modeOf)).toEqual(['664', '755']);
+  });
+
   it('keeps saving a file that a later .gitignore names', async () => {
     write('a.txt', '1\n');
-    const { tree: then } = await folder.save();
+    const then = await held();
     write('.gitignore', '*.txt\n');
     write('a.txt', '2\n');
     write('b.txt', 'hidden\n');
     const { tree: now } = await folder.save();
-    expect((await folder.changes(then, now)).map(c => c.path)).toEqual([
+    expect((await folder.changes(then.tree, now)).map(c => c.path)).toEqual([
       '.gitignore',
       'a.txt',
     ]);
@@ -163,13 +244,13 @@ describe('the saved files of a project', () => {
 
   it('follows a file that becomes a folder, and back', async () => {
     write('a', 'file\n');
-    const { tree: then } = await folder.save();
+    const then = await held();
     fs.rmSync(at('a'));
     write('a/b', 'inside\n');
-    const { tree: now } = await folder.save();
-    await folder.restore(now, then);
+    const inside = await folder.hold('S2', await folder.save());
+    await folder.restore(inside.tree, then);
     expect(read('a')).toBe('file\n');
-    await folder.restore(then, now);
+    await folder.restore(then.tree, inside);
     expect(read('a/b')).toBe('inside\n');
   });
 
@@ -177,12 +258,12 @@ describe('the saved files of a project', () => {
     const outside = path.join(base, 'outside');
     fs.mkdirSync(outside);
     write('d/f', 'saved\n');
-    const { tree: then } = await folder.save();
+    const then = await held();
     fs.rmSync(at('d'), { recursive: true });
     fs.symlinkSync(outside, at('d'));
     fs.writeFileSync(path.join(outside, 'f'), 'theirs\n');
     const { tree: now } = await folder.save();
-    expect(await folder.blocked(now, then)).toEqual([]);
+    expect(await folder.blocked(now, then.tree)).toEqual([]);
     await folder.restore(now, then);
     expect(fs.readFileSync(path.join(outside, 'f'), 'utf8')).toBe('theirs\n');
     expect(fs.lstatSync(at('d')).isDirectory()).toBe(true);
@@ -193,7 +274,7 @@ describe('the saved files of a project', () => {
     write('out/a.txt', 'saved\n');
     write('b', 'saved\n');
     write('c', 'saved\n');
-    const { tree: then } = await folder.save();
+    const then = await held();
     fs.rmSync(at('out'), { recursive: true });
     fs.rmSync(at('b'));
     fs.rmSync(at('c'));
@@ -204,7 +285,7 @@ describe('the saved files of a project', () => {
     write('b/inner.txt', 'mine\n');
     write('c', 'mine\n');
     const { tree: now } = await folder.save();
-    expect(await folder.blocked(now, then)).toEqual([
+    expect(await folder.blocked(now, then.tree)).toEqual([
       'b/inner.txt',
       'c',
       'out',
@@ -214,7 +295,7 @@ describe('the saved files of a project', () => {
   it('touches nothing when a file changed since it was saved', async () => {
     write('a.txt', '1\n');
     write('b.txt', '1\n');
-    const { tree: then } = await folder.save();
+    const then = await held();
     write('a.txt', '2\n');
     write('b.txt', '2\n');
     const { tree: now } = await folder.save();
@@ -226,11 +307,11 @@ describe('the saved files of a project', () => {
 
   it('gives no text that is too long, but its numbers', async () => {
     write('a.txt', 'x\n');
-    const { tree: then } = await folder.save();
+    const then = await held();
     write('a.txt', 'line of text\n'.repeat(MAX_PATCH_BYTES / 10));
     const { tree: now } = await folder.save();
-    expect(await folder.patch(then, now)).toBeUndefined();
-    const [change] = await folder.changes(then, now);
+    expect(await folder.patch(then.tree, now)).toBeUndefined();
+    const [change] = await folder.changes(then.tree, now);
     expect(change!.added).toBe(MAX_PATCH_BYTES / 10);
   });
 

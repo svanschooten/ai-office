@@ -223,7 +223,8 @@ ai-office save-point restore S3
 ```
 
 - It takes back **every** change since then, your own included. It makes a save point first, and says which, so you can undo it.
-- The tasks go along: one that was finished after the save point is open again. The project manager and the owners of those tasks hear of it when you resume the project.
+- Files get the permissions they had. Empty folders don't come back.
+- The tasks go along: one that was finished after the save point, or that someone was working on, is open again. The project manager and the owners of those tasks hear of it when you resume the project.
 - A completed project can be compared, not taken back.
 - What happened outside the files, such as a changed database, stays as it is.
 
@@ -231,7 +232,7 @@ They are made with git, in `save-points` in the office's home folder. A project 
 
 - what a `.gitignore` leaves out, and `node_modules`;
 - `.env` and `.env.*`, as they can hold keys;
-- files above 10 MB, and git repositories inside the project; `save-point list` names them;
+- files above 10 MB, and git repositories that were inside the project at the first save point; `save-point list` names them. Of a repository that came later the files are saved, without its `.git`;
 - what only you or the office writes in `.ai-office`: positions, playbooks, checks, `project.md` and the workers' notes.
 
 A project of more than 100,000 files or 1 GB gets none; a `.gitignore` can bring it below that. The office keeps the first save point and the newest 100, and deletes them with the project. Until then they hold every version of a file, also one that was deleted from the project: if a key ended up in a file, replace the key.

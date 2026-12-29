@@ -215,7 +215,7 @@ export class SavePoints implements SavePointService {
           );
           const files = await folder.changes(tree, point.tree!);
           requireClear(await folder.blocked(tree, point.tree!));
-          await this.goBack(folder, point, tree, before, files.length);
+          await this.goBack(folder, point, tree, before, files.length, true);
         });
         Logger.info(`Project ${projectId} went back to ${id}, as was begun`);
       } catch (error) {
@@ -279,14 +279,16 @@ export class SavePoints implements SavePointService {
     point: SavePointRecord,
     now: string,
     before: SavePoint,
-    files: number
+    files: number,
+    again = false
   ): Promise<Restored> {
     const { projectId } = point;
     const { state } = this.deps.database;
     await state.set(restoringKey(projectId), point.id);
     let tasks: TaskReturn[];
     try {
-      await folder.restore(now, point.tree!);
+      const held = { tree: point.tree!, modes: point.modes! };
+      await folder.restore(now, held, again);
       tasks = await this.deps.takeBack(projectId, point);
     } finally {
       // Only a stop leaves it. After an error the user decides, and may go
@@ -384,7 +386,9 @@ export class SavePoints implements SavePointService {
       error: typeof saved === 'string' ? saved : undefined,
     };
     // Held first: a save point in the list always has its files
-    if (files !== undefined) await folder.hold(point.id, files.tree);
+    if (files !== undefined) {
+      point.modes = (await folder.hold(point.id, files)).modes;
+    }
     await this.points.add(point);
     if (files !== undefined) {
       emitSafely(this.deps.events, {
@@ -401,6 +405,16 @@ export class SavePoints implements SavePointService {
     for (const old of rest.slice(0, Math.max(0, rest.length - keep))) {
       await this.points.remove(projectId, old.number);
       if (old.tree !== undefined) await folder.release(old.id);
+    }
+    // After this, with nobody waiting for it
+    if (files !== undefined) {
+      folder
+        .alone(() => folder.tidy())
+        .catch((error: unknown) => {
+          Logger.warn(`Could not pack the save points of ${projectId}`, {
+            error: errorMessage(error),
+          });
+        });
     }
     return shown(point);
   }

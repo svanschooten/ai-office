@@ -218,7 +218,9 @@ beforeAll(async () => {
     playbook: 'write-tests',
     messageTemplate: 'status_report',
     taskId: 'T1',
+    savePoint: 'S1',
   };
+  await app.ceo.savePoints!.save(projectId, { reason: 'start' });
 }, 30_000);
 
 afterAll(async () => {
@@ -357,6 +359,7 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /projects/:id/answers': { question: 'Why?', answer: 'So' },
   'post /projects/:id/dismiss-ambiguity': { ambiguity: 'Unclear' },
   'post /projects/:id/reject-plan': { reason: 'x' },
+  'post /projects/:id/save-points/:savePoint/restore': { version: 'x' },
   'patch /projects/:id/team': { status: 'approved' },
   'patch /projects/:id/team-proposal': {
     operations: [{ op: 'set_pm_count', count: 1 }],

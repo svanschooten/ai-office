@@ -3,11 +3,18 @@
  * would be wrong for work that is gone.
  */
 import type { TaskReturn } from '@svanschooten/ai-office-core/save-points';
-import type { Task, TaskStatus } from '@svanschooten/ai-office-core/tasks';
+import {
+  noteForModel,
+  type Task,
+  type TaskStatus,
+} from '@svanschooten/ai-office-core/tasks';
 import type { TaskAt } from '../../store/repositories/save-points';
 
-/** Statuses that say something of the work, so they come back with it. */
-const COME_BACK: readonly TaskStatus[] = ['review', 'blocked', 'done'];
+/**
+ * Statuses that come back with the work. Not `blocked`: the message it waited
+ * for was dealt with long ago.
+ */
+const COME_BACK: readonly TaskStatus[] = ['review', 'done'];
 /** Nobody is on it, so there is nothing to start again. */
 const NOT_STARTED: readonly TaskStatus[] = ['todo', 'ready'];
 
@@ -23,9 +30,9 @@ export function boardAt(tasks: readonly TaskAt[]): TaskAt[] {
 }
 
 /**
- * The tasks whose status changes. One that was in progress starts again, as
- * its owner has to be told; one cancelled since stays so, as that was decided
- * and not made.
+ * The tasks whose status changes. One that was in progress or blocked starts
+ * again, as its owner has to be told; one cancelled since stays so, as that
+ * was decided and not made.
  */
 export function returning(
   now: readonly Pick<Task, 'id' | 'title' | 'status'>[],
@@ -53,12 +60,13 @@ export function takenBack(
   savePoint: string,
   at: string,
   tasks: readonly TaskReturn[],
-  unowned: readonly string[]
+  unowned: readonly string[],
+  reviews: readonly Pick<Task, 'id' | 'title' | 'note' | 'noteBy'>[]
 ): string {
   const lines = (list: readonly TaskReturn[]) =>
     list.map(t => `- ${t.id} ${t.title} (was ${t.from})`).join('\n');
   const open = tasks.filter(t => t.to === 'todo');
-  const other = tasks.filter(t => t.to !== 'todo');
+  const done = tasks.filter(t => t.to === 'done');
   return [
     `The user took the project back to save point ${savePoint}: its files are as they were at ${at}. Work done after that is gone.`,
     ...(open.length === 0
@@ -71,9 +79,12 @@ export function takenBack(
       : [
           `The owner of ${unowned.join(', ')} left the team: assign ${unowned.length === 1 ? 'it' : 'them'} to someone else.`,
         ]),
-    ...other.map(
-      t =>
-        `${t.id} ${t.title} is ${t.to} again, as it was then (was ${t.from}).`
+    ...(done.length === 0
+      ? []
+      : [`These tasks are done again, as their work is back:\n${lines(done)}`]),
+    ...reviews.map(
+      task =>
+        `${task.id} ${task.title} waits for your review, as it did then: decide on it with task_update.${task.note === undefined ? '' : ` It was handed in with: ${noteForModel(task)}`}`
     ),
     'Look at what is there before you plan on. Only repeat what the project still needs.',
   ].join('\n\n');
