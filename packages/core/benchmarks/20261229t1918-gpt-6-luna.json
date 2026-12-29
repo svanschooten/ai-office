@@ -3,7 +3,7 @@
   "id": "20261229t1918-gpt-6-luna",
   "startedAt": "2026-12-29T19:18:03.736Z",
   "office": {
-    "version": "0.4.1",
+    "version": "0.5.0",
     "commit": "213ab2dd"
   },
   "model": "gpt-6-luna",
