@@ -10527,6 +10527,10 @@
           "model": {
             "type": "string"
           },
+          "own": {
+            "type": "boolean",
+            "const": true
+          },
           "swap": {
             "type": "object",
             "properties": {
@@ -10599,6 +10603,17 @@
               "shipped",
               "changed"
             ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "playbooks",
+                "lessons",
+                "messages"
+              ]
+            }
           },
           "rounds": {
             "type": "number"

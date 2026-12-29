@@ -47,6 +47,7 @@ const failures = (own: BenchmarkPosition) =>
             {{ own.position }}
             <span v-if="own.model && own.model !== model" class="mono">{{ own.model }}</span>
             <span v-if="own.template === 'changed'" class="badge">Changed template</span>
+            <span v-for="change in own.changes" :key="change" class="badge">Own {{ change }}</span>
           </td>
           <td class="num">{{ own.turns }}</td>
           <td class="num">{{ own.turnsCutShort }}</td>

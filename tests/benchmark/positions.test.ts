@@ -105,8 +105,8 @@ describe('what each position did', () => {
     const own = path.join(dir, 'own');
     const shipped = path.join(dir, 'shipped');
     const write = (folder: string, id: string, text: string) => {
-      fs.mkdirSync(folder, { recursive: true });
-      fs.writeFileSync(path.join(folder, `${id}.yaml`), text);
+      fs.mkdirSync(path.join(folder, 'positions'), { recursive: true });
+      fs.writeFileSync(path.join(folder, 'positions', `${id}.yaml`), text);
     };
     try {
       write(shipped, 'ceo', 'model: a\nsystem_prompt: x');

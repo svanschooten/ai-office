@@ -49,6 +49,11 @@ export interface OfficeOptions {
   values?: Record<string, string>;
   /** A real model for every agent, instead of the fake backend. */
   model?: RealModel;
+  /**
+   * Instead of a model: fills the office's home folder, `backends.yaml`
+   * included, and its environment.
+   */
+  prepare?: ((home: string, env: NodeJS.ProcessEnv) => void) | undefined;
   /** How long to wait for something to happen. */
   timeoutMs?: number;
   /** Merged over the test's `config.yaml`. */
@@ -103,7 +108,9 @@ export class TestOffice {
     const config = path.join(this.home, 'config');
     fs.mkdirSync(config, { recursive: true });
     fs.mkdirSync(this.work);
-    if (options.model === undefined) {
+    if (options.prepare !== undefined) {
+      options.prepare(this.home, this.env);
+    } else if (options.model === undefined) {
       this.values = options.values ?? {};
       this.setScenario(...(options.scenario ?? []));
     } else {
@@ -113,16 +120,18 @@ export class TestOffice {
       path.join(CORE, 'config/names.txt'),
       path.join(config, 'names.txt')
     );
-    write(path.join(config, 'backends.yaml'), {
-      // The id the shipped positions and the CEO use
-      backends: {
-        lmstudio: options.model?.backend ?? {
-          type: 'fake',
-          script: this.script,
-          record: this.record,
+    if (options.prepare === undefined) {
+      write(path.join(config, 'backends.yaml'), {
+        // The id the shipped positions and the CEO use
+        backends: {
+          lmstudio: options.model?.backend ?? {
+            type: 'fake',
+            script: this.script,
+            record: this.record,
+          },
         },
-      },
-    });
+      });
+    }
     write(path.join(config, 'config.yaml'), {
       default_backend: 'lmstudio',
       embedding_model: 'hash',

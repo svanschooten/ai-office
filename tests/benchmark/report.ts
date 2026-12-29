@@ -163,7 +163,7 @@ function comparedWith(
   return [
     '## Compared with its base run',
     '',
-    `The base run is \`${base.id}\`, with ${cell(base.model)} for every position. The teams were the same. A model does not do the same twice: over a few rounds, a difference is a hint and no more.`,
+    `The base run is \`${base.id}\`, with ${base.own === true ? 'the same office' : `${cell(base.model)} for every position`}. The teams were the same. A model does not do the same twice: over a few rounds, a difference is a hint and no more.`,
     '',
     ...table(
       ['Test', 'Run', ...COLUMNS],
@@ -187,6 +187,12 @@ const failedTools = (s: PositionSummary) =>
     .slice(0, 3)
     .map(({ tool, total, failed }) => `${cell(tool)} ${failed} of ${total}`)
     .join('; ') || '–';
+
+/** What of its guidance is not as it comes with the office. */
+function changed({ template, changes = [] }: PositionSummary): string {
+  const own = [...(template === 'changed' ? ['template'] : []), ...changes];
+  return own.length === 0 ? '' : ` (own ${own.join(', ')})`;
+}
 
 /** Where the time, the money and the failures of each test are. */
 function perPosition(result: BenchmarkResult): string[] {
@@ -218,7 +224,7 @@ function perPosition(result: BenchmarkResult): string[] {
         ],
         s.positions.map(own => [
           cell(own.position),
-          `${cell(own.model ?? '–')}${own.template === 'changed' ? ' (changed template)' : ''}`,
+          `${cell(own.model ?? '–')}${changed(own)}`,
           `${own.turns} (${own.turnsCutShort})`,
           duration(Math.round(own.modelSeconds)),
           `${thousands(own.inputTokens)} (${thousands(own.cachedTokens)})`,
@@ -247,8 +253,9 @@ const WHAT: Record<BenchmarkTest, string> = {
   website: 'a one-page website, with six workers',
 };
 
-/** Swaps are for beside their base run, in the tables per test. */
-export const isBase = (result: BenchmarkResult) => result.swap === undefined;
+/** Swaps and someone's own office are for the tables per test. */
+export const isBase = (result: BenchmarkResult) =>
+  result.swap === undefined && result.own !== true;
 
 const percent = (part: number) => `${Math.floor(part * 100)}%`;
 

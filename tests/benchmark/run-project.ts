@@ -12,6 +12,7 @@ import { type OfficeOptions, TestOffice } from '../e2e/harness';
 import { measure } from '../eval/measure';
 import type { Check } from '../eval/projects';
 import { CEO, type Costs, positionsOf, setupsOf, workerIds } from './positions';
+import { removeKeys } from './own';
 import { changesTo, type Hired, hiredOf } from './swap';
 import { containerEnv, pictures, sandbox, type SandboxRun } from './sandbox';
 import { type BenchmarkProject, OFFICE } from './tests';
@@ -35,11 +36,17 @@ export async function withOffice<T>(
     try {
       return await use(office);
     } finally {
-      await office.destroy(keep);
+      await end(office, keep);
     }
   } finally {
     running.delete(starting);
   }
+}
+
+/** Kept to look into, an office keeps no keys. */
+async function end(office: TestOffice, keep: boolean): Promise<void> {
+  await office.destroy(keep);
+  if (keep) removeKeys(office.home);
 }
 
 /**
@@ -48,14 +55,16 @@ export async function withOffice<T>(
  */
 export async function stopOffices(keep: boolean): Promise<void> {
   await Promise.allSettled(
-    [...running].map(async starting => (await starting).destroy(keep))
+    [...running].map(async starting => end(await starting, keep))
   );
 }
 
 export interface ProjectOptions {
   round: number;
-  /** The model, or a scenario in a test of the benchmark itself. */
-  office: Pick<OfficeOptions, 'model' | 'scenario' | 'values'>;
+  /** The model, or someone's own office. */
+  office: Pick<OfficeOptions, 'model' | 'prepare'>;
+  /** Over the settings of the test: which models someone's own office uses. */
+  config?: Record<string, unknown> | undefined;
   run: SandboxRun;
   /** `execution.runner` of the office. */
   runner: string;
@@ -101,12 +110,32 @@ export function runProject(
     {
       ...options.office,
       timeoutMs: minutes * 60_000,
-      config: { ...OFFICE, ...project.config, execution },
+      config: configOf(project, execution, options.config),
       env: containerEnv(options.runner),
     },
     options.keep === true,
     office => runIn(office, project, options, minutes)
   );
+}
+
+/** Within `context` and `lessons` too, the test's own settings stay. */
+function configOf(
+  project: BenchmarkProject,
+  execution: Record<string, unknown>,
+  own: Record<string, unknown> = {}
+): Record<string, unknown> {
+  const test: Record<string, unknown> = {
+    ...OFFICE,
+    ...project.config,
+    execution,
+  };
+  const merged = Object.entries(own).map(([key, value]) => [
+    key,
+    typeof value === 'object'
+      ? { ...value, ...(test[key] as object | undefined) }
+      : value,
+  ]);
+  return { ...test, ...(Object.fromEntries(merged) as object) };
 }
 
 /**
@@ -188,7 +217,7 @@ async function runIn(
     },
     team: setupsOf(
       positions.map(({ position }) => position),
-      path.join(office.home, 'positions')
+      office.home
     ),
     ...(errors.length === 0 ? {} : { error: errors.map(messageOf).join('\n') }),
     pictures:

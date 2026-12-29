@@ -100,7 +100,10 @@ export function testsOfSwap(
       `${base.id} is a swap itself: compare with its base run, ${base.swap.against}`
     );
   }
-  if (base.model === swap.model) {
+  const had =
+    base.team?.find(({ position }) => position === swap.position)?.model ??
+    base.model;
+  if (had === swap.model) {
     throw new Refused(
       `${swap.model} is what the ${swap.position} had already in ${base.id}`
     );

@@ -1526,7 +1526,9 @@ one of changed ones. The full plan is in
   therefore says which team each project had, by position and number. The CEO
   still proposes one, and the benchmark corrects it before it approves.
 - A run uses the user's own configuration, copied into a temporary office and
-  deleted with it. `--base` uses the shipped one.
+  deleted with it, keys included. `--base` uses the shipped one.
+- The tests keep their own settings: limits, time and the sandbox. Of the
+  user's `config.yaml` only the choice of models goes along.
 
 **What makes results comparable**
 

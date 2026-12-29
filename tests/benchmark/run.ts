@@ -2,10 +2,11 @@
  * The benchmark: a model does the same tests as every other, and the
  * result is saved, to keep or to share.
  *
- *   npm run benchmark -- --model qwen3.5-4b --hardware "RTX 3060, 12 GB"
+ *   npm run benchmark
+ *   npm run benchmark -- --base --model qwen3.5-4b --hardware "RTX 3060, 12 GB"
  *
  * See `docs/testing.md`. Each project gets an office of its own in a
- * temporary folder; your own office is not used.
+ * temporary folder; your own is only read, for its configuration.
  */
 import * as fs from 'fs';
 import * as path from 'path';
@@ -19,15 +20,28 @@ import {
   getBenchmarksDir,
   type BenchmarkEntry,
   listBenchmarks,
+  type PositionSetup,
 } from '@svanschooten/ai-office-core/benchmarks';
 import {
   PROVIDERS,
   findProvider,
 } from '@svanschooten/ai-office-core/config/providers';
-import type { RealModel } from '../e2e/harness';
+import type { OfficeOptions } from '../e2e/harness';
 import { commit } from '../eval/measure';
+import { getAIOfficeHome } from '@svanschooten/ai-office-core/paths';
 import { duration, modelsOf, TEST_NAMES } from './format';
 import { setupsOf } from './positions';
+import {
+  assign,
+  copyOffice,
+  isLocalServer,
+  modelsInUse,
+  type OwnOffice,
+  readOwnOffice,
+  serverName,
+  unpriced,
+  withAssignment,
+} from './own';
 import { runReport } from './report';
 import { runProject, stopOffices, withOffice } from './run-project';
 import { containers, fetchBrowser, sandbox } from './sandbox';
@@ -95,11 +109,13 @@ function price(text: string): Price {
 }
 
 interface Options {
+  base?: true | undefined;
+  server?: string | undefined;
   model?: string | undefined;
   swap?: Swap | undefined;
   against?: string | undefined;
   swapPrice?: Price | undefined;
-  provider: string;
+  provider?: string | undefined;
   url?: string | undefined;
   apiKeyEnv?: string | undefined;
   tests?: BenchmarkTest[] | undefined;
@@ -118,12 +134,19 @@ interface Options {
 const program = new Command()
   .name('npm run benchmark --')
   .description(
-    'Let a model do the tests, each in a temporary office, and save the result'
+    'Let your office do the tests, or with --base any model, each in a temporary office, and save the result'
   )
-  .option('--model <id>', 'The model of every position, as its server names it')
+  .option(
+    '--base',
+    'Test a model with the configuration that comes with AI.Office, not your own'
+  )
+  .option(
+    '--model <id>',
+    'With --base: the model of every position, as its server names it'
+  )
   .option(
     '--swap <position=model>',
-    'Do a base run again with another model for one position, such as coder=qwen3.5-9b; `ceo` for the CEO. Goes with --against',
+    'Do a base run again with another model for one position, such as coder=qwen3.5-9b; `ceo` for the CEO. In your own office also with a backend, as backend/model. Goes with --against',
     swap
   )
   .option(
@@ -131,13 +154,18 @@ const program = new Command()
     'The base run to compare a swap with: it gives the model, the tests and the teams'
   )
   .addOption(
-    new Option('--provider <id>', 'What serves it')
-      .choices(PROVIDERS.map(provider => provider.id))
-      .default('lmstudio')
+    new Option(
+      '--provider <id>',
+      'What serves it; lmstudio by default'
+    ).choices(PROVIDERS.map(provider => provider.id))
   )
   .option(
     '--url <address>',
     "The server's address, when it isn't the usual one"
+  )
+  .option(
+    '--server <name>',
+    "What to call it in the result, such as the provider's name"
   )
   .option(
     '--api-key-env <name>',
@@ -194,25 +222,83 @@ const say = (line: string) => void process.stdout.write(`${line}\n`);
 
 /** Everything a run needs to know; from the base run too, for a swap. */
 interface Plan {
-  model: string;
+  /** Of every position; undefined for your own office. */
+  model?: string;
+  own?: OwnOffice;
   tests: BenchmarkTest[];
   options: Options;
   swap?: { base: BenchmarkResult; of: Swap };
 }
 
+/** Options that say what your own office says itself. */
+const SHIPPED_ONLY = {
+  model: '--model',
+  url: '--url',
+  apiKeyEnv: '--api-key-env',
+  server: '--server',
+  price: '--price',
+  swapPrice: '--swap-price',
+  answerTokens: '--answer-tokens',
+  context: '--context',
+} as const;
+
 function planOf(options: Options): Plan {
   const { model, swap: of, against } = options;
-  if (of === undefined && against === undefined) {
-    if (model === undefined) throw new Refused('Give the model with --model');
-    return { model, options, tests: options.tests ?? [...BENCHMARK_TESTS] };
-  }
-  if (of === undefined || against === undefined) {
+  if ((of === undefined) !== (against === undefined)) {
     throw new Refused(
       '--swap says which position gets another model, and --against which base run it is compared with: give both'
     );
   }
-  const { result: base, source } = baseOf(against);
+  const entry = against === undefined ? undefined : baseOf(against);
+  const shipped =
+    entry === undefined ? options.base === true : entry.result.own !== true;
+  if (!shipped) {
+    const extra = (
+      Object.keys(SHIPPED_ONLY) as (keyof typeof SHIPPED_ONLY)[]
+    ).filter(key => options[key] !== undefined);
+    if (options.provider !== undefined || extra.length > 0) {
+      const names = [
+        ...(options.provider === undefined ? [] : ['--provider']),
+        ...extra.map(key => SHIPPED_ONLY[key]),
+      ];
+      throw new Refused(
+        `This tests your own office, which has its own models: ${names.join(', ')} can't go with it. To test a model with the configuration that comes with AI.Office, add --base`
+      );
+    }
+  }
+  if (entry === undefined || of === undefined) {
+    const tests = options.tests ?? [...BENCHMARK_TESTS];
+    if (!shipped)
+      return { own: readOwnOffice(getAIOfficeHome()), options, tests };
+    if (model === undefined) {
+      throw new Refused('Give the model with --model');
+    }
+    return { model, options, tests };
+  }
+  const { result: base, source } = entry;
   const tests = testsOfSwap(base, of, options.tests);
+  // What was typed in for a base run of your own holds for its swap
+  const mine = source === 'own' ? base : undefined;
+  const typed = {
+    ...options,
+    hardware: options.hardware ?? mine?.hardware,
+    by: options.by ?? mine?.by,
+  };
+  if (!shipped) {
+    if (mine === undefined) {
+      throw new Refused(
+        `${base.id} is of someone else's office, and its configuration is not here`
+      );
+    }
+    const own = readOwnOffice(getAIOfficeHome());
+    const change = assign(own, of);
+    return {
+      own: withAssignment(own, change),
+      tests,
+      swap: { base, of: { position: of.position, model: change.model } },
+      options: typed,
+    };
+  }
   const same = <T>(name: string, given: T | undefined, had: T | undefined) => {
     if (given !== undefined && had !== undefined && given !== had) {
       throw new Refused(
@@ -221,27 +307,30 @@ function planOf(options: Options): Plan {
     }
     return given ?? had;
   };
-  const server = findProvider(options.provider)!.name;
-  same('--provider', server, base.server);
-  // What was typed in for a base run of your own holds for its swap
-  const mine = source === 'own' ? base : undefined;
+  const provider = providerOf(options);
+  const known = PROVIDERS.some(({ name }) => name === base.server);
+  if (known) same('--provider', provider.name, base.server);
   return {
     model: same('--model', model, base.model)!,
     tests,
     swap: { base, of },
     options: {
-      ...options,
+      ...typed,
+      server: known
+        ? options.server
+        : same('--server', options.server, base.server),
       answerTokens: same(
         '--answer-tokens',
         options.answerTokens,
         base.settings.answerTokens
       ),
       context: same('--context', options.context, base.settings.contextTokens),
-      hardware: options.hardware ?? mine?.hardware,
-      by: options.by ?? mine?.by,
     },
   };
 }
+
+const providerOf = ({ provider }: Options) =>
+  findProvider(provider ?? 'lmstudio')!;
 
 function baseOf(id: string): BenchmarkEntry {
   const { entries } = listBenchmarks();
@@ -251,21 +340,36 @@ function baseOf(id: string): BenchmarkEntry {
     .map(({ result }) => result)
     .filter(r => r.swap === undefined && r.results.some(run => run.hired));
   throw new Refused(
-    `There is no result "${id}". ${bases.length === 0 ? 'Do a base run first, with --model' : `Base runs: ${bases.map(r => r.id).join(', ')}`}`
+    `There is no result "${id}". ${bases.length === 0 ? 'Do a run without --swap first' : `Runs to compare with: ${bases.map(r => r.id).join(', ')}`}`
   );
 }
 
 /** What else is not the same as in the base run. Worth knowing, no reason to stop. */
-function differences(base: BenchmarkResult): string[] {
-  const now = new Map(
-    setupsOf(
-      (base.team ?? []).map(own => own.position),
-      ''
-    ).map(own => [own.position, own.hash])
+function differences(
+  { result: base, of }: { result: BenchmarkResult; of: Swap },
+  own: OwnOffice | undefined
+): string[] {
+  const team = base.team ?? [];
+  const now = setupsOf(
+    team.map(({ position }) => position),
+    own?.home ?? ''
   );
-  const changed = (base.team ?? [])
-    .filter(own => now.get(own.position) !== own.hash)
-    .map(own => own.position);
+  const differs = (
+    other: (now: PositionSetup, then: PositionSetup) => boolean
+  ) =>
+    team
+      .filter(then => {
+        const its = now.find(({ position }) => position === then.position);
+        return its === undefined || other(its, then);
+      })
+      .map(({ position }) => position);
+  const changed = differs((a, b) => a.hash !== b.hash);
+  const moved =
+    own === undefined
+      ? []
+      : differs(
+          (a, b) => a.position !== of.position && a.model !== b.model
+        ).filter(position => !changed.includes(position));
   return [
     ...(base.office.version === version()
       ? []
@@ -275,23 +379,40 @@ function differences(base: BenchmarkResult): string[] {
     ...(changed.length === 0
       ? []
       : [
-          `Since the base run, the template changed of: ${changed.join(', ')}.`,
+          `Since the base run, what these work with has changed: ${changed.join(', ')}.`,
         ]),
+    ...(moved.length === 0
+      ? []
+      : [`Since the base run, these got another model: ${moved.join(', ')}.`]),
   ];
 }
 
-function backendOf({ model: main, swap: swapped, options }: Plan): {
-  model: RealModel;
-  local: boolean;
+/** The office the tests run in, and what serves its models. */
+interface Setup {
+  office: Pick<OfficeOptions, 'model' | 'prepare'>;
+  config?: Record<string, unknown>;
   priced: boolean;
-  server: string;
-} {
-  const provider = findProvider(options.provider)!;
-  const local = provider.kind === 'local';
+  answerTokens?: number;
+  /** The models it needs, by the id of their backend. */
+  needs: Map<string, Set<string>>;
+  /** Of the positions that took part. */
+  served(positions: readonly string[]): {
+    runs: BenchmarkResult['runs'];
+    server: string;
+  };
+}
+
+function shippedSetup(main: string, { swap: swapped, options }: Plan): Setup {
+  const provider = providerOf(options);
   const url = options.url ?? provider.url;
-  if (local && url === undefined) {
+  if (provider.kind === 'local' && url === undefined) {
     throw new Refused(`Give the address of the server with --url`);
   }
+  // The same kind of server can be on this machine or at a provider
+  const local =
+    provider.id === 'openai-compatible'
+      ? isLocalServer({ type: provider.type, url })
+      : provider.kind === 'local';
   const key = options.apiKeyEnv ?? provider.env;
   if (key !== undefined && !process.env[key]) {
     throw new Refused(
@@ -315,56 +436,101 @@ function backendOf({ model: main, swap: swapped, options }: Plan): {
   if (swapped !== undefined) {
     priceOf(swapped.of.model, options.swapPrice, '--swap-price');
   }
+  const answerTokens = options.answerTokens ?? (local ? 4096 : 16_384);
   return {
-    local,
     priced,
-    server: provider.name,
-    model: {
-      model: main,
-      ...(swapped === undefined
-        ? {}
-        : { models: { [swapped.of.position]: swapped.of.model } }),
-      backend: {
-        type: provider.type,
-        ...(url === undefined ? {} : { url }),
-        ...(key === undefined ? {} : { api_key_env: key }),
-        limits: {
-          max_tokens_per_call: options.answerTokens ?? (local ? 4096 : 16_384),
+    answerTokens,
+    needs: new Map([
+      ['lmstudio', new Set([main, ...(swapped ? [swapped.of.model] : [])])],
+    ]),
+    served: () => ({
+      runs: local ? 'local' : 'hosted',
+      server: options.server ?? provider.name,
+    }),
+    office: {
+      model: {
+        model: main,
+        ...(swapped === undefined
+          ? {}
+          : { models: { [swapped.of.position]: swapped.of.model } }),
+        backend: {
+          type: provider.type,
+          ...(url === undefined ? {} : { url }),
+          ...(key === undefined ? {} : { api_key_env: key }),
+          limits: { max_tokens_per_call: answerTokens },
+          ...(priced ? { pricing } : {}),
         },
-        ...(priced ? { pricing } : {}),
       },
     },
   };
 }
 
-/** Fail now, and not after an hour, when the model can't be reached. */
-async function reach(model: RealModel): Promise<void> {
-  await withOffice({ model }, false, async office => {
-    const { code, out } = await office.runCli([
-      'model',
-      'list',
-      '-b',
-      'lmstudio',
-    ]);
-    if (code !== 0) {
-      const test = await office.runCli(['backend', 'test', 'lmstudio']);
-      let reason = 'it does not answer';
-      try {
-        reason = (JSON.parse(test.out) as { error?: string }).error ?? reason;
-      } catch {
-        // Not even a reason
-      }
-      throw new Refused(`The model can't be reached: ${reason}`);
-    }
-    const [found] = JSON.parse(out) as { models: { id: string }[] }[];
-    const ids = found?.models.map(({ id }) => id) ?? [];
-    const missing = [model.model, ...Object.values(model.models ?? {})].find(
-      id => !ids.includes(id)
+function ownSetup(own: OwnOffice): Setup {
+  const missing = unpriced(own);
+  if (missing.length > 0) {
+    throw new Refused(
+      `These models have no price in your office, so the cost can't be limited: ${missing.join(', ')}. Give them one with the backend in the web UI, or in backends.yaml`
     );
-    if (ids.length > 0 && missing !== undefined) {
+  }
+  const needs: Setup['needs'] = new Map();
+  for (const { position, backend, model } of modelsInUse(own)) {
+    if (!Object.hasOwn(own.backends, backend)) {
       throw new Refused(
-        `The server has no model "${missing}". It has: ${ids.slice(0, 30).join(', ')}`
+        `The ${position} of your office uses the backend "${backend}", which it doesn't have`
       );
+    }
+    needs.set(backend, (needs.get(backend) ?? new Set()).add(model));
+  }
+  const isLocal = (id: string) => isLocalServer(own.backends[id]!);
+  return {
+    needs,
+    priced: [...needs.keys()].some(id => !isLocal(id)),
+    config: own.config,
+    office: { prepare: (home, env) => copyOffice(own, home, env) },
+    served: positions => {
+      const used = own.assignments
+        .filter(({ position }) => positions.includes(position))
+        .map(({ backend }) => backend);
+      return {
+        runs: used.every(isLocal) ? 'local' : 'hosted',
+        server: [
+          ...new Set(used.map(id => serverName(id, own.backends[id]!))),
+        ].join(', '),
+      };
+    },
+  };
+}
+
+/** Fail now, and not after an hour, when a model can't be reached. */
+async function reach(setup: Setup): Promise<void> {
+  await withOffice(setup.office, false, async office => {
+    for (const [backend, models] of setup.needs) {
+      const { code, out } = await office.runCli([
+        'model',
+        'list',
+        '-b',
+        backend,
+      ]);
+      if (code !== 0) {
+        const test = await office.runCli(['backend', 'test', backend]);
+        let reason = 'it does not answer';
+        try {
+          reason = (JSON.parse(test.out) as { error?: string }).error ?? reason;
+        } catch {
+          // Not even a reason
+        }
+        throw new Refused(
+          `${[...models].join(', ')} can't be reached: ${reason}`
+        );
+      }
+      const [found] = JSON.parse(out) as { models: { id: string }[] }[];
+      const ids = found?.models.map(({ id }) => id) ?? [];
+      const missing = [...models].find(id => !ids.includes(id));
+      if (ids.length > 0 && missing !== undefined) {
+        throw new Refused(
+          `The server has no model "${missing}". It has: ${ids.slice(0, 30).join(', ')}`
+        );
+      }
     }
   });
 }
@@ -374,7 +540,11 @@ let stopping = false;
 async function main(asked: Options): Promise<void> {
   const plan = planOf(asked);
   const { options, swap: swapped, tests } = plan;
-  const { model, local, priced, server } = backendOf(plan);
+  const setup =
+    plan.own === undefined
+      ? shippedSetup(plan.model!, plan)
+      : ownSetup(plan.own);
+  const { priced } = setup;
   const projects = BENCHMARK.filter(({ test }) => tests.includes(test));
   const program = await containers();
   if (program === undefined && tests.some(test => test !== 'haiku')) {
@@ -390,17 +560,20 @@ async function main(asked: Options): Promise<void> {
     id: `${startedAt.slice(0, 16).replace(/[-:]/g, '').toLowerCase()}-${named(plan)}`,
     startedAt,
     office: { version: version(), ...head() },
-    model: plan.model,
+    model: plan.model ?? swapped?.base.model ?? 'own office',
+    ...(plan.own === undefined ? {} : { own: true as const }),
     ...(swapped === undefined
       ? {}
       : { swap: { ...swapped.of, against: swapped.base.id } }),
-    runs: local ? 'local' : 'hosted',
-    server,
+    // Of your own office only known once a team was hired
+    ...setup.served(['ceo']),
     ...given('hardware', options.hardware),
     ...given('by', options.by),
     ...given('note', options.note),
     settings: {
-      answerTokens: model.backend.limits!.max_tokens_per_call!,
+      ...(setup.answerTokens === undefined
+        ? {}
+        : { answerTokens: setup.answerTokens }),
       ...(options.context === undefined
         ? {}
         : { contextTokens: options.context }),
@@ -428,7 +601,7 @@ async function main(asked: Options): Promise<void> {
     });
   }
 
-  await reach(model);
+  await reach(setup);
   if (projects.some(project => project.browser))
     await fetchBrowser(program!, say);
   const run = await sandbox(program);
@@ -438,11 +611,15 @@ async function main(asked: Options): Promise<void> {
   if (fs.existsSync(file)) throw new Refused(`${file} is already there`);
   fs.mkdirSync(folder, { recursive: true });
   say(
-    `${modelsOf(result)}: ${projects.length} test${projects.length === 1 ? '' : 's'}, ${options.rounds} time${options.rounds === 1 ? '' : 's'}${maxCost === undefined ? '' : `, for $${maxCost} at most`}. This can take hours; each project's result is saved as it ends.`
+    `${plan.own !== undefined && swapped === undefined ? 'Your own office' : modelsOf(result)}: ${projects.length} test${projects.length === 1 ? '' : 's'}, ${options.rounds} time${options.rounds === 1 ? '' : 's'}${maxCost === undefined ? '' : `, for $${maxCost} at most`}. This can take hours; each project's result is saved as it ends.`
   );
 
   if (swapped !== undefined) {
-    for (const difference of differences(swapped.base)) say(difference);
+    for (const difference of differences(
+      { result: swapped.base, of: swapped.of },
+      plan.own
+    ))
+      say(difference);
   }
 
   const pictures: Record<string, string[]> = {};
@@ -473,7 +650,8 @@ async function main(asked: Options): Promise<void> {
       say(`${TEST_NAMES[project.test]}, round ${round} …`);
       const outcome = await runProject(project, {
         round,
-        office: { model },
+        office: setup.office,
+        config: setup.config,
         run,
         runner: program ?? 'disabled',
         priced,
@@ -497,6 +675,14 @@ async function main(asked: Options): Promise<void> {
       result.results.push(outcome.run);
       const known = new Set((result.team ??= []).map(own => own.position));
       result.team.push(...outcome.team.filter(own => !known.has(own.position)));
+      Object.assign(
+        result,
+        setup.served(result.team.map(({ position }) => position))
+      );
+      if (plan.own !== undefined && swapped === undefined) {
+        const models = new Set(result.team.map(({ model }) => model));
+        result.model = [...models].join(', ').slice(0, 200);
+      }
       if (outcome.pictures.length > 0) {
         pictures[`${project.test}-${round}`] = outcome.pictures;
       }
@@ -522,12 +708,12 @@ it is all that gets shared. Then:
   if (swapped === undefined && result.results.some(run => run.hired)) {
     say(`
 To see what another model for one position does, in the same teams:
-  npm run benchmark -- --against ${result.id} --swap <position>=<model>`);
+  npm run benchmark -- --against ${result.id} --swap <position>=${plan.own === undefined ? '' : '<backend>/'}<model>`);
   }
 }
 
 /** The models in a file's name. */
-function named({ model, swap: swapped }: Plan): string {
+function named({ model = 'own-office', swap: swapped }: Plan): string {
   const plain = (text: string, most: number) =>
     text
       .toLowerCase()

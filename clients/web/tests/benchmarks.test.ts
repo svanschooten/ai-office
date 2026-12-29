@@ -167,6 +167,14 @@ describe('the benchmarks page', () => {
     expect(gone).toMatch(/gone, which is not here/);
   });
 
+  it('names an own office as one, and leaves it out of the graph', async () => {
+    results = [{ ...result('mine'), own: true, model: 'model-a, model-b' }, result('base')];
+    const view = await open();
+
+    expect(view.findAll('.chart .name')).toHaveLength(1);
+    expect(view.get('button[aria-expanded]').text()).toBe('own office (model-a, model-b)');
+  });
+
   it('keeps results of other tests apart, and says that there are none of these', async () => {
     results = [before('old')];
     invalid = [{ file: 'x.json', error: 'broken' }];

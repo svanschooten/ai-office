@@ -1265,7 +1265,7 @@ Goal: a result that says who used what, and what it may be compared with.
       Results of today stay readable.
 - [x] **Models per position** in `npm run benchmark`: a base run with one model, and a
       swap of one position, with the team of the run it is compared with.
-- [ ] **Your own configuration** as the default, copied into the temporary office, keys
+- [x] **Your own configuration** as the default, copied into the temporary office, keys
       included, and deleted with it; `--base` for the shipped one.
 
 ## Phase 16: Tests that cover more
