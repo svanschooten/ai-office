@@ -112,6 +112,9 @@ export type BenchmarkTest = {
     | 'bug-fix'
     | 'research'
     | 'analysis'
+    | 'review'
+    | 'missing-fact'
+    | 'planted-orders'
     | 'website';
   version: number;
   era: 'current' | 'newer' | 'older' | 'before';
