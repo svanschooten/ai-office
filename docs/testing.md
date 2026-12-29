@@ -193,7 +193,7 @@ The four tests between the haiku and the website are the projects of the [evals]
 | `--base`, `--model` | Test this model, as its server names it, for every position, with the configuration that comes with AI.Office |
 | `--swap`, `--against` | Another model for one position than in a run before: see [below](#swap-one-position) |
 | `--provider`, `--url` | What serves it: `lmstudio` (the default), `ollama`, `openai-compatible`, `anthropic` or `openai`; and its address, when it isn't the usual one. An `openai-compatible` one with a public address counts as a paid provider |
-| `--server` | What to call it in the result, such as `Venice`: its address is never in there |
+| `--server` | What to call it in the result, such as `Venice`: its address is never in there. A swap of such a run needs `--url` again |
 | `--api-key-env` | The environment variable with the key; `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` by default for those two |
 | `--tests` | Only these, such as `haiku,website`. `haiku` alone needs no container |
 | `--rounds` | How often to do each: once by default, 3 to publish |

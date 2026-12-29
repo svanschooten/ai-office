@@ -308,11 +308,11 @@ function planOf(options: Options): Plan {
     }
     return given ?? had;
   };
-  // One that is not in our list was named with --server
   const known = PROVIDERS.find(({ name }) => name === base.server);
-  const provider = options.provider ?? known?.id;
+  // One that is not in our list was named with --server
+  const provider = options.provider ?? known?.id ?? 'openai-compatible';
   if (known !== undefined) {
-    same('--provider', findProvider(provider!)!.name, base.server);
+    same('--provider', findProvider(provider)!.name, base.server);
   }
   return {
     model: same('--model', model, base.model)!,
@@ -422,9 +422,7 @@ function shippedSetup(main: string, { swap: swapped, options }: Plan): Setup {
   }
   // The same kind of server can be on this machine or at a provider
   const local =
-    provider.id === 'openai-compatible'
-      ? isLocalServer({ type: provider.type, url })
-      : provider.kind === 'local';
+    provider.kind === 'local' && isLocalServer({ type: provider.type, url });
   const key = options.apiKeyEnv ?? provider.env;
   if (key !== undefined && !process.env[key]) {
     throw new Refused(
