@@ -414,6 +414,37 @@ export function summarizeBenchmark(
   });
 }
 
+/** A team as text: the same for the same one, whatever its order. */
+const teamKey = (team: NonNullable<BenchmarkRun['hired']>) =>
+  team
+    .map(({ position, count }) => `${position}:${count}`)
+    .sort()
+    .join(' ');
+
+/**
+ * The runs of its base run that a swap can be compared with: those of the
+ * same test and version, by a team that the swap had too. A base run may have
+ * had another team in each round.
+ */
+export function baseRunsOf(
+  base: Pick<BenchmarkResult, 'results'>,
+  swapped: Pick<BenchmarkResult, 'results'>
+): BenchmarkRun[] {
+  const key = ({ test, version, hired }: BenchmarkRun) =>
+    hired && `${test} ${version} ${teamKey(hired)}`;
+  const had = new Set(swapped.results.map(key));
+  return base.results.filter(
+    run => run.hired !== undefined && had.has(key(run))
+  );
+}
+
+/** Whether the time of two results says something: not of other hardware. */
+export const sameMachine = (
+  a: Pick<BenchmarkResult, 'runs' | 'hardware'>,
+  b: Pick<BenchmarkResult, 'runs' | 'hardware'>
+): boolean =>
+  a.runs === b.runs && (a.runs === 'hosted' || a.hardware === b.hardware);
+
 function summarizePositions(
   runs: BenchmarkRun[],
   team: PositionSetup[]

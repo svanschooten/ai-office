@@ -1,9 +1,12 @@
 import * as path from 'path';
 import { z } from 'zod';
 import {
+  baseRunsOf,
   type BenchmarkEntry,
+  type BenchmarkResult,
   type BenchmarkRun,
   eraOf,
+  sameMachine,
   summarizeBenchmark,
 } from '@svanschooten/ai-office-core/benchmarks';
 import { PageQuery, pageOf, paginate } from '../pagination';
@@ -22,7 +25,25 @@ function failedChecks(runs: BenchmarkRun[]) {
     .sort((a, b) => b.times - a.times);
 }
 
-function resource({ result, source }: BenchmarkEntry) {
+/** What the base run of a swap came to in each test, with the same teams. */
+function baseOf(result: BenchmarkResult, entries: BenchmarkEntry[]) {
+  const base = entries.find(e => e.result.id === result.swap?.against)?.result;
+  if (base === undefined) return [];
+  const { results: _, ...rest } = base;
+  return summarizeBenchmark({
+    ...rest,
+    results: baseRunsOf(base, result),
+  }).map(({ seconds, ...summary }) => ({
+    ...summary,
+    ...(sameMachine(base, result) ? { seconds } : {}),
+  }));
+}
+
+function resource(
+  { result, source }: BenchmarkEntry,
+  entries: BenchmarkEntry[]
+) {
+  const bases = baseOf(result, entries);
   const {
     office,
     settings: _,
@@ -37,8 +58,10 @@ function resource({ result, source }: BenchmarkEntry) {
     officeVersion: office.version,
     tests: summarizeBenchmark(result).map(summary => {
       const runs = results.filter(run => run.test === summary.test);
+      const base = bases.find(({ test }) => test === summary.test);
       return {
         ...summary,
+        ...(base === undefined ? {} : { base }),
         era: eraOf(summary),
         failedChecks: failedChecks(runs),
         texts: runs.flatMap(run => run.text ?? []),
@@ -63,7 +86,11 @@ export function benchmarkRoutes(deps: ApiDeps): Route[] {
       handler: ({ query }) => {
         const { entries, invalid } = deps.benchmarks();
         return {
-          ...paginate(entries.map(resource), query, b => b.id),
+          ...paginate(
+            entries.map(entry => resource(entry, entries)),
+            query,
+            b => b.id
+          ),
           invalid: invalid.map(({ file, error }) => ({
             file: path.basename(file),
             error,

@@ -133,26 +133,10 @@ describe('the benchmarks page', () => {
 
   it('shows a swap beside its base run, and not in the graph', async () => {
     const base = result('a');
-    const measured = {
-      position: 'ceo',
-      rounds: 1,
-      modelSeconds: 1,
-      inputTokens: 1,
-      cachedTokens: 0,
-      outputTokens: 1,
-      turns: 1,
-      turnsCutShort: 0,
-      toolCalls: 0,
-      toolCallsFailed: 0,
-      failedTools: [],
-      tasksDone: 0,
-      tasksSentBack: 0,
-      tasksBlocked: 0,
-    };
-    base.tests[0]!.positions.push(measured);
+    const beside = { rounds: 2, completed: 1, checksPassed: 7, checksTotal: 10 };
     const swap = { position: 'writer', model: 'model-b' };
     results = [
-      { ...result('b'), swap: { ...swap, against: 'a' } },
+      { ...result('b'), swap: { ...swap, against: 'a' }, tests: [{ ...base.tests[0]!, base: beside }] },
       { ...result('c'), swap: { ...swap, against: 'gone' } },
       base,
     ];
@@ -163,8 +147,10 @@ describe('the benchmarks page', () => {
     expect(swapped[0]!.text()).toContain('with model-b as writer');
     for (const button of swapped) await button.trigger('click');
     const [known, gone] = view.findAll('.more').map(row => row.text());
-    expect(known).toMatch(/The\s+base run passed \d+ of \d+/);
-    expect(gone).toMatch(/gone, which is not here/);
+    // Of the rounds with the same team, not of all
+    expect(known).toMatch(/base run passed 7 of 10 checks and completed\s+1 of 2/);
+    expect(known).toMatch(/other hardware, so the times don't compare/);
+    expect(gone).toMatch(/gone, of which there is no round/);
   });
 
   it('keeps results of other tests apart, and says that there are none of these', async () => {

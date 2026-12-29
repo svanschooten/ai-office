@@ -10776,6 +10776,36 @@
             "items": {
               "$ref": "#/components/schemas/BenchmarkPosition"
             }
+          },
+          "base": {
+            "type": "object",
+            "properties": {
+              "rounds": {
+                "type": "number"
+              },
+              "completed": {
+                "type": "number"
+              },
+              "checksPassed": {
+                "type": "number"
+              },
+              "checksTotal": {
+                "type": "number"
+              },
+              "seconds": {
+                "type": "number"
+              },
+              "cost": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "rounds",
+              "completed",
+              "checksPassed",
+              "checksTotal"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [

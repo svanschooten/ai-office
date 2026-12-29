@@ -1,13 +1,14 @@
 /** The benchmark's results for people: one run's report, and the comparison. */
 import {
+  baseRunsOf,
   BENCHMARK_TESTS,
   type BenchmarkResult,
   type BenchmarkRun,
   type BenchmarkSummary,
   type BenchmarkTest,
-  eraOf,
   ofEra,
   type PositionSummary,
+  sameMachine,
   summarizeBenchmark,
 } from '@svanschooten/ai-office-core/benchmarks';
 import { ranked, share } from './chart';
@@ -156,14 +157,16 @@ function comparedWith(
   result: BenchmarkResult
 ): string[] {
   if (base === undefined) return [];
-  const before = summarizeBenchmark({
-    ...base,
-    results: base.results.filter(run => eraOf(run) === 'current'),
-  });
+  const runs = baseRunsOf(base, result);
+  const before = summarizeBenchmark({ ...base, results: runs });
+  const tests = new Set(result.results.map(({ test }) => test));
+  const left = base.results.filter(
+    run => tests.has(run.test) && !runs.includes(run)
+  ).length;
   return [
     '## Compared with its base run',
     '',
-    `The base run is \`${base.id}\`, with ${cell(base.model)} for every position. The teams were the same. A model does not do the same twice: over a few rounds, a difference is a hint and no more.`,
+    `The base run is \`${base.id}\`, with ${cell(base.model)} for every position. Only its rounds with a team that the swap had too are counted${left === 0 ? '' : `, so ${left} ${left === 1 ? 'is' : 'are'} left out`}; what the CEO has a worker specialize in can still differ.${sameMachine(base, result) ? '' : ' It ran on other hardware, so the times and speeds do not compare.'} A model does not do the same twice: over a few rounds, a difference is a hint and no more.`,
     '',
     ...table(
       ['Test', 'Run', ...COLUMNS],

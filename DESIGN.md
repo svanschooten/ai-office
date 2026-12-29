@@ -1524,7 +1524,8 @@ one of changed ones. The full plan is in
 - A swap gets the team of the run it is compared with. The CEO chooses the
   team, so without that two runs differ in more than the model. A result
   therefore says which team each project had, by position and number. The CEO
-  still proposes one, and the benchmark corrects it before it approves.
+  still proposes one, and the benchmark corrects it before it approves. Rounds
+  of the base run with a team that the swap didn't have are not compared.
 - A run uses the user's own configuration, copied into a temporary office and
   deleted with it. `--base` uses the shipped one.
 

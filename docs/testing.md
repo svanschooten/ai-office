@@ -212,13 +212,13 @@ A run with one model for every position is a *base run*. A *swap* does it again 
 npm run benchmark -- --against 20261229t1208-qwen3.5-4b --swap coder=qwen3.5-9b
 ```
 
-`--against` is the id of the base run, yours or a published one. The model of the others, the length of an answer and the tests come from it: every test in which that position took part, or the ones you name with `--tests`. Use `ceo` for the CEO. Do as many rounds as the base run had, as few rounds say little.
+`--against` is the id of the base run, yours or a published one. The provider, the model of the others, the length of an answer and the tests come from it: every test in which that position took part, or the ones you name with `--tests`. Use `ceo` for the CEO. Do as many rounds as the base run had, as few rounds say little.
 
-The CEO chooses the team, and may choose another each time. So a swap hires the team that the base run had in the same round; the CEO still analyses the project. For this the base run has to say which team it had, which those from before 0.5.0 don't.
+The CEO chooses the team, and may choose another each time. So a swap hires the teams that the base run had, one round after the other, without the rounds in which the position took no part. Only rounds with the same team are compared. The CEO still analyses the project, and can have a worker specialize in something else. For this the base run has to say which team it had, which those from before 0.5.0 don't.
 
 Both models come from the same provider. A model in LM Studio has to be there under the name you give; load both beforehand with a large enough context, or LM Studio loads the second with its own settings, when there is room.
 
-The report puts the swap beside its base run. The graph shows base runs only.
+The report puts the swap beside its base run. Against a base run on other hardware, the times don't compare; the report says so. The graph shows base runs only.
 
 ### Share a result
 

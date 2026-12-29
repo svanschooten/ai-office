@@ -543,6 +543,18 @@ const BenchmarkTestResource = z
     texts: z.array(z.string()),
     /** By position, in the order they came to work; empty where it wasn't measured. */
     positions: z.array(BenchmarkPositionResource),
+    /** Of a swap: what its base run came to in the rounds with the same team. Absent when there are none here. */
+    base: z
+      .object({
+        rounds: z.number(),
+        completed: z.number(),
+        checksPassed: z.number(),
+        checksTotal: z.number(),
+        /** Absent when it ran on other hardware: the times don't compare. */
+        seconds: z.number().optional(),
+        cost: z.number().optional(),
+      })
+      .optional(),
   })
   .meta({ id: 'BenchmarkTest' });
 

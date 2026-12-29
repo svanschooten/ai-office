@@ -19,6 +19,7 @@ import {
   getBenchmarksDir,
   type BenchmarkEntry,
   listBenchmarks,
+  sameMachine,
 } from '@svanschooten/ai-office-core/benchmarks';
 import {
   PROVIDERS,
@@ -99,7 +100,7 @@ interface Options {
   swap?: Swap | undefined;
   against?: string | undefined;
   swapPrice?: Price | undefined;
-  provider: string;
+  provider?: string | undefined;
   url?: string | undefined;
   apiKeyEnv?: string | undefined;
   tests?: BenchmarkTest[] | undefined;
@@ -131,9 +132,10 @@ const program = new Command()
     'The base run to compare a swap with: it gives the model, the tests and the teams'
   )
   .addOption(
-    new Option('--provider <id>', 'What serves it')
-      .choices(PROVIDERS.map(provider => provider.id))
-      .default('lmstudio')
+    new Option(
+      '--provider <id>',
+      'What serves it: lmstudio unless you say so, or that of the base run'
+    ).choices(PROVIDERS.map(provider => provider.id))
   )
   .option(
     '--url <address>',
@@ -221,8 +223,13 @@ function planOf(options: Options): Plan {
     }
     return given ?? had;
   };
-  const server = findProvider(options.provider)!.name;
-  same('--provider', server, base.server);
+  const provider =
+    options.provider ?? PROVIDERS.find(({ name }) => name === base.server)?.id;
+  same(
+    '--provider',
+    provider === undefined ? undefined : findProvider(provider)!.name,
+    base.server
+  );
   // What was typed in for a base run of your own holds for its swap
   const mine = source === 'own' ? base : undefined;
   return {
@@ -231,6 +238,7 @@ function planOf(options: Options): Plan {
     swap: { base, of },
     options: {
       ...options,
+      provider,
       answerTokens: same(
         '--answer-tokens',
         options.answerTokens,
@@ -256,7 +264,7 @@ function baseOf(id: string): BenchmarkEntry {
 }
 
 /** What else is not the same as in the base run. Worth knowing, no reason to stop. */
-function differences(base: BenchmarkResult): string[] {
+function differences(base: BenchmarkResult, result: BenchmarkResult): string[] {
   const now = new Map(
     setupsOf(
       (base.team ?? []).map(own => own.position),
@@ -277,6 +285,11 @@ function differences(base: BenchmarkResult): string[] {
       : [
           `Since the base run, the template changed of: ${changed.join(', ')}.`,
         ]),
+    ...(sameMachine(base, result)
+      ? []
+      : [
+          `The base run ran on ${base.hardware ?? 'hardware it does not name'}, and this on ${result.hardware ?? 'hardware you did not name (--hardware)'}: the times will not compare.`,
+        ]),
   ];
 }
 
@@ -286,7 +299,7 @@ function backendOf({ model: main, swap: swapped, options }: Plan): {
   priced: boolean;
   server: string;
 } {
-  const provider = findProvider(options.provider)!;
+  const provider = findProvider(options.provider ?? 'lmstudio')!;
   const local = provider.kind === 'local';
   const url = options.url ?? provider.url;
   if (local && url === undefined) {
@@ -442,7 +455,7 @@ async function main(asked: Options): Promise<void> {
   );
 
   if (swapped !== undefined) {
-    for (const difference of differences(swapped.base)) say(difference);
+    for (const difference of differences(swapped.base, result)) say(difference);
   }
 
   const pictures: Record<string, string[]> = {};
