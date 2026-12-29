@@ -19,6 +19,17 @@ export interface TaskRun {
   changedSince: boolean;
 }
 
+/** How a command ended, and what it printed. */
+export interface CommandOutcome {
+  exitCode: number | null;
+  timedOut: boolean;
+  stdout: string;
+  stderr: string;
+}
+
+/** Runs a worker's command once more, as the worker ran it. */
+export type RunAgain = (signal?: AbortSignal) => Promise<CommandOutcome>;
+
 export const TASK_STATUSES = [
   'todo',
   'ready',
@@ -144,8 +155,14 @@ export interface TaskBoard {
   /** A worker ran a command: it counts for its open tasks. */
   noteRun(
     actor: TaskActor,
-    run: Pick<TaskRun, 'command' | 'exitCode' | 'timedOut'>
+    run: Pick<TaskRun, 'command' | 'exitCode' | 'timedOut'>,
+    again?: RunAgain
   ): Promise<void>;
+  /**
+   * A turn ended: run the failed commands of blocked tasks again when
+   * something was changed since, and tell the manager of one that succeeds.
+   */
+  recheckBlocked(actor: TaskActor, signal?: AbortSignal): Promise<void>;
   /** The files written for a task, as far as this run of the office saw. */
   writtenFor(projectId: ProjectId, taskId: string): readonly string[];
   // Ask these two only after the project's tasks were read (`list`, a change)

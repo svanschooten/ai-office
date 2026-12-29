@@ -8,6 +8,7 @@ Projects that no longer get stuck on a check, and folders you can move.
 
 - **Checks:** a project manager can correct which checks a task has to pass, so a wrong choice no longer blocks the project.
 - **Check scripts:** you are told when the script behind a check was changed during the work, and accept the change or not.
+- **Blocked tasks:** a command that failed is run again once a colleague mended the cause, so its task doesn't stay blocked.
 - **Folders:** move a project's folder, and tell the office where it is now.
 
 ### Upgrading from 0.4.0
@@ -23,6 +24,7 @@ Stop the office, run `npm install -g @svanschooten/ai-office@latest`, and start 
 
 - A notice could end with `</parameter></function></tool_call>` and the start of another call: small models at times write the end of a tool call inside its text. The office now takes that out of every tool call, files included, and asks the worker once for a call that was lost that way.
 - A worker could look at the wrong line when a test failed: an error names a line by its number, and `read_file` showed none. It now numbers the lines of code, and `write_file` leaves the numbers out when a model copies them. Texts such as Markdown are shown as they are.
+- A task could stay blocked on a failed command, such as its tests, after a colleague had mended what was wrong: its project manager still read that it failed. The office now runs that command again, in the sandbox and without a network, and tells the project manager when it succeeds, or how it failed at the block.
 - Tests could start beside the code they test, and working code was then changed to fit a wrong test. The project manager is now told to let tests and reviews wait for the work, and, when a test and the code disagree, that what you asked for decides which one is wrong. A tester leaves the code to its owner, and the CEO's breakdown of a project has to repeat exactly what you fixed, such as what a function takes. Positions you copied to change them keep their own text.
 - A project could get stuck on a check that a task was never meant to pass, such as the check of a web page on the task that writes its text: the project manager chose a task's checks when it made the task, and could not change them. It now can, with `task_update`, and is told so when a check fails. The required checks still run on the result before a project is completed.
 
