@@ -90,6 +90,76 @@ describe('telling what is new', () => {
     expect(Popup.shown).toHaveLength(1);
   });
 
+  it('only counts what waited when its kind is switched on', async () => {
+    show([item('old')]);
+    start();
+    await later();
+    const other = (id: string) => ({ ...item(id), kind: 'other' as const });
+    const switchedOn = (...ids: string[]) => {
+      const now = data.value!;
+      data.value = { ...now, kinds: { ...now.kinds, other: true }, items: [item('old'), ...ids.map(other)] };
+    };
+    switchedOn('a', 'b');
+    await later();
+    expect(Popup.shown).toEqual([]);
+    expect(document.title).toBe('(3) AI.Office');
+    switchedOn('a', 'b', 'c');
+    await later();
+    expect(Popup.shown.map(p => p.options.body)).toEqual(['About c']);
+  });
+
+  it('shows no popup while you use the page, and does when you left it open', async () => {
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    show([]);
+    start();
+    await later();
+    dispatchEvent(new Event('keydown'));
+    show([item('a')]);
+    await later();
+    expect(Popup.shown).toEqual([]);
+    expect(document.title).toBe('(1) AI.Office');
+
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    show([item('a'), item('b')]);
+    await later();
+    expect(Popup.shown.map(p => p.options.body)).toEqual(['About b']);
+
+    dispatchEvent(new Event('keydown'));
+    focus.mockReturnValue(false);
+    show([item('a'), item('b'), item('c')]);
+    await later();
+    expect(Popup.shown.at(-1)!.options.body).toBe('About c');
+    focus.mockRestore();
+  });
+
+  it('shows no popup while you use another tab of the office', async () => {
+    const channels = new Set<Channel>();
+    class Channel extends EventTarget {
+      constructor() {
+        super();
+        channels.add(this);
+      }
+      close = () => channels.delete(this);
+      postMessage(data: unknown) {
+        for (const to of channels) if (to !== this) to.dispatchEvent(new MessageEvent('message', { data }));
+      }
+    }
+    vi.stubGlobal('BroadcastChannel', Channel);
+    let used = true;
+    const other = new Channel();
+    other.addEventListener('message', () => used && other.postMessage('yes'));
+    show([]);
+    start();
+    await later();
+    show([item('a')]);
+    await later();
+    expect(Popup.shown).toEqual([]);
+    used = false;
+    show([item('a'), item('b')]);
+    await later();
+    expect(Popup.shown.map(p => p.options.body)).toEqual(['About b']);
+  });
+
   it('opens the right page on a click', async () => {
     show([]);
     start();

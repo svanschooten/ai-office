@@ -40,19 +40,64 @@ export const summarize = (news: readonly Pick<Item, 'text'>[]): string =>
   news.length < 2 ? (news[0]?.text ?? '') : `${news[0]!.text}, and ${news.length - 1} more`;
 
 /**
- * What is new since the last look. What waited at the first look is not news;
- * one that went and comes back is.
+ * What is new since the last look. What waited at the first look is not news,
+ * nor what waited when its kind was switched on; one that went and comes back
+ * is.
  */
 export class News {
   private known: Set<string> | undefined;
+  /** Which kinds the last look could see. */
+  private kinds: Notifications['kinds'] | undefined;
 
-  of(items: readonly Item[]): Item[] {
-    return items.filter(({ id }) => this.known?.has(id) === false);
+  of({ items }: Notifications): Item[] {
+    return items.filter(({ id, kind }) => this.known?.has(id) === false && this.kinds?.[kind] === true);
   }
 
-  seen(items: readonly Item[]): void {
+  seen({ items, kinds }: Notifications): void {
     this.known = new Set(items.map(({ id }) => id));
+    this.kinds = kinds;
   }
+}
+
+/** Without a click, a key or a move for this long you may have left the page open and gone. */
+const IN_USE_MS = 2 * 60_000;
+const USES = ['pointermove', 'pointerdown', 'keydown', 'wheel'] as const;
+const FOCUS = 'aio.in-use';
+/** How long the other tabs get to say that they are in use. */
+const ANSWER_MS = 200;
+
+/** Whether you are using a page of the office, this one or another tab: then you see it there. */
+export function watchUse(): { inUse: () => Promise<boolean>; stop: () => void } {
+  let last = -Infinity;
+  const used = () => (last = Date.now());
+  const here = () => document.hasFocus() && Date.now() - last < IN_USE_MS;
+  for (const use of USES) addEventListener(use, used, { passive: true });
+
+  const others = 'BroadcastChannel' in window ? new BroadcastChannel(FOCUS) : undefined;
+  let answered: (() => void) | undefined;
+  others?.addEventListener('message', ({ data }) => {
+    if (data === 'yes') answered?.();
+    else if (here()) others.postMessage('yes');
+  });
+
+  return {
+    inUse: async () => {
+      if (here()) return true;
+      if (others === undefined) return false;
+      return new Promise(resolve => {
+        const timer = setTimeout(() => resolve(false), ANSWER_MS);
+        answered = () => {
+          clearTimeout(timer);
+          resolve(true);
+        };
+        others.postMessage('anyone?');
+      });
+    },
+    stop: () => {
+      for (const use of USES) removeEventListener(use, used);
+      others?.close();
+    },
+  };
 }
 
 /** Tell what is new for as long as the component is there. */
@@ -61,6 +106,7 @@ export function useNotifier(): void {
   const route = useRoute();
   const router = useRouter();
   const news = new News();
+  const use = watchUse();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   function open(items: readonly Item[]) {
@@ -75,12 +121,12 @@ export function useNotifier(): void {
     timer = undefined;
     const now = query.data.value;
     if (now === undefined) return;
-    const fresh = news.of(now.items);
-    news.seen(now.items);
+    const fresh = news.of(now);
+    news.seen(now);
     const { popup, sound } = now.ways;
     if (fresh.length === 0 || !(popup || sound)) return;
     const mine = await claim(fresh);
-    if (mine.length === 0) return;
+    if (mine.length === 0 || (await use.inUse())) return;
     await tell(summarize(mine), { popup, sound }, { tag: mine.map(({ id }) => id).join(' '), onClick: () => open(mine) });
   }
 
@@ -89,9 +135,9 @@ export function useNotifier(): void {
     now => {
       if (now === undefined) return;
       setTitle(now.ways.title ? now.items.length : 0);
-      if (news.of(now.items).length === 0) {
+      if (news.of(now).length === 0) {
         // Also forgets those that went
-        if (timer === undefined) news.seen(now.items);
+        if (timer === undefined) news.seen(now);
         return;
       }
       timer ??= setTimeout(() => void look(), GATHER_MS);
@@ -104,6 +150,7 @@ export function useNotifier(): void {
   onBeforeUnmount(() => {
     clearTimeout(timer);
     stopSound();
+    use.stop();
     removeEventListener('focus', readPopupState);
     setTitle(0);
   });

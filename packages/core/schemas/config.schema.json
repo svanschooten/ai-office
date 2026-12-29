@@ -390,6 +390,7 @@
             "answers": {
               "default": true,
               "description": "An answer to a message of yours",
+              "x-example": "Kai answered your message about Website",
               "type": "boolean"
             },
             "budgets": {
