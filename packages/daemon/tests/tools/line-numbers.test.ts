@@ -17,6 +17,14 @@ describe('line numbers', () => {
     expect(withoutNumbers('a.md', '1| a\n2| b\n3| c')).toBe('1| a\n2| b\n3| c');
   });
 
+  it('leaves the rows of a table as they are', () => {
+    const rows = '1| a\n2| b\n3| c\n';
+    for (const file of ['a.csv', 'a.TSV', 'a.psv']) {
+      expect(numbered(file, rows)).toBe(rows);
+      expect(withoutNumbers(file, rows)).toBe(rows);
+    }
+  });
+
   it.each([code, code.trimEnd(), code.replaceAll('\n', '\r\n')])(
     'takes copied numbers out again, to the letter',
     text => {
@@ -44,7 +52,7 @@ describe('line numbers', () => {
       '7| a\n7| b\n3| c',
       'x\ny\nz\nw\n1| a\n2| b\n3| c',
     ]) {
-      expect(withoutNumbers('a.csv', own)).toBe(own);
+      expect(withoutNumbers('a.js', own)).toBe(own);
     }
   });
 });
