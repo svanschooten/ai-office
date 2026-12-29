@@ -116,9 +116,9 @@ export interface ConfigReloadDeps {
 
 export class ConfigReloader {
   private watcher: { close(): Promise<void> } | undefined;
-  /** What was last seen in the settings that need a restart. */
-  /** Said already. */
+  /** The warning about unknown fields that was said last. */
   private unknown: string | undefined;
+  /** What was last seen in the settings that need a restart. */
   private restartSettings: string;
   /** `config.yaml` as last read without errors. */
   private saved: GlobalConfig;
