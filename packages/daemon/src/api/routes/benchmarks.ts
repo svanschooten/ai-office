@@ -25,6 +25,16 @@ function failedChecks(runs: BenchmarkRun[]) {
     .sort((a, b) => b.times - a.times);
 }
 
+const eachRound = (run: BenchmarkRun) => ({
+  completed: run.ended === 'completed',
+  checksPassed: run.checks.passed,
+  checksTotal: run.checks.total,
+  seconds: run.seconds,
+  ...(run.cost === undefined ? {} : { cost: run.cost }),
+  toolCalls: run.toolCalls.total,
+  toolCallsFailed: run.toolCalls.failed,
+});
+
 /** What the base run of a swap came to in each test, with the same teams. */
 function baseOf(result: BenchmarkResult, entries: BenchmarkEntry[]) {
   const base = entries.find(e => e.result.id === result.swap?.against)?.result;
@@ -64,6 +74,7 @@ function resource(
         ...(base === undefined ? {} : { base }),
         era: eraOf(summary),
         failedChecks: failedChecks(runs),
+        perRound: [...runs].sort((a, b) => a.round - b.round).map(eachRound),
         texts: runs.flatMap(run => run.text ?? []),
       };
     }),

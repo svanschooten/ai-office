@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Compare benchmarks by test or by model:** the Benchmarks page and the board in the building compare all results in one test, or up to four models beside each other in every test. Where the rounds of a test differ, each has a mark, so you see how much a single round says. By model it also shows what another model did in one position. You can filter by where a model ran, and add swaps, own offices and earlier results. The page's address keeps what you chose, to link to it.
+- **The rounds of a benchmark:** `ai-office benchmark show <id> <test>` lists each round, and the API has them as `perRound`.
+
 ## 0.5.0 (2026-12-29)
 
 Hear of what waits for you without looking, and see which model suits which position.

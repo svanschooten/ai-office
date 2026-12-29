@@ -134,6 +134,15 @@ export type BenchmarkTest = {
   tokensPerSecond?: number | undefined;
   toolCalls: number;
   toolCallsFailed: number;
+  perRound: Array<{
+    completed: boolean;
+    checksPassed: number;
+    checksTotal: number;
+    seconds: number;
+    cost?: number | undefined;
+    toolCalls: number;
+    toolCallsFailed: number;
+  }>;
   sentBack?: number | undefined;
   texts: Array<string>;
   positions: Array<BenchmarkPosition>;

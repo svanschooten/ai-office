@@ -65,7 +65,7 @@ describe('/api/v1/benchmarks', () => {
       model: 'some-model',
       runs: 'local',
       settings: {},
-      results: [run, { ...run, round: 2 }],
+      results: [{ ...run, round: 2, cost: 0.5 }, run],
     };
     const save = (name: string, value: unknown) =>
       fs.writeFileSync(
@@ -97,6 +97,14 @@ describe('/api/v1/benchmarks', () => {
             failedChecks: [{ name: 'three lines', times: 2 }],
             texts: ['A dragon counts', 'A dragon counts'],
             positions: [],
+            perRound: [
+              expect.not.objectContaining({ cost: expect.anything() }),
+              expect.objectContaining({
+                completed: true,
+                checksPassed: 4,
+                cost: 0.5,
+              }),
+            ],
           }),
         ],
       },

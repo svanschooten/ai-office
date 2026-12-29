@@ -163,6 +163,7 @@ describe('ai-office benchmark', () => {
 
     const detail = (await cli('show', 'my-base', 'haiku')).out;
     expect(detail).toMatch(/coder +small-model +8 +2 +2 min +120k +2k/);
+    expect(detail).toMatch(/By round\n.*\n1 +yes +4\/5 .*\n2 +yes +4\/5 /);
     expect(detail).toContain('coder: not as shipped: template');
     expect(detail).toContain('coder: calls that failed: write_file 4/10');
     // Written by a model: it can't drive the terminal

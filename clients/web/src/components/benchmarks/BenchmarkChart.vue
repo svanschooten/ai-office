@@ -2,7 +2,7 @@
 /** What each model got right, its time and its cost, stacked by test and colored by kind of work. The tables have the same numbers. */
 import type { Benchmark } from '@svanschooten/ai-office-contract';
 import { computed } from 'vue';
-import { chartOf, KINDS, ranOn, TESTS, type Bar } from '@/lib/benchmarks';
+import { aboutOf, chartOf, KINDS, TESTS, type Bar } from '@/lib/benchmarks';
 
 const props = defineProps<{ results: readonly Benchmark[] }>();
 const rows = computed(() => chartOf(props.results));
@@ -16,7 +16,7 @@ const spoken = (bar: Bar) =>
 <template>
   <div class="chart">
     <ul class="legend">
-      <li v-for="kind in KINDS" :key="kind.id"><i :class="kind.id" aria-hidden="true" />{{ kind.name }}</li>
+      <li v-for="kind in KINDS" :key="kind.id"><i :class="`kind-${kind.id}`" aria-hidden="true" />{{ kind.name }}</li>
     </ul>
     <div class="row titles" aria-hidden="true">
       <span />
@@ -28,7 +28,7 @@ const spoken = (bar: Bar) =>
     <div v-for="{ result, bars } in rows" :key="result.id" class="row">
       <div class="name">
         <strong>{{ result.model }}</strong> <span v-if="result.source === 'own'" class="badge tone-accent">Yours</span>
-        <div class="muted">{{ ranOn(result) }}</div>
+        <div class="muted">{{ aboutOf(result) }}</div>
       </div>
       <div v-for="bar in bars" :key="bar.title" class="metric" role="img" :aria-label="spoken(bar)">
         <span class="metric-title muted">{{ bar.title }}</span>
@@ -39,7 +39,7 @@ const spoken = (bar: Bar) =>
             class="part"
             :style="{ width: `${part.part * 100}%` }"
           >
-            <i :class="part.kind" />
+            <i :class="`kind-${part.kind}`" />
             <span class="tip"><strong>{{ part.label }}</strong> {{ part.name }}</span>
           </div>
         </div>
@@ -51,20 +51,9 @@ const spoken = (bar: Bar) =>
 </template>
 
 <style scoped>
-/*
- * A color for each kind of work, in the order they are stacked: neighbours stay apart
- * for color-blind readers. `packages/cli/src/benchmark/chart.ts` has the same ones.
- */
-.chart { --text: #257de0; --code: #f47230; --facts: #00b894; --website: #f2a600; }
-[data-mode='dark'] .chart { --text: #338ced; --code: #e76624; --facts: #00a888; --website: #d28e05; }
-.text { background: var(--text); }
-.code { background: var(--code); }
-.facts { background: var(--facts); }
-.website { background: var(--website); }
-
 .legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 var(--space-3); padding: 0; list-style: none; }
 .legend li { display: flex; align-items: center; gap: 6px; }
-.legend i { width: 12px; height: 12px; border-radius: 3px; }
+.legend i { width: 12px; height: 12px; border-radius: 3px; background: var(--kind); }
 
 .row { display: grid; grid-template-columns: minmax(150px, 1.1fr) repeat(3, minmax(0, 1fr)); column-gap: var(--space-3); align-items: center; padding: 6px 0; }
 .muted { font-size: var(--size-label); }
@@ -77,7 +66,7 @@ const spoken = (bar: Bar) =>
 
 /* The pointer finds a part more easily than it is high */
 .part { position: relative; margin: -6px 0; padding: 6px 0; }
-.part i { display: block; height: 16px; }
+.part i { display: block; height: 16px; background: var(--kind); }
 .part:last-child i { border-radius: 0 4px 4px 0; }
 .part:hover i { filter: brightness(1.15); }
 .tip { display: none; position: absolute; z-index: 5; bottom: 100%; left: 50%; transform: translateX(-50%); padding: 4px 8px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius); white-space: nowrap; pointer-events: none; }
