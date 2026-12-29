@@ -1,10 +1,10 @@
 # Roadmap
 
-As of 2026-12-28. Phases 0 to 9 are done, and 0.3.1 is released. Phases 10 to 14
-are proposed: they make the office [easier to start and
-reach](#easier-to-start-and-reach-research), for release 0.4.0. What may come
-after that is under [Optional, for later](#optional-for-later). Every item below
-ships as its own pull request.
+As of 2026-12-29. All phases, 0 to 14, are done, and 0.4.0 is released: it made
+the office [easier to start and reach](#easier-to-start-and-reach-research).
+Nothing more is planned. What may still come is under
+[Optional, for later](#optional-for-later). Every item below ships as its own
+pull request.
 
 ```mermaid
 flowchart LR
@@ -40,10 +40,11 @@ What is in each floor of the office building is in
   (#144).
 - **Decided:** the web UI and the daemon are hosted separately; the daemon
   is for local development. The office is for one user, and features are made in
-  the CLI first (2026-12-28).
-- **Still large:** `agents/worker/instance.ts` (1,466 lines),
-  `ceo/projects.ts` (1,104) and `runtime/turn-runner.ts` (922), as of
-  2026-12-25. Phase 7 split the first, and `ceo/agent.ts` (now 772).
+  the CLI first (2026-12-28). On Windows the office runs in WSL2; Windows itself
+  is not supported for now ([why](#what-breaks-on-windows-itself), 2026-12-29).
+- **Still large:** `agents/worker/instance.ts` (1,509 lines),
+  `ceo/projects.ts` (1,107) and `runtime/turn-runner.ts` (926), as of
+  2026-12-29. Phase 7 split the first, and `ceo/agent.ts` (now 781).
 
 ## Ideas taken from ECC
 
@@ -685,7 +686,10 @@ browser is often not on the machine the office runs on.
 **The order stays CLI first** (ADR-008): each feature is made in the CLI, then the
 skill and the clients follow.
 
-### What is in the way
+### What was in the way
+
+Before 0.4.0. What is left of it: services are only for systemd, and the sandbox
+can't protect everything on a drive that ignores case.
 
 - The web UI is not on npm. It takes a clone, a build and a second server
   process, which nothing starts for you.
@@ -745,17 +749,17 @@ So the parts to build are access lists, stopping, and a sandbox proven on Window
 With WSL2 all of that works today. The *Windows* workflow runs the tests on every
 push to `master` and lists what fails, without being required.
 
-## Phase 10: Start and sign in from the CLI
+## Phase 10: Start and sign in from the CLI (done)
 
 Goal: from `npm install` to a signed-in browser without a clone, a build or a
-token to paste. The names of commands are suggestions.
+token to paste.
 
 - [x] **The web UI on npm,** as `@svanschooten/ai-office-web`, built and with its
       server, always in the version of the CLI. It stays a process of its own, and
       out of the daemon's Docker image (2026-12-28).
 - [x] Publish its first version by hand: 0.3.1 is on npm (2026-12-28).
 - [x] Set up trusted publishing for it on the day of the release of 0.4.0, as it
-      lapses when nothing is published within 2 days: yours to do.
+      lapses when nothing is published within 2 days (2026-12-28).
 - [x] **Start and stop it from the CLI.** `ai-office start --web` starts it beside
       the daemon, `stop` ends both, and `status` and `office doctor` tell where it
       listens and whether it answers. A taken port says so (2026-12-28).
@@ -777,7 +781,7 @@ token to paste. The names of commands are suggestions.
       itself: a link made with the user's token carries the user's rights
       (2026-12-28).
 
-## Phase 11: Stay signed in
+## Phase 11: Stay signed in (done)
 
 - [x] **Sessions survive a restart** of the daemon: kept in the database, by their
       hash only. They still end with their token, and when you sign out. The
@@ -790,7 +794,7 @@ token to paste. The names of commands are suggestions.
       revoke them (`admin`). The building has it in the engine room's control
       panel (2026-12-28).
 
-## Phase 12: A PC at home
+## Phase 12: A PC at home (done)
 
 - [x] **A service for both.** `office service install` also covers the web UI, so
       that both are back after a restart of the machine (2026-12-28).
@@ -808,9 +812,9 @@ token to paste. The names of commands are suggestions.
 - [x] **Try Windows itself:** run the tests on Windows in CI, without requiring them
       to pass, and write down [what breaks](#what-breaks-on-windows-itself)
       (2026-12-28).
-- [ ] Decide whether to support it. Suggested: not now, as WSL2 covers it.
+- [x] Decide whether to support it: not for now, as WSL2 covers it (2026-12-29).
 
-## Phase 13: The first run in the browser
+## Phase 13: The first run in the browser (done)
 
 Connecting a provider and the notice for it are there already; this fills the rest.
 
@@ -822,7 +826,7 @@ Connecting a provider and the notice for it are there already; this fills the re
       it, see whether the sandbox works, choose a folder, hand in a project. Each
       step can be skipped. The CLI had every step already (2026-12-28).
 
-## Phase 14: Documentation, website and release 0.4.0
+## Phase 14: Documentation, website and release 0.4.0 (done)
 
 Each pull request above updates the docs of what it changes, and the changelog.
 This is what goes across them.
