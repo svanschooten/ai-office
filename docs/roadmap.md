@@ -1037,9 +1037,10 @@ flowchart LR
   it to `gh` where that is installed.
 - **What stays private:** the text of your templates, playbooks and lessons, and the
   names of positions, tools and playbooks you made yourself. These are shared as
-  "changed" or "own", unless you choose to name them. What a model wrote, such as the
-  haiku, can repeat your templates and lessons, so a run with your own configuration
-  is shared without it, unless you add it. Base runs keep it.
+  "changed" or "own", unless you choose to name them. The haiku is always shared, as a
+  sample of what the model writes (decided 2026-12-29). With your own configuration it
+  can repeat something of your templates or lessons, so the wizard shows it before you
+  share.
 - **Trust:** nobody can check a result from elsewhere. Each shows how many rounds
   it has, and who sent it if they want that, base runs by the project itself are
   marked, and CI refuses files that don't fit the format or change anything else.

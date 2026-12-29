@@ -291,6 +291,11 @@ export function comparisonPage(results: BenchmarkResult[]): string {
           ...perTest(current),
         ]),
     ...past(
+      ofEra(results, 'newer'),
+      'Newer versions of the tests',
+      "Made by a newer office, with tests that changed since. Don't compare these with the results above."
+    ),
+    ...past(
       ofEra(results, 'older'),
       'Older versions of the tests',
       "A test was changed since. Don't compare these with the results above."

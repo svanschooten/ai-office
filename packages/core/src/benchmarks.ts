@@ -199,16 +199,19 @@ export function guidanceHash(
 
 /**
  * What a run can be compared with: those of the tests as they are now, those
- * of an older version of its test, or nothing, from before the benchmark.
+ * of a newer version than this office knows or of an older one, or nothing,
+ * from before the benchmark.
  */
-export const BENCHMARK_ERAS = ['current', 'older', 'before'] as const;
+export const BENCHMARK_ERAS = ['current', 'newer', 'older', 'before'] as const;
 export type BenchmarkEra = (typeof BENCHMARK_ERAS)[number];
 
 export function eraOf(
   run: Pick<BenchmarkRun, 'test' | 'version'>
 ): BenchmarkEra {
   if (run.version === 0) return 'before';
-  return run.version === TEST_VERSIONS[run.test] ? 'current' : 'older';
+  const now = TEST_VERSIONS[run.test];
+  if (run.version === now) return 'current';
+  return run.version > now ? 'newer' : 'older';
 }
 
 /** The results with only their runs of one era; those without any left out. */

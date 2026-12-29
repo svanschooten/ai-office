@@ -239,6 +239,8 @@ describe('benchmark results', () => {
       results: [
         run(),
         run({ test: 'library', version: 99 }),
+        // Every test is at 1 today, so an older one has to be made up
+        run({ test: 'website', version: 0.5 }),
         run({ test: 'hours', version: 0 }),
       ],
     });
@@ -246,7 +248,8 @@ describe('benchmark results', () => {
     const tests = (era: Parameters<typeof ofEra>[1]) =>
       ofEra([mixed], era).map(r => r.results.map(({ test }) => test));
     expect(tests('current')).toEqual([['haiku']]);
-    expect(tests('older')).toEqual([['library']]);
+    expect(tests('newer')).toEqual([['library']]);
+    expect(tests('older')).toEqual([['website']]);
     expect(tests('before')).toEqual([['hours']]);
     expect(ofEra([result()], 'older')).toEqual([]);
   });

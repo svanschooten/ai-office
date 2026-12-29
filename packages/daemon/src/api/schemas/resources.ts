@@ -517,7 +517,7 @@ const BenchmarkTestResource = z
     test: z.enum(BENCHMARK_TESTS),
     /** Of the test: only results of one version compare. */
     version: z.number(),
-    /** Whether that is its version now, an older one, or from before there were any. */
+    /** Whether that is its version now, a newer or older one, or from before there were any. */
     era: z.enum(BENCHMARK_ERAS),
     rounds: z.number(),
     /** Projects completed, of all that ran. */
