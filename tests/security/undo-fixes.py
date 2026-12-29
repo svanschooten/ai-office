@@ -78,9 +78,10 @@ m('012 protected paths', C, "for (const entry of protectedPaths) {", "for (const
 m('012 bwrap namespaces', 'packages/daemon/src/runtime/execution/bwrap-runner.ts', "      '--unshare-user',\n      '--disable-userns',\n", "")
 m('012 bwrap env', 'packages/daemon/src/runtime/execution/bwrap-runner.ts', "      '--clearenv',\n", "")
 W='packages/daemon/src/tools/web-guard.ts'
+A='packages/core/src/addresses.ts'
 m('013 private allowed', W, "  if (!policy.allow_private) {", "  if (false) {")
-m('013 metadata range', W, "  ['169.254.0.0', 16], // link-local, cloud metadata\n", "")
-m('013 embedded ipv4', W, "if (embedded !== undefined && isPrivateAddress(embedded)) return true;", "")
+m('013 metadata range', A, "  ['169.254.0.0', 16], // link-local, cloud metadata\n", "")
+m('013 embedded ipv4', A, "if (embedded !== undefined && isPrivateAddress(embedded)) return true;", "")
 m('013 any scheme', W, "if (url.protocol !== 'http:' && url.protocol !== 'https:') {", "if (false) {")
 m('013 redirects followed unchecked', W, "        redirect: 'manual',", "        redirect: 'follow',")
 m('013 only first hop checked', W, "    const addresses = await checkUrl(url, policy, resolver);", "    const addresses = hop === 0 ? await checkUrl(url, policy, resolver) : await resolver(url.hostname);")
