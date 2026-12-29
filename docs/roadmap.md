@@ -1295,14 +1295,14 @@ Goal: a result that says who used what, and what it may be compared with.
 
 Goal: a benchmark without a clone of the source.
 
-The rest is on hold, with phases 16, 18 and 19 (2026-12-29).
+The rest is on hold, with phases 18 and 19 (2026-12-29).
 
 - [ ] **In the packages:** the tests and what runs them come with the office.
 - [x] **`ai-office benchmark list` and `show`:** the results, and how they compare in one
       test, also of an office on another machine.
-- [ ] **`ai-office benchmark run`:** says beforehand what it
-      uses, how long it may take and what it may cost, and stops at a limit you set.
-      It goes on where it stopped.
+- [ ] **`ai-office benchmark run`:** says beforehand what it uses, how long it may
+      take and what it may cost, and stops at a limit you set. It goes on where it
+      stopped.
 - [ ] **In the API, the web UI and the building:** start, follow and stop a run
       (`admin`), one at a time. It warns when your office uses the same model server,
       as both get slower.
