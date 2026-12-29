@@ -78,6 +78,7 @@ Commands:
   lesson              Work with lessons, what earlier reviews taught a position
   backend             Manage backends
   model               Look at the models the backends offer
+  benchmark           Look at how models did in the benchmark
   web-search          Manage the search service behind web_search
   token               Manage API access tokens
   session             See and end browser sessions of the web UI
@@ -2058,6 +2059,58 @@ Options:
 
 Examples:
   $ ai-office model list --backend lmstudio
+```
+
+## ai-office benchmark
+
+```text
+Usage: ai-office benchmark [options] [command]
+
+Look at how models did in the benchmark
+
+Options:
+  -h, --help        display help for command
+
+Commands:
+  list              List the results, the published ones and your own
+  show <id> [test]  Show a result, or how the results compare in one test
+
+Examples:
+  $ ai-office benchmark list
+```
+
+## ai-office benchmark list
+
+```text
+Usage: ai-office benchmark list [options]
+
+List the results, the published ones and your own
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office benchmark list
+```
+
+## ai-office benchmark show
+
+```text
+Usage: ai-office benchmark show [options] <id> [test]
+
+Show a result, or how the results compare in one test
+
+Arguments:
+  id          The id of a result, or the name of a test
+  test        Of a result: everything about this test
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office benchmark show website
+  $ ai-office benchmark show 20261225t0959-claude-haiku-5-5
+  $ ai-office benchmark show 20261225t0959-claude-haiku-5-5 website
 ```
 
 ## ai-office web-search

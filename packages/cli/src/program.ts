@@ -2,6 +2,7 @@ import { Command } from 'commander';
 import { createRunner, Runner } from './action';
 import { registerApprovalCommands } from './commands/approve';
 import { registerBackendCommands } from './commands/backend';
+import { registerBenchmarkCommands } from './commands/benchmark';
 import { registerBoardCommands } from './commands/board';
 import { registerCompletionCommand } from './commands/completion';
 import { registerContextCommands } from './commands/context';
@@ -99,6 +100,7 @@ export function buildCli(
     registerLessonCommands,
     registerBackendCommands,
     registerModelCommands,
+    registerBenchmarkCommands,
     registerWebSearchCommands,
     registerTokenCommands,
     registerSessionCommands,
