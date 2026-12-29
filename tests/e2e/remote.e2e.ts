@@ -354,6 +354,21 @@ describe('the CLI against a remote office', () => {
     // A terminated worker's history is still there
     await cli('worker', 'export', writer.name);
     await cli('project', 'pause', done);
+    // The daemon's folders: the path goes as it is
+    const elsewhere = path.join(office.work, 'elsewhere');
+    fs.cpSync(path.join(office.work, 'done'), elsewhere, { recursive: true });
+    expect(await cli('project', 'move', elsewhere, done)).toMatchObject({
+      rootDirectory: elsewhere,
+    });
+    // It can tell what that machine's folder lacks
+    const bare = path.join(office.work, 'bare');
+    fs.mkdirSync(bare);
+    const lacking = await office.asWritten(
+      ['project', 'move', bare, done],
+      laptop
+    );
+    expect(lacking.out).toContain('The office moves no files');
+    await cli('project', 'move', elsewhere, done);
     await cli('project', 'cancel', done);
   });
 

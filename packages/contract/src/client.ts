@@ -280,6 +280,7 @@ export type Folder = {
         name?: string | undefined;
       }
     | undefined;
+  holds?: string | undefined;
   git: boolean;
   caseInsensitive?: boolean | undefined;
 };

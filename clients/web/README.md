@@ -7,7 +7,7 @@ The web UI of [AI.Office](https://github.com/svanschooten/ai-office): the office
 | First steps | Where an office without projects opens: connect a model and test it, see whether the sandbox works, choose a folder and hand in a project. Each step can be skipped, and **Not now** has this browser open on the inbox from then on |
 | Inbox | Decisions (team proposals, plans, staff requests) and questions from the office, to answer or dismiss |
 | Projects | Every project; create one with a description and a folder |
-| Project | Its brief, team proposal or plan to approve, task board, message threads (write to its project manager or the CEO) and team |
+| Project | Its brief, team proposal or plan to approve, task board, message threads (write to its project manager or the CEO) and team; pause it, change its folder after you moved it, or cancel it |
 | Workers | Everyone hired, their state, and pause, resume, terminate or change the model |
 | Lessons | What earlier reviews taught: the drafts that wait, to change, approve or reject, and the lessons of the office and of each project, to add, edit, make one of several or remove |
 | Building (preview, desktop) | The office building of [design/GAME.md](../../design/GAME.md): the whole building, an elevator with a floor per project, the workers at their desks by state, chat with them, and panels for the tasks, the plan and the messages; a lobby with the directory, the mail room and what happened while you were away, a penthouse with the CEO and your tray, and floors for accounting, HR, the library, the test lab, breaks, the archive and the engine room |

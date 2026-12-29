@@ -8,6 +8,7 @@ import ActionDialog from '@/components/ActionDialog.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
 import StateBadge from '@/components/StateBadge.vue';
 import CancelProject from '@/components/project/CancelProject.vue';
+import MoveProject from '@/components/project/MoveProject.vue';
 import ProjectPause from '@/components/project/ProjectPause.vue';
 import { ENDED, pausedBecause, projectLook } from '@/lib/states';
 
@@ -29,6 +30,7 @@ const archive = () => api.postProjectsByIdArchive(props.project.id);
     </div>
     <StateBadge :look="projectLook(project.status)" :state="project.status" solid />
     <ProjectPause :project="project" @failed="pauseError = $event" />
+    <MoveProject :project="project" />
     <ActionDialog
       v-if="may('approve') && ENDED.includes(project.status)"
       label="Archive"

@@ -138,16 +138,16 @@ The office tells by asking for a file in the folder under another spelling, so a
 
 ### Moving a project's folder
 
-Only the API can do it. Move or copy the folder yourself first, `.ai-office` included: the office moves no files, and in a folder without `.ai-office` it has no project document or notes. If the project is under way, pause it (`ai-office project pause <id>`), then, on the daemon's machine:
+The office moves no files: you move or copy the folder, then say where it is.
 
-```bash
-curl -X PATCH http://127.0.0.1:5300/api/v1/projects/<id> \
-  -H "Authorization: Bearer $(cat ~/.ai-office/credentials)" \
-  -H "Content-Type: application/json" \
-  -d '{"rootDirectory": "/new/folder"}'
-```
+1. If the project is under way, pause it: `ai-office project pause <id>`.
+2. Move or copy its folder yourself, `.ai-office` included. In a folder without it, the project has no document or notes. The browser warns you of that before it changes the folder, the command after.
+3. Tell the office: `ai-office project move <folder> <id>`. In the browser, use **Change folder** on the project's page, or beside its floor in the building.
+4. Go on: `ai-office project resume <id>`.
 
-Use your own port if `server.port` differs, and `AI_OFFICE_HOME` in place of `~/.ai-office` if you set it. The new folder has to be one a new project could have ([project folders](../SCHEMAS.md#project-folders)). If it holds position templates, playbooks or checks, as a moved project's folder may, the answer lists them (`confirmation_required`): look at them, then send `"acceptOfficeFiles": true` as well. The workers it has hired move with it. Resume with `ai-office project resume <id>`.
+The new folder has to be one a new project could have ([project folders](../SCHEMAS.md#project-folders)), and with the office on another machine it is a folder there. If it holds position templates, playbooks or checks, as a moved project's folder may, you see which and are asked first: look at them, as agents may have written them. The workers the project has hired move with it.
+
+In the API it is `PATCH /api/v1/projects/<id>` with `{"rootDirectory": "/new/folder"}`. For a folder with such files it answers `confirmation_required` and lists them; send `"acceptOfficeFiles": true` as well once you have looked. A token limited to projects can't move one.
 
 ## As a service
 

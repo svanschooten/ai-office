@@ -155,7 +155,7 @@ describe('the project of a folder', () => {
     expect(run1.err).toContain(at('other'));
     expect(run1.err).toContain('--project');
     // Its folder is still there: a planted file must not move it
-    expect(run1.err).not.toContain('PATCH');
+    expect(run1.err).not.toContain('project move');
     expect(app.office.getProject(other)!.status).toBe('proposed');
 
     const status = await run(stray, ['status']);
@@ -171,14 +171,44 @@ describe('the project of a folder', () => {
     claim(stray, other);
     fs.renameSync(at('other'), at('gone'));
     const gone = await run(stray, ['project', 'status']);
-    expect(gone.err).toContain(`PATCH /api/v1/projects/${other}`);
+    expect(gone.err).toContain(`ai-office project move '${stray}' ${other}`);
     expect(gone.err).toContain(`ai-office project pause ${other}`);
 
-    await app.ceo.projects.pauseProject(other);
-    await app.ceo.projects.updateProject(other, { rootDirectory: stray });
+    const early = await run(stray, ['project', 'move', '.', other]);
+    expect(early.code).toBe(EXIT.conflict);
+    expect(early.err).toContain(`ai-office project pause ${other}`);
+    await run(stray, ['project', 'pause', other]);
+    const done = await run(stray, ['project', 'move', '.', other]);
+    expect(done.code).toBe(EXIT.ok);
+    expect(done.out).toContain(`is now ${stray}`);
+    expect(done.out).toContain(`ai-office project resume ${other}`);
+    expect(done.out).not.toContain('copy yours');
     const moved = await run(stray, ['project', 'status', '--json']);
     expect(shown(moved.out)).toBe(other);
     expect(moved.err).toBe('');
+  });
+
+  it('moves a project, and says when its files are not there', async () => {
+    await run(at('site'), ['project', 'pause']);
+    const positions = path.join(at('new'), '.ai-office', 'positions');
+    fs.mkdirSync(positions, { recursive: true });
+    fs.writeFileSync(path.join(positions, 'coder.yaml'), 'id: coder\n');
+
+    // From the old folder, which says which project it is
+    const asked = await run(at('site'), ['project', 'move', '../new']);
+    expect(asked.code).toBe(EXIT.usage);
+    expect(asked.err).toContain('coder.yaml');
+    expect(asked.err).toContain('--yes');
+    expect(app.office.getProject(site)!.rootDirectory).toBe(at('site'));
+
+    const done = await run(at('site'), ['project', 'move', '../new', '--yes']);
+    expect(done.code).toBe(EXIT.ok);
+    expect(app.office.getProject(site)!.rootDirectory).toBe(at('new'));
+    expect(done.out).toContain('The office moves no files');
+    expect(done.out).toContain(`from ${at('site')}`);
+
+    const nowhere = await run(at('new'), ['project', 'move', 'no', site]);
+    expect(nowhere.code).not.toBe(EXIT.ok);
   });
 
   it('cancels a project once that is confirmed', async () => {
@@ -316,10 +346,10 @@ describe('the project of a folder', () => {
     const second = await run(clone, ['project', 'create', 'More']);
     expect(second.code).toBe(EXIT.conflict);
     expect(second.err).toContain('is a copy');
-    expect(second.err).not.toContain('PATCH');
+    expect(second.err).not.toContain('project move');
     fs.renameSync(at('site'), at('gone'));
     const moved = await run(clone, ['project', 'create', 'More']);
-    expect(moved.err).toContain(`PATCH /api/v1/projects/${site}`);
+    expect(moved.err).toContain(`ai-office project move '${clone}' ${site}`);
   });
 
   it('never goes on to the outer project when a check is refused', async () => {

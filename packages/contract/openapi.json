@@ -11122,6 +11122,9 @@
             ],
             "additionalProperties": false
           },
+          "holds": {
+            "type": "string"
+          },
           "git": {
             "type": "boolean"
           },

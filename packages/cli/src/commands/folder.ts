@@ -8,7 +8,7 @@ import { CommandContext } from '../context';
 import { printable } from '../format';
 
 /** Another machine's folders are not ours to resolve. */
-const onDaemon = (context: CommandContext, folder: string) =>
+export const onDaemon = (context: CommandContext, folder: string) =>
   context.client.isLocal
     ? path.resolve(context.environment.cwd, folder)
     : folder;

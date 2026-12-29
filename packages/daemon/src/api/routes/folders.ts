@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { readManifest } from '@svanschooten/ai-office-core/project-document';
 import { listFolder, makeFolder } from '../../runtime/folders';
 import { Route, route } from '../route';
 import { FolderResource } from '../schemas/resources';
@@ -16,8 +17,15 @@ const FolderBody = z.strictObject({
 /** For who can start a project; a token limited to some projects can't. */
 export function folderRoutes(deps: ApiDeps): Route[] {
   const tag = 'folders';
-  const list = (folder?: string) =>
-    listFolder(folder, deps.workspace, deps.ceo.projects.listProjects());
+  const list = async (folder?: string) => {
+    const found = listFolder(
+      folder,
+      deps.workspace,
+      deps.ceo.projects.listProjects()
+    );
+    const holds = (await readManifest(found.path))?.id;
+    return holds === undefined ? found : { ...found, holds };
+  };
 
   return [
     route({
