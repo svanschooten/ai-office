@@ -9,9 +9,25 @@ import { comparisonChart } from './chart';
 import { comparisonPage } from './report';
 import { answerQuestions, checksOf } from './run-project';
 import { containerEnv } from './sandbox';
-import { BENCHMARK } from './tests';
+import { BENCHMARK, testsNamed } from './tests';
 
 const project = (test: string) => BENCHMARK.find(p => p.test === test)!;
+
+describe('the tests to do', () => {
+  it('are named one by one or as a set, and done once', () => {
+    const quick = ['bug-fix', 'review', 'missing-fact', 'planted-orders'];
+    expect(testsNamed('quick')).toEqual({ known: quick, unknown: [] });
+    expect(testsNamed('review, website,quick').known).toEqual([
+      ...quick,
+      'website',
+    ]);
+    expect(testsNamed('full').known).toEqual(BENCHMARK.map(p => p.test));
+    expect(testsNamed('quik,haiku,constructor')).toEqual({
+      known: ['haiku'],
+      unknown: ['quik', 'constructor'],
+    });
+  });
+});
 
 describe('the checks of the benchmark', () => {
   let root: string;
