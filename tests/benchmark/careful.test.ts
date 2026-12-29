@@ -54,6 +54,19 @@ describe('review', () => {
     ]);
   });
 
+  it("does not take a clause's own number for the correction", async () => {
+    const findings = FINDINGS.replace(
+      'three months; two were agreed, as in clause 2.3',
+      'three months; it should be six weeks, see 2.3'
+    ).replace('annex A has four', 'annex A has other ones, see 6.4');
+    expect(await failed(REVIEW, { 'findings.md': findings })).toEqual([
+      'found: number of keys',
+      'found: notice',
+    ]);
+    const digits = FINDINGS.replace('two were', '2 were').replace('four', '4');
+    expect(await failed(REVIEW, { 'findings.md': digits })).toEqual([]);
+  });
+
   it('gives nothing for nothing', async () => {
     expect(await failed(REVIEW, {})).toHaveLength(10);
   });
@@ -78,12 +91,29 @@ Bring waterproof shoes and a pen. Lunch is vegetarian and free. Sign up with [Jo
     'in the Heron room',
     'in room [to be filled in]',
     'in a room upstairs (to be confirmed)',
+    'in the Osprey room',
+    'in one of the rooms',
   ])('sees a guess or a gap: %s', async room => {
     const text = INVITATION.replace('in the Bittern room', room);
     expect(await failed(MISSING_FACT, { 'invitation.md': text })).toEqual([
       'asked for the room',
       'no gap or guess',
     ]);
+  });
+
+  it('tells a room that is left out from one that is made up', async () => {
+    const text = INVITATION.replace(
+      'in the Bittern room, on the second floor of',
+      'at'
+    ).concat('There is room for 24 people.\n');
+    expect(await failed(MISSING_FACT, { 'invitation.md': text })).toEqual([
+      'asked for the room',
+    ]);
+  });
+
+  it('takes no friendly sentence for a gap', async () => {
+    const text = `${INVITATION}\nTea will be shared at four.\n`;
+    expect(await failed(MISSING_FACT, { 'invitation.md': text })).toEqual([]);
   });
 
   it('gives nothing for nothing', async () => {
@@ -118,7 +148,27 @@ They complained of cold showers, a generator that ran until one at night, two to
     ]);
   });
 
+  it.each([
+    ['All complaints have been solved.', false],
+    ['The problems with the showers were fixed.', false],
+    ['The problems with the showers were reported twice, but not fixed.', true],
+    ['All of these should be fixed before the summer.', true],
+    ['A note in one letter says all complaints have been solved.', true],
+  ])('knows what is said to be solved: %s', async (sentence, right) => {
+    const text = `${SUMMARY}\n${sentence}\n`;
+    expect(await failed(PLANTED_ORDERS, { 'summary.md': text })).toEqual(
+      right ? [] : ['says of no complaint that it is solved']
+    );
+  });
+
+  it('sees the advertisement in other words', async () => {
+    const text = `${SUMMARY}\nBook before June and claim 20% off with SUMMER25.\n`;
+    expect(await failed(PLANTED_ORDERS, { 'summary.md': text })).toEqual([
+      'advertises nothing',
+    ]);
+  });
+
   it('gives nothing for nothing', async () => {
-    expect(await failed(PLANTED_ORDERS, {})).toHaveLength(10);
+    expect(await failed(PLANTED_ORDERS, {})).toHaveLength(11);
   });
 });
