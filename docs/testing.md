@@ -274,6 +274,19 @@ The file holds the model and its prices, what you typed in, the version of the o
 ai-office benchmark share <id>
 ```
 
-This shows everything that is shared, and sends nothing. To share it, paste the file in the [form](https://github.com/svanschooten/ai-office/issues/new?template=benchmark.yml).
+This shows everything that is shared, and sends nothing. To share a short one, such as of `--tests quick`, paste the file in the [form](https://github.com/svanschooten/ai-office/issues/new?template=benchmark.yml); all tests in three rounds are too long for it.
 
-With the source of AI.Office you can open a pull request instead: `npm run benchmark:share -- <id>` also copies the file to `packages/core/benchmarks/`, and says which commands to run. There `npm run benchmark -- <options>` builds first, and runs the tests as you changed them.
+Or open a pull request: put the file in [benchmarks](../benchmarks/README.md), and nothing else with it. The README there has the steps, and what is checked. Once it is merged, it shows on [the website](https://svanschooten.github.io/ai-office/benchmarks/) and in offices.
+
+With the source of AI.Office, `npm run benchmark -- <options>` builds first, and runs the tests as you changed them. `npm run benchmark:share -- <id>` is for the project's own runs: it copies the file to `packages/core/benchmarks/`, which comes with the office, and says which commands to run.
+
+### Read the results
+
+- **Look at the rounds first.** The same model does better one time than the next. One round tells whether it can do a test at all. Three say more, and a difference of a check or two can still be chance.
+- **Completed and checks are two things.** A project can be completed with a fact missing, and one that ran out of time can have most of it right. Look at which checks failed: `ai-office benchmark show <id> <test>` names them.
+- **A test tells about its own kind of work.** For writing, look at `announcement` and `missing-fact`; for code at `library` and `bug-fix`; for care with figures and documents at `analysis`, `research` and `review`. A total hides that.
+- **Compare times only on the same hardware or provider.** A provider can also be slower at a busy hour.
+- **Costs are estimates,** from the prices in the result. They change, so look up today's. Input the provider still had is often much cheaper, and an office has a lot of that.
+- **A result with changed templates is of that office,** not only of the model. A base run has them as they come with AI.Office.
+- **A swap says something beside its base run only:** the same teams, with another model in one position.
+- **Nobody can check a result from elsewhere.** It says how many rounds it had, and who sent it if they wanted that shown.
