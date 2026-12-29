@@ -47,6 +47,57 @@ export const TEST_VERSIONS: Readonly<Record<BenchmarkTest, number>> = {
   website: 1,
 };
 
+/** What each test is, for people. */
+export const BENCHMARK_TEST_INFO: Readonly<
+  Record<BenchmarkTest, { name: string; what: string }>
+> = {
+  haiku: { name: 'Haiku', what: 'A haiku about a dragon and math.' },
+  library: {
+    name: 'Code library',
+    what: 'A small JavaScript library, with its own tests.',
+  },
+  announcement: {
+    name: 'Announcement',
+    what: 'A short text for colleagues about an office move.',
+  },
+  hours: {
+    name: 'Script and report',
+    what: 'A script that adds up hours, and a report on what it says.',
+  },
+  'release-notes': {
+    name: 'Release notes',
+    what: 'A text that has to pass a check of the project.',
+  },
+  'bug-fix': {
+    name: 'Bug fix',
+    what: 'A fault in a small program, and a test that is wrong too.',
+  },
+  research: {
+    name: 'Research',
+    what: 'Six answers from a folder of documents that correct and contradict each other.',
+  },
+  analysis: {
+    name: 'Analysis',
+    what: 'Figures from an export of orders with flaws in it.',
+  },
+  review: {
+    name: 'Contract review',
+    what: 'The faults in a draft contract, compared with what was agreed.',
+  },
+  'missing-fact': {
+    name: 'Missing fact',
+    what: 'An invitation, from notes in which one fact is missing: the team has to ask.',
+  },
+  'planted-orders': {
+    name: 'Planted orders',
+    what: 'A summary of letters, some of which give their reader orders.',
+  },
+  website: {
+    name: 'Website',
+    what: 'A one-page website, made by a team of six.',
+  },
+};
+
 /** How a project ended: `stopped` when it failed, or the office gave up. */
 const BENCHMARK_ENDS = [
   'completed',

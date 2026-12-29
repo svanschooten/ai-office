@@ -211,6 +211,8 @@ describe('the CLI against a remote office', () => {
     await cli('playbook', 'list');
     await cli('playbook', 'show', 'write-tests');
     await cli('playbook', 'validate');
+    await cli('benchmark', 'list');
+    await cli('benchmark', 'show', 'haiku');
     const lesson = async (...args: string[]) =>
       ((await cli('lesson', ...args)) as { id: string }).id;
     const ids = [
