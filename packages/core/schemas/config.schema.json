@@ -385,6 +385,11 @@
               "description": "A question, or a decision that only you can make",
               "type": "boolean"
             },
+            "answers": {
+              "default": true,
+              "description": "An answer to a message of yours",
+              "type": "boolean"
+            },
             "budgets": {
               "default": true,
               "description": "A budget that runs low or ran out",

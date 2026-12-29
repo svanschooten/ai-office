@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Notifications in the terminal:** `ai-office inbox --watch --notify` tells you when something waits for you or a project is completed, with a popup, a sound and the number in the title, also over SSH. `ai-office notifications` shows what you are told of, switches each kind and way on or off, and tests them.
+- **Notifications in the terminal:** `ai-office inbox --watch --notify` tells you when something waits for you, an answer came or a project is completed, with a popup, a sound and the number in the title, also over SSH. `ai-office notifications` shows what you are told of, switches each kind and way on or off, and tests them.
 - **Benchmarks per position:** a result shows what each position did: its model, time, tokens and cost, the tool calls that failed, and its tasks that were sent back or blocked. Each test has its own version now, so a new test leaves older results of the others valid.
 - **Swap one position:** `npm run benchmark -- --against <result> --swap coder=<model>` does a benchmark again with another model for one position and the same teams, to see where a better or cheaper model pays off.
 - **Benchmark your own office:** `npm run benchmark` now tests your own office, with its templates, playbooks, lessons and models, in a temporary copy. To test one model with the shipped configuration, as before, add `--base`.

@@ -563,7 +563,13 @@ export type NotesDetail = {
 export type Notification = {
   id: string;
   kind:
-    'approvals' | 'questions' | 'budgets' | 'problems' | 'finished' | 'other';
+    | 'approvals'
+    | 'questions'
+    | 'answers'
+    | 'budgets'
+    | 'problems'
+    | 'finished'
+    | 'other';
   text: string;
   projectId?: string | undefined;
   createdAt: string;
@@ -573,6 +579,7 @@ export type Notifications = {
   kinds: {
     approvals: boolean;
     questions: boolean;
+    answers: boolean;
     budgets: boolean;
     problems: boolean;
     finished: boolean;
@@ -1052,6 +1059,8 @@ export type Settings = {
         approvals: boolean;
         /** A question, or a decision that only you can make */
         questions: boolean;
+        /** An answer to a message of yours */
+        answers: boolean;
         /** A budget that runs low or ran out */
         budgets: boolean;
         /** Work that stands still until you look, such as a backend that is gone or a task that is stuck */
@@ -2305,6 +2314,7 @@ export type PatchSettingsBody = {
           | {
               approvals?: boolean | null | undefined;
               questions?: boolean | null | undefined;
+              answers?: boolean | null | undefined;
               budgets?: boolean | null | undefined;
               problems?: boolean | null | undefined;
               finished?: boolean | null | undefined;
