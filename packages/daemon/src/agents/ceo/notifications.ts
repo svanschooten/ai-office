@@ -82,6 +82,7 @@ export class OfficeNotifications {
   /** Questions, escalations and the office's own notices. */
   private async messages(): Promise<Notification[]> {
     const inbox = await this.ctx.office.getDatabase().getInbox();
+    // It has the newest first
     return inbox
       .filter(m => m.status === 'awaiting_user' || m.status === 'pending')
       .map(message => ({
@@ -89,7 +90,8 @@ export class OfficeNotifications {
         id: message.id,
         projectId: message.projectId,
         createdAt: message.receivedAt,
-      }));
+      }))
+      .reverse();
   }
 
   private told(message: InboxMessage): Pick<Notification, 'kind' | 'text'> {

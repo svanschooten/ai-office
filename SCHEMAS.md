@@ -436,6 +436,19 @@ lessons:
   # model: qwen3.5-4b
   max_per_position: 10            # 1 to 50: the most lessons a task brings
 
+notifications:                    # what the CLI tells you of while you look elsewhere, and how
+  kinds:
+    approvals: true
+    questions: true
+    budgets: true
+    problems: true
+    finished: true
+    other: false                  # what can wait
+  ways:
+    popup: true
+    sound: false
+    title: true
+
 budgets:
   # project: { tokens: 2000000, cost: 5 }   # no default
   # daily: { cost: 20 }                     # whole office, per day (UTC)
