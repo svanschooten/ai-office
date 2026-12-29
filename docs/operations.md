@@ -149,6 +149,7 @@ What a background daemon prints before it can log, such as a crash while startin
 | Check | Fails or warns when |
 |---|---|
 | configuration | A file is invalid, also one changed since the daemon started |
+| unknown fields | A field in `config.yaml`, `backends.yaml` or a position is one the office doesn't know, such as a typo. It does nothing. `start` and the daemon's log say so too |
 | backend | A backend doesn't answer (fail) or doesn't offer a configured model |
 | api key | A literal key is in `backends.yaml`; move it to `secrets.yaml` with `backend update <id> --api-key -` |
 | web search | No search service or no key for it, so `web_search` finds nothing. The key is not tried, as a search counts towards your plan |

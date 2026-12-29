@@ -10,6 +10,7 @@
 - **Shared benchmark results:** your office shows the results that others shared, also those from after your version. It fetches them from the website of AI.Office when someone opens the benchmarks, at most once a day, and sends nothing about you or your office. This is on at first; switch it off under *Benchmarks*, or with `ai-office benchmark shared off`.
 - **Benchmarks on the website:** [the same comparison](https://svanschooten.github.io/ai-office/benchmarks/), without an office of your own.
 - **Share a benchmark with a pull request:** one file in [benchmarks](benchmarks/README.md) is enough, without the source or Node.js. It is checked by itself, and shows on the website once it is merged. [A guide](docs/testing.md#read-the-results) tells how to read the results.
+- **A typo in a settings file no longer goes unnoticed:** `ai-office start`, `office doctor`, *Settings > Health* and the log name the fields the office doesn't know, such as `base_url` for `url`.
 - **The rounds of a benchmark:** `ai-office benchmark show <id> <test>` lists each round, and the API has them as `perRound`.
 - **A swap in a base run:** started in a folder with a `positions` folder of its own, such as that of your office, it said that templates had changed since the base run when they hadn't.
 
