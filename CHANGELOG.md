@@ -22,6 +22,7 @@ Stop the office, run `npm install -g @svanschooten/ai-office@latest`, and start 
 
 ### Fixed
 
+- Failing tests went unnoticed when a worker ran something else after them that succeeded: its project manager only read how the last command ended, and accepted the task. The office now remembers a command that failed until that same command succeeds, tells the worker and the project manager, and runs that one again for a blocked task. Looking around, such as `ls`, and trying something out, such as `node -e`, don't count.
 - A notice could end with `</parameter></function></tool_call>` and the start of another call: small models at times write the end of a tool call inside its text. The office now takes that out of every tool call, files included, and asks the worker once for a call that was lost that way.
 - A worker could look at the wrong line when a test failed: an error names a line by its number, and `read_file` showed none. It now numbers the lines of code, and `write_file` leaves the numbers out when a model copies them. Texts such as Markdown are shown as they are.
 - A task could stay blocked on a failed command, such as its tests, after a colleague had mended what was wrong: its project manager still read that it failed. The office now runs that command again, in the sandbox and without a network, and tells the project manager when it succeeds, or how it failed at the block.

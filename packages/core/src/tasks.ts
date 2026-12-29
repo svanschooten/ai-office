@@ -7,7 +7,7 @@ import type { CheckRun } from './checks';
 import { wrapExternal } from './external-content';
 import type { ProjectId } from './types';
 
-/** The last command a worker ran for a task, and how it ended. */
+/** A command a worker ran for a task, and how it ended. */
 export interface TaskRun {
   command: string;
   /** `null` when it was stopped before it ended. */
@@ -17,6 +17,8 @@ export interface TaskRun {
   by: string;
   /** Whether a file was written for the task after it. */
   changedSince: boolean;
+  /** It only looked around or tried something out: no task has to pass it. */
+  scratch?: boolean | undefined;
 }
 
 /** How a command ended, and what it printed. */
@@ -163,7 +165,7 @@ export interface TaskBoard {
   /** A worker ran a command: it counts for its open tasks. */
   noteRun(
     actor: TaskActor,
-    run: Pick<TaskRun, 'command' | 'exitCode' | 'timedOut'>,
+    run: Pick<TaskRun, 'command' | 'exitCode' | 'timedOut' | 'scratch'>,
     again?: RunAgain
   ): Promise<void>;
   /**

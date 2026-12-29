@@ -80,7 +80,27 @@ describe('turn actions', () => {
     ).toEqual({ command: 'node a.js', exitCode: 1, timedOut: false });
     expect(
       runOf('execute_code', { language: 'python', code: 'x' }, result)
-    ).toMatchObject({ command: 'a python script' });
+    ).toMatchObject({ command: 'a python script', scratch: true });
+    const command = (args: object) => runOf('execute_command', args, result);
+    // The same command, however the model gives it
+    for (const args of [
+      { command: 'node --test a.js' },
+      { command: 'node', args: ['--test', 'a.js'] },
+      { command: 'node  --test a.js', args: ['--test', 'a.js'], cwd: './' },
+    ]) {
+      expect(command(args)).toEqual({
+        command: 'node --test a.js',
+        exitCode: 1,
+        timedOut: false,
+      });
+    }
+    // Another folder makes it another command
+    expect(command({ command: 'npm test', cwd: 'packages/a/' })?.command).toBe(
+      'npm test (in packages/a)'
+    );
+    expect(command({ command: 'node -e "f(1)"' })?.scratch).toBe(true);
+    expect(command({ command: 'ls', args: ['-la'] })?.scratch).toBe(true);
+    expect(command({ command: 'node -c a.js' })?.scratch).toBeUndefined();
     expect(runOf('read_file', { path: 'a' }, result)).toBeUndefined();
     expect(runOf('execute_command', {}, 'text')).toBeUndefined();
   });
