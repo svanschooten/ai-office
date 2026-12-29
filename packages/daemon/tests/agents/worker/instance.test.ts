@@ -789,10 +789,17 @@ describe('WorkerInstance', () => {
 
       expect(noteRun).toHaveBeenCalledTimes(2);
       const again = noteRun.mock.calls[0]![2];
-      expect(await again()).toMatchObject({ exitCode: 1 });
+      expect(await again()).toMatchObject({ exitCode: 1, offline: true });
       const [first, , second] = run.mock.calls.map(([request]) => request);
       expect(first).toMatchObject({ network: 'egress' });
       expect(second).toEqual({ ...first, network: 'none', signal: undefined });
+      // In the folder the project is in by then
+      instance.useFolder('/moved/here');
+      await again();
+      expect(run.mock.calls.at(-1)![0]).toMatchObject({
+        workspace: '/moved/here',
+        network: 'none',
+      });
       // A script is not run again
       expect(noteRun.mock.calls[1]![2]).toBeUndefined();
     });
