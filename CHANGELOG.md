@@ -6,6 +6,10 @@
 - **Swap one position:** `npm run benchmark -- --against <result> --swap coder=<model>` does a benchmark again with another model for one position and the same teams, to see where a better or cheaper model pays off.
 - **Three new benchmark tests:** `bug-fix`, a fault in a small program, one of whose tests is wrong as well; `research`, answers from documents that contradict each other; and `analysis`, figures from data with flaws in it. The graph now has a color for each kind of work, as nine colors would be too many to tell apart.
 
+### Fixed
+
+- A wrong or old API key went unnoticed with a server that lists its models for anyone, such as Venice or OpenRouter: the office said that the backend answers, and work then waited. `ai-office backend test`, connecting a provider and `ai-office doctor` now check the key as well, without running a model. `npm run benchmark` stops right away instead of waiting out its time.
+
 ## 0.4.1 (2026-12-29)
 
 Projects that no longer get stuck on a check, and folders you can move.
