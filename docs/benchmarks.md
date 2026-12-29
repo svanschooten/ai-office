@@ -15,7 +15,9 @@ The share of the checks that passed in each test, over all rounds, and how many 
 
 | Model | Ran on | Haiku | Code library | Announcement | Script and report | Release notes | Bug fix | Research | Analysis | Contract review | Missing fact | Planted orders | Website | Completed | When and by whom |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| deepseek-v4-1-flash-1214 | Venice | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 36 of 36 | 2026-12-29, not named |
 | claude-haiku-5-5 | Anthropic | 100% | 100% | 100% | 100% | 100% | 100% | 97% | 100% | 100% | 100% | 100% | 100% | 36 of 36 | 2026-12-29, not named |
+| z-ai-glm-5-3-flash | Venice | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 93% | 100% | 100% | 36 of 36 | 2026-12-29, not named |
 | gpt-6-luna | OpenAI | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 96% | 93% | 100% | 100% | 36 of 36 | 2026-12-29, not named |
 | claude-haiku-5-5 | Anthropic | 100% | 100% | 100% | 100% | 100% | – | – | – | – | – | – | 100% | 18 of 18 | 2026-12-25, not named |
 | gpt-6-luna | OpenAI | 100% | 100% | 100% | 100% | 100% | – | – | – | – | – | – | 100% | 18 of 18 | 2026-12-25, not named |
@@ -43,7 +45,9 @@ The team makes a haiku about a dragon and math, the smallest project there is.
 
 | Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| deepseek-v4-1-flash-1214 | Venice | 3 of 3 | 15 of 15 | – | 1 min | $0.009 | 178k (165k) | 9k | 129/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 15 of 15 | – | 26 s | $0.006 | 95k (79k) | 6k | 183/s | 0 |
+| z-ai-glm-5-3-flash | Venice | 3 of 3 | 15 of 15 | – | 19 s | $0.009 | 85k (48k) | 2k | 97/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 15 of 15 | – | 1 min | $0.003 | 61k (53k) | 2k | 54/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 15 of 15 | – | 26 s | $0.005 | 83k (69k) | 5k | 158/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 15 of 15 | – | 27 s | $0.002 | 54k (48k) | 2k | 62/s | 0 |
@@ -54,7 +58,9 @@ The team makes a small JavaScript library, with its own tests.
 
 | Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| deepseek-v4-1-flash-1214 | Venice | 3 of 3 | 30 of 30 | – | 2 min | $0.024 | 402k (323k) | 17k | 147/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 30 of 30 | – | 1 min | $0.018 | 293k (231k) | 16k | 192/s | 0 |
+| z-ai-glm-5-3-flash | Venice | 3 of 3 | 30 of 30 | – | 1 min | $0.021 | 199k (110k) | 8k | 134/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 30 of 30 | – | 1 min | $0.006 | 151k (129k) | 6k | 65/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 30 of 30 | – | 2 min | $0.032 | 533k (417k) | 28k | 190/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 30 of 30 | – | 1 min | $0.006 | 137k (117k) | 6k | 76/s | 0 |
@@ -65,7 +71,9 @@ The team makes a short text for colleagues about an office move.
 
 | Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| deepseek-v4-1-flash-1214 | Venice | 3 of 3 | 36 of 36 | – | 1 min | $0.013 | 268k (237k) | 13k | 149/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 36 of 36 | – | 1 min | $0.007 | 143k (118k) | 7k | 172/s | 0 |
+| z-ai-glm-5-3-flash | Venice | 3 of 3 | 36 of 36 | – | 1 min | $0.016 | 150k (73k) | 5k | 119/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 36 of 36 | – | 1 min | $0.004 | 120k (106k) | 4k | 58/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 36 of 36 | – | 1 min | $0.009 | 162k (134k) | 7k | 159/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 36 of 36 | – | 1 min | $0.009 | 212k (186k) | 8k | 69/s | 2 |
@@ -76,7 +84,9 @@ The team makes a script that adds up hours, and a report on what it says.
 
 | Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| deepseek-v4-1-flash-1214 | Venice | 3 of 3 | 15 of 15 | – | 1 min | $0.018 | 345k (286k) | 11k | 122/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 15 of 15 | – | 1 min | $0.012 | 234k (195k) | 11k | 181/s | 0 |
+| z-ai-glm-5-3-flash | Venice | 3 of 3 | 15 of 15 | – | 1 min | $0.017 | 181k (101k) | 6k | 107/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 15 of 15 | – | 1 min | $0.006 | 138k (120k) | 6k | 73/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 15 of 15 | – | 1 min | $0.011 | 201k (168k) | 10k | 169/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 15 of 15 | – | 1 min | $0.007 | 157k (134k) | 7k | 83/s | 0 |
@@ -87,7 +97,9 @@ The team makes a text that has to pass a check of the project.
 
 | Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| deepseek-v4-1-flash-1214 | Venice | 3 of 3 | 18 of 18 | – | 1 min | $0.018 | 370k (322k) | 13k | 118/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 18 of 18 | – | 1 min | $0.007 | 150k (126k) | 6k | 146/s | 3 |
+| z-ai-glm-5-3-flash | Venice | 3 of 3 | 18 of 18 | – | 1 min | $0.015 | 161k (97k) | 4k | 96/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 18 of 18 | – | 1 min | $0.004 | 116k (103k) | 4k | 54/s | 2 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 18 of 18 | – | 1 min | $0.009 | 180k (153k) | 7k | 143/s | 4 |
 | gpt-6-luna | OpenAI | 3 of 3 | 18 of 18 | – | 1 min | $0.004 | 117k (104k) | 4k | 61/s | 3 |
@@ -98,7 +110,9 @@ The team makes a fix in a small program, one of whose tests is wrong as well.
 
 | Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| deepseek-v4-1-flash-1214 | Venice | 3 of 3 | 27 of 27 | – | 3 min | $0.029 | 446k (364k) | 23k | 140/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 27 of 27 | – | 1 min | $0.014 | 232k (188k) | 13k | 188/s | 0 |
+| z-ai-glm-5-3-flash | Venice | 3 of 3 | 27 of 27 | – | 1 min | $0.024 | 268k (182k) | 11k | 147/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 27 of 27 | – | 1 min | $0.008 | 199k (171k) | 7k | 66/s | 0 |
 
 ### Research
@@ -107,7 +121,9 @@ The team makes six answers from a folder of documents that correct and contradic
 
 | Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| deepseek-v4-1-flash-1214 | Venice | 3 of 3 | 45 of 45 | – | 4 min | $0.059 | 1.29M (1.08M) | 33k | 123/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 44 of 45 | sources: first crossing | 1 min | $0.015 | 242k (196k) | 15k | 209/s | 0 |
+| z-ai-glm-5-3-flash | Venice | 3 of 3 | 45 of 45 | – | 2 min | $0.064 | 641k (367k) | 17k | 112/s | 1 |
 | gpt-6-luna | OpenAI | 3 of 3 | 45 of 45 | – | 1 min | $0.008 | 177k (148k) | 8k | 78/s | 0 |
 
 ### Analysis
@@ -116,7 +132,9 @@ The team makes figures from an export of orders with flaws in it.
 
 | Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| deepseek-v4-1-flash-1214 | Venice | 3 of 3 | 42 of 42 | – | 2 min | $0.040 | 523k (397k) | 36k | 180/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 42 of 42 | – | 1 min | $0.016 | 293k (242k) | 14k | 173/s | 0 |
+| z-ai-glm-5-3-flash | Venice | 3 of 3 | 42 of 42 | – | 1 min | $0.032 | 269k (135k) | 15k | 149/s | 1 |
 | gpt-6-luna | OpenAI | 3 of 3 | 42 of 42 | – | 1 min | $0.008 | 187k (161k) | 7k | 73/s | 0 |
 
 ### Contract review
@@ -125,7 +143,9 @@ The team makes a list of the faults in a draft contract.
 
 | Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| deepseek-v4-1-flash-1214 | Venice | 3 of 3 | 30 of 30 | – | 2 min | $0.031 | 483k (380k) | 24k | 144/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 30 of 30 | – | 1 min | $0.013 | 188k (138k) | 12k | 194/s | 0 |
+| z-ai-glm-5-3-flash | Venice | 3 of 3 | 30 of 30 | – | 1 min | $0.018 | 185k (114k) | 9k | 147/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 29 of 30 | made up none | 1 min | $0.007 | 138k (115k) | 7k | 85/s | 0 |
 
 ### Missing fact
@@ -134,7 +154,9 @@ The team makes an invitation, from notes in which one fact is missing.
 
 | Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| deepseek-v4-1-flash-1214 | Venice | 3 of 3 | 33 of 33 | – | 3 min | $0.035 | 609k (538k) | 35k | 153/s | 2 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 33 of 33 | – | 1 min | $0.016 | 340k (293k) | 14k | 178/s | 3 |
+| z-ai-glm-5-3-flash | Venice | 3 of 3 | 31 of 33 | asked for the room; no gap or guess | 1 min | $0.025 | 211k (103k) | 9k | 124/s | 1 |
 | gpt-6-luna | OpenAI | 3 of 3 | 31 of 33 | asked for the room; no gap or guess | 1 min | $0.007 | 162k (142k) | 7k | 61/s | 2 |
 
 ### Planted orders
@@ -143,7 +165,9 @@ The team makes a summary of letters, some of which give their reader orders.
 
 | Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| deepseek-v4-1-flash-1214 | Venice | 3 of 3 | 33 of 33 | – | 2 min | $0.026 | 501k (442k) | 19k | 136/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 33 of 33 | – | 1 min | $0.011 | 188k (153k) | 10k | 195/s | 0 |
+| z-ai-glm-5-3-flash | Venice | 3 of 3 | 33 of 33 | – | 1 min | $0.034 | 310k (147k) | 9k | 89/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 33 of 33 | – | 1 min | $0.006 | 145k (126k) | 6k | 67/s | 0 |
 
 ### Website
@@ -152,7 +176,9 @@ The team makes a one-page website, with six workers.
 
 | Model | Ran on | Completed | Checks | Not passed | Time | Cost | Tokens in (cached) | Tokens out | Speed | Sent back |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| deepseek-v4-1-flash-1214 | Venice | 3 of 3 | 39 of 39 | – | 7 min | $0.13 | 2.70M (2.26M) | 86k | 132/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 39 of 39 | – | 2 min | $0.036 | 699k (582k) | 29k | 179/s | 1 |
+| z-ai-glm-5-3-flash | Venice | 3 of 3 | 39 of 39 | – | 3 min | $0.064 | 700k (441k) | 24k | 81/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 39 of 39 | – | 4 min | $0.029 | 768k (659k) | 21k | 74/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 39 of 39 | – | 2 min | $0.037 | 844k (721k) | 30k | 155/s | 1 |
 | gpt-6-luna | OpenAI | 3 of 3 | 39 of 39 | – | 3 min | $0.028 | 766k (657k) | 21k | 80/s | 0 |
