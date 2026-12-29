@@ -38,3 +38,18 @@ export function commandWords(line: string): string[] | undefined {
   if (word !== undefined) words.push(word);
   return words;
 }
+
+/** Programs that only look around. */
+const LOOKS = /^(ls|git|pwd|cat|head|tail|grep|find|echo|which|wc)$/;
+
+/**
+ * Whether a command looks around or tries something out, such as `ls` or
+ * `node -e …`, rather than running something that is there to be run again.
+ */
+export function isScratch([program = '', ...args]: readonly string[]): boolean {
+  if (LOOKS.test(program)) return true;
+  if (/^python[\d.]*$/.test(program)) return args[0] === '-c';
+  return (
+    program === 'node' && /^(-e|--eval|-p|-pe|--print)(=|$)/.test(args[0] ?? '')
+  );
+}

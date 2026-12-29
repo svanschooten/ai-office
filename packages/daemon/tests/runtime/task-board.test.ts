@@ -444,6 +444,67 @@ describe('task board', () => {
     expect(text).not.toContain('x'.repeat(200));
   });
 
+  describe('a failed command that a later one hides', () => {
+    const tests = { command: 'node --test', exitCode: 1, timedOut: false };
+    const look = { command: 'node -e 1', exitCode: 0, timedOut: false };
+    const handIn = async () => {
+      await board.submit(ada, 'T1', 'All tests pass');
+      return (await mail('worker-lead')).at(-1)!.markdown;
+    };
+
+    beforeEach(async () => {
+      await create('code', { owner: 'Ada' });
+      await board.start(ada, 'T1');
+      await board.noteRun(ada, tests);
+      await board.noteRun(ada, { ...look, scratch: true });
+    });
+
+    it('is told to the owner and the manager', async () => {
+      await board.carryOn(ada, 'T1');
+      expect((await mail('worker-ada')).at(-1)!.markdown).toContain(
+        'has not succeeded since'
+      );
+      const text = await handIn();
+      expect(text).toContain('last command run for this task succeeded');
+      expect(text).toMatch(
+        /earlier command for this task failed \(exit code 1\), and has not succeeded since: <external [^>]*>node --test</
+      );
+      expect(text).toContain('the task is not finished');
+    });
+
+    it('is forgotten once it succeeds itself', async () => {
+      await board.noteRun(ada, { ...tests, exitCode: 0 });
+      await board.noteRun(ada, { ...look, scratch: true });
+      const text = await handIn();
+      expect(text).not.toContain('earlier command');
+      expect(text).not.toContain('not finished');
+    });
+
+    it('is not forgotten when it was only stopped', async () => {
+      await board.noteRun(ada, { ...tests, exitCode: null });
+      await board.noteRun(ada, { ...look, scratch: true });
+      expect(await handIn()).toContain('failed (exit code 1)');
+    });
+
+    it('does not count when it only tried something out', async () => {
+      await board.noteRun(ada, { ...tests, exitCode: 0 });
+      await board.noteRun(ada, { ...look, exitCode: 1, scratch: true });
+      await board.noteRun(ada, { ...look, command: 'ls', scratch: true });
+      expect(await handIn()).not.toContain('earlier command');
+    });
+
+    it('keeps the latest three', async () => {
+      for (const name of ['a', 'b', 'c']) {
+        await board.noteRun(ada, { ...tests, command: `node ${name}.js` });
+      }
+      await board.noteRun(ada, { ...look, scratch: true });
+      const text = await handIn();
+      expect(text.match(/earlier command/g)).toHaveLength(3);
+      expect(text.indexOf('node c.js')).toBeLessThan(text.indexOf('node a.js'));
+      expect(text).not.toContain('node --test');
+    });
+  });
+
   describe('the command a blocked task failed on', () => {
     const failed = { command: 'node --test', exitCode: 1, timedOut: false };
     const ends = (exitCode: number | null, stdout = '') => ({
@@ -469,6 +530,45 @@ describe('task board', () => {
       expect(await news()).toContain('failed (exit code 1)');
       expect(await news()).toContain('line 7: 0 != 8');
       expect(await news()).not.toContain('written after it');
+    });
+
+    it('runs again when a later command hides it', async () => {
+      const again = vi.fn(async () => ends(1, 'line 7: 0 != 8'));
+      const look = { command: 'ls', exitCode: 0, timedOut: false };
+      await board.noteRun(ada, failed, again);
+      await board.noteWrite(ada, 'a.js');
+      await board.noteRun(ada, { ...look, scratch: true });
+      await board.block(ada, 'T1', 'Stuck');
+      expect(again).toHaveBeenCalledTimes(1);
+      expect(await news()).toContain('line 7: 0 != 8');
+
+      again.mockResolvedValue(ends(0));
+      await board.noteWrite(bob, 'a.test.js');
+      await board.recheckBlocked(bob);
+      expect(await subjects('worker-lead')).toEqual([
+        'Task T1 still blocked: code',
+      ]);
+      expect(await news()).not.toContain('earlier command');
+    });
+
+    it('goes on with the next one when several failed', async () => {
+      const lint = vi.fn(async () => ends(0));
+      const tests = vi.fn(async () => ends(0));
+      await board.noteRun(ada, { ...failed, command: 'npm run lint' }, lint);
+      await board.noteRun(ada, failed, tests);
+      await board.block(ada, 'T1', 'Stuck');
+      await board.noteWrite(ada, 'a.js');
+      await board.recheckBlocked(ada);
+      expect(tests).toHaveBeenCalledTimes(1);
+      expect(lint).not.toHaveBeenCalled();
+      expect(await news()).toMatch(/earlier command.*npm run lint/);
+
+      await board.recheckBlocked(ada);
+      expect(lint).toHaveBeenCalledTimes(1);
+      expect(await subjects('worker-lead')).toEqual([
+        'Task T1 still blocked: code',
+      ]);
+      expect(await news()).not.toContain('earlier command');
     });
 
     it('does not run again when nothing was written, or the block is refused', async () => {

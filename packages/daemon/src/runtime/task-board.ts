@@ -44,14 +44,8 @@ import type { TaskChecks } from './task-checks';
 import { BoardChecks } from './tasks/checks';
 import { MAX_HAND_BACKS, TaskCounts } from './tasks/counts';
 import { LessonsFor, TaskMessages } from './tasks/messages';
-import { lastRunLine } from './tasks/runs';
-import {
-  NotedRun,
-  StuckRuns,
-  outputNote,
-  runAgain,
-  succeeded,
-} from './tasks/reruns';
+import { TaskRuns, runLines } from './tasks/runs';
+import { StuckRuns, outputNote, runAgain } from './tasks/reruns';
 import { TaskReviews, failures } from './tasks/reviews';
 import {
   WORKER_MOVES,
@@ -91,8 +85,8 @@ export class TaskBoardService implements TaskBoard {
   private queue: Promise<unknown> = Promise.resolve();
   /** Files written per task (`project/task`); in memory, for reviews. */
   private readonly written = new Map<string, Set<string>>();
-  /** The last command run per task, kept likewise. */
-  private readonly runs = new Map<string, NotedRun>();
+  /** The commands run per task, kept likewise. */
+  private readonly runs = new Map<string, TaskRuns>();
   /** The blocked tasks whose command failed. */
   private readonly stuck = new StuckRuns();
 
@@ -407,22 +401,20 @@ export class TaskBoardService implements TaskBoard {
   }
 
   /**
-   * How the last command of a task ends now, if it failed before files were
+   * How the failed command of a task ends now, if it failed before files were
    * written: its manager decides by it. Outside the queue of changes, as it
    * can take a minute.
    */
   private async refreshRun(actor: TaskActor, taskId: string): Promise<void> {
-    const key = `${actor.projectId}/${taskId}`;
-    const run = this.runs.get(key);
-    if (run === undefined || succeeded(run) || !run.changedSince) return;
+    const runs = this.runs.get(`${actor.projectId}/${taskId}`);
+    const failing = runs?.failing;
+    if (runs === undefined || failing?.changedSince !== true) return;
     const mine = await this.mine(actor);
     if (!mine.some(t => t.id === taskId && WORKED_ON.includes(t.status))) {
       return;
     }
-    const now = await runAgain(run);
-    if (now !== undefined && this.runs.get(key) === run) {
-      this.runs.set(key, now);
-    }
+    const now = await runAgain(failing);
+    if (now !== undefined && runs.failing === failing) runs.note(now);
   }
 
   async recheckBlocked(actor: TaskActor, signal?: AbortSignal): Promise<void> {
@@ -434,13 +426,17 @@ export class TaskBoardService implements TaskBoard {
       await this.settle(projectId, async tasks => {
         const task = tasks.find(t => t.id === taskId);
         if (task?.status !== 'blocked') return;
-        this.runs.set(`${projectId}/${taskId}`, run);
+        const key = `${projectId}/${taskId}`;
+        const runs = this.runsOf(key);
+        runs.note(run);
         await this.messages.replace(told);
-        await this.messages.tellManager(projectId, 'system', {
+        const id = await this.messages.tellManager(projectId, 'system', {
           subject: `Task ${taskId} still blocked: ${task.title}`,
           markdown: `Task ${taskId} is still blocked, but the command that failed for it succeeds now. Files were changed since, and the office ran it again.${this.lastRun(task, 'manager')}\n\nThis replaces what you heard before of that command. If nothing else stops the task, hand it back to its owner with task_update status 'ready', and a note that the command succeeds and the task can be handed in.`,
           metadata: { taskId },
         });
+        // Another of its commands may have failed, too
+        this.stuck.add(key, runs.failing, id);
       });
     }
   }
@@ -566,20 +562,19 @@ export class TaskBoardService implements TaskBoard {
   async noteWrite(actor: TaskActor, file: string): Promise<void> {
     for (const key of await this.workedOn(actor)) {
       this.written.set(key, (this.written.get(key) ?? new Set()).add(file));
-      const run = this.runs.get(key);
-      if (run !== undefined) run.changedSince = true;
+      this.runs.get(key)?.wrote();
     }
     this.stuck.changed(actor.projectId);
   }
 
   async noteRun(
     actor: TaskActor,
-    run: Pick<TaskRun, 'command' | 'exitCode' | 'timedOut'>,
+    run: Pick<TaskRun, 'command' | 'exitCode' | 'timedOut' | 'scratch'>,
     again?: RunAgain
   ): Promise<void> {
     for (const key of await this.workedOn(actor)) {
       const by = `worker:${actor.workerId}`;
-      this.runs.set(key, { ...run, by, changedSince: false, again });
+      this.runsOf(key).note({ ...run, by, changedSince: false, again });
     }
     // It may have written files, too
     this.stuck.changed(actor.projectId);
@@ -596,8 +591,14 @@ export class TaskBoardService implements TaskBoard {
     );
   }
 
+  private runsOf(key: string): TaskRuns {
+    let runs = this.runs.get(key);
+    if (runs === undefined) this.runs.set(key, (runs = new TaskRuns()));
+    return runs;
+  }
+
   private lastRun(task: Task, reader: 'owner' | 'manager' = 'manager'): string {
-    return lastRunLine(this.runs.get(`${task.projectId}/${task.id}`), reader);
+    return runLines(this.runs.get(`${task.projectId}/${task.id}`), reader);
   }
 
   writtenFor(projectId: ProjectId, taskId: string): readonly string[] {
@@ -748,7 +749,7 @@ export class TaskBoardService implements TaskBoard {
             subject: `Task ${task.id} ${verb}: ${task.title}`,
             markdown:
               move === 'block'
-                ? `Task ${task.id} is blocked: ${said}${this.lastRun(task)}${outputNote(this.runs.get(key))}${failures(task)}`
+                ? `Task ${task.id} is blocked: ${said}${this.lastRun(task)}${outputNote(this.runs.get(key)?.failing)}${failures(task)}`
                 : (submission?.render(task) ??
                     `Task ${task.id} is ready for review.\n\n${said}`) +
                   this.lastRun(task) +
@@ -764,7 +765,7 @@ export class TaskBoardService implements TaskBoard {
           }
         );
         if (move === 'block')
-          this.stuck.add(key, this.runs.get(key), messageId);
+          this.stuck.add(key, this.runs.get(key)?.failing, messageId);
       }
       return task;
     });

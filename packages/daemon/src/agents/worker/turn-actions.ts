@@ -12,6 +12,7 @@
 import type { AnswerMetadata } from '../../runtime/conversation-context';
 import type { TaskRun } from '@svanschooten/ai-office-core/tasks';
 import { outcomeOf } from '../../runtime/tasks/runs';
+import { commandWords, isScratch } from '../../tools/command-line';
 import { LOOKUP_TOOLS } from '../lookup-filter';
 
 /**
@@ -86,20 +87,40 @@ export function runOf(
   toolId: string,
   args: unknown,
   result: unknown
-): Pick<TaskRun, 'command' | 'exitCode' | 'timedOut'> | undefined {
+): Pick<TaskRun, 'command' | 'exitCode' | 'timedOut' | 'scratch'> | undefined {
   if (toolId !== 'execute_command' && toolId !== 'execute_code') {
     return undefined;
   }
   if (typeof result !== 'object' || result === null) return undefined;
   const { exitCode, timedOut } = result as Record<string, unknown>;
   if (typeof exitCode !== 'number' && exitCode !== null) return undefined;
-  const command =
-    toolId === 'execute_command'
-      ? [field(args, 'command'), field(args, 'args')]
-          .filter(part => part !== undefined)
-          .join(' ')
-      : `a ${field(args, 'language') ?? ''} script`;
-  return { command, exitCode, timedOut: timedOut === true };
+  const ended = { exitCode, timedOut: timedOut === true };
+  if (toolId === 'execute_code') {
+    const command = `a ${field(args, 'language') ?? ''} script`;
+    return { command, ...ended, scratch: true };
+  }
+  const command = commandOf(args);
+  const words = commandWords(command) ?? command.split(/\s+/);
+  return { command, ...ended, ...(isScratch(words) ? { scratch: true } : {}) };
+}
+
+/**
+ * The command of a call on one line, the same each time it is run: a small
+ * model often gives the arguments twice, in `command` and in `args`.
+ */
+function commandOf(args: unknown): string {
+  const line = String(field(args, 'command') ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const rest = String(field(args, 'args') ?? '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const whole =
+    rest === '' || line.endsWith(` ${rest}`) ? line : `${line} ${rest}`;
+  const cwd = String(field(args, 'cwd') ?? '').replace(/^\.\/|\/+$/g, '');
+  return cwd === '' || cwd === '.' || cwd === '/workspace'
+    ? whole
+    : `${whole} (in ${cwd})`;
 }
 
 /** The metadata to keep with an answer: none when the turn did nothing. */
