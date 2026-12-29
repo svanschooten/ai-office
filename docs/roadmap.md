@@ -1298,7 +1298,7 @@ Goal: a benchmark without a clone of the source.
 - [x] **`ai-office benchmark run`:** says beforehand which models it can use, how long it
       takes and what it costs at most, asks before it spends, and stops at the limit you
       set. `benchmark share` shows what sharing a result tells.
-- [ ] A run that was stopped goes on where it stopped. An estimate of the time and the
+- [x] A run that was stopped goes on where it stopped. An estimate of the time and the
       cost, not only the most there can be.
 - [ ] **In the API, the web UI and the building:** start, follow and stop a run
       (`admin`), one at a time. It warns when your office uses the same model server,
@@ -1325,11 +1325,11 @@ need none: they start with the results that are there.
 
 ## Phase 19: Share results
 
-- [ ] **`ai-office benchmark share`:** choose, read, open the pull request; then the
+- [x] **`ai-office benchmark share`:** choose, read, open the pull request; then the
       wizard in the web UI and the building.
-- [ ] **CI for shared results:** only new files in the right format, within a limit on
-      size, and no two the same.
-- [ ] A guide for sharing, and for how to read the results.
+- [x] **CI for shared results:** only new files in the right format, within a limit on
+      size, and no two the same. They are in `benchmarks/`, apart from the project's own.
+- [x] A guide for sharing, and for how to read the results.
 - [ ] **Advice per position,** once there are enough swaps: beside the model of a
       position, what did well there and on how many runs that rests. It never changes
       a model by itself.

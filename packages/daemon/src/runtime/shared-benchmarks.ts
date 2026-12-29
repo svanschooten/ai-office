@@ -14,8 +14,17 @@ import {
   type SharedCopy,
 } from '@svanschooten/ai-office-core/benchmarks';
 import { writeFileAtomic } from '@svanschooten/ai-office-core/config/yaml-edit';
-import { errorMessage } from '@svanschooten/ai-office-core/errors';
+import {
+  type BenchmarkShare,
+  shareOf,
+} from '@svanschooten/ai-office-core/benchmark-sharing';
+import {
+  ConflictError,
+  errorMessage,
+  NotFoundError,
+} from '@svanschooten/ai-office-core/errors';
 import { Logger } from '@svanschooten/ai-office-core/logger';
+import { isAtWork } from './benchmark-runs';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** After a failure, as the page asks every minute. */
@@ -58,6 +67,31 @@ export class SharedBenchmarks {
         ...(this.failed && { error: this.failed.error }),
       },
     };
+  }
+
+  /** What sharing a result of this office makes public; sends nothing. */
+  async share(id: string): Promise<BenchmarkShare> {
+    const { home, published } = this.deps;
+    const { entries } = listBenchmarks(home, published);
+    const own = entries.find(
+      ({ source, result }) => source === 'own' && result.id === id
+    );
+    if (own === undefined) {
+      throw new NotFoundError('Benchmark result of this office', id);
+    }
+    if (await isAtWork(home, id)) {
+      throw new ConflictError(
+        `${id} is still running: share it when it is done`
+      );
+    }
+    return shareOf(
+      own.result,
+      new Set(
+        entries
+          .filter(({ source }) => source === 'published')
+          .map(({ result }) => result.id)
+      )
+    );
   }
 
   private async refresh(): Promise<void> {

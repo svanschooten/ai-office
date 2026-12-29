@@ -7,6 +7,7 @@
 #         the web UI's server, which the CLI starts
 #   web   clients/web (the web UI), the contract it builds on and the design
 #         tokens it takes its styles from
+#   results  benchmarks/, the benchmark results others share
 #
 # On a push to master, and when the CI setup itself changes, everything runs.
 set -euo pipefail
@@ -24,6 +25,10 @@ matches() { grep -Eq "$1" <<<"$changed"; }
 
 node=false
 web=false
+results=false
+if [ "$event" = pull_request ] && matches '^benchmarks/'; then
+  results=true
+fi
 if [ "$changed" = "*" ] || matches '^\.github/(workflows|scripts)/'; then
   node=true
   web=true
@@ -39,3 +44,4 @@ fi
 
 echo "node=$node"
 echo "web=$web"
+echo "results=$results"

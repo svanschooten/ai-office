@@ -1,4 +1,4 @@
-import { execFile } from 'child_process';
+import { execFile, spawn } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -112,7 +112,8 @@ describe('ai-office benchmark run', () => {
       env: { PATH: process.env.PATH, HOME: home, AI_OFFICE_HOME: home },
     });
 
-  it('tests your office, saves the result and says how to share it', async () => {
+  /** An office whose every position uses the fake model, with a price. */
+  function prepareOffice(): void {
     fakeModel(['haiku.yaml', 'happy.yaml'])(home);
     fs.appendFileSync(
       path.join(home, 'config/backends.yaml'),
@@ -128,6 +129,10 @@ describe('ai-office benchmark run', () => {
         source.replace(/^(default_model|model):.*$/m, '$1: fake')
       );
     }
+  }
+
+  it('tests your office, saves the result and says how to share it', async () => {
+    prepareOffice();
 
     const { stdout, stderr } = await cli('run', '--tests', 'haiku', '--json');
 
@@ -146,6 +151,49 @@ describe('ai-office benchmark run', () => {
       (error: { stderr: string }) => error
     );
     expect(shared.stderr).toContain('works on this machine only');
+  });
+
+  it('goes on with a run that was stopped, where it was', async () => {
+    prepareOffice();
+    const running = spawn(
+      process.execPath,
+      [CLI, 'benchmark', 'run', '--tests', 'haiku', '--rounds', '2', '--yes'],
+      {
+        cwd: home,
+        env: { PATH: process.env.PATH, HOME: home, AI_OFFICE_HOME: home },
+      }
+    );
+    let said = '';
+    running.stderr.on('data', (text: Buffer) => {
+      const before = said.includes('round 2');
+      said += text.toString();
+      if (!before && said.includes('round 2')) running.kill('SIGINT');
+    });
+    const code = await new Promise(resolve => running.on('exit', resolve));
+
+    expect(code).toBe(130);
+    const id = /--resume (\S+)/.exec(said)![1]!;
+    const file = path.join(home, 'benchmarks', `${id}.json`);
+    const read = () => JSON.parse(fs.readFileSync(file, 'utf8'));
+    const { results: before } = read();
+    expect(before).toHaveLength(1);
+
+    const { stderr } = await cli('run', '--resume', id, '--yes');
+
+    expect(stderr).toContain('1 of 2 projects are done');
+    expect(stderr).not.toContain('round 1');
+    const { results } = read();
+    expect(results).toMatchObject([{ round: 1 }, { round: 2 }]);
+    expect(results[0]).toEqual(before[0]);
+
+    await expect(cli('run', '--resume', id, '--yes')).rejects.toMatchObject({
+      stderr: expect.stringContaining('nothing left'),
+    });
+    await expect(
+      cli('run', '--resume', id, '--rounds', '3', '--yes')
+    ).rejects.toMatchObject({
+      stderr: expect.stringContaining('without --rounds'),
+    });
   });
 
   it('refuses what it could not do, before it starts anything', async () => {

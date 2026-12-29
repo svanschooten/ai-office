@@ -4,6 +4,7 @@ import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useBenchmarks } from '@/api/queries';
 import BenchmarkCompare from '@/components/benchmarks/BenchmarkCompare.vue';
+import BenchmarkShare from '@/components/benchmarks/BenchmarkShare.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
 import RelTime from '@/components/RelTime.vue';
 import { useAction } from '@/lib/action';
@@ -26,6 +27,8 @@ const share = (on: boolean) => run(() => api.patchSettings({ benchmarks: { share
   </div>
 
   <BenchmarkCompare v-if="benchmarks.data.value" v-model:view="view" :results="benchmarks.data.value.results" />
+
+  <BenchmarkShare v-if="benchmarks.data.value" :results="benchmarks.data.value.results" />
 
   <section v-if="benchmarks.data.value?.shared" class="panel stack shared">
     <h2>Shared results</h2>

@@ -416,11 +416,72 @@ async function runTests(
   return { data: { result, file, report }, text };
 }
 
-async function share(context: CommandContext, id: string): Promise<Outcome> {
+async function share(
+  context: CommandContext,
+  ids: string[],
+  { pullRequest }: { pullRequest?: true }
+): Promise<Outcome> {
   onlyHere(context, 'Sharing');
-  const { shareBenchmark } = await import('../benchmark/share');
-  const { text, ...data } = shareBenchmark(id, context.home);
-  return { data, text };
+  const { shareBenchmarks, unshared } = await import('../benchmark/share');
+  if (ids.length === 0) {
+    const results = unshared(context.home);
+    return {
+      data: results.map(({ id, model, startedAt }) => ({
+        id,
+        model,
+        startedAt,
+      })),
+      text:
+        results.length === 0
+          ? 'You have no results that are not shared yet. ai-office benchmark run makes one.'
+          : [
+              'Results of yours that nobody else sees:',
+              ...table(
+                results.map(({ id, model, startedAt }) => ({
+                  id,
+                  model,
+                  date: day(startedAt),
+                }))
+              ),
+              '',
+              'See what sharing one tells: ai-office benchmark share <id>',
+            ],
+    };
+  }
+  if (pullRequest !== true) {
+    const { text, shares, title } = await shareBenchmarks(ids, context.home);
+    return { data: { title, shares }, text };
+  }
+  const { text, shares, title } = await shareBenchmarks(
+    ids,
+    context.home,
+    null
+  );
+  const missing = shares.find(own => own.missingBase !== undefined);
+  if (missing !== undefined) {
+    throw new UsageError(
+      `The base run of ${missing.id} is not shared yet: give ${missing.missingBase} too`
+    );
+  }
+  const { account, openPullRequest } =
+    await import('../benchmark/pull-request');
+  const user = await account();
+  // All of it, but for the ways to send it
+  text
+    .slice(
+      0,
+      text.findIndex(line => line.startsWith('Nothing was sent'))
+    )
+    .forEach(line => context.notice(line));
+  if (
+    !(await context.confirm(
+      `make this public on GitHub, in a pull request by ${user}`
+    ))
+  ) {
+    return { data: { cancelled: true }, text: 'Nothing was sent.' };
+  }
+  const url = await openPullRequest(shares, { user, title });
+  return { data: { url }, text: `Thank you! It is in ${url}` };
 }
 
 /** Whether the office shows what others shared, and a switch for it. */
@@ -476,7 +537,13 @@ export function registerBenchmarkCommands(program: Command, run: Runner) {
 
   benchmark
     .command('share')
-    .description('Show what sharing one of your results tells, and how to')
-    .argument('<id>', 'The id of a result of yours')
+    .description(
+      'Show what sharing results of yours tells, and how to; without an id, which you have'
+    )
+    .argument('[id...]', 'The ids of results of yours')
+    .option(
+      '--pull-request',
+      "Share them, once you agree, with GitHub's command gh and the account it is signed in with"
+    )
     .action(run.action(share));
 }

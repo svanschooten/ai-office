@@ -208,8 +208,9 @@ ai-office benchmark run --base --model qwen3.5-4b --context-tokens 32768 --hardw
 | `--answer-tokens` | The longest answer: 4096 tokens for a local model, else 16384. It is in the result |
 | `--minutes` | Time for each project, instead of the usual 45 minutes for `haiku`, 180 for `website` and 60 for each of the others |
 | `--keep` | Leave the temporary offices, to look into. The keys are taken out |
+| `--resume` | [Go on](#go-on-with-a-run-that-was-stopped) with a run that was stopped |
 
-It first says which models it can use, how long it takes at most and, at a paid provider, at what cost it stops. Then it asks whether to go on: `--yes` does so without asking, such as in a script. It works on the machine you type it on, so without the CLI's own `--context`.
+It first says which models it can use, how long it takes at most and, at a paid provider, at what cost it stops. It also says what to expect: the time and the cost of earlier results of the same model on the same hardware, or else of other models at the price of yours. Then it asks whether to go on: `--yes` does so without asking, such as in a script. It works on the machine you type it on, so without the CLI's own `--context`.
 
 Everybody gets the same answers: the team and the plan are approved as proposed, and a question gets a fixed answer. A project that isn't completed in time still counts for what it got right. A limit on cost is checked after each call, and leaves out the CEO's first look at the project, so a run can end a little over it.
 
@@ -237,6 +238,16 @@ ai-office benchmark run --base --model qwen3.5-4b --context-tokens 32768 --tests
 The first is one round of all twelve, the second is added up from separate runs (both 2026-12-29). Times differ a lot from round to round: `bug-fix` took the 4B model 7 minutes once, and 19 another time.
 
 The quick tests are short projects that the 4B model gets partly wrong, so they soon show where a weaker model falls short. They don't tell strong models apart: the cloud model got all twelve tests right. Nor do they say how a model does at longer work, such as `analysis` or a website. A quick result can go beside others, test by test.
+
+### Go on with a run that was stopped
+
+```bash
+ai-office benchmark run --resume 20261229t1208-qwen3.5-4b
+```
+
+It does the projects that are left, with the options the run was started with, so only `--max-cost` and `--keep` can go with it. The limit on cost is that of the whole run: give a higher one when it stopped at its limit. The project it was at starts again, as its office is gone; what that had cost is not counted.
+
+It needs the same version of AI.Office, and in your own office the same models, templates, playbooks and lessons for every position that took part, as a result is of one of each. A run from before 0.6.0 can't go on.
 
 ### Your own office
 
@@ -270,10 +281,33 @@ The file holds the model and its prices, what you typed in, the version of the o
 
 > **Positions you made yourself are shared by name.** `acme-billing-expert` is in the file as just that, with its model and its numbers. What the position says is not, nor are the names of your own playbooks and tools. If the name itself is private, change the position's `id` before you run the benchmark.
 
+The easiest way is in the web UI, under *Benchmarks* or on the Test lab floor: *Share your results* shows all that gets public, and then helps you to send it. In a terminal:
+
 ```bash
 ai-office benchmark share <id>
 ```
 
-This shows everything that is shared, and sends nothing. To share it, paste the file in the [form](https://github.com/svanschooten/ai-office/issues/new?template=benchmark.yml).
+This shows everything that is shared, and sends nothing; without an id it lists the results nobody else sees yet. Whichever way you take, you send it with your own GitHub account, and the office needs no key for that:
 
-With the source of AI.Office you can open a pull request instead: `npm run benchmark:share -- <id>` also copies the file to `packages/core/benchmarks/`, and says which commands to run. There `npm run benchmark -- <options>` builds first, and runs the tests as you changed them.
+| Way | What you do |
+|---|---|
+| **In your browser** | Open the page it names and paste the file there. GitHub makes the pull request with you |
+| **With [`gh`](https://cli.github.com)** | Add `--pull-request`. It shows the file, says which account shares it and asks; then it makes the pull request from a fork |
+| **Without a pull request** | For a short result, such as of `--tests quick`: paste the file in the [form](https://github.com/svanschooten/ai-office/issues/new?template=benchmark.yml). All tests in three rounds are too long for it |
+
+The file goes in [benchmarks](../benchmarks/README.md), where it is checked. Once it is merged, it shows on [the website](https://svanschooten.github.io/ai-office/benchmarks/) and in offices.
+
+A swap says little without the run it is compared with, so share that one too: first in the browser, or together with `ai-office benchmark share <base> <swap> --pull-request`.
+
+With the source of AI.Office, `npm run benchmark:share -- <id>` copies the file to `packages/core/benchmarks/`, where the project's own results are, and says which commands to run. There `npm run benchmark -- <options>` builds first, and runs the tests as you changed them.
+
+### Read the results
+
+- **Look at the rounds first.** The same model does better one time than the next. One round tells whether it can do a test at all. Three say more, and a difference of a check or two can still be chance.
+- **Completed and checks are two things.** A project can be completed with a fact missing, and one that ran out of time can have most of it right. Look at which checks failed: `ai-office benchmark show <id> <test>` names them.
+- **A test tells about its own kind of work.** For writing, look at `announcement` and `missing-fact`; for code at `library` and `bug-fix`; for care with figures and documents at `analysis`, `research` and `review`. A total hides that.
+- **Compare times only on the same hardware or provider.** A provider can also be slower at a busy hour.
+- **Costs are estimates,** from the prices in the result. They change, so look up today's. Input the provider still had is often much cheaper, and an office has a lot of that.
+- **A result with changed templates is of that office,** not only of the model. A base run has them as they come with AI.Office.
+- **A swap says something beside its base run only:** the same teams, with another model in one position.
+- **Nobody can check a result from elsewhere.** It says how many rounds it had, and who sent it if they wanted that shown.

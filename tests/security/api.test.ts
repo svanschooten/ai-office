@@ -15,6 +15,11 @@ import {
   createOffice,
   OfficeApp,
 } from '@svanschooten/ai-office-daemon/composition';
+import {
+  getBenchmarksDir,
+  PUBLISHED_BENCHMARKS_DIR,
+  readBenchmarks,
+} from '@svanschooten/ai-office-core/benchmarks';
 import { loadOfficeConfig } from '@svanschooten/ai-office-core/config';
 import { readCredentials } from '@svanschooten/ai-office-core/credentials';
 import { readEndpoint } from '@svanschooten/ai-office-core/endpoint';
@@ -38,6 +43,7 @@ let ids: Record<string, string>;
 const resourceOf: Record<string, string> = {
   projects: 'project',
   workers: 'worker',
+  benchmarks: 'benchmark',
   tokens: 'token',
   backends: 'backend',
   inbox: 'inbox',
@@ -151,7 +157,15 @@ beforeAll(async () => {
       default_backend: 'lmstudio',
       workspace_roots: [work],
       logging: { level: 'debug', format: 'json' },
+      // Nothing here asks the website
+      benchmarks: { shared: false },
     })
+  );
+  const [published] = readBenchmarks(PUBLISHED_BENCHMARKS_DIR).results;
+  fs.mkdirSync(getBenchmarksDir(home));
+  fs.writeFileSync(
+    path.join(getBenchmarksDir(home), 'mine.json'),
+    JSON.stringify({ ...published, id: 'mine' })
   );
   const config = loadOfficeConfig({ home, env: {} });
   config.server.port = 0;
@@ -195,6 +209,7 @@ beforeAll(async () => {
     project: projectId,
     notes: path.basename(notes, '.md'),
     worker: await first('/workers'),
+    benchmark: 'mine',
     token: made.id,
     backend: 'literal',
     message: await first('/messages'),

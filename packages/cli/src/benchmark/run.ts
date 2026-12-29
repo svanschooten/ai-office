@@ -27,8 +27,12 @@ import {
   findProvider,
 } from '@svanschooten/ai-office-core/config/providers';
 import { packageRoot } from '@svanschooten/ai-office-core/config/defaults';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
+import { RunLog } from '@svanschooten/ai-office-daemon/runtime/benchmark-runs';
 import type { OfficeOptions } from './office';
-import type { Price, RunOptions } from './options';
+import { ownOptions, type Price, type RunOptions } from './options';
+import { expected } from './estimate';
+import { changedSince, picturesOf, type Resumed, resumedRun } from './resume';
 import { commit } from './measure';
 import { duration, modelsOf, madeOn, TEST_NAMES } from './format';
 import { setupsOf } from './positions';
@@ -419,6 +423,37 @@ export interface RunOutcome {
   text: string[];
 }
 
+/** Less than this, in US dollars, is no money left. */
+const SMALLEST = 0.0001;
+
+const toGoOn = (id: string) =>
+  `Go on with it: ai-office benchmark run --resume ${id}`;
+
+/** Take over what the run had, when nothing changed that its results rest on. */
+function goOn(
+  { id, result: had }: Resumed,
+  result: BenchmarkResult,
+  plan: Plan
+): void {
+  if (had === undefined) return;
+  const then = had.office;
+  const now = result.office;
+  if (then.version !== now.version || then.commit !== now.commit) {
+    const name = ({ version, commit }: typeof then) =>
+      `${version}${commit === undefined ? '' : ` (${commit})`}`;
+    throw new Refused(
+      `${id} was started with AI.Office ${name(then)}, and this is ${name(now)}: one result is of one version. Start a new run`
+    );
+  }
+  const changed = changedSince(had, plan.own, plan.swap?.of.position);
+  if (changed.length > 0) {
+    throw new Refused(
+      `Since ${id} was stopped, your office has changed for: ${changed.join(', ')}. One result is of one configuration: put it back, or start a new run`
+    );
+  }
+  Object.assign(result, had);
+}
+
 /** Set once it is interrupted: it ends the process when the offices are gone. */
 let ending: Promise<void> | undefined;
 
@@ -437,20 +472,31 @@ export async function runBenchmark(
 }
 
 /** The most time it can take, and what that depends on. */
-const longest = (
-  projects: readonly BenchmarkProject[],
-  { rounds, minutes }: RunOptions
-) =>
+const longest = (left: readonly Step[], { minutes }: RunOptions) =>
   duration(
-    projects.reduce((sum, own) => sum + (minutes ?? own.minutes), 0) *
-      rounds *
+    left.reduce((sum, { project }) => sum + (minutes ?? project.minutes), 0) *
       60
   );
 
+/** One project to do. */
+interface Step {
+  project: BenchmarkProject;
+  round: number;
+}
+
 async function runTests(
-  asked: RunOptions,
-  { home, say, confirm }: RunContext
+  request: RunOptions,
+  { home, say: tell, confirm }: RunContext
 ): Promise<RunOutcome | undefined> {
+  const resumed =
+    request.resume === undefined
+      ? undefined
+      : await resumedRun(request.resume, request, home);
+  const asked = resumed?.options ?? request;
+  const rounds = asked.rounds ?? 1;
+  let say = tell;
+  // Once there is something to go on with
+  let hint = '';
   const plan = planOf(asked, home);
   const { options, swap: swapped, tests } = plan;
   const setup =
@@ -467,10 +513,12 @@ async function runTests(
   }
   const maxCost = priced ? (options.maxCost ?? 5) : undefined;
 
-  const startedAt = new Date().toISOString();
+  const startedAt = resumed?.startedAt ?? new Date().toISOString();
   const result: BenchmarkResult = {
     format: 2,
-    id: `${startedAt.slice(0, 16).replace(/[-:]/g, '').toLowerCase()}-${named(plan)}`,
+    id:
+      resumed?.id ??
+      `${startedAt.slice(0, 16).replace(/[-:]/g, '').toLowerCase()}-${named(plan)}`,
     startedAt,
     office: { version: version(), ...head() },
     model: plan.model ?? swapped?.base.model ?? 'own office',
@@ -508,10 +556,32 @@ async function runTests(
     );
   }
 
+  if (resumed !== undefined) goOn(resumed, result, plan);
+  const isDone = (test: BenchmarkTest, round: number) =>
+    result.results.some(run => run.test === test && run.round === round);
+  const left = Array.from({ length: rounds }, (_, i) => i + 1).flatMap(round =>
+    projects
+      .filter(({ test }) => !isDone(test, round))
+      .map((project): Step => ({ project, round }))
+  );
+  const spent = () =>
+    result.results.reduce((sum, { cost }) => sum + (cost ?? 0), 0);
+  const before = spent();
+  if (left.length === 0) {
+    throw new Refused(
+      `${result.id} has done all its tests: there is nothing left`
+    );
+  }
+  if (maxCost !== undefined && maxCost - before < SMALLEST) {
+    throw new Refused(
+      `${result.id} has cost $${before.toFixed(2)}, and its limit is $${maxCost}: give a higher one with --max-cost`
+    );
+  }
+
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
     process.on(signal, () => {
       if (ending !== undefined) return;
-      say('Stopping the office. Results so far are saved.');
+      say(`Stopping the office. Results so far are saved.${hint}`);
       ending = stopOffices(options.keep === true).finally(() =>
         process.exit(130)
       );
@@ -524,22 +594,48 @@ async function runTests(
       `${[...models].join(', ')} (${plan.own === undefined ? result.server : backend})`
   );
   say(
-    `${plan.own !== undefined && swapped === undefined ? 'Your own office' : modelsOf(result)}: ${count(projects.length, 'test')}, ${count(options.rounds, 'time')}.
+    `${plan.own !== undefined && swapped === undefined ? 'Your own office' : modelsOf(result)}: ${count(projects.length, 'test')}, ${count(rounds, 'time')}.${resumed === undefined ? '' : `\n${result.results.length} of ${projects.length * rounds} projects are done${before === 0 ? '' : `, for $${before.toFixed(2)}`}.`}
 It can use ${used.join(', ')}.
-It takes ${longest(projects, options)} at most, and much less with a fast model. Each project's result is saved as it ends.${maxCost === undefined ? '' : `\nIt stops once it has cost $${maxCost}, and can end a little over that: a call that has started is finished, and the CEO's first look at a project is not limited.`}`
+It takes ${longest(left, options)} at most. ${expected(
+      home,
+      result,
+      left.map(({ project }) => project.test),
+      setup.prices
+    )} Each project's result is saved as it ends.${maxCost === undefined ? '' : `\nIt stops once it has cost $${maxCost}, and can end a little over that: a call that has started is finished, and the CEO's first look at a project is not limited.`}`
   );
   if (
     maxCost !== undefined &&
-    !(await confirm(`spend about $${maxCost} at most on this benchmark`))
+    !(await confirm(
+      `spend about $${before === 0 ? maxCost : (maxCost - before).toFixed(2)}${before === 0 ? '' : ' more'} at most on this benchmark`
+    ))
   ) {
     return undefined;
   }
   await reach(setup);
-  if (projects.some(project => project.browser))
+  if (left.some(({ project }) => project.browser))
     await fetchBrowser(program!, say);
   const run = await sandbox(program);
 
-  result.id = claimId(getBenchmarksDir(home), result.id);
+  if (resumed === undefined) {
+    result.id = claimId(getBenchmarksDir(home), result.id);
+  }
+  const log = await RunLog.open(home, {
+    id: result.id,
+    startedAt,
+    options: ownOptions(asked),
+    projects: projects.length * rounds,
+    done: result.results.length,
+    ...(maxCost === undefined ? {} : { cost: before, maxCost }),
+    lines: resumed?.lines ?? [],
+  });
+  if (log === undefined) {
+    throw new Refused(`${result.id} is at work already`);
+  }
+  hint = ` ${toGoOn(result.id)}`;
+  say = line => {
+    log.say(line);
+    tell(line);
+  };
   const file = path.join(getBenchmarksDir(home), `${result.id}.json`);
   const folder = path.join(getBenchmarksDir(home), result.id);
   if (swapped !== undefined) {
@@ -548,9 +644,7 @@ It takes ${longest(projects, options)} at most, and much less with a fast model.
     }
   }
 
-  const pictures: Record<string, string[]> = {};
-  const spent = () =>
-    result.results.reduce((sum, { cost }) => sum + (cost ?? 0), 0);
+  const pictures = picturesOf(folder);
   let missing: string | undefined;
   /** After each project, so that stopping early loses little. */
   const save = () => {
@@ -565,14 +659,21 @@ It takes ${longest(projects, options)} at most, and much less with a fast model.
     );
   };
 
-  rounds: for (let round = 1; round <= options.rounds; round++) {
-    for (const project of projects) {
-      const left = maxCost === undefined ? undefined : maxCost - spent();
-      if (left !== undefined && left < 0.0001) {
+  try {
+    for (const { project, round } of left) {
+      const money = maxCost === undefined ? undefined : maxCost - spent();
+      if (money !== undefined && money < SMALLEST) {
         missing = `Stopped at its limit of $${maxCost}: not everything ran.`;
         say(missing);
-        break rounds;
+        break;
       }
+      log.update({
+        now: {
+          test: project.test,
+          round,
+          since: new Date().toISOString(),
+        },
+      });
       say(`${TEST_NAMES[project.test]}, round ${round} …`);
       const outcome = await runProject(project, {
         round,
@@ -581,7 +682,7 @@ It takes ${longest(projects, options)} at most, and much less with a fast model.
         run,
         runner: program ?? 'disabled',
         priced,
-        maxCost: left,
+        maxCost: money,
         minutes: options.minutes,
         ...(swapped === undefined
           ? {}
@@ -596,7 +697,7 @@ It takes ${longest(projects, options)} at most, and much less with a fast model.
         missing = `Stopped, as a model can't be used: ${outcome.unusable.slice(0, 500)}. The project it was at is left out.`;
         if (result.results.length === 0) throw new Refused(missing);
         say(missing);
-        break rounds;
+        break;
       }
       if (outcome.run.tokens.input + outcome.run.tokens.output === 0) {
         // Says something of the server, nothing of the model
@@ -628,11 +729,24 @@ It takes ${longest(projects, options)} at most, and much less with a fast model.
         );
       }
       save();
+      log.update({
+        done: result.results.length,
+        ...(maxCost === undefined ? {} : { cost: spent() }),
+      });
       say(`  ${line(outcome.run)}`);
       if (outcome.office !== undefined) say(`  kept in ${outcome.office}`);
     }
+    save();
+  } catch (error) {
+    missing = errorMessage(error);
+    throw error;
+  } finally {
+    // One that was interrupted has no problem: it can go on
+    if (ending === undefined) {
+      log.update({ problem: missing });
+      log.close();
+    }
   }
-  save();
   return {
     result,
     file,
@@ -640,6 +754,7 @@ It takes ${longest(projects, options)} at most, and much less with a fast model.
     text: [
       `Result: ${file}`,
       `Report: ${path.join(folder, 'report.md')}`,
+      ...(missing === undefined ? [] : [toGoOn(result.id)]),
       '',
       `See it with: ai-office benchmark show ${result.id}`,
       'The web UI shows it under Benchmarks, if this machine has your office.',

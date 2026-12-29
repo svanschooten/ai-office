@@ -172,6 +172,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /benchmarks` | Benchmark results: the published and shared ones and the office's own, and the files that are invalid | `read` | `?cursor?` `?limit?` |
+| `GET /benchmarks/{id}/share` | All that sharing one of the office's own results makes public, and where to send it; sends nothing | `read` |  |
 
 ## message-templates
 

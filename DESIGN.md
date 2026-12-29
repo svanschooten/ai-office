@@ -1548,6 +1548,9 @@ one of changed ones. The full plan is in
   again later than the rest.
 - A project during which the model could no longer be used is no result: it
   ends the run.
+- A run that was stopped can go on later, with the options in its folder. It
+  needs the same version of the office and the same configuration of every
+  position that took part, as one result has one of each.
 - A position gets no grade. The checks judge what the team made, not who made
   it. What a position adds shows only in a swap.
 
@@ -1573,6 +1576,12 @@ one of changed ones. The full plan is in
 - The repository is the source, one file per run. A workflow of `master`
   puts all of them in one file on the website, with the page that shows them,
   made from the web UI's own components.
+- The project's own runs are in `packages/core/benchmarks` and come with the
+  office. Those of others are in `benchmarks/`, outside the packages and the
+  generated documentation, so that sharing one takes a single file. CI checks
+  such a pull request apart from the rest: it only adds valid results that
+  aren't there yet, of at most 1 MB, and changes nothing else. The owner may
+  also correct one or take it away.
 - The daemon fetches that file when someone looks at the benchmarks, at most
   once a day, checks it as strictly as any other, and keeps the last good
   copy in `shared-benchmarks.json` in the office's folder. The request
