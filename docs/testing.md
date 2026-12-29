@@ -200,6 +200,7 @@ ai-office benchmark run --base --model qwen3.5-4b --context-tokens 32768 --hardw
 | `--swap`, `--against` | Another model for one position than in a run before: see [below](#swap-one-position) |
 | `--provider`, `--url` | What serves it: `lmstudio` (the default), `ollama`, `openai-compatible`, `anthropic` or `openai`; and its address, when it isn't the usual one. An `openai-compatible` one with a public address counts as a paid provider |
 | `--server` | What to call it in the result, such as `Venice`: its address is never in there. A swap of such a run needs `--url` again |
+| `--backend` | In place of those two: a backend of your own office, with its address, key and prices |
 | `--api-key-env` | The environment variable with the key; `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` by default for those two |
 | `--tests` | Only these, such as `haiku,website`, or the [set](#a-quick-look-or-all-of-it) `quick`. `haiku` alone needs no container |
 | `--rounds` | How often to do each: once by default, 3 to publish |
@@ -209,8 +210,10 @@ ai-office benchmark run --base --model qwen3.5-4b --context-tokens 32768 --hardw
 | `--minutes` | Time for each project, instead of the usual 45 minutes for `haiku`, 180 for `website` and 60 for each of the others |
 | `--keep` | Leave the temporary offices, to look into. The keys are taken out |
 | `--resume` | [Go on](#go-on-with-a-run-that-was-stopped) with a run that was stopped |
+| `--dry-run` | Only say what it would do, how long it takes and what it can cost |
+| `--background` | Let the daemon run it: see [below](#from-the-web-ui-or-in-the-background) |
 
-It first says which models it can use, how long it takes at most and, at a paid provider, at what cost it stops. It also says what to expect: the time and the cost of earlier results of the same model on the same hardware, or else of other models at the price of yours. Then it asks whether to go on: `--yes` does so without asking, such as in a script. It works on the machine you type it on, so without the CLI's own `--context`.
+It first says which models it can use, how long it takes at most and, at a paid provider, at what cost it stops. It also says what to expect: the time and the cost of earlier results of the same model on the same hardware, or else of other models at the price of yours. Then it asks whether to go on: `--yes` does so without asking, such as in a script. It works on the machine you type it on, so without the CLI's own `--context`, unless you add `--background`.
 
 Everybody gets the same answers: the team and the plan are approved as proposed, and a question gets a fixed answer. A project that isn't completed in time still counts for what it got right. A limit on cost is checked after each call, and leaves out the CEO's first look at the project, so a run can end a little over it.
 
@@ -221,6 +224,28 @@ Each result is a file in `~/.ai-office/benchmarks/`, saved after every project. 
 For each position that took part, the result says which model it had, whether its template is the one that comes with the office, and what it did: its turns, and those cut short at their limit; time, tokens and cost; tool calls that failed, by tool; and its tasks that were done, sent back or blocked. That shows where the time, the money and the failures are. It is no grade: the checks judge what the team made, not who made it. It also says when each project began, and the prices the cost was counted with, in dollars per million tokens. A provider can charge more for a long prompt: that is in the cost, not in the prices. Results from before 0.5.0 have none of this.
 
 Each test has a version in `TEST_VERSIONS` (`packages/core/src/benchmarks.ts`). A change to a test, its settings or its checks raises it, as only results of one version can be compared. The results of the other tests stay valid. [ADR-028](../DESIGN.md) has the reasons.
+
+### From the web UI or in the background
+
+Under *Benchmarks* in the web UI, and on the Test lab floor of the building, *Test a model yourself* starts a run. Choose your own office, one model from one of your backends, or another model for one position. *See what it takes* says which models it can use, how long it takes and at what cost it stops; only then can you start it. You need a token with the scope `admin`.
+
+The run is on the machine of your office, as a process of its own: it goes on when you close the page or restart the daemon. The page shows how far it is and what it has cost, also of a run you started in a terminal, and can stop it. One that was stopped or ended early can go on from there. The daemon starts one at a time. A service manager can stop the run together with the daemon; it can go on after that too.
+
+In a terminal, also for an office on another machine with `--context`:
+
+```bash
+ai-office benchmark run --base --backend lmstudio --model qwen3.5-4b --tests quick --background
+```
+
+```bash
+ai-office benchmark status
+```
+
+```bash
+ai-office benchmark stop
+```
+
+`status <id>` shows the last of what a run said. A daemon in a container needs a container runtime that it can reach, as the tests run what the team makes in one.
 
 ### A quick look or all of it
 

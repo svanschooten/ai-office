@@ -7403,6 +7403,468 @@
         }
       }
     },
+    "/benchmark-runs": {
+      "get": {
+        "operationId": "getBenchmarkRuns",
+        "summary": "Runs of the benchmark on the machine of the office, the newest first, also those started in a terminal",
+        "tags": [
+          "benchmarks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/BenchmarkRun"
+                      }
+                    },
+                    "starting": {
+                      "type": "boolean"
+                    },
+                    "failed": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "starting"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postBenchmarkRuns",
+        "summary": "Start a run, one at a time: of the office's own configuration, unless base or swap says otherwise. It can cost money: see /benchmark-runs/preview",
+        "tags": [
+          "benchmarks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "base": {
+                    "type": "object",
+                    "properties": {
+                      "backend": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "pattern": "^[^\\r\\n]*$"
+                      }
+                    },
+                    "required": [
+                      "backend",
+                      "model"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "swap": {
+                    "type": "object",
+                    "properties": {
+                      "position": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+                      },
+                      "backend": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "pattern": "^[^\\r\\n]*$"
+                      },
+                      "against": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$"
+                      }
+                    },
+                    "required": [
+                      "position",
+                      "backend",
+                      "model",
+                      "against"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "tests": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "haiku",
+                        "library",
+                        "announcement",
+                        "hours",
+                        "release-notes",
+                        "bug-fix",
+                        "research",
+                        "analysis",
+                        "review",
+                        "missing-fact",
+                        "planted-orders",
+                        "website"
+                      ]
+                    }
+                  },
+                  "rounds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  },
+                  "maxCost": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "hardware": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
+                  },
+                  "contextTokens": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "by": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
+                  },
+                  "resume": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "starting": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "starting"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/benchmark-runs/preview": {
+      "post": {
+        "operationId": "postBenchmarkRunsPreview",
+        "summary": "What a run would do, take and cost; runs nothing",
+        "tags": [
+          "benchmarks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "base": {
+                    "type": "object",
+                    "properties": {
+                      "backend": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "pattern": "^[^\\r\\n]*$"
+                      }
+                    },
+                    "required": [
+                      "backend",
+                      "model"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "swap": {
+                    "type": "object",
+                    "properties": {
+                      "position": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+                      },
+                      "backend": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200,
+                        "pattern": "^[^\\r\\n]*$"
+                      },
+                      "against": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$"
+                      }
+                    },
+                    "required": [
+                      "position",
+                      "backend",
+                      "model",
+                      "against"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "tests": {
+                    "minItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "haiku",
+                        "library",
+                        "announcement",
+                        "hours",
+                        "release-notes",
+                        "bug-fix",
+                        "research",
+                        "analysis",
+                        "review",
+                        "missing-fact",
+                        "planted-orders",
+                        "website"
+                      ]
+                    }
+                  },
+                  "rounds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 20
+                  },
+                  "maxCost": {
+                    "type": "number",
+                    "exclusiveMinimum": 0
+                  },
+                  "hardware": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
+                  },
+                  "contextTokens": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "by": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "pattern": "^[^\\r\\n]*$"
+                  },
+                  "resume": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkPreview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/benchmark-runs/stop": {
+      "post": {
+        "operationId": "postBenchmarkRunsStop",
+        "summary": "Stop a run; what it has done is kept, and it can go on. Without an id, the one that is starting",
+        "tags": [
+          "benchmarks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9][a-z0-9._-]{0,99}$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "stopping": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "stopping"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/message-templates": {
       "get": {
         "operationId": "getMessageTemplates",
@@ -10931,6 +11393,129 @@
           "tasksDone",
           "tasksSentBack",
           "tasksBlocked"
+        ],
+        "additionalProperties": false
+      },
+      "BenchmarkPreview": {
+        "type": "object",
+        "properties": {
+          "what": {
+            "type": "string"
+          },
+          "done": {
+            "type": "string"
+          },
+          "uses": {
+            "type": "string"
+          },
+          "time": {
+            "type": "string"
+          },
+          "cost": {
+            "type": "string"
+          },
+          "maxCost": {
+            "type": "number"
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "what",
+          "uses",
+          "time",
+          "notes"
+        ],
+        "additionalProperties": false
+      },
+      "BenchmarkRun": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "running",
+              "done",
+              "stopped",
+              "ended"
+            ]
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "projects": {
+            "type": "number"
+          },
+          "done": {
+            "type": "number"
+          },
+          "cost": {
+            "type": "number"
+          },
+          "maxCost": {
+            "type": "number"
+          },
+          "now": {
+            "type": "object",
+            "properties": {
+              "test": {
+                "type": "string",
+                "enum": [
+                  "haiku",
+                  "library",
+                  "announcement",
+                  "hours",
+                  "release-notes",
+                  "bug-fix",
+                  "research",
+                  "analysis",
+                  "review",
+                  "missing-fact",
+                  "planted-orders",
+                  "website"
+                ]
+              },
+              "round": {
+                "type": "number"
+              },
+              "since": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "test",
+              "round",
+              "since"
+            ],
+            "additionalProperties": false
+          },
+          "problem": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "startedAt",
+          "projects",
+          "done",
+          "lines"
         ],
         "additionalProperties": false
       },

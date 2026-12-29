@@ -24,10 +24,12 @@ const GUIDANCE = [
   { dir: 'templates/messages', pattern: /\.md$/ },
 ];
 
-type Backend = ReturnType<
+export type Backend = ReturnType<
   typeof BackendsConfigSchema.parse
 >['backends'][string];
 type Values = Record<string, unknown>;
+
+const PRIVATE = { mode: 0o600 };
 
 /** The model a position works with, and what serves it. */
 export interface Assignment {
@@ -49,17 +51,41 @@ const read = (file: string): Values =>
     ? ((yaml.parse(fs.readFileSync(file, 'utf8')) as Values | null) ?? {})
     : {};
 
+/** The backends of an office; undefined when there is none in this folder. */
+export function readBackends(
+  home: string
+): Record<string, Backend> | undefined {
+  const file = path.join(home, 'config/backends.yaml');
+  return fs.existsSync(file)
+    ? BackendsConfigSchema.parse(read(file)).backends
+    : undefined;
+}
+
+/** The key that is kept for a backend, apart from its other settings. */
+export function keptKey(home: string, backend: string): string | undefined {
+  const keys = read(path.join(home, 'config/secrets.yaml'))['backends'];
+  return filled((keys as Values | undefined)?.[backend]);
+}
+
+/** Give a temporary office that key, for a backend there. */
+export function keepKey(home: string, backend: string, key: string): void {
+  fs.writeFileSync(
+    path.join(home, 'config/secrets.yaml'),
+    yaml.stringify({ backends: { [backend]: key } }),
+    PRIVATE
+  );
+}
+
 const filled = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined;
 
 export function readOwnOffice(home: string): OwnOffice {
-  const file = path.join(home, 'config/backends.yaml');
-  if (!fs.existsSync(file)) {
+  const backends = readBackends(home);
+  if (backends === undefined) {
     throw new Refused(
       `There is no office in ${home} to test. To test a model with the configuration that comes with AI.Office, use --base --model <model>`
     );
   }
-  const { backends } = BackendsConfigSchema.parse(read(file));
   const global = read(path.join(home, 'config/config.yaml'));
   const templates = new Map(
     [...positionFiles(SHIPPED), ...positionFiles(home)].map(
@@ -175,8 +201,6 @@ function guidanceFiles(home: string): string[] {
       .filter(file => fs.statSync(path.join(home, file)).isFile());
   });
 }
-
-const PRIVATE = { mode: 0o600 };
 
 /** Copy the office into the home folder of a temporary one. */
 export function copyOffice(

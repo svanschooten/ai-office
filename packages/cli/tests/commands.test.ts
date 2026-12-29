@@ -116,7 +116,7 @@ describe('the command set', () => {
         'update',
       ],
       model: ['list'],
-      benchmark: ['list', 'show', 'shared', 'run', 'share'],
+      benchmark: ['list', 'show', 'shared', 'run', 'status', 'stop', 'share'],
       token: ['create', 'list', 'revoke'],
       folder: ['list', 'create'],
       session: ['list', 'end'],

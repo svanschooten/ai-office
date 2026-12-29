@@ -13,6 +13,9 @@ export const KINDS: readonly { id: Kind; name: string }[] = [
   { id: 'website', name: 'Website' },
 ];
 
+/** For a first look at a model; `BENCHMARK_SETS` of the core package has the same. */
+export const QUICK = ['bug-fix', 'review', 'missing-fact', 'planted-orders'] as const satisfies readonly BenchmarkTest['test'][];
+
 export const TESTS: readonly { id: BenchmarkTest['test']; kind: Kind; name: string; what: string }[] = [
   { id: 'haiku', kind: 'text', name: 'Haiku', what: 'A haiku about a dragon and math.' },
   { id: 'library', kind: 'code', name: 'Code library', what: 'A small JavaScript library, with its own tests.' },

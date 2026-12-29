@@ -217,6 +217,12 @@ describe('the CLI against a remote office', () => {
     });
     await cli('benchmark', 'list');
     await cli('benchmark', 'show', 'haiku');
+    expect(await cli('benchmark', 'status')).toMatchObject({ items: [] });
+    expect(await cli('benchmark', 'stop')).toBeNull();
+    // What only the office's machine can tell
+    expect(
+      await cli('benchmark', 'run', '--background', '--dry-run')
+    ).toMatchObject({ what: expect.stringContaining('Your own office') });
     const lesson = async (...args: string[]) =>
       ((await cli('lesson', ...args)) as { id: string }).id;
     const ids = [

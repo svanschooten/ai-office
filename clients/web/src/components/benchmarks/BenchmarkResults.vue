@@ -4,13 +4,12 @@ import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useBenchmarks } from '@/api/queries';
 import BenchmarkCompare from '@/components/benchmarks/BenchmarkCompare.vue';
+import BenchmarkRuns from '@/components/benchmarks/BenchmarkRuns.vue';
 import BenchmarkShare from '@/components/benchmarks/BenchmarkShare.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
 import RelTime from '@/components/RelTime.vue';
 import { useAction } from '@/lib/action';
 import { FIRST_VIEW, type View } from '@/lib/benchmarks';
-
-const GUIDE = 'https://github.com/svanschooten/ai-office/blob/master/docs/testing.md#benchmark';
 
 /** The page keeps it in its address; in the building it lasts as long as the panel is open. */
 const view = defineModel<View>('view', { default: () => FIRST_VIEW });
@@ -56,19 +55,9 @@ const share = (on: boolean) => run(() => api.patchSettings({ benchmarks: { share
     </p>
   </section>
 
-  <section class="panel stack">
-    <h2>Test a model yourself</h2>
-    <p>
-      It runs in a terminal on the machine of your office, in temporary offices, and can take hours. Your result shows up here, and
-      nobody else sees it until you share it. <a :href="GUIDE" target="_blank" rel="noopener noreferrer">How it works</a>
-    </p>
-    <pre class="mono">ai-office benchmark run --base --model qwen3.5-4b --hardware "RTX 3060, 12 GB"</pre>
-    <p>Or test your own office, with its templates and models:</p>
-    <pre class="mono">ai-office benchmark run</pre>
-  </section>
+  <BenchmarkRuns v-if="benchmarks.data.value" :results="benchmarks.data.value.results" />
 </template>
 
 <style scoped>
 section { grid-template-columns: minmax(0, 1fr); min-width: 0; }
-pre { margin: 0; padding: var(--space-2) var(--space-3); background: var(--sunken); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; }
 </style>

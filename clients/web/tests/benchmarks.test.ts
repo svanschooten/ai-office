@@ -61,7 +61,15 @@ const share: BenchmarkShare = {
   newFileUrl: 'https://github.com/new?filename=mine.json',
   formUrl: 'https://github.com/form',
 };
+let runs: Awaited<ReturnType<ApiClient['getBenchmarkRuns']>> = { items: [], starting: false };
+const preview = { what: 'm: 1 test, 1 time.', uses: 'It can use m.', time: 'It takes long.', cost: 'It stops.', maxCost: 2, notes: ['Slower.'] };
 const api = {
+  getBenchmarkRuns: vi.fn(async () => runs),
+  postBenchmarkRunsPreview: vi.fn(async () => preview),
+  postBenchmarkRuns: vi.fn(async () => ({ starting: true })),
+  postBenchmarkRunsStop: vi.fn(async () => ({ stopping: true })),
+  getBackends: vi.fn(async () => ({ items: [{ id: 'cloud' }] })),
+  getBackendsByIdModels: vi.fn(async () => ({ items: [{ id: 'large' }] })),
   getBenchmarksByIdShare: vi.fn(async () => share),
   getBenchmarks: vi.fn(async () => ({ items: results, invalid, shared })),
   patchSettings: vi.fn(async (patch: { benchmarks: { shared: boolean } }) => {
@@ -74,6 +82,7 @@ const { default: BenchmarksView } = await import('@/views/BenchmarksView.vue');
 let unmount = () => {};
 afterEach(() => {
   unmount();
+  runs = { items: [], starting: false };
   invalid = [];
   shared = { enabled: true, newer: 0 };
 });
@@ -277,6 +286,78 @@ describe('the benchmarks page', () => {
     expect(writeText).toHaveBeenCalledWith(share.content);
     expect(panel.text()).toContain('Copied');
     vi.unstubAllGlobals();
+  });
+
+  it('says what a run takes before it can be started', async () => {
+    results = [result('a')];
+    const view = await open();
+    const panel = view.get('.runs');
+    const start = () => panel.findAll('button').find(button => button.text().startsWith('Start'));
+
+    await panel.get('form').trigger('submit');
+    await flushPromises();
+    const request = { tests: ['bug-fix', 'review', 'missing-fact', 'planted-orders'], rounds: 1 };
+    expect(api.postBenchmarkRunsPreview).toHaveBeenLastCalledWith(request);
+    expect(panel.get('.asked').text()).toContain('It takes long.');
+    expect(panel.get('.asked .note').text()).toBe('Slower.');
+    expect(start()!.text()).toBe('Start, for $2.00 at most');
+
+    // It was about something else
+    await panel.get('input[max="20"]').setValue(3);
+    await flushPromises();
+    expect(start()).toBeUndefined();
+    expect(api.postBenchmarkRuns).not.toHaveBeenCalled();
+
+    await panel.get('form').trigger('submit');
+    await flushPromises();
+    await start()!.trigger('click');
+    await flushPromises();
+    expect(api.postBenchmarkRuns).toHaveBeenCalledWith({ ...request, rounds: 3 });
+  });
+
+  it('asks for a swap of a position that took part', async () => {
+    const position = { position: 'coder' } as Benchmark['tests'][0]['positions'][0];
+    results = [result('a', { tests: [{ ...result('a').tests[0]!, positions: [position] }] }), result('no-positions')];
+    const view = await open();
+    const panel = view.get('.runs');
+    await panel.get('input[value=swap]').setValue(true);
+    const [against, own, backend] = panel.findAll('select');
+    expect(against!.findAll('option')).toHaveLength(2);
+    expect(panel.get('button[type=submit]').attributes('disabled')).toBeDefined();
+    await against!.setValue('a');
+    await own!.setValue('coder');
+    await backend!.setValue('cloud');
+    await flushPromises();
+    await panel.findAll('select')[3]!.setValue('large');
+    await panel.findAll('select')[4]!.setValue('full');
+    await panel.get('form').trigger('submit');
+    await flushPromises();
+    expect(api.postBenchmarkRunsPreview).toHaveBeenLastCalledWith({
+      swap: { backend: 'cloud', model: 'large', against: 'a', position: 'coder' },
+      rounds: 1,
+    });
+  });
+
+  it('follows a run, stops it, and goes on with one that ended', async () => {
+    results = [result('a')];
+    const own = { id: 'r', startedAt: '2026-12-29T10:00:00.000Z', projects: 4, done: 1, cost: 0.5, maxCost: 1, lines: [], model: 'm' };
+    runs = { starting: false, items: [{ ...own, state: 'running', now: { test: 'hours', round: 2, since: own.startedAt } }] };
+    let view = await open();
+    expect(view.get('.run').text()).toMatch(/1 of 4 done, \$0\.50 so far of \$1\.00 at most/);
+    expect(view.get('.run').text()).toContain('At work on Script and report, round 2');
+    expect(view.find('.runs form').exists()).toBe(false);
+    await view.get('.run button').trigger('click');
+    expect(api.postBenchmarkRunsStop).toHaveBeenCalledWith({ id: 'r' });
+    unmount();
+
+    runs = { starting: false, failed: 'no container', items: [{ ...own, state: 'ended', problem: 'Stopped at its limit' }] };
+    view = await open();
+    expect(view.get('.runs').text()).toContain('It could not start: no container');
+    expect(view.get('.run').text()).toContain('Stopped at its limit');
+    await view.get('.limit').setValue(3);
+    await view.get('.run button').trigger('click');
+    await flushPromises();
+    expect(api.postBenchmarkRunsPreview).toHaveBeenLastCalledWith({ resume: 'r', maxCost: 3 });
   });
 
   it.each([

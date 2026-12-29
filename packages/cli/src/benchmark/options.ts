@@ -18,6 +18,7 @@ export interface RunOptions {
   base?: true | undefined;
   server?: string | undefined;
   model?: string | undefined;
+  backend?: string | undefined;
   swap?: Swap | undefined;
   against?: string | undefined;
   swapPrice?: Price | undefined;
@@ -37,6 +38,8 @@ export interface RunOptions {
   answerTokens?: number | undefined;
   minutes?: number | undefined;
   keep?: boolean | undefined;
+  dryRun?: boolean | undefined;
+  background?: boolean | undefined;
 }
 
 function positive(text: string): number {
@@ -139,6 +142,10 @@ export const RUN_OPTIONS: readonly Option[] = [
     'What serves it: lmstudio unless you say so, or that of the base run'
   ).choices(PROVIDERS.map(provider => provider.id)),
   option(
+    '--backend <id>',
+    'What serves it: this backend of your own office, with its address, key and prices'
+  ),
+  option(
     '--url <address>',
     "The server's address, when it isn't the usual one"
   ),
@@ -204,6 +211,14 @@ export const RUN_OPTIONS: readonly Option[] = [
     '--resume <id>',
     'Go on with a run that was stopped, as it was started; only --max-cost and --keep go with it'
   ),
+  option(
+    '--dry-run',
+    'Only say what it would do, how long it takes and what it can cost'
+  ),
+  option(
+    '--background',
+    'Let the daemon run it, also one on another machine; follow it with benchmark status. With --base it needs --backend'
+  ),
 ];
 
 /** Without the CLI's own options, such as `--yes`, which commander gives too. */
@@ -211,5 +226,9 @@ export const ownOptions = (options: RunOptions): Record<string, unknown> =>
   Object.fromEntries(
     RUN_OPTIONS.map(made => made.attributeName())
       .map(name => [name, options[name as keyof RunOptions]] as const)
-      .filter(([name, value]) => name !== 'resume' && value !== undefined)
+      .filter(
+        ([name, value]) =>
+          !['resume', 'dryRun', 'background'].includes(name) &&
+          value !== undefined
+      )
   );

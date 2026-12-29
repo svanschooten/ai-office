@@ -1,5 +1,6 @@
 import type { Route } from '../route';
 import { authRoutes } from './auth';
+import { benchmarkRunRoutes } from './benchmark-runs';
 import { benchmarkRoutes } from './benchmarks';
 import { backendRoutes } from './backends';
 import { providerRoutes } from './providers';
@@ -42,6 +43,7 @@ export function apiRoutes(
     ...playbookRoutes(deps),
     ...lessonRoutes(deps),
     ...benchmarkRoutes(deps),
+    ...benchmarkRunRoutes(deps),
     ...messageTemplateRoutes(deps),
     ...backendRoutes(deps),
     ...providerRoutes(deps),
