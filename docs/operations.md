@@ -141,7 +141,7 @@ The office tells by asking for a file in the folder under another spelling, so a
 The office moves no files: you move or copy the folder, then say where it is.
 
 1. If the project is under way, pause it: `ai-office project pause <id>`.
-2. Move or copy its folder yourself, `.ai-office` included. In a folder without it, the project has no document or notes.
+2. Move or copy its folder yourself, `.ai-office` included. In a folder without it, the project has no document or notes. The browser warns you of that before it changes the folder, the command after.
 3. Tell the office: `ai-office project move <folder> <id>`. In the browser, use **Change folder** on the project's page, or beside its floor in the building.
 4. Go on: `ai-office project resume <id>`.
 

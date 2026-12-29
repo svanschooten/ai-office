@@ -151,10 +151,11 @@ async function move(
   if (moved === undefined) {
     return { data: { cancelled: true }, text: 'Nothing was changed.' };
   }
-  // Of another machine's folders we can't tell
-  const holdsIt =
-    !context.client.isLocal ||
-    (await readManifest(rootDirectory))?.id === projectId;
+  // It is moved: not being able to look is no reason to fail
+  const found = await context.client
+    .getFolders({ path: moved.rootDirectory })
+    .catch(() => undefined);
+  const holdsIt = found === undefined || found.holds === projectId;
   return {
     data: moved,
     text: [

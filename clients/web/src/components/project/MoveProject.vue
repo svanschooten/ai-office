@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Gives a project the folder its user moved it to. The office moves no files, and it has to be paused. */
 import type { Project } from '@svanschooten/ai-office-contract';
-import { FolderInput } from '@lucide/vue';
+import { FolderInput, TriangleAlert } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
@@ -24,23 +24,38 @@ const folder = ref('');
 const pauseError = ref<unknown>(null);
 const { busy, error, run } = useAction();
 const { held, accept } = useOfficeFiles(error, () => folder.value);
+/** The folder that was found to lack the project's `.ai-office`, which is told before it is taken. */
+const without = ref('');
+const lacking = computed(() => without.value !== '' && without.value === folder.value.trim());
 const underWay = computed(() => UNDER_WAY.includes(props.project.status));
 
 function show() {
   folder.value = props.project.rootDirectory;
   error.value = null;
   pauseError.value = null;
+  without.value = '';
   open.value = true;
 }
 
 async function move() {
   const { id } = props.project;
+  const rootDirectory = folder.value.trim();
+  const told = lacking.value;
   const accepted = accept();
-  const ok = await run(
-    () => api.patchProjectsById(id, { rootDirectory: folder.value.trim(), ...accepted }),
-    [keys.project(id), keys.projects, keys.snapshot, keys.folders]
-  );
-  if (ok) open.value = false;
+  let moved = false;
+  await run(async () => {
+    if (!told) {
+      // What is wrong with the folder itself, the daemon says when it is sent
+      const found = await api.getFolders({ path: rootDirectory }).catch(() => undefined);
+      if (found !== undefined && found.refused === undefined && found.holds !== id) {
+        without.value = rootDirectory;
+        return;
+      }
+    }
+    await api.patchProjectsById(id, { rootDirectory, ...accepted });
+    moved = true;
+  }, [keys.project(id), keys.projects, keys.snapshot, keys.folders]);
+  if (moved) open.value = false;
 }
 </script>
 
@@ -69,6 +84,13 @@ async function move() {
     </div>
     <form v-else class="stack-3" @submit.prevent="move">
       <FolderField v-model="folder" label="New folder" :before="project.rootDirectory" />
+      <div v-if="lacking" class="note tone-warn" role="alert">
+        <TriangleAlert aria-hidden="true" />
+        <span>
+          This folder doesn't hold this project's <code>.ai-office</code>. Without it the project has no document or
+          notes. Copy it there from <span class="mono old">{{ project.rootDirectory }}</span> first.
+        </span>
+      </div>
       <OfficeFilesNote v-if="held.length > 0" :files="held" />
       <ErrorNote v-else :error="error" />
       <div class="actions">
@@ -78,9 +100,13 @@ async function move() {
           type="submit"
           :disabled="busy || ['', project.rootDirectory].includes(folder.trim())"
         >
-          {{ held.length > 0 ? 'Use these files and change' : 'Change folder' }}
+          {{ held.length > 0 ? 'Use these files and change' : lacking ? 'Change anyway' : 'Change folder' }}
         </button>
       </div>
     </form>
   </SettingsDialog>
 </template>
+
+<style scoped>
+.old { overflow-wrap: anywhere; }
+</style>

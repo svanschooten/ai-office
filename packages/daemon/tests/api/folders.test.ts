@@ -81,6 +81,17 @@ describe('/api/v1/folders', () => {
     fs.rmSync(base, { recursive: true, force: true });
   });
 
+  it('tells whose .ai-office a folder holds, by its project.json', async () => {
+    const at = folder('moved');
+    expect((await get(at)).body).not.toHaveProperty('holds');
+    folder('moved', '.ai-office');
+    const file = path.join(at, '.ai-office', 'project.json');
+    fs.writeFileSync(file, JSON.stringify({ id: 'p1', name: 'Site' }));
+    expect((await get(at)).body.holds).toBe('p1');
+    fs.writeFileSync(file, 'broken');
+    expect((await get(at)).body).not.toHaveProperty('holds');
+  });
+
   it('starts in the first root, and shows folders only', async () => {
     folder('b');
     folder('a');

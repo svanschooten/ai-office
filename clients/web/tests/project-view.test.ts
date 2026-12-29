@@ -20,7 +20,7 @@ const staff = ref<StaffRequest[]>([]);
 const usage = ref<Usage>();
 const workers = ref<SnapshotWorker[]>([]);
 const scopes = new Set<string>();
-const api = vi.hoisted(() => ({ postProjectsByIdPause: vi.fn(), postProjectsByIdResume: vi.fn(), postProjectsByIdArchive: vi.fn(), patchProjectsById: vi.fn() }));
+const api = vi.hoisted(() => ({ postProjectsByIdPause: vi.fn(), postProjectsByIdResume: vi.fn(), postProjectsByIdArchive: vi.fn(), patchProjectsById: vi.fn(), getFolders: vi.fn() }));
 const asked = vi.fn();
 vi.mock('@/api/client', () => ({ may: (scope: string) => scopes.has(scope), describeError: String, api }));
 vi.mock('@/api/queries', () => ({
@@ -105,6 +105,7 @@ describe('changing the folder of a project', () => {
         { path: '.ai-office/checks.yaml', message: 'checks' },
       ])
     );
+    api.getFolders.mockResolvedValue({ path: '/work/new', holds: 'p1' });
     const { button } = open({ status: 'paused' });
     await button('Change folder')!.trigger('click');
     await flushPromises();
@@ -120,6 +121,31 @@ describe('changing the folder of a project', () => {
     expect(submit().textContent).toContain('Use these files and change');
     await send();
     expect(api.patchProjectsById).toHaveBeenLastCalledWith('p1', { rootDirectory: '/work/new', acceptOfficeFiles: true });
+    expect(document.querySelector('.dialog')).toBeNull();
+  });
+
+  it("warns of a folder without the project's .ai-office before it is taken", async () => {
+    api.patchProjectsById.mockReset().mockResolvedValue({});
+    api.getFolders.mockResolvedValue({ path: '/work/bare' });
+    const { button } = open({ status: 'paused' });
+    await button('Change folder')!.trigger('click');
+    await flushPromises();
+    await type('/work/bare');
+    await send();
+    expect(api.patchProjectsById).not.toHaveBeenCalled();
+    expect(dialog().textContent).toContain("doesn't hold this project's .ai-office");
+    expect(submit().textContent).toContain('Change anyway');
+    // Of another folder nothing is known yet
+    await type('/work/other');
+    expect(dialog().textContent).not.toContain("doesn't hold");
+    // One that can't be looked at: the daemon says what is wrong with it
+    api.getFolders.mockRejectedValueOnce(new Error('Not found'));
+    api.patchProjectsById.mockRejectedValueOnce(new Error('is not a folder'));
+    await send();
+    expect(dialog().textContent).toContain('is not a folder');
+    await type('/work/bare');
+    await send();
+    expect(api.patchProjectsById).toHaveBeenLastCalledWith('p1', { rootDirectory: '/work/bare' });
     expect(document.querySelector('.dialog')).toBeNull();
   });
 

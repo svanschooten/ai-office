@@ -360,6 +360,15 @@ describe('the CLI against a remote office', () => {
     expect(await cli('project', 'move', elsewhere, done)).toMatchObject({
       rootDirectory: elsewhere,
     });
+    // It can tell what that machine's folder lacks
+    const bare = path.join(office.work, 'bare');
+    fs.mkdirSync(bare);
+    const lacking = await office.asWritten(
+      ['project', 'move', bare, done],
+      laptop
+    );
+    expect(lacking.out).toContain('The office moves no files');
+    await cli('project', 'move', elsewhere, done);
     await cli('project', 'cancel', done);
   });
 
