@@ -244,13 +244,15 @@ type Change = NonNullable<PositionSetup['changes']>[number];
 
 /**
  * What these positions worked with, in the office of this home folder: its own
- * files are used before the ones that come with it.
+ * files are used before the ones that come with it. Without a home, as in a
+ * base run, those are all there is.
  */
 export function setupsOf(
   positions: readonly string[],
-  home: string,
+  own: string | undefined,
   shipped = SHIPPED
 ): PositionSetup[] {
+  const home = own ?? shipped;
   const files = { own: positionFiles(home), shipped: positionFiles(shipped) };
   const read = (
     from: keyof typeof files,

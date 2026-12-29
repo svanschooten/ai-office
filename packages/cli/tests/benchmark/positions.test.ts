@@ -2,7 +2,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import type { OfficeEvent } from '@svanschooten/ai-office-core/events';
+import type { BenchmarkResult } from '@svanschooten/ai-office-core/benchmarks';
 import { positionsOf, setupsOf } from '../../src/benchmark/positions';
+import { changedSince } from '../../src/benchmark/resume';
 
 const event = (actor: string, type: string, data: object) =>
   ({
@@ -123,6 +125,26 @@ describe('what each position did', () => {
         { position: 'writer', model: 'a', template: 'shipped' },
       ]);
     } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('goes by what comes with the office in a base run, wherever it starts', () => {
+    const team = setupsOf(['coder'], path.join(os.tmpdir(), 'no-office'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'positions-'));
+    fs.mkdirSync(path.join(dir, 'positions'));
+    fs.writeFileSync(
+      path.join(dir, 'positions', 'coder.yaml'),
+      'id: coder\nsystem_prompt: mine\n'
+    );
+    const before = process.cwd();
+    try {
+      process.chdir(dir);
+      expect(
+        changedSince({ team } as BenchmarkResult, undefined, undefined)
+      ).toEqual([]);
+    } finally {
+      process.chdir(before);
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });

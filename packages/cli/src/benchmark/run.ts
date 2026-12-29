@@ -197,7 +197,7 @@ function differences(
   const team = base.team ?? [];
   const now = setupsOf(
     team.map(({ position }) => position),
-    own?.home ?? ''
+    own?.home
   );
   const differs = (
     other: (now: PositionSetup, then: PositionSetup) => boolean
