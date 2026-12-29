@@ -354,6 +354,64 @@ describe('BackendService models, limits and pricing', () => {
     expect(failed.ok).toBe(false);
     expect(failed.error).toContain('down');
   });
+
+  describe('with a server that lists its models for anyone', () => {
+    const requests: string[] = [];
+    let answer = 401;
+    const testKey = async (api_key?: string, type = 'openai-compatible') => {
+      const server = http.createServer((req, res) => {
+        let body = '';
+        req.on('data', chunk => (body += chunk));
+        req.on('end', () => {
+          requests.push(`${req.method} ${req.url} ${body}`.trim());
+          const listing = req.url === '/v1/models';
+          const good = req.headers.authorization === 'Bearer good';
+          res.statusCode = listing ? 200 : good ? 400 : answer;
+          res.end(JSON.stringify(listing ? { data: [{ id: 'a' }] } : {}));
+        });
+      });
+      await new Promise<void>(done => server.listen(0, '127.0.0.1', done));
+      const { port } = server.address() as AddressInfo;
+      const url = `http://127.0.0.1:${port}/v1`;
+      const config: any = { type, url, api_key };
+      try {
+        return await new BackendService({
+          get: () => config,
+          ids: () => ['open'],
+        }).test('open');
+      } finally {
+        server.closeAllConnections();
+        server.close();
+      }
+    };
+    beforeEach(() => {
+      vi.unstubAllGlobals();
+      requests.length = 0;
+      answer = 401;
+    });
+
+    it('sees that the key is refused, without running a model', async () => {
+      const refused = await testKey('old');
+      expect(refused.ok).toBe(false);
+      expect(refused.error).toContain('Invalid API key');
+      expect(requests).toEqual([
+        'GET /v1/models',
+        'POST /v1/chat/completions {}',
+      ]);
+      expect(await testKey('good')).toMatchObject({ ok: true, modelCount: 1 });
+    });
+
+    it('takes no other answer for a refused key', async () => {
+      for (answer of [400, 403, 404, 429, 500]) {
+        expect((await testKey('old')).ok).toBe(true);
+      }
+    });
+
+    it('asks nothing without a key', async () => {
+      expect((await testKey()).ok).toBe(true);
+      expect(requests).toEqual(['GET /v1/models']);
+    });
+  });
 });
 
 describe('BackendService models reach the configured server', () => {

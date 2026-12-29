@@ -6,6 +6,10 @@
 - **Swap one position:** `npm run benchmark -- --against <result> --swap coder=<model>` does a benchmark again with another model for one position and the same teams, to see where a better or cheaper model pays off.
 - **Benchmark your own office:** `npm run benchmark` now tests your own office, with its templates, playbooks, lessons and models, in a temporary copy. To test one model with the shipped configuration, as before, add `--base`.
 
+### Fixed
+
+- A wrong or old API key went unnoticed with a server that lists its models for anyone, such as Venice or OpenRouter: the office said that the backend answers, and work then waited. `ai-office backend test`, connecting a provider and `ai-office doctor` now check the key as well, without running a model. `npm run benchmark` stops right away instead of waiting out its time.
+
 ## 0.4.1 (2026-12-29)
 
 Projects that no longer get stuck on a check, and folders you can move.

@@ -219,7 +219,7 @@ What the tests need to say something stays theirs: the assignments, the answers 
 
 The options that name a model or its provider don't go with this. Every model of a paid provider that a position uses needs a price in your office, as the CEO chooses the team and the cost couldn't be limited otherwise.
 
-The result says of each position whether its template, playbooks, lessons or messages are your own, never what is in them. It is in the tables, not in the graph.
+The result says of each position whether its template, playbooks, lessons or messages are your own, never what is in them. A position you made yourself is in it [by its name](#share-a-result). It is in the tables, not in the graph.
 
 ### Swap one position
 
@@ -239,7 +239,9 @@ The report puts the swap beside the run it is compared with, and the run says at
 
 ### Share a result
 
-The file holds the model, what you typed in, the version of the office, the measurements, and of each position its name, its model and whether its template, playbooks, lessons or messages were your own. It has no keys, addresses, folders or computer names. Read it before you share it, above all the haiku, which is the model's own text, and the names of positions you made yourself. The report, pictures and log stay with you.
+The file holds the model, what you typed in, the version of the office, the measurements, and of each position its name, its model and whether its template, playbooks, lessons or messages were your own. It has no keys, addresses, folders or computer names. Read it before you share it, above all the haiku, which is the model's own text. The report, pictures and log stay with you.
+
+> **Positions you made yourself are shared by name.** `acme-billing-expert` is in the file as just that, with its model and its numbers. What the position says is not, nor are the names of your own playbooks and tools. If the name itself is private, change the position's `id` before you run the benchmark.
 
 ```bash
 npm run benchmark:share -- <id>

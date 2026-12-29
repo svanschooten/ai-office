@@ -1045,8 +1045,9 @@ flowchart LR
   takes 8,400 today. The wizard therefore copies the file for you to paste, or hands
   it to `gh` where that is installed.
 - **What stays private:** the text of your templates, playbooks and lessons, and the
-  names of positions, tools and playbooks you made yourself. These are shared as
-  "changed" or "own", unless you choose to name them. The haiku is always shared, as a
+  names of tools and playbooks you made yourself. These are shared as "changed" or
+  "own". Of a position you made yourself only its name is shared (decided 2026-12-29),
+  and the wizard says so. The haiku is always shared, as a
   sample of what the model writes (decided 2026-12-29). With your own configuration it
   can repeat something of your templates or lessons, so the wizard shows it before you
   share.

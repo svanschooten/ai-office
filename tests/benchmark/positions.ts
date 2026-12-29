@@ -153,6 +153,47 @@ export const workerIds = (events: OfficeEvent[]) => [...hired(events).keys()];
 
 type Template = Record<string, unknown>;
 
+/** The files of a folder by the id in them, as the office reads them: of two with one id, the last by name counts. */
+function byId(
+  dir: string,
+  pattern: RegExp,
+  idIn: (text: string) => unknown
+): Map<string, string> {
+  const names = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
+  return new Map(
+    names
+      .filter(name => pattern.test(name) && !name.startsWith('.'))
+      .map(name => path.join(dir, name))
+      .filter(file => fs.statSync(file).isFile())
+      .map(file => {
+        const id = idIn(fs.readFileSync(file, 'utf8'));
+        return [typeof id === 'string' ? id : path.parse(file).name, file];
+      })
+  );
+}
+
+/** The position templates in an office's or the package's folder, by their id. */
+export function positionFiles(home: string): Map<string, string> {
+  const dir = path.join(home, 'positions');
+  const files = byId(
+    dir,
+    /\.ya?ml$/,
+    text => (yaml.parse(text) as Template | null)?.['id']
+  );
+  // The CEO's is found by its name, and no other can be the CEO
+  const ceo = path.join(dir, `${CEO}.yaml`);
+  files.delete(CEO);
+  if (fs.existsSync(ceo)) files.set(CEO, ceo);
+  return files;
+}
+
+const playbookFiles = (home: string): Map<string, string> =>
+  byId(
+    path.join(home, 'playbooks'),
+    /\.md$/,
+    text => /^---\r?\n(?:.*\r?\n)*?id: *['"]?([\w-]+)/.exec(text)?.[1]
+  );
+
 /** What of an office is its own, beside its templates, for a position. */
 function changesOf(
   position: string,
@@ -160,17 +201,21 @@ function changesOf(
   home: string,
   shipped: string
 ): { kind: Change; text: string }[] {
-  const own = (file: string): string | undefined => {
-    const its = path.join(home, file);
-    if (!fs.existsSync(its)) return undefined;
-    const text = fs.readFileSync(its, 'utf8');
-    const original = path.join(shipped, file);
-    return fs.existsSync(original) && fs.readFileSync(original, 'utf8') === text
-      ? undefined
-      : text;
+  const textOf = (file: string | undefined): string | undefined =>
+    file !== undefined && fs.existsSync(file)
+      ? fs.readFileSync(file, 'utf8')
+      : undefined;
+  /** What `mine` says, unless the office comes with the same. */
+  const changed = (mine?: string, original?: string): string | undefined => {
+    const text = textOf(mine);
+    return text === textOf(original) ? undefined : text;
   };
+  const own = (file: string) =>
+    changed(path.join(home, file), path.join(shipped, file));
+  const mine = playbookFiles(home);
+  const theirs = playbookFiles(shipped);
   const playbooks = ((template['playbooks'] ?? []) as string[])
-    .map(id => own(`playbooks/${id}.md`))
+    .map(id => changed(mine.get(id), theirs.get(id)))
     .filter(text => text !== undefined);
   const lessons = parseLessons(own('playbooks/lessons.md') ?? '')
     .filter(lesson => lesson.position === position)
@@ -204,16 +249,20 @@ export function setupsOf(
   home: string,
   shipped = SHIPPED
 ): PositionSetup[] {
-  const read = (dir: string, position: string): Template | undefined => {
-    const file = path.join(dir, 'positions', `${position}.yaml`);
-    return fs.existsSync(file)
-      ? (yaml.parse(fs.readFileSync(file, 'utf8')) as Template)
-      : undefined;
+  const files = { own: positionFiles(home), shipped: positionFiles(shipped) };
+  const read = (
+    from: keyof typeof files,
+    position: string
+  ): Template | undefined => {
+    const file = files[from].get(position);
+    return file === undefined
+      ? undefined
+      : (yaml.parse(fs.readFileSync(file, 'utf8')) as Template);
   };
-  const ceo = read(home, CEO) ?? read(shipped, CEO);
+  const ceo = read('own', CEO) ?? read('shipped', CEO);
   return positions.flatMap(position => {
-    const original = read(shipped, position);
-    const used = read(home, position) ?? original;
+    const original = read('shipped', position);
+    const used = read('own', position) ?? original;
     if (used === undefined) return [];
     const hash = guidanceHash(used);
     const same = original !== undefined && guidanceHash(original) === hash;

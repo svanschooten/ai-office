@@ -46,7 +46,14 @@ import {
 import { runReport } from './report';
 import { runProject, stopOffices, withOffice } from './run-project';
 import { containers, fetchBrowser, sandbox } from './sandbox';
-import { parseSwap, Refused, type Swap, teamOf, testsOfSwap } from './swap';
+import {
+  parseSwap,
+  Refused,
+  refuseSame,
+  type Swap,
+  teamOf,
+  testsOfSwap,
+} from './swap';
 import { BENCHMARK } from './tests';
 
 const ROOT = path.resolve(__dirname, '../..');
@@ -293,6 +300,10 @@ function planOf(options: Options): Plan {
     }
     const own = readOwnOffice(getAIOfficeHome());
     const change = assign(own, of);
+    const now = own.assignments.find(a => a.position === of.position);
+    if (change.backend === now?.backend) {
+      refuseSame(base, { ...of, model: change.model });
+    }
     return {
       own: withAssignment(own, change),
       tests,
@@ -515,14 +526,15 @@ function ownSetup(own: OwnOffice): Setup {
 async function reach(setup: Setup): Promise<void> {
   await withOffice(setup.office, false, async office => {
     for (const [backend, models] of setup.needs) {
+      // The test checks the key too; some servers list their models for anyone
+      const test = await office.runCli(['backend', 'test', backend]);
       const { code, out } = await office.runCli([
         'model',
         'list',
         '-b',
         backend,
       ]);
-      if (code !== 0) {
-        const test = await office.runCli(['backend', 'test', backend]);
+      if (test.code !== 0 || code !== 0) {
         let reason = 'it does not answer';
         try {
           reason = (JSON.parse(test.out) as { error?: string }).error ?? reason;

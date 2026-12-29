@@ -14,14 +14,13 @@ import {
 import { BackendsConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
 import { isPrivateAddress } from '@svanschooten/ai-office-daemon/tools/web-guard';
 import { isIP } from 'net';
-import { CEO } from './positions';
+import { CEO, positionFiles } from './positions';
 import { type Swap, Refused } from './swap';
 
-const SHIPPED = path.resolve(__dirname, '../../packages/core/positions');
+const SHIPPED = path.resolve(__dirname, '../../packages/core');
 
-/** What is copied, besides the backends and their keys. */
+/** What is copied as it is; besides it the positions, the backends and their keys. */
 const GUIDANCE = [
-  { dir: 'positions', pattern: /\.yaml$/ },
   { dir: 'playbooks', pattern: /\.md$/ },
   { dir: 'templates/messages', pattern: /\.md$/ },
 ];
@@ -64,16 +63,8 @@ export function readOwnOffice(home: string): OwnOffice {
   const { backends } = BackendsConfigSchema.parse(read(file));
   const global = read(path.join(home, 'config/config.yaml'));
   const templates = new Map(
-    [SHIPPED, path.join(home, 'positions')].flatMap(dir =>
-      (fs.existsSync(dir) ? fs.readdirSync(dir) : [])
-        .filter(name => name.endsWith('.yaml'))
-        .map(name => {
-          const template = read(path.join(dir, name));
-          return [
-            filled(template['id']) ?? path.parse(name).name,
-            template,
-          ] as const;
-        })
+    [...positionFiles(SHIPPED), ...positionFiles(home)].map(
+      ([position, file]) => [position, read(file)] as const
     )
   );
   const ceo = templates.get('ceo')!;
@@ -196,8 +187,8 @@ export function unpriced(own: OwnOffice): string[] {
   return [...new Set(missing)];
 }
 
-/** Every file of the office's own that says how to work, by its path in it. */
-export function guidanceFiles(home: string): string[] {
+/** The files that are copied as they are, by their path in the office. */
+function guidanceFiles(home: string): string[] {
   return GUIDANCE.flatMap(({ dir, pattern }) => {
     const folder = path.join(home, dir);
     return (fs.existsSync(folder) ? fs.readdirSync(folder) : [])
@@ -221,18 +212,18 @@ export function copyOffice(
   }
   const positions = path.join(home, 'positions');
   fs.mkdirSync(positions, { recursive: true });
+  const files = {
+    own: positionFiles(own.home),
+    shipped: positionFiles(SHIPPED),
+  };
   for (const { position, backend, model } of own.assignments) {
-    const file = path.join(positions, `${position}.yaml`);
-    const source = fs.existsSync(file)
-      ? file
-      : path.join(SHIPPED, `${position}.yaml`);
-    // A file by another name than its position is left as it is
-    if (!fs.existsSync(source)) continue;
+    const source = files.own.get(position) ?? files.shipped.get(position)!;
     const doc = yaml.parseDocument(fs.readFileSync(source, 'utf8'));
     const prefix = position === CEO ? '' : 'default_';
     doc.set(`${prefix}backend`, backend);
     doc.set(`${prefix}model`, model);
-    fs.writeFileSync(file, doc.toString());
+    // One file each, by its own name: the office takes any name, and the last
+    fs.writeFileSync(path.join(positions, `${position}.yaml`), doc.toString());
   }
   fs.mkdirSync(path.join(home, 'config'), { recursive: true });
   fs.copyFileSync(

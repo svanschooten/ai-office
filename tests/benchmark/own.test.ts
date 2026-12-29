@@ -116,6 +116,37 @@ describe('your own office in the benchmark', () => {
     );
   });
 
+  it('reads a position from the file the office would, whatever its name', () => {
+    const file = (model: string) =>
+      `id: coder\nsystem_prompt: Mine\ndefault_backend: cloud\ndefault_model: ${model}`;
+    write('positions/coder.yaml', file('old'));
+    write('positions/my-coder.yml', file('big'));
+    write(
+      'positions/writer.yaml',
+      'id: writer\nsystem_prompt: x\nplaybooks: [mine]'
+    );
+    write('playbooks/other.md', '---\ntitle: Mine\nid: mine\n---\nText');
+
+    expect(of('coder')).toMatchObject({ backend: 'cloud', model: 'big' });
+    expect(setupsOf(['coder', 'writer'], home)).toMatchObject([
+      { model: 'big', template: 'changed' },
+      { changes: ['playbooks'] },
+    ]);
+
+    const own = readOwnOffice(home);
+    const swap = assign(own, { position: 'coder', model: 'mine/tiny' });
+    copyOffice(withAssignment(own, swap), copy, {});
+    const files = fs.readdirSync(path.join(copy, 'positions'));
+    expect(files.filter(name => name.includes('coder'))).toEqual([
+      'coder.yaml',
+    ]);
+    expect(copied('positions/coder.yaml')).toContain('system_prompt: Mine');
+    expect(setupsOf(['coder'], copy)[0]).toMatchObject({
+      model: 'tiny',
+      template: 'changed',
+    });
+  });
+
   it('leaves no key in an office that is kept', () => {
     copyOffice(readOwnOffice(home), copy, {});
     expect(copied('config/secrets.yaml')).toContain('stored-key');
