@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Benchmarks per position:** a result shows what each position did: its model, time, tokens and cost, the tool calls that failed, and its tasks that were sent back or blocked. Each test has its own version now, so a new test leaves older results of the others valid.
+
 ## 0.4.1 (2026-12-29)
 
 Projects that no longer get stuck on a check, and folders you can move.

@@ -58,7 +58,6 @@ export type BackendTest = {
 export type Benchmark = {
   id: string;
   source: 'published' | 'own';
-  version: number;
   startedAt: string;
   officeVersion: string;
   model: string;
@@ -70,6 +69,30 @@ export type Benchmark = {
   tests: Array<BenchmarkTest>;
 };
 
+export type BenchmarkPosition = {
+  position: string;
+  model?: string | undefined;
+  template?: 'shipped' | 'changed' | undefined;
+  rounds: number;
+  modelSeconds: number;
+  inputTokens: number;
+  cachedTokens: number;
+  outputTokens: number;
+  cost?: number | undefined;
+  turns: number;
+  turnsCutShort: number;
+  toolCalls: number;
+  toolCallsFailed: number;
+  failedTools: Array<{
+    tool: string;
+    total: number;
+    failed: number;
+  }>;
+  tasksDone: number;
+  tasksSentBack: number;
+  tasksBlocked: number;
+};
+
 export type BenchmarkTest = {
   test:
     | 'haiku'
@@ -78,6 +101,8 @@ export type BenchmarkTest = {
     | 'hours'
     | 'release-notes'
     | 'website';
+  version: number;
+  era: 'current' | 'older' | 'before';
   rounds: number;
   completed: number;
   checksPassed: number;
@@ -96,6 +121,7 @@ export type BenchmarkTest = {
   toolCallsFailed: number;
   sentBack?: number | undefined;
   texts: Array<string>;
+  positions: Array<BenchmarkPosition>;
 };
 
 export type BrowserSession = {
@@ -1314,6 +1340,7 @@ export type DeleteOfficeRestartResponse = {
 
 export type GetUsageQuery = {
   project?: string | undefined;
+  worker?: string | undefined;
   since?: string | undefined;
 };
 
@@ -1924,7 +1951,6 @@ export type GetBenchmarksQuery = {
 export type GetBenchmarksResponse = {
   items: Array<Benchmark>;
   nextCursor?: string | undefined;
-  currentVersion: number;
   invalid: Array<{
     file: string;
     error: string;

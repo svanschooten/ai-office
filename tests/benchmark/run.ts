@@ -12,7 +12,6 @@ import * as path from 'path';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import {
   BENCHMARK_TESTS,
-  BENCHMARK_VERSION,
   type BenchmarkResult,
   BenchmarkResultSchema,
   type BenchmarkRun,
@@ -252,11 +251,11 @@ async function main(options: Options): Promise<void> {
 
   const startedAt = new Date().toISOString();
   const result: BenchmarkResult = {
+    format: 2,
     id: `${startedAt.slice(0, 16).replace(/[-:]/g, '').toLowerCase()}-${options.model
       .toLowerCase()
       .replace(/[^a-z0-9.]+/g, '-')
       .slice(0, 60)}`,
-    version: BENCHMARK_VERSION,
     startedAt,
     office: { version: version(), ...head() },
     model: options.model,
@@ -354,6 +353,8 @@ async function main(options: Options): Promise<void> {
         );
       }
       result.results.push(outcome.run);
+      const known = new Set((result.team ??= []).map(own => own.position));
+      result.team.push(...outcome.team.filter(own => !known.has(own.position)));
       if (outcome.pictures.length > 0) {
         pictures[`${project.test}-${round}`] = outcome.pictures;
       }

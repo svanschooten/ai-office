@@ -199,11 +199,13 @@ Everybody gets the same answers: the team and the plan are approved as proposed,
 
 Each result is a file in `~/.ai-office/benchmarks/`, saved after every project. Ctrl+C stops the run and its office, and keeps what was saved. The folder of the same name has a report, pictures of the websites and, when something ended early, a log. The web UI shows your results beside the published ones, under *Benchmarks* and on the Test lab floor of the building.
 
-A change to the tests, their settings or their checks raises `BENCHMARK_VERSION` (`packages/core/src/benchmarks.ts`), as only results of one version can be compared.
+For each position that took part, the result says which model it had, whether its template is the one that comes with the office, and what it did: its turns, and those cut short at their limit; time, tokens and cost; tool calls that failed, by tool; and its tasks that were done, sent back or blocked. That shows where the time, the money and the failures are. It is no grade: the checks judge what the team made, not who made it. Results from before 0.5.0 don't have these numbers.
+
+Each test has a version in `TEST_VERSIONS` (`packages/core/src/benchmarks.ts`). A change to a test, its settings or its checks raises it, as only results of one version can be compared. The results of the other tests stay valid. [ADR-028](../DESIGN.md) has the reasons.
 
 ### Share a result
 
-The file holds the model, what you typed in, the version of the office and the measurements. It has no keys, addresses, folders or computer names. Read it before you share it, above all the haiku: that is the model's own text. The report, pictures and log stay with you.
+The file holds the model, what you typed in, the version of the office, the measurements, and of each position its model and whether its template was changed. It has no keys, addresses, folders or computer names. Read it before you share it, above all the haiku: that is the model's own text. The report, pictures and log stay with you.
 
 ```bash
 npm run benchmark:share -- <id>

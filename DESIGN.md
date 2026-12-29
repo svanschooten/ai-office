@@ -1501,6 +1501,68 @@ before the office does anything. The full proposal is in
 
 ---
 
+## ADR-028: Benchmarks per Position
+
+**Status:** Accepted  
+**Date:** 2026-12-29
+
+### Context
+
+A benchmark result had one model for the whole office, one version for all
+tests, and totals per project. It couldn't say which position took the time,
+the money or the failed tool calls, a new test would have made every older
+result incomparable, and nothing told a result of the shipped templates from
+one of changed ones. The full plan is in
+[docs/roadmap.md](docs/roadmap.md), phases 15 to 19.
+
+### Decision
+
+**What a run uses**
+
+- A run is a base run, with one model for every position, or a swap: a base
+  run in which one position has another model.
+- A swap gets the team of the run it is compared with. The CEO chooses the
+  team, so without that two runs differ in more than the model.
+- A run uses the user's own configuration, copied into a temporary office and
+  deleted with it. `--base` uses the shipped one.
+
+**What makes results comparable**
+
+- Each test has its own version (`TEST_VERSIONS`), raised by any change to it
+  that can change a result. Only runs of one version of a test are compared,
+  so a new or changed test leaves the results of the others valid.
+- A result names the version of the office, and for each position its model,
+  whether its template is the shipped one or changed, and a hash of the
+  template. The hash leaves out the backend and the model, as those are what
+  a benchmark varies.
+- Each project has numbers per position: turns, and those cut off at their
+  limit; tokens, model time and cost; tool calls by tool, with the failed
+  ones; tasks done, sent back and blocked.
+- A position gets no grade. The checks judge what the team made, not who made
+  it. What a position adds shows only in a swap.
+
+**What is shared**
+
+- A file has a `format`. This is 2; a file without one is of the first format
+  and is read as one of the second, its one version given to each test. What
+  is read is checked strictly, and a file of a format the office doesn't know
+  is refused with the reason.
+- Shared are the model, what the user typed in, the version of the office, the
+  measurements and the text of the haiku. Of a changed template only that it
+  is changed, and its hash; never its text. No keys, addresses, folders or
+  computer names.
+- The user reads the file and opens the pull request. Nothing is sent by
+  itself.
+
+### Consequences
+
+- An office of 0.4.1 or older can't read results of the second format, and
+  lists them as files it can't read.
+- The numbers per position come from the events of an office. The event of a
+  finished turn now says when the turn was cut off at its limit.
+- Results from before have no numbers per position, and can't get them: the
+  events they came from are gone.
+
 ## Patterns
 
 ### The Office Metaphor

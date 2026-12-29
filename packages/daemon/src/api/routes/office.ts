@@ -201,6 +201,7 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
       forProjects: ({ query }) => query.project,
       query: z.strictObject({
         project: z.string().optional(),
+        worker: z.string().optional(),
         since: z
           .string()
           .refine(v => !Number.isNaN(Date.parse(v)), 'must be a date')
@@ -210,6 +211,7 @@ export function officeRoutes(deps: ApiDeps, describe: () => unknown): Route[] {
       handler: ({ query }) =>
         deps.usage.report({
           projectId: query.project,
+          workerId: query.worker,
           since:
             query.since === undefined
               ? undefined

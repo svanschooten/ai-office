@@ -2,7 +2,10 @@
  * What the API shows of each resource. A field that isn't named here never
  * leaves the office, whatever the internal object holds.
  */
-import { BENCHMARK_TESTS } from '@svanschooten/ai-office-core/benchmarks';
+import {
+  BENCHMARK_ERAS,
+  BENCHMARK_TESTS,
+} from '@svanschooten/ai-office-core/benchmarks';
 import { SEARCH_SERVICE_IDS } from '@svanschooten/ai-office-core/config/web-search';
 import { z } from 'zod';
 import { SCOPES } from '@svanschooten/ai-office-core/auth';
@@ -480,9 +483,42 @@ export const LessonProposalResource = z
   })
   .meta({ id: 'LessonProposal' });
 
+const BenchmarkPositionResource = z
+  .object({
+    position: z.string(),
+    model: z.string().optional(),
+    /** Whether its template is the one that comes with the office. */
+    template: z.enum(['shipped', 'changed']).optional(),
+    /** Those it took part in. */
+    rounds: z.number(),
+    /** Of one round, as are the tokens and the cost: the median. */
+    modelSeconds: z.number(),
+    inputTokens: z.number(),
+    cachedTokens: z.number(),
+    outputTokens: z.number(),
+    cost: z.number().optional(),
+    /** Of all its rounds together, as is the rest. */
+    turns: z.number(),
+    /** Those that reached their limit on steps or tokens. */
+    turnsCutShort: z.number(),
+    toolCalls: z.number(),
+    toolCallsFailed: z.number(),
+    failedTools: z.array(
+      z.object({ tool: z.string(), total: z.number(), failed: z.number() })
+    ),
+    tasksDone: z.number(),
+    tasksSentBack: z.number(),
+    tasksBlocked: z.number(),
+  })
+  .meta({ id: 'BenchmarkPosition' });
+
 const BenchmarkTestResource = z
   .object({
     test: z.enum(BENCHMARK_TESTS),
+    /** Of the test: only results of one version compare. */
+    version: z.number(),
+    /** Whether that is its version now, an older one, or from before there were any. */
+    era: z.enum(BENCHMARK_ERAS),
     rounds: z.number(),
     /** Projects completed, of all that ran. */
     completed: z.number(),
@@ -505,6 +541,8 @@ const BenchmarkTestResource = z
     sentBack: z.number().optional(),
     /** What the model wrote, for people to judge: the haiku of each round. */
     texts: z.array(z.string()),
+    /** By position, in the order they came to work; empty where it wasn't measured. */
+    positions: z.array(BenchmarkPositionResource),
   })
   .meta({ id: 'BenchmarkTest' });
 
@@ -513,8 +551,6 @@ export const BenchmarkResource = z
     id: z.string(),
     /** `own` for a run saved in the office's home, which nobody else sees. */
     source: z.enum(['published', 'own']),
-    /** Of the tests: only results of one version compare; 0 is from before the benchmark. */
-    version: z.number(),
     startedAt: z.string(),
     officeVersion: z.string(),
     model: z.string(),

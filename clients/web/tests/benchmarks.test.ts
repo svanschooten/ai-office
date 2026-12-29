@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const result = (id: string, more: Partial<Benchmark> = {}): Benchmark => ({
   id,
   source: 'published',
-  version: 1,
   startedAt: '2026-12-25T10:00:00.000Z',
   officeVersion: '0.3.0',
   model: `model-${id}`,
@@ -14,6 +13,8 @@ const result = (id: string, more: Partial<Benchmark> = {}): Benchmark => ({
   tests: [
     {
       test: 'haiku',
+      version: 1,
+      era: 'current',
       rounds: 3,
       completed: 2,
       checksPassed: 13,
@@ -26,15 +27,22 @@ const result = (id: string, more: Partial<Benchmark> = {}): Benchmark => ({
       toolCalls: 20,
       toolCallsFailed: 3,
       texts: ['A dragon counts\nto four'],
+      positions: [],
     },
   ],
   ...more,
 });
 
+/** The same, from before the benchmark. */
+const before = (id: string): Benchmark => {
+  const now = result(id);
+  return { ...now, tests: now.tests.map(t => ({ ...t, version: 0, era: 'before' })) };
+};
+
 let results: Benchmark[];
 let invalid: { file: string; error: string }[] = [];
 const api = {
-  getBenchmarks: vi.fn(async () => ({ items: results, currentVersion: 1, invalid })),
+  getBenchmarks: vi.fn(async () => ({ items: results, invalid })),
 };
 vi.mock('@/api/client', () => ({ api, may: () => true, describeError: (e: unknown) => String(e) }));
 const { default: BenchmarksView } = await import('@/views/BenchmarksView.vue');
@@ -82,8 +90,49 @@ describe('the benchmarks page', () => {
     expect(view.get('blockquote').text()).toBe('A dragon counts\nto four');
   });
 
+  it('says what each position did, and which had another model', async () => {
+    const own = {
+      template: 'shipped' as const,
+      rounds: 3,
+      modelSeconds: 90,
+      inputTokens: 9000,
+      cachedTokens: 0,
+      outputTokens: 100,
+      turns: 7,
+      turnsCutShort: 2,
+      toolCalls: 20,
+      toolCallsFailed: 3,
+      failedTools: [{ tool: 'read_file', total: 5, failed: 3 }],
+      tasksDone: 3,
+      tasksSentBack: 1,
+      tasksBlocked: 0,
+    };
+    const base = result('a');
+    results = [
+      {
+        ...base,
+        tests: [
+          {
+            ...base.tests[0]!,
+            positions: [
+              { ...own, position: 'ceo', model: 'model-a' },
+              { ...own, position: 'coder', model: 'other', template: 'changed' },
+            ],
+          },
+        ],
+      },
+    ];
+    const view = await open();
+    await view.get('button[aria-expanded]').trigger('click');
+
+    const [ceo, coder] = view.findAll('.positions tbody tr').map(row => row.text());
+    expect(ceo).toContain('3/20: read_file 3/5');
+    expect(ceo).not.toMatch(/model-a|Changed/);
+    expect(coder).toMatch(/coder.*other.*Changed template/s);
+  });
+
   it('keeps results of other tests apart, and says that there are none of these', async () => {
-    results = [result('old', { version: 0 })];
+    results = [before('old')];
     invalid = [{ file: 'x.json', error: 'broken' }];
     const view = await open();
 
@@ -103,7 +152,7 @@ describe('the benchmarks page', () => {
           { ...haiku, test: 'website', checksPassed: 9, checksTotal: 12, cost: 0.5 },
         ],
       }),
-      result('old', { version: 0 }),
+      before('old'),
     ];
     const view = await open();
 

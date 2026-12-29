@@ -137,6 +137,8 @@ export interface FailedInput {
 }
 
 export interface TurnResult {
+  /** It reached its limit on steps or tokens. */
+  cutShort?: boolean | undefined;
   /**
    * The mail the agent dealt with. Mail it didn't is queued again. Leave it
    * out when the agent dealt with all of it.
@@ -392,6 +394,7 @@ export class TurnRunner {
     );
     renewal.unref?.();
 
+    let result: TurnResult | undefined;
     const finished = (error?: string) =>
       this.emit({
         type: 'turn.finished',
@@ -401,13 +404,13 @@ export class TurnRunner {
           ok: error === undefined,
           durationMs: Date.now() - started,
           ...(error === undefined ? {} : { error }),
+          ...(result?.cutShort === true ? { cutShort: true } : {}),
         },
       });
-    let result: TurnResult | void;
     try {
       await this.addQuestions(turn, turn.mail);
       // Everything logged during the turn says whose it is
-      result = await Logger.child(
+      const ran = await Logger.child(
         {
           actor: scope.actor,
           workerId: scope.workerId,
@@ -416,6 +419,7 @@ export class TurnRunner {
         },
         () => agent.runTurn(turn)
       );
+      result = ran ?? undefined;
     } catch (error) {
       clearInterval(renewal);
       if (

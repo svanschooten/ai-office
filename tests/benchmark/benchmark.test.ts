@@ -182,8 +182,8 @@ describe('the container program of an office', () => {
 
 it('keeps what people typed from breaking the page', () => {
   const result: BenchmarkResult = {
+    format: 2,
     id: 'a',
-    version: 1,
     startedAt: '2026-12-25T10:00:00.000Z',
     office: { version: '0.3.0' },
     model: 'model|<img src=x>',
@@ -193,6 +193,7 @@ it('keeps what people typed from breaking the page', () => {
     results: [
       {
         test: 'haiku',
+        version: 1,
         round: 1,
         ended: 'completed',
         checks: { passed: 5, total: 5, failed: [] },
@@ -213,6 +214,7 @@ it('keeps what people typed from breaking the page', () => {
 it('stacks a bar per model, the best first, and says what is not known', () => {
   const run = (test: BenchmarkTest, passed: number, cost?: number) => ({
     test,
+    version: 1,
     round: 1,
     ended: 'completed' as const,
     checks: { passed, total: 4, failed: [] },
@@ -225,8 +227,8 @@ it('stacks a bar per model, the best first, and says what is not known', () => {
     model: string,
     results: BenchmarkResult['results']
   ): BenchmarkResult => ({
+    format: 2,
     id: model,
-    version: 1,
     startedAt: '2026-12-25T10:00:00.000Z',
     office: { version: '0.3.0' },
     model,

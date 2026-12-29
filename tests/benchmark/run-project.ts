@@ -2,11 +2,16 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import type { BenchmarkRun } from '@svanschooten/ai-office-core/benchmarks';
+import {
+  type BenchmarkRun,
+  type PositionSetup,
+  TEST_VERSIONS,
+} from '@svanschooten/ai-office-core/benchmarks';
 import type { OfficeEvent } from '@svanschooten/ai-office-core/events';
 import { type OfficeOptions, TestOffice } from '../e2e/harness';
 import { measure } from '../eval/measure';
 import type { Check } from '../eval/projects';
+import { CEO, type Costs, positionsOf, setupsOf, workerIds } from './positions';
 import { containerEnv, pictures, sandbox, type SandboxRun } from './sandbox';
 import { type BenchmarkProject, OFFICE } from './tests';
 
@@ -68,6 +73,8 @@ export interface ProjectOptions {
 
 export interface ProjectOutcome {
   run: BenchmarkRun;
+  /** The positions that took part, and what they worked with. */
+  team: PositionSetup[];
   /** Why it ended early. May name folders: not for the result. */
   error?: string;
   /** Files in `folder`. */
@@ -147,10 +154,15 @@ async function runIn(
   const failed = checks.filter(check => !check.ok);
   const text = unchecked === undefined ? project.text?.(root) : undefined;
   const cost = options.priced ? await costOf(office) : undefined;
+  const positions = positionsOf(
+    events,
+    cost === undefined ? undefined : await costsOf(office, cost, events)
+  );
   const errors = [error, unchecked].filter(e => e !== undefined);
   return {
     run: {
       test: project.test,
+      version: TEST_VERSIONS[project.test],
       round,
       ended: metrics.completed ? 'completed' : endOf(error),
       checks: {
@@ -163,9 +175,14 @@ async function runIn(
       modelSeconds: modelSeconds(events),
       toolCalls: metrics.toolCalls,
       sentBack: metrics.tasks.sentBack + metrics.checkRuns.sentBack,
-      ...(cost === undefined ? {} : { cost }),
+      ...(cost === undefined ? {} : { cost: Math.round(cost * 1e4) / 1e4 }),
       ...(text === undefined ? {} : { text }),
+      positions,
     },
+    team: setupsOf(
+      positions.map(({ position }) => position),
+      path.join(office.home, 'positions')
+    ),
     ...(errors.length === 0 ? {} : { error: errors.map(messageOf).join('\n') }),
     pictures:
       project.browser && unchecked === undefined
@@ -305,9 +322,28 @@ function modelSeconds(events: OfficeEvent[]): number {
 
 async function costOf(office: TestOffice): Promise<number | undefined> {
   const usage = await office
-    .cli<{ totals: { cost: number } }>('backend', 'usage')
+    .api()
+    .getUsage({})
     .catch(() => undefined);
-  return usage === undefined
-    ? undefined
-    : Math.round(usage.totals.cost * 10_000) / 10_000;
+  return usage?.totals.cost;
+}
+
+/** What of `total` was spent on each worker; the rest is the CEO's. */
+async function costsOf(
+  office: TestOffice,
+  total: number,
+  events: OfficeEvent[]
+): Promise<Costs | undefined> {
+  try {
+    const costs = new Map<string, number>();
+    let left = total;
+    for (const worker of workerIds(events)) {
+      const { totals } = await office.api().getUsage({ worker });
+      costs.set(worker, totals.cost);
+      left -= totals.cost;
+    }
+    return costs.set(CEO, Math.max(0, left));
+  } catch {
+    return undefined;
+  }
 }

@@ -2,6 +2,7 @@
 /** What each result did in one test; a row opens to what went wrong and what it wrote. */
 import { ChevronDown, ChevronRight } from '@lucide/vue';
 import { ref } from 'vue';
+import BenchmarkPositions from './BenchmarkPositions.vue';
 import { duration, ranOn, type Row } from '@/lib/benchmarks';
 import { cost, tokens } from '@/lib/format';
 
@@ -76,6 +77,7 @@ function toggle(id: string) {
                     </li>
                   </ul>
                 </div>
+                <BenchmarkPositions v-if="test.positions.length" :positions="test.positions" :model="result.model" />
                 <blockquote v-for="(text, i) in test.texts" :key="i">{{ text }}</blockquote>
               </div>
             </td>
@@ -91,7 +93,8 @@ function toggle(id: string) {
 .open { padding-left: 0; text-align: left; color: var(--text); }
 .table td { vertical-align: middle; }
 .table td.num { white-space: nowrap; }
-.more { padding: var(--space-2) var(--space-2) var(--space-3) 20px; max-width: 80ch; }
+.more { padding: var(--space-2) var(--space-2) var(--space-3) 20px; }
+.more > :not(.positions) { max-width: 80ch; }
 .more ul { margin: 0; padding-left: 18px; }
 blockquote { margin: 0; padding-left: var(--space-3); border-left: 3px solid var(--accent-fill); white-space: pre-line; }
 </style>

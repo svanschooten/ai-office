@@ -1049,9 +1049,9 @@ flowchart LR
 
 Goal: a result that says who used what, and what it may be compared with.
 
-- [ ] An ADR for the above: what a run uses, what makes two results comparable, and
+- [x] An ADR for the above: what a run uses, what makes two results comparable, and
       what is shared.
-- [ ] **Result format 2:** a version per test, the team with the model of each
+- [x] **Result format 2:** a version per test, the team with the model of each
       position and its template as shipped or changed, and the numbers per position.
       Results of today stay readable.
 - [ ] **Models per position** in `npm run benchmark`: a base run with one model, and a

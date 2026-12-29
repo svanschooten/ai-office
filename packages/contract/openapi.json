@@ -591,6 +591,14 @@
             }
           },
           {
+            "name": "worker",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "since",
             "in": "query",
             "required": false,
@@ -7233,9 +7241,6 @@
                     "nextCursor": {
                       "type": "string"
                     },
-                    "currentVersion": {
-                      "type": "number"
-                    },
                     "invalid": {
                       "type": "array",
                       "items": {
@@ -7258,7 +7263,6 @@
                   },
                   "required": [
                     "items",
-                    "currentVersion",
                     "invalid"
                   ],
                   "additionalProperties": false
@@ -10514,9 +10518,6 @@
               "own"
             ]
           },
-          "version": {
-            "type": "number"
-          },
           "startedAt": {
             "type": "string"
           },
@@ -10555,12 +10556,108 @@
         "required": [
           "id",
           "source",
-          "version",
           "startedAt",
           "officeVersion",
           "model",
           "runs",
           "tests"
+        ],
+        "additionalProperties": false
+      },
+      "BenchmarkPosition": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "template": {
+            "type": "string",
+            "enum": [
+              "shipped",
+              "changed"
+            ]
+          },
+          "rounds": {
+            "type": "number"
+          },
+          "modelSeconds": {
+            "type": "number"
+          },
+          "inputTokens": {
+            "type": "number"
+          },
+          "cachedTokens": {
+            "type": "number"
+          },
+          "outputTokens": {
+            "type": "number"
+          },
+          "cost": {
+            "type": "number"
+          },
+          "turns": {
+            "type": "number"
+          },
+          "turnsCutShort": {
+            "type": "number"
+          },
+          "toolCalls": {
+            "type": "number"
+          },
+          "toolCallsFailed": {
+            "type": "number"
+          },
+          "failedTools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "tool": {
+                  "type": "string"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "failed": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "tool",
+                "total",
+                "failed"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "tasksDone": {
+            "type": "number"
+          },
+          "tasksSentBack": {
+            "type": "number"
+          },
+          "tasksBlocked": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "position",
+          "rounds",
+          "modelSeconds",
+          "inputTokens",
+          "cachedTokens",
+          "outputTokens",
+          "turns",
+          "turnsCutShort",
+          "toolCalls",
+          "toolCallsFailed",
+          "failedTools",
+          "tasksDone",
+          "tasksSentBack",
+          "tasksBlocked"
         ],
         "additionalProperties": false
       },
@@ -10576,6 +10673,17 @@
               "hours",
               "release-notes",
               "website"
+            ]
+          },
+          "version": {
+            "type": "number"
+          },
+          "era": {
+            "type": "string",
+            "enum": [
+              "current",
+              "older",
+              "before"
             ]
           },
           "rounds": {
@@ -10641,10 +10749,18 @@
             "items": {
               "type": "string"
             }
+          },
+          "positions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenchmarkPosition"
+            }
           }
         },
         "required": [
           "test",
+          "version",
+          "era",
           "rounds",
           "completed",
           "checksPassed",
@@ -10656,7 +10772,8 @@
           "outputTokens",
           "toolCalls",
           "toolCallsFailed",
-          "texts"
+          "texts",
+          "positions"
         ],
         "additionalProperties": false
       },
