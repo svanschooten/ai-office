@@ -134,7 +134,9 @@ describe('office restarts', { timeout: 20_000 }, () => {
     (first.ceo as any).scheduler.close();
     await first.api.close(0);
     await first.office.getDatabase().close();
-    apps = [];
+    // Still stopped after the test: its file watchers would move up to the
+    // temporary folder once the office's own is deleted, and look through all
+    // of it for every file that any other test makes there
     const before = analyses;
 
     const second = await boot();
