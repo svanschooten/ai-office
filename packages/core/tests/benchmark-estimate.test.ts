@@ -57,6 +57,18 @@ describe('what a benchmark run will take', () => {
     });
   });
 
+  it('takes the office that someone else shared for another one', () => {
+    const own: Planned = { ...planned, model: 'own office', own: true };
+    const theirs: BenchmarkEntry = {
+      ...entry({ own: true }, 900),
+      source: 'published',
+    };
+    expect(estimateBenchmark([theirs], own, haiku(1))?.from).toBe('others');
+    expect(
+      estimateBenchmark([theirs, entry({ own: true }, 100)], own, haiku(1))
+    ).toEqual({ from: 'same', seconds: { least: 100, most: 100 } });
+  });
+
   it('else goes by other models, at the price of this one', () => {
     const entries = [
       entry({ runs: 'hosted', model: 'a' }, 60, 9),
