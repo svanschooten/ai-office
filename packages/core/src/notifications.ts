@@ -16,6 +16,11 @@ export const NOTIFICATION_KINDS = {
     description: 'A question, or a decision that only you can make',
     example: 'Kai has a question about Website',
   },
+  answers: {
+    standard: true,
+    description: 'An answer to a message of yours',
+    example: 'Kai answered your message about Website',
+  },
   budgets: {
     standard: true,
     description: 'A budget that runs low or ran out',

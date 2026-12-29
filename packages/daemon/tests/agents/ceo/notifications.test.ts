@@ -108,6 +108,32 @@ describe('notifications', { timeout: 20_000 }, () => {
     expect(JSON.stringify(await read())).not.toContain('SECRET');
   });
 
+  it('tells who answered, and not what', async () => {
+    const answer = (id: string, from: 'ceo' | 'worker:w1', more: object) =>
+      database.messages.insert(
+        {
+          id,
+          from,
+          to: 'user',
+          intent: 'response',
+          subject: 'Re: SECRET',
+          markdown: 'SECRET answer',
+          createdAt: new Date().toISOString(),
+          ...more,
+        },
+        { deliveredAt: new Date().toISOString() }
+      );
+    await answer('a1', 'ceo', {});
+    await answer('a2', 'worker:w1', {
+      projectId,
+      metadata: { workerName: 'Kai' },
+    });
+    const answers = await told();
+    expect(answers).toContain('answers: The CEO answered your message');
+    expect(answers).toContain('answers: Kai answered your message about Site');
+    expect(JSON.stringify(answers)).not.toContain('SECRET');
+  });
+
   it('tells of the kinds that are switched on, and says when one comes', async () => {
     const heard: unknown[] = [];
     app.events.subscribe(event => {

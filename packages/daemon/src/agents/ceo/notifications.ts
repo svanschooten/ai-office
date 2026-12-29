@@ -79,7 +79,7 @@ export class OfficeNotifications {
     }));
   }
 
-  /** Questions, escalations and the office's own notices. */
+  /** Questions, answers, escalations and the office's own notices. */
   private async messages(): Promise<Notification[]> {
     const inbox = await this.ctx.office.getDatabase().getInbox();
     // It has the newest first
@@ -96,11 +96,25 @@ export class OfficeNotifications {
 
   private told(message: InboxMessage): Pick<Notification, 'kind' | 'text'> {
     const { metadata, projectId, status, intent } = message;
-    if (status === 'awaiting_user') {
-      const name = metadata?.['workerName'];
+    const name = metadata?.['workerName'];
+    const sender =
+      message.from === 'ceo'
+        ? 'The CEO'
+        : typeof name === 'string' && name !== ''
+          ? name
+          : 'Someone';
+    if (status === 'awaiting_user' || intent === 'request') {
       return {
         kind: 'questions',
-        text: `${typeof name === 'string' && name !== '' ? name : 'Someone'} has a question about ${this.nameOf(projectId)}`,
+        text: `${sender} has a question about ${this.nameOf(projectId)}`,
+      };
+    }
+    if (intent === 'response') {
+      const about =
+        projectId === undefined ? '' : ` about ${this.nameOf(projectId)}`;
+      return {
+        kind: 'answers',
+        text: `${sender} answered your message${about}`,
       };
     }
     if (intent === 'escalation') {

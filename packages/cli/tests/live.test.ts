@@ -285,6 +285,44 @@ describe('watching and talking to the office', () => {
     expect(written.endsWith('\u001b[23;0t')).toBe(true);
   });
 
+  it('only counts what waited when its kind is switched on', async () => {
+    const notice = (text: string) =>
+      notifyUser(database.messages, {
+        subject: 'S',
+        markdown: 'M',
+        notify: { kind: 'other', text },
+      });
+    await notice('Old');
+    await notice('Older');
+    const stop = new AbortController();
+    let written = '';
+    const steps: [string, () => Promise<unknown>][] = [
+      [
+        ']0;AI.Office',
+        () => runCli(['notifications', 'on', 'other'], { home }),
+      ],
+      [']0;(2) AI.Office', () => notice('New')],
+      ['777;', () => Promise.resolve(stop.abort())],
+    ];
+    const { code } = await runCli(['inbox', '--watch', '--notify'], {
+      home,
+      cwd: root,
+      env: { SSH_CONNECTION: 'here' },
+      interrupted: stop.signal,
+      control: sequence => {
+        written += sequence;
+        if (steps.length === 0 || !written.includes(steps[0]![0])) return;
+        const [, next] = steps.shift()!;
+        void next().catch(() => stop.abort());
+      },
+    });
+    expect(code).toBe(EXIT.ok);
+    expect(steps).toEqual([]);
+    expect(written.split('777;').slice(1)).toEqual([
+      expect.stringContaining('notify;AI.Office;New\u001b'),
+    ]);
+  });
+
   it('switches kinds and ways, and shows them', async () => {
     const run = (...args: string[]) =>
       runCli(['notifications', ...args, '--json'], { home });

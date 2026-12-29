@@ -387,6 +387,11 @@
               "x-example": "Kai has a question about Website",
               "type": "boolean"
             },
+            "answers": {
+              "default": true,
+              "description": "An answer to a message of yours",
+              "type": "boolean"
+            },
             "budgets": {
               "default": true,
               "description": "A budget that runs low or ran out",

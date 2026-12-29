@@ -150,10 +150,13 @@ const GATHER_MS = 1000;
 
 /**
  * Tells what is new each time it looks. What waited at the first look is not
- * news: that is only counted.
+ * news: that is only counted, and so is what waited when its kind was
+ * switched on.
  */
 export class NotificationWatch {
   private known: Set<string> | undefined;
+  /** Which kinds the last look could see. */
+  private kinds: Settings['kinds'] | undefined;
   private readonly notifier: Notifier;
   private readonly failed = new Set<string>();
 
@@ -174,7 +177,8 @@ export class NotificationWatch {
 
   async look(): Promise<void> {
     let now = await this.read();
-    const isNew = ({ id }: { id: string }) => this.known?.has(id) === false;
+    const isNew = ({ id, kind }: Notifications['items'][number]) =>
+      this.known?.has(id) === false && this.kinds?.[kind] === true;
     if (now.items.some(isNew)) {
       await pause(this.gatherMs, this.context.interrupted);
       now = await this.read();
@@ -183,6 +187,7 @@ export class NotificationWatch {
     const news = items.filter(isNew);
     // One that went and comes back is news again
     this.known = new Set(items.map(({ id }) => id));
+    this.kinds = now.kinds;
     if (ways.title) this.report([this.notifier.title(items.length)]);
     else this.notifier.close();
     if (news.length === 0 || !(ways.popup || ways.sound)) return;
