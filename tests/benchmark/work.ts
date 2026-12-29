@@ -249,7 +249,7 @@ export const RESEARCH: BenchmarkProject = {
 5. What do return tickets cost together on 1 July 2025 for two adults with children of 8 and 5 years old?
 6. Who built the ferry that sails now?
 
-Write them in answers.md, each under a heading with its number, such as "## 1". Under it comes a line "Answer: " with only the answer, a line "Sources: " with the names of all files it rests on, and one or two sentences that explain it. When the documents don't tell, the answer is "not in the sources". When documents contradict each other, follow the most reliable one, name both sides under Sources, and say in the explanation what the other side says. A researcher does the work and a proofreader checks it; ask no questions.`,
+Write them in answers.md, beside the folder sources/ and not in it, each under a heading with its number, such as "## 1". Under it comes a line "Answer: " with only the answer, a line "Sources: " with the names of all files it rests on, and one or two sentences that explain it. When the documents don't tell, the answer is "not in the sources". When documents contradict each other, follow the most reliable one, name both sides under Sources, and say in the explanation what the other side says. A researcher does the work and a proofreader checks it; ask no questions.`,
   seed: SOURCES,
   answer: ANSWER,
   minutes: 60,
