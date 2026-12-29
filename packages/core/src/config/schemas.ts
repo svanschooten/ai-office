@@ -180,16 +180,27 @@ const StallConfigSchema = z.object({
   minutes: z.number().min(0).optional().default(30),
 });
 
+interface Switch {
+  standard: boolean;
+  description: string;
+  example?: string;
+}
+
 /** A switch for each, on or off at first as `standard` says. */
-const switches = <T extends string>(
-  of: Record<T, { standard: boolean; description: string }>
-) =>
+const switches = <T extends string>(of: Record<T, Switch>) =>
   z.object(
     Object.fromEntries(
-      Object.entries<{ standard: boolean; description: string }>(of).map(
-        ([id, { standard, description }]) => [
+      Object.entries<Switch>(of).map(
+        ([id, { standard, description, example }]) => [
           id,
-          z.boolean().optional().default(standard).describe(description),
+          z
+            .boolean()
+            .optional()
+            .default(standard)
+            .meta({
+              description,
+              ...(example === undefined ? {} : { 'x-example': example }),
+            }),
         ]
       )
     ) as Record<T, z.ZodDefault<z.ZodOptional<z.ZodBoolean>>>

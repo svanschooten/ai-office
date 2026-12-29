@@ -378,31 +378,37 @@
             "approvals": {
               "default": true,
               "description": "A team, a plan or extra staff that waits for your approval",
+              "x-example": "The plan of Website waits for your approval",
               "type": "boolean"
             },
             "questions": {
               "default": true,
               "description": "A question, or a decision that only you can make",
+              "x-example": "Kai has a question about Website",
               "type": "boolean"
             },
             "budgets": {
               "default": true,
               "description": "A budget that runs low or ran out",
+              "x-example": "The budget of Website ran out",
               "type": "boolean"
             },
             "problems": {
               "default": true,
               "description": "Work that stands still until you look, such as a backend that is gone or a task that is stuck",
+              "x-example": "Website has made no progress for a while",
               "type": "boolean"
             },
             "finished": {
               "default": true,
               "description": "A project that is completed",
+              "x-example": "Website is completed",
               "type": "boolean"
             },
             "other": {
               "default": false,
               "description": "What can wait, such as lessons to look at or settings that need a restart",
+              "x-example": "There are new lessons from Website",
               "type": "boolean"
             }
           }

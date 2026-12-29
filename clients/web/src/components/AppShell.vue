@@ -22,6 +22,7 @@ import { useInbox, useLessonProposals, usePendingStaff, useProjects, useStatus }
 import { withoutDecisions } from '@/lib/inbox';
 import { AWAITS_USER } from '@/lib/states';
 import { room, shell } from '@/office/view-options';
+import NotificationBell from './NotificationBell.vue';
 import RestartBanner from './settings/RestartBanner.vue';
 import TrialBanner from './settings/TrialBanner.vue';
 import ThemeSwitch from './ThemeSwitch.vue';
@@ -139,6 +140,7 @@ async function leave() {
           </template>
         </div>
         <span class="grow" />
+        <NotificationBell />
         <ThemeSwitch />
         <span v-if="session.name" class="muted who">{{ session.name }}</span>
         <button class="button ghost small" type="button" title="Sign out" @click="leave">
