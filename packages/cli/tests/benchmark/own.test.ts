@@ -11,8 +11,8 @@ import {
   serverName,
   unpriced,
   withAssignment,
-} from './own';
-import { setupsOf } from './positions';
+} from '../../src/benchmark/own';
+import { setupsOf } from '../../src/benchmark/positions';
 
 const PRICE = { input_per_mtok: 1, output_per_mtok: 2 };
 

@@ -3,16 +3,15 @@
  * its measurements, how far it got, and the code it ran.
  */
 import { execFileSync } from 'child_process';
-import * as path from 'path';
+import * as fs from 'fs';
 import type { OfficeEvent } from '@svanschooten/ai-office-core/events';
-import { matching, type TestOffice } from '../e2e/harness';
+import { REPOSITORY_ROOT } from './files';
+import { matching, type TemporaryOffice } from './office';
 import { type Answer, metrics, type Notice, type RunMetrics } from './metrics';
-
-const ROOT = path.resolve(__dirname, '../..');
 
 /** The metrics of the office's one project, as far as it got. */
 export async function measure(
-  office: TestOffice
+  office: TemporaryOffice
 ): Promise<{ events: OfficeEvent[]; metrics: RunMetrics }> {
   const events = await office.events().catch((): OfficeEvent[] => []);
   const inbox = await office
@@ -28,7 +27,7 @@ export async function measure(
 
 /** Every answer the project's workers stored, terminated workers' too. */
 async function answers(
-  office: TestOffice,
+  office: TemporaryOffice,
   events: OfficeEvent[]
 ): Promise<Answer[]> {
   const api = office.api();
@@ -59,12 +58,19 @@ async function answers(
 
 /**
  * The commit the run was made from, to compare runs by, with `-dirty` when
- * tracked files were changed since.
+ * tracked files were changed since. Undefined for an installed package, also
+ * when that is inside a repository of someone's own.
  */
 export function commit(): string | undefined {
   const git = (...args: string[]) =>
-    execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
+    execFileSync('git', args, {
+      cwd: REPOSITORY_ROOT,
+      encoding: 'utf8',
+      stdio: 'pipe',
+    }).trim();
   try {
+    const top = fs.realpathSync(git('rev-parse', '--show-toplevel'));
+    if (top !== fs.realpathSync(REPOSITORY_ROOT)) return undefined;
     const head = git('rev-parse', '--short', 'HEAD');
     const changed = git('status', '--porcelain', '--untracked-files=no');
     return changed === '' ? head : `${head}-dirty`;

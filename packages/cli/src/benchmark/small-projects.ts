@@ -1,11 +1,25 @@
 /**
- * The fixed projects of the evals. They don't change between runs, so runs
+ * The fixed projects of the evals, four of which are tests of the benchmark. They don't change between runs, so runs
  * can be compared; a change here starts a new baseline.
  */
 import * as fs from 'fs';
 import * as path from 'path';
 import { isDeepStrictEqual } from 'util';
-import { type NodeRun, withCopy } from './sandbox';
+import { type NodeRun, withCopy } from './node-sandbox';
+
+/**
+ * The office settings for a small project with a real model: a short context
+ * keeps each call quick, also for a small model on a CPU, and a confused turn
+ * ends instead of looping.
+ */
+export const SMALL_PROJECT_CONFIG = {
+  turns: { mail_batch: 3, mail_tokens: 1500 },
+  budgets: { turn: { max_steps: 8, max_tokens: 40_000 } },
+  context: { max_entry_chars: 2000, max_summary_chars: 1000 },
+  // A call to a small model takes up to about 2 minutes; one that hangs is
+  // tried again well before the step's time is up
+  model_calls: { timeout_seconds: 240 },
+};
 
 /** One thing a finished project should have, and whether it has it. */
 export interface Check {

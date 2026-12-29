@@ -62,6 +62,12 @@ Don't answer from what you know of the project without asking them, and don't di
 
 The files are in the project's folder: `ai-office project status --json` has it as `rootDirectory`. `ai-office task list --json` has the tasks, `ai-office task show <id>` what was handed in, and the inbox often has a summary from the project manager. Look at the files and at `git diff` yourself before you tell the user that something works: "completed" is what the office says. `ai-office project show` has what it cost.
 
+## Which model is good enough
+
+`ai-office benchmark list --json` has how models did in the same twelve tests, on which hardware and at what cost; `ai-office benchmark show <id>`, with the id of a result or the name of a test, has more of one. Looking runs no model and costs nothing.
+
+A run of the tests (`ai-office benchmark run`) takes from minutes to hours, slows down an office that uses the same model, and costs money at a paid provider. So it is the user's decision: say which tests, that `--tests quick` is the short set, and what `--max-cost` would limit it to, and give them the command for their own terminal, where it says what it can cost and asks. Never add `--yes` yourself unless they told you to for that one run. `ai-office benchmark share <id>` sends nothing: whether to publish a result is theirs too.
+
 ## When something fails
 
 With `--json`, the last line on stderr is `{"error": {"code", "message"}}`.

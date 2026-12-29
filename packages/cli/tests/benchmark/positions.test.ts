@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import type { OfficeEvent } from '@svanschooten/ai-office-core/events';
-import { positionsOf, setupsOf } from './positions';
+import { positionsOf, setupsOf } from '../../src/benchmark/positions';
 
 const event = (actor: string, type: string, data: object) =>
   ({

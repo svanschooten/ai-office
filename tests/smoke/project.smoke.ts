@@ -5,12 +5,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { TestOffice } from '../e2e/harness';
-import {
-  list,
-  positive,
-  realModel,
-  SMALL_PROJECT_CONFIG,
-} from '../e2e/real-model';
+import { list, positive, realModel } from '../e2e/real-model';
+import { SMALL_PROJECT_CONFIG } from '@svanschooten/ai-office-cli/benchmark/small-projects';
 
 /** One small project, and how to tell it was done. */
 interface SmokeProject {

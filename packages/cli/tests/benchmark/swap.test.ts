@@ -3,7 +3,7 @@ import type {
   BenchmarkRun,
 } from '@svanschooten/ai-office-core/benchmarks';
 import type { TeamSlot } from '@svanschooten/ai-office-core/team-proposal';
-import { comparisonPage, runReport } from './report';
+import { comparisonPage, runReport } from '../../src/benchmark/report';
 import {
   changesTo,
   type Hired,
@@ -11,7 +11,7 @@ import {
   parseSwap,
   teamOf,
   testsOfSwap,
-} from './swap';
+} from '../../src/benchmark/swap';
 
 const slot = (slot_id: string, template_id: string): TeamSlot => ({
   slot_id,

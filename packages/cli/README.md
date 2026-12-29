@@ -33,6 +33,15 @@ The shipped setup runs everything on one small local model. Point it at the mode
 
 The CLI reaches a daemon only through its API, so the daemon can run on another machine: `ai-office context add` names it and `--context <name>` picks it. HTTPS is pinned to the daemon's certificate. See [running the office on another machine](https://github.com/svanschooten/ai-office/blob/master/docs/deployment.md).
 
+## Test your office or a model
+
+```bash
+ai-office benchmark list                 # how models did
+ai-office benchmark run --tests quick    # four short tests with your own office
+```
+
+A run takes from minutes to hours, needs Docker or Podman, and costs money when your office uses a paid provider: it says how much at most, and asks first. See [the benchmark](https://github.com/svanschooten/ai-office/blob/master/docs/testing.md#benchmark).
+
 ## More
 
 - [README](https://github.com/svanschooten/ai-office/blob/master/README.md): the whole system, every command and the configuration

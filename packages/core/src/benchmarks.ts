@@ -1,5 +1,5 @@
 /**
- * Benchmark results: what `npm run benchmark` measures of a model, one JSON
+ * Benchmark results: what `ai-office benchmark run` measures of a model, one JSON
  * file per run. Your own are in `~/.ai-office/benchmarks/`; the published ones
  * ship with the office, in `benchmarks/` of this package. A file is meant to
  * be shared, so it holds only what this schema names: no keys, addresses,

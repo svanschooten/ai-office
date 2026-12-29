@@ -1,18 +1,13 @@
 /**
- * The benchmark: a model does the same tests as every other, and the
- * result is saved, to keep or to share.
- *
- *   npm run benchmark
- *   npm run benchmark -- --base --model qwen3.5-4b --hardware "RTX 3060, 12 GB"
+ * `ai-office benchmark run`: a model does the same tests as every other, and
+ * the result is saved, to keep or to share.
  *
  * See `docs/testing.md`. Each project gets an office of its own in a
  * temporary folder; your own is only read, for its configuration.
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { Command, InvalidArgumentError, Option } from 'commander';
 import {
-  BENCHMARK_SETS,
   BENCHMARK_TESTS,
   type BenchmarkResult,
   BenchmarkResultSchema,
@@ -28,9 +23,10 @@ import {
   PROVIDERS,
   findProvider,
 } from '@svanschooten/ai-office-core/config/providers';
-import type { OfficeOptions } from '../e2e/harness';
-import { commit } from '../eval/measure';
-import { getAIOfficeHome } from '@svanschooten/ai-office-core/paths';
+import { packageRoot } from '@svanschooten/ai-office-core/config/defaults';
+import type { OfficeOptions } from './office';
+import type { Price, RunOptions } from './options';
+import { commit } from './measure';
 import { duration, modelsOf, madeOn, TEST_NAMES } from './format';
 import { setupsOf } from './positions';
 import {
@@ -47,184 +43,8 @@ import {
 import { runReport } from './report';
 import { runProject, stopOffices, withOffice } from './run-project';
 import { containers, fetchBrowser, sandbox } from './sandbox';
-import {
-  parseSwap,
-  Refused,
-  refuseSame,
-  type Swap,
-  teamOf,
-  testsOfSwap,
-} from './swap';
-import { BENCHMARK, testsNamed } from './tests';
-
-const ROOT = path.resolve(__dirname, '../..');
-
-function positive(text: string): number {
-  const n = Number(text);
-  if (!(n > 0)) throw new InvalidArgumentError('It must be above 0.');
-  return n;
-}
-
-function whole(text: string): number {
-  const n = Number(text);
-  if (!Number.isInteger(n) || n < 1) {
-    throw new InvalidArgumentError('It must be a whole number above 0.');
-  }
-  return n;
-}
-
-function tests(text: string): BenchmarkTest[] {
-  const { known, unknown } = testsNamed(text);
-  if (unknown.length > 0) {
-    throw new InvalidArgumentError(
-      `No test ${unknown.join(', ')}: there are ${BENCHMARK_TESTS.join(', ')}, and the sets ${Object.keys(BENCHMARK_SETS).join(' and ')}.`
-    );
-  }
-  return known;
-}
-
-function swap(text: string): Swap {
-  const parsed = parseSwap(text);
-  if (parsed === undefined) {
-    throw new InvalidArgumentError(
-      'It must be position=model, such as coder=qwen3.5-9b.'
-    );
-  }
-  return parsed;
-}
-
-type Price = {
-  input_per_mtok: number;
-  output_per_mtok: number;
-  cache_read_per_mtok?: number;
-};
-
-function price(text: string): Price {
-  const [input, cached, output, ...rest] = text.split('/').map(Number);
-  const parts = [input, cached, output];
-  if (rest.length > 0 || parts.some(n => !(n !== undefined && n >= 0))) {
-    throw new InvalidArgumentError(
-      'It must be input/cached/output, such as 0.10/0.01/0.50.'
-    );
-  }
-  return {
-    input_per_mtok: input!,
-    cache_read_per_mtok: cached!,
-    output_per_mtok: output!,
-  };
-}
-
-interface Options {
-  base?: true | undefined;
-  server?: string | undefined;
-  model?: string | undefined;
-  swap?: Swap | undefined;
-  against?: string | undefined;
-  swapPrice?: Price | undefined;
-  provider?: string | undefined;
-  url?: string | undefined;
-  apiKeyEnv?: string | undefined;
-  tests?: BenchmarkTest[] | undefined;
-  rounds: number;
-  hardware?: string | undefined;
-  context?: number | undefined;
-  by?: string | undefined;
-  note?: string | undefined;
-  price?: Price | undefined;
-  maxCost?: number | undefined;
-  answerTokens?: number | undefined;
-  minutes?: number | undefined;
-  keep?: boolean | undefined;
-}
-
-const program = new Command()
-  .name('npm run benchmark --')
-  .description(
-    'Let your office do the tests, or with --base any model, each in a temporary office, and save the result'
-  )
-  .option(
-    '--base',
-    'Test a model with the configuration that comes with AI.Office, not your own'
-  )
-  .option(
-    '--model <id>',
-    'With --base: the model of every position, as its server names it'
-  )
-  .option(
-    '--swap <position=model>',
-    'Do a base run again with another model for one position, such as coder=qwen3.5-9b; `ceo` for the CEO. In your own office also with a backend, as backend/model. Goes with --against',
-    swap
-  )
-  .option(
-    '--against <id>',
-    'The base run to compare a swap with: it gives the model, the tests and the teams'
-  )
-  .addOption(
-    new Option(
-      '--provider <id>',
-      'What serves it: lmstudio unless you say so, or that of the base run'
-    ).choices(PROVIDERS.map(provider => provider.id))
-  )
-  .option(
-    '--url <address>',
-    "The server's address, when it isn't the usual one"
-  )
-  .option(
-    '--server <name>',
-    "What to call it in the result, such as the provider's name"
-  )
-  .option(
-    '--api-key-env <name>',
-    'The environment variable the API key is in, when it is not the usual one'
-  )
-  .option(
-    '--tests <names>',
-    `Only these, with commas between: quick for a first look at a model (${BENCHMARK_SETS.quick.join(', ')}), or any of ${BENCHMARK_TESTS.join(', ')}`,
-    tests
-  )
-  .option('--rounds <n>', 'How often to do each; 3 to publish', whole, 1)
-  .option(
-    '--hardware <text>',
-    'What the model runs on, such as "RTX 3060, 12 GB"'
-  )
-  .option(
-    '--context <tokens>',
-    "The model's context window, as you set it",
-    whole
-  )
-  .option('--by <name>', 'Your name, if you want it with the result')
-  .option(
-    '--note <text>',
-    'Anything else worth knowing, such as the quantization'
-  )
-  .option(
-    '--price <input/cached/output>',
-    'US dollars per million tokens, for a model whose price is not known',
-    price
-  )
-  .option(
-    '--swap-price <input/cached/output>',
-    'The same, for the model of --swap',
-    price
-  )
-  .option(
-    '--max-cost <dollars>',
-    'Stop before it costs more; 5 unless you say so, at a paid provider',
-    positive
-  )
-  .option(
-    '--answer-tokens <n>',
-    'The most tokens an answer may take; 4096 for a local model, else 16384',
-    whole
-  )
-  .option(
-    '--minutes <n>',
-    'Time for each project, instead of its own',
-    positive
-  )
-  .option('--keep', 'Leave the temporary offices, to look into');
-
-const say = (line: string) => void process.stdout.write(`${line}\n`);
+import { Refused, refuseSame, type Swap, teamOf, testsOfSwap } from './swap';
+import { BENCHMARK, type BenchmarkProject } from './tests';
 
 /** Everything a run needs to know; from the base run too, for a swap. */
 interface Plan {
@@ -232,7 +52,7 @@ interface Plan {
   model?: string;
   own?: OwnOffice;
   tests: BenchmarkTest[];
-  options: Options;
+  options: RunOptions;
   swap?: { base: BenchmarkResult; of: Swap };
 }
 
@@ -245,17 +65,17 @@ const SHIPPED_ONLY = {
   price: '--price',
   swapPrice: '--swap-price',
   answerTokens: '--answer-tokens',
-  context: '--context',
+  contextTokens: '--context-tokens',
 } as const;
 
-function planOf(options: Options): Plan {
+function planOf(options: RunOptions, home: string): Plan {
   const { model, swap: of, against } = options;
   if ((of === undefined) !== (against === undefined)) {
     throw new Refused(
       '--swap says which position gets another model, and --against which base run it is compared with: give both'
     );
   }
-  const entry = against === undefined ? undefined : baseOf(against);
+  const entry = against === undefined ? undefined : baseOf(against, home);
   const shipped =
     entry === undefined ? options.base === true : entry.result.own !== true;
   if (!shipped) {
@@ -274,8 +94,7 @@ function planOf(options: Options): Plan {
   }
   if (entry === undefined || of === undefined) {
     const tests = options.tests ?? [...BENCHMARK_TESTS];
-    if (!shipped)
-      return { own: readOwnOffice(getAIOfficeHome()), options, tests };
+    if (!shipped) return { own: readOwnOffice(home), options, tests };
     if (model === undefined) {
       throw new Refused('Give the model with --model');
     }
@@ -296,7 +115,7 @@ function planOf(options: Options): Plan {
         `${base.id} is of someone else's office, and its configuration is not here`
       );
     }
-    const own = readOwnOffice(getAIOfficeHome());
+    const own = readOwnOffice(home);
     const change = assign(own, of);
     const now = own.assignments.find(a => a.position === of.position);
     if (change.backend === now?.backend) {
@@ -339,16 +158,20 @@ function planOf(options: Options): Plan {
         options.answerTokens,
         base.settings.answerTokens
       ),
-      context: same('--context', options.context, base.settings.contextTokens),
+      contextTokens: same(
+        '--context-tokens',
+        options.contextTokens,
+        base.settings.contextTokens
+      ),
     },
   };
 }
 
-const providerOf = ({ provider }: Options) =>
+const providerOf = ({ provider }: RunOptions) =>
   findProvider(provider ?? 'lmstudio')!;
 
-function baseOf(id: string): BenchmarkEntry {
-  const { entries } = listBenchmarks();
+function baseOf(id: string, home: string): BenchmarkEntry {
+  const { entries } = listBenchmarks(home);
   const found = entries.find(({ result }) => result.id === id);
   if (found !== undefined) return found;
   const bases = entries
@@ -433,7 +256,7 @@ function shippedSetup(main: string, { swap: swapped, options }: Plan): Setup {
   const local =
     provider.kind === 'local' && isLocalServer({ type: provider.type, url });
   const key = options.apiKeyEnv ?? provider.env;
-  if (key !== undefined && !process.env[key]) {
+  if (key !== undefined && (process.env[key] ?? '') === '') {
     throw new Refused(
       `The environment variable ${key} is empty: put the API key in it, or name another with --api-key-env`
     );
@@ -555,10 +378,56 @@ async function reach(setup: Setup): Promise<void> {
   });
 }
 
-let stopping = false;
+export interface RunContext {
+  /** The office whose results these join, and that is tested without --base. */
+  home: string;
+  /** Hears how far it is. */
+  say: (line: string) => void;
+  /** Asks before it spends money. */
+  confirm: (question: string) => Promise<boolean>;
+}
 
-async function main(asked: Options): Promise<void> {
-  const plan = planOf(asked);
+export interface RunOutcome {
+  result: BenchmarkResult;
+  file: string;
+  report: string;
+  /** What to do with it, for a person. */
+  text: string[];
+}
+
+/** Set once it is interrupted: it ends the process when the offices are gone. */
+let ending: Promise<void> | undefined;
+
+/** Undefined when it wasn't to go on. */
+export async function runBenchmark(
+  asked: RunOptions,
+  context: RunContext
+): Promise<RunOutcome | undefined> {
+  try {
+    return await runTests(asked, context);
+  } catch (error) {
+    // The office went away under it
+    if (ending !== undefined) await ending;
+    throw error;
+  }
+}
+
+/** The most time it can take, and what that depends on. */
+const longest = (
+  projects: readonly BenchmarkProject[],
+  { rounds, minutes }: RunOptions
+) =>
+  duration(
+    projects.reduce((sum, own) => sum + (minutes ?? own.minutes), 0) *
+      rounds *
+      60
+  );
+
+async function runTests(
+  asked: RunOptions,
+  { home, say, confirm }: RunContext
+): Promise<RunOutcome | undefined> {
+  const plan = planOf(asked, home);
   const { options, swap: swapped, tests } = plan;
   const setup =
     plan.own === undefined
@@ -597,9 +466,9 @@ async function main(asked: Options): Promise<void> {
       ...(setup.answerTokens === undefined
         ? {}
         : { answerTokens: setup.answerTokens }),
-      ...(options.context === undefined
+      ...(options.contextTokens === undefined
         ? {}
-        : { contextTokens: options.context }),
+        : { contextTokens: options.contextTokens }),
     },
     results: [],
   };
@@ -617,26 +486,38 @@ async function main(asked: Options): Promise<void> {
 
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
     process.on(signal, () => {
-      if (stopping) return;
-      stopping = true;
+      if (ending !== undefined) return;
       say('Stopping the office. Results so far are saved.');
-      void stopOffices(options.keep === true).finally(() => process.exit(130));
+      ending = stopOffices(options.keep === true).finally(() =>
+        process.exit(130)
+      );
     });
   }
 
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  const used = [...setup.needs].map(
+    ([backend, models]) =>
+      `${[...models].join(', ')} (${plan.own === undefined ? result.server : backend})`
+  );
+  say(
+    `${plan.own !== undefined && swapped === undefined ? 'Your own office' : modelsOf(result)}: ${count(projects.length, 'test')}, ${count(options.rounds, 'time')}.
+It can use ${used.join(', ')}.
+It takes ${longest(projects, options)} at most, and much less with a fast model. Each project's result is saved as it ends.${maxCost === undefined ? '' : `\nIt stops once it has cost $${maxCost}, and can end a little over that: a call that has started is finished, and the CEO's first look at a project is not limited.`}`
+  );
+  if (
+    maxCost !== undefined &&
+    !(await confirm(`spend about $${maxCost} at most on this benchmark`))
+  ) {
+    return undefined;
+  }
   await reach(setup);
   if (projects.some(project => project.browser))
     await fetchBrowser(program!, say);
   const run = await sandbox(program);
 
-  const file = path.join(getBenchmarksDir(), `${result.id}.json`);
-  const folder = path.join(getBenchmarksDir(), result.id);
-  if (fs.existsSync(file)) throw new Refused(`${file} is already there`);
-  fs.mkdirSync(folder, { recursive: true });
-  say(
-    `${plan.own !== undefined && swapped === undefined ? 'Your own office' : modelsOf(result)}: ${projects.length} test${projects.length === 1 ? '' : 's'}, ${options.rounds} time${options.rounds === 1 ? '' : 's'}${maxCost === undefined ? '' : `, for $${maxCost} at most`}. This can take hours; each project's result is saved as it ends.`
-  );
-
+  result.id = claimId(getBenchmarksDir(home), result.id);
+  const file = path.join(getBenchmarksDir(home), `${result.id}.json`);
+  const folder = path.join(getBenchmarksDir(home), result.id);
   if (swapped !== undefined) {
     for (const difference of differences(swapped, result, plan.own)) {
       say(difference);
@@ -686,7 +567,7 @@ async function main(asked: Options): Promise<void> {
         say,
       });
       // What the office got to while it was stopped is no result
-      if (stopping) return;
+      if (ending !== undefined) await ending;
       if (outcome.run.tokens.input + outcome.run.tokens.output === 0) {
         // Says something of the server, nothing of the model
         throw new Refused(
@@ -719,17 +600,42 @@ async function main(asked: Options): Promise<void> {
     }
   }
   save();
-  say(`
-Result: ${file}
-Report: ${path.join(folder, 'report.md')}
+  return {
+    result,
+    file,
+    report: path.join(folder, 'report.md'),
+    text: [
+      `Result: ${file}`,
+      `Report: ${path.join(folder, 'report.md')}`,
+      '',
+      `See it with: ai-office benchmark show ${result.id}`,
+      'The web UI shows it under Benchmarks, if this machine has your office.',
+      `Share it with: ai-office benchmark share ${result.id}`,
+      ...(swapped === undefined && result.results.some(run => run.hired)
+        ? [
+            'What another model for one position does, in the same teams:',
+            `  ai-office benchmark run --against ${result.id} --swap <position>=${plan.own === undefined ? '' : '<backend>/'}<model>`,
+          ]
+        : []),
+    ],
+  };
+}
 
-The web UI shows it under Benchmarks. To share it, read the result file first:
-it is all that gets shared. Then:
-  npm run benchmark:share -- ${result.id}`);
-  if (swapped === undefined && result.results.some(run => run.hired)) {
-    say(`
-To see what another model for one position does, in the same teams:
-  npm run benchmark -- --against ${result.id} --swap <position>=${plan.own === undefined ? '' : '<backend>/'}<model>`);
+/**
+ * Make the folder of a result, and give its id: with a number after it when
+ * another run began in the same minute, which may still be at work.
+ */
+export function claimId(dir: string, id: string): string {
+  fs.mkdirSync(dir, { recursive: true });
+  for (let n = 1; ; n++) {
+    const free = n === 1 ? id : `${id}-${n}`;
+    if (fs.existsSync(path.join(dir, `${free}.json`))) continue;
+    try {
+      fs.mkdirSync(path.join(dir, free));
+      return free;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
   }
 }
 
@@ -761,7 +667,7 @@ function given<K extends string>(key: K, value: string | undefined) {
 }
 
 function version(): string {
-  const file = path.join(ROOT, 'packages/core/package.json');
+  const file = path.join(packageRoot(), 'package.json');
   return (JSON.parse(fs.readFileSync(file, 'utf8')) as { version: string })
     .version;
 }
@@ -770,13 +676,3 @@ function head(): { commit?: string } {
   const found = commit();
   return found === undefined ? {} : { commit: found };
 }
-
-program.parse();
-main(program.opts<Options>()).catch((error: unknown) => {
-  // The office went away under it
-  if (stopping) return;
-  process.stderr.write(
-    `${error instanceof Refused ? error.message : error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`
-  );
-  process.exitCode = 1;
-});

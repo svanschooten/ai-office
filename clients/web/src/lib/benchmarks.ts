@@ -5,7 +5,7 @@ import { cost } from './format';
 /** What kind of work a test is: a color for every test would be more than people can tell apart. */
 export type Kind = 'text' | 'code' | 'facts' | 'website';
 
-/** In the order the graph stacks them. `tests/benchmark/format.ts` has the same ones. */
+/** In the order the graph stacks them. `packages/cli/src/benchmark/format.ts` has the same ones. */
 export const KINDS: readonly { id: Kind; name: string }[] = [
   { id: 'text', name: 'Texts' },
   { id: 'code', name: 'Code' },

@@ -1,13 +1,14 @@
 /**
  * The benchmark's tests that start from material: a program with a fault, a
- * folder of sources, an export of orders. Their files are in the folders
- * beside this one. Everything in them is made up, so that a model can't know
+ * folder of sources, an export of orders. Their files are in the
+ * folders of `packages/cli/benchmark`. Everything in them is made up, so that a model can't know
  * an answer beforehand.
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { type NodeRun, withCopy } from '../eval/sandbox';
-import type { Check } from '../eval/projects';
+import { MATERIAL } from './files';
+import { type NodeRun, withCopy } from './node-sandbox';
+import type { Check } from './small-projects';
 import type { BenchmarkProject } from './tests';
 
 export const ANSWER = 'Decide this yourself, as you think best, and go on.';
@@ -18,9 +19,9 @@ export const CONFIG = {
   context: { max_entry_chars: 8000, max_summary_chars: 2000 },
 };
 
-/** The files of a folder beside this one, by their path in it. */
+/** The files a test starts from, by their path in its folder. */
 export function folder(name: string): Record<string, string> {
-  const from = path.join(__dirname, name);
+  const from = path.join(MATERIAL, name);
   return Object.fromEntries(
     fs
       .readdirSync(from, { recursive: true, encoding: 'utf8' })

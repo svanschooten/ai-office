@@ -78,7 +78,7 @@ Commands:
   lesson              Work with lessons, what earlier reviews taught a position
   backend             Manage backends
   model               Look at the models the backends offer
-  benchmark           Look at how models did in the benchmark
+  benchmark           Test your office or a model, and see how others did
   web-search          Manage the search service behind web_search
   token               Manage API access tokens
   session             See and end browser sessions of the web UI
@@ -2066,7 +2066,7 @@ Examples:
 ```text
 Usage: ai-office benchmark [options] [command]
 
-Look at how models did in the benchmark
+Test your office or a model, and see how others did
 
 Options:
   -h, --help        display help for command
@@ -2074,6 +2074,9 @@ Options:
 Commands:
   list              List the results, the published ones and your own
   show <id> [test]  Show a result, or how the results compare in one test
+  run [options]     Let your office do the tests, or with --base any model, each in a
+                    temporary office, and save the result
+  share <id>        Show what sharing one of your results tells, and how to
 
 Examples:
   $ ai-office benchmark list
@@ -2111,6 +2114,79 @@ Examples:
   $ ai-office benchmark show website
   $ ai-office benchmark show 20261225t0959-claude-haiku-5-5
   $ ai-office benchmark show 20261225t0959-claude-haiku-5-5 website
+```
+
+## ai-office benchmark run
+
+```text
+Usage: ai-office benchmark run [options]
+
+Let your office do the tests, or with --base any model, each in a temporary office, and
+save the result
+
+Options:
+  --base                              Test a model with the configuration that comes with
+                                      AI.Office, not your own
+  --model <id>                        With --base: the model of every position, as its
+                                      server names it
+  --swap <position=model>             Do a base run again with another model for one
+                                      position, such as coder=qwen3.5-9b; `ceo` for the
+                                      CEO. In your own office also with a backend, as
+                                      backend/model. Goes with --against
+  --against <id>                      The base run to compare a swap with: it gives the
+                                      model, the tests and the teams
+  --provider <id>                     What serves it: lmstudio unless you say so, or that
+                                      of the base run (choices: "anthropic", "openai",
+                                      "lmstudio", "ollama", "openai-compatible")
+  --url <address>                     The server's address, when it isn't the usual one
+  --server <name>                     What to call it in the result, such as the
+                                      provider's name
+  --api-key-env <name>                The environment variable the API key is in, when it
+                                      is not the usual one
+  --tests <names>                     Only these, with commas between: quick for a first
+                                      look at a model (bug-fix, review, missing-fact,
+                                      planted-orders), or any of haiku, library,
+                                      announcement, hours, release-notes, bug-fix,
+                                      research, analysis, review, missing-fact,
+                                      planted-orders, website
+  --rounds <n>                        How often to do each; 3 to publish (default: 1)
+  --hardware <text>                   What the model runs on, such as "RTX 3060, 12 GB"
+  --context-tokens <n>                The model's context window, as you set it
+  --by <name>                         Your name, if you want it with the result
+  --note <text>                       Anything else worth knowing, such as the
+                                      quantization
+  --price <input/cached/output>       US dollars per million tokens, for a model whose
+                                      price is not known
+  --swap-price <input/cached/output>  The same, for the model of --swap
+  --max-cost <dollars>                Stop before it costs more; 5 unless you say so, at a
+                                      paid provider
+  --answer-tokens <n>                 The most tokens an answer may take; 4096 for a local
+                                      model, else 16384
+  --minutes <n>                       Time for each project, instead of its own
+  --keep                              Leave the temporary offices, to look into
+  -h, --help                          display help for command
+
+Examples:
+  $ ai-office benchmark run --tests quick
+  $ ai-office benchmark run --base --model qwen3.5-4b --hardware "RTX 3060, 12 GB"
+  $ ai-office benchmark run --against <id> --swap coder=qwen3.5-9b
+```
+
+## ai-office benchmark share
+
+```text
+Usage: ai-office benchmark share [options] <id>
+
+Show what sharing one of your results tells, and how to
+
+Arguments:
+  id          The id of a result of yours
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office benchmark share <id>
 ```
 
 ## ai-office web-search

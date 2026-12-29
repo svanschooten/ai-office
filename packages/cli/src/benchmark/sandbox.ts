@@ -14,7 +14,7 @@ import {
   SCREENSHOT_SCRIPT,
   type ScreenshotOrder,
 } from '@svanschooten/ai-office-daemon/tools/builtin/screenshot-script';
-import { type NodeRun, nodeRunner, withCopy } from '../eval/sandbox';
+import { type NodeRun, nodeRunner, withCopy } from './node-sandbox';
 import { BROWSER_IMAGE } from './tests';
 
 export interface SandboxRun {
