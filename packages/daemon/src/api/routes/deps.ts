@@ -71,7 +71,7 @@ export interface ApiDeps {
   /** Behind `/playbooks`. */
   playbooks: PlaybookRegistry;
   /** Behind `/benchmarks`: the published and shared results and the office's own. */
-  benchmarks: Pick<SharedBenchmarks, 'list'>;
+  benchmarks: Pick<SharedBenchmarks, 'list' | 'share'>;
   /** Behind `/lessons`. */
   lessons: LessonBook;
   /** Behind `/lessons/proposals`. */

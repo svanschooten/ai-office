@@ -1324,7 +1324,7 @@ need none: they start with the results that are there.
 
 ## Phase 19: Share results
 
-- [ ] **`ai-office benchmark share`:** choose, read, open the pull request; then the
+- [x] **`ai-office benchmark share`:** choose, read, open the pull request; then the
       wizard in the web UI and the building.
 - [x] **CI for shared results:** only new files in the right format, within a limit on
       size, and no two the same. They are in `benchmarks/`, apart from the project's own.

@@ -11,7 +11,11 @@ import {
 } from '@svanschooten/ai-office-core/benchmarks';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
-import { BenchmarkResource } from '../schemas/resources';
+import {
+  BenchmarkResource,
+  BenchmarkShareResource,
+} from '../schemas/resources';
+import { IdParams } from './common';
 import type { ApiDeps } from './deps';
 
 /** Each check that didn't pass in these runs, the most frequent first. */
@@ -122,6 +126,17 @@ export function benchmarkRoutes(deps: ApiDeps): Route[] {
           shared,
         };
       },
+    }),
+    route({
+      method: 'get',
+      path: '/benchmarks/:id/share',
+      summary:
+        "All that sharing one of the office's own results makes public, and where to send it; sends nothing",
+      tag: 'benchmarks',
+      access: 'read',
+      params: IdParams,
+      response: BenchmarkShareResource,
+      handler: ({ params }) => deps.benchmarks.share(params.id),
     }),
   ];
 }

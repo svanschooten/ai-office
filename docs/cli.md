@@ -2069,16 +2069,17 @@ Usage: ai-office benchmark [options] [command]
 Test your office or a model, and see how others did
 
 Options:
-  -h, --help        display help for command
+  -h, --help               display help for command
 
 Commands:
-  list              List the results, the published ones and your own
-  show <id> [test]  Show a result, or how the results compare in one test
-  shared [on|off]   Whether the office fetches the results that others shared from the
-                    website of AI.Office
-  run [options]     Let your office do the tests, or with --base any model, each in a
-                    temporary office, and save the result
-  share <id>        Show what sharing one of your results tells, and how to
+  list                     List the results, the published ones and your own
+  show <id> [test]         Show a result, or how the results compare in one test
+  shared [on|off]          Whether the office fetches the results that others shared from
+                           the website of AI.Office
+  run [options]            Let your office do the tests, or with --base any model, each in
+                           a temporary office, and save the result
+  share [options] [id...]  Show what sharing results of yours tells, and how to; without
+                           an id, which you have
 
 Examples:
   $ ai-office benchmark list
@@ -2198,15 +2199,17 @@ Examples:
 ## ai-office benchmark share
 
 ```text
-Usage: ai-office benchmark share [options] <id>
+Usage: ai-office benchmark share [options] [id...]
 
-Show what sharing one of your results tells, and how to
+Show what sharing results of yours tells, and how to; without an id, which you have
 
 Arguments:
-  id          The id of a result of yours
+  id              The ids of results of yours
 
 Options:
-  -h, --help  display help for command
+  --pull-request  Share them, once you agree, with GitHub's command gh and the account it
+                  is signed in with
+  -h, --help      display help for command
 
 Examples:
   $ ai-office benchmark share <id>

@@ -637,6 +637,25 @@ export const BenchmarkResource = z
   })
   .meta({ id: 'Benchmark' });
 
+export const BenchmarkShareResource = z
+  .object({
+    id: z.string(),
+    fileName: z.string(),
+    /** The whole file, as it gets public. */
+    content: z.string(),
+    /** Positions the user made, which are shared by name. */
+    positions: z.array(z.string()),
+    /** What a model wrote. */
+    texts: z.array(z.string()),
+    /** Of a swap: the run it is compared with, when that is not public yet. */
+    missingBase: z.string().optional(),
+    /** GitHub's page to add the file, which makes the pull request. */
+    newFileUrl: z.string(),
+    /** For who would rather not make one; unset when the file is too long for it. */
+    formUrl: z.string().optional(),
+  })
+  .meta({ id: 'BenchmarkShare' });
+
 export const LessonResource = z
   .object({
     /** Made from its text, so an edited lesson has another. */
