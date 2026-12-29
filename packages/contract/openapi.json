@@ -10672,6 +10672,9 @@
               "announcement",
               "hours",
               "release-notes",
+              "bug-fix",
+              "research",
+              "analysis",
               "website"
             ]
           },

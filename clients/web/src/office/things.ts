@@ -64,7 +64,7 @@ export const THINGS = {
   notes: { name: 'Project notes', about: 'What workers wrote down for later', icon: NotebookText, on: 'library' },
   lessons: { name: 'Lessons', about: 'What reviews taught, and the drafts that wait for you', icon: Lightbulb, on: 'library' },
   benches: { name: 'Benches', about: 'How the checks on handed-in work went', icon: FlaskConical, on: 'lab' },
-  scoreboard: { name: 'Benchmarks', about: 'How models compare on the same six tests', icon: ChartNoAxesColumn, on: 'lab' },
+  scoreboard: { name: 'Benchmarks', about: 'How models compare on the same tests', icon: ChartNoAxesColumn, on: 'lab' },
   crates: { name: 'Boxes', about: 'The archived projects', icon: Archive, on: 'archive' },
   cabinets: { name: 'Audit log', about: 'Every event the office recorded, newest first', icon: ShieldCheck, on: 'archive', needs: 'admin' },
   racks: { name: 'Racks', about: 'The backends: where the models run', icon: Server, on: 'engine' },

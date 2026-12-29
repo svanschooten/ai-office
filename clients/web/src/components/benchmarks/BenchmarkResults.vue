@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** How models compare on the same six tests: the published results, this office's own, and how to add one. */
+/** How models compare on the same tests: the published results, this office's own, and how to add one. */
 import { computed } from 'vue';
 import { useBenchmarks } from '@/api/queries';
 import BenchmarkChart from '@/components/benchmarks/BenchmarkChart.vue';

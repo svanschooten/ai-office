@@ -163,7 +163,7 @@ Changing a project changes what its results mean: compare only runs of the same 
 
 ## Benchmark
 
-The benchmark compares models: each does the same six tests, with the same settings, and the [results](benchmarks.md) are published. Yours is welcome, also from slow or old hardware.
+The benchmark compares models: each does the same nine tests, with the same settings, and the [results](benchmarks.md) are published. Yours is welcome, also from slow or old hardware.
 
 | Test | What the team makes | Checked by |
 |---|---|---|
@@ -172,6 +172,9 @@ The benchmark compares models: each does the same six tests, with the same setti
 | `announcement` | A text for colleagues about an office move, by a writer and a proofreader | Its length, and that no fact is missing |
 | `hours` | A script that adds up hours, and a report on what it says | The totals in both |
 | `release-notes` | A text that has to pass a check of the project, which the first version usually fails | The check, and that no change is missing |
+| `bug-fix` | A fix in a small program, by a coder and a tester; one of its tests is wrong as well | Tests of ours, and that theirs are right and still find the fault |
+| `research` | Six answers from a folder of documents, two of which contradict each other and one question that none answers, by a researcher and a proofreader | The answers, and the files they name |
+| `analysis` | Figures from an export of orders with flaws in it, and a short report, by an analyst and a proofreader | The figures, which have one right answer |
 | `website` | A one-page website, by a team of six | 13 checks, most of them in a real browser, as wide as a phone and as a desktop |
 
 You need the source of AI.Office, built once (`npm ci`), and Docker or Podman, started: what a team makes runs in a container. The first website test downloads a browser of about 1 GB. Then, with a model in LM Studio on this machine:
@@ -180,7 +183,7 @@ You need the source of AI.Office, built once (`npm ci`), and Docker or Podman, s
 npm run benchmark -- --model qwen3.5-4b --context 32768 --hardware "RTX 3060, 12 GB"
 ```
 
-The four tests between the haiku and the website are the projects of the [evals](#evals). Load the model with a context of 32k tokens or more. A round takes from half an hour with a fast model to many hours with a slow one. Your own office is not used, but it does share the model's server: stop it, or its work slows the test down.
+`library`, `announcement`, `hours` and `release-notes` are the projects of the [evals](#evals). Load the model with a context of 32k tokens or more. A round takes from half an hour with a fast model to many hours with a slow one. Your own office is not used, but it does share the model's server: stop it, or its work slows the test down.
 
 | Option | Meaning |
 |---|---|

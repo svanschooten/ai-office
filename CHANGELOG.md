@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Benchmarks per position:** a result shows what each position did: its model, time, tokens and cost, the tool calls that failed, and its tasks that were sent back or blocked. Each test has its own version now, so a new test leaves older results of the others valid.
+- **Three new benchmark tests:** `bug-fix`, a fault in a small program, one of whose tests is wrong as well; `research`, answers from documents that contradict each other; and `analysis`, figures from data with flaws in it. The graph now has a color for each kind of work, as nine colors would be too many to tell apart.
 
 ## 0.4.1 (2026-12-29)
 

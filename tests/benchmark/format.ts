@@ -10,8 +10,26 @@ export const TEST_NAMES: Record<BenchmarkTest, string> = {
   announcement: 'Announcement',
   hours: 'Script and report',
   'release-notes': 'Release notes',
+  'bug-fix': 'Bug fix',
+  research: 'Research',
+  analysis: 'Analysis',
   website: 'Website',
 };
+
+/**
+ * The kinds of work, in the order the graph stacks them, and the tests of
+ * each: a color for every test would be more than people can tell apart.
+ * `clients/web` has the same ones.
+ */
+export const KINDS: readonly {
+  name: string;
+  tests: readonly BenchmarkTest[];
+}[] = [
+  { name: 'Texts', tests: ['haiku', 'announcement', 'release-notes'] },
+  { name: 'Code', tests: ['library', 'hours', 'bug-fix'] },
+  { name: 'Facts and figures', tests: ['research', 'analysis'] },
+  { name: 'Website', tests: ['website'] },
+];
 
 export function duration(seconds: number): string {
   const minutes = Math.round(seconds / 60);

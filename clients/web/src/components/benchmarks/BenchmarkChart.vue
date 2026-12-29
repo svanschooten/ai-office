@@ -1,8 +1,8 @@
 <script setup lang="ts">
-/** What each model got right, its time and its cost, stacked by test. The tables have the same numbers. */
+/** What each model got right, its time and its cost, stacked by test and colored by kind of work. The tables have the same numbers. */
 import type { Benchmark } from '@svanschooten/ai-office-contract';
 import { computed } from 'vue';
-import { chartOf, ranOn, TESTS, type Bar } from '@/lib/benchmarks';
+import { chartOf, KINDS, ranOn, TESTS, type Bar } from '@/lib/benchmarks';
 
 const props = defineProps<{ results: readonly Benchmark[] }>();
 const rows = computed(() => chartOf(props.results));
@@ -16,7 +16,7 @@ const spoken = (bar: Bar) =>
 <template>
   <div class="chart">
     <ul class="legend">
-      <li v-for="test in TESTS" :key="test.id"><i :class="test.id" aria-hidden="true" />{{ test.name }}</li>
+      <li v-for="kind in KINDS" :key="kind.id"><i :class="kind.id" aria-hidden="true" />{{ kind.name }}</li>
     </ul>
     <div class="row titles" aria-hidden="true">
       <span />
@@ -39,7 +39,7 @@ const spoken = (bar: Bar) =>
             class="part"
             :style="{ width: `${part.part * 100}%` }"
           >
-            <i :class="part.test" />
+            <i :class="part.kind" />
             <span class="tip"><strong>{{ part.label }}</strong> {{ part.name }}</span>
           </div>
         </div>
@@ -52,16 +52,14 @@ const spoken = (bar: Bar) =>
 
 <style scoped>
 /*
- * A color for each test, in the order they are stacked: neighbours stay apart
+ * A color for each kind of work, in the order they are stacked: neighbours stay apart
  * for color-blind readers. `tests/benchmark/chart.ts` has the same ones.
  */
-.chart { --haiku: #257de0; --library: #f47230; --announcement: #00b894; --hours: #f2a600; --notes: #ee7fac; --website: #008a17; }
-[data-mode='dark'] .chart { --haiku: #338ced; --library: #e76624; --announcement: #00a888; --hours: #d28e05; --notes: #e24d8b; --website: #0aac23; }
-.haiku { background: var(--haiku); }
-.library { background: var(--library); }
-.announcement { background: var(--announcement); }
-.hours { background: var(--hours); }
-.release-notes { background: var(--notes); }
+.chart { --text: #257de0; --code: #f47230; --facts: #00b894; --website: #f2a600; }
+[data-mode='dark'] .chart { --text: #338ced; --code: #e76624; --facts: #00a888; --website: #d28e05; }
+.text { background: var(--text); }
+.code { background: var(--code); }
+.facts { background: var(--facts); }
 .website { background: var(--website); }
 
 .legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: var(--space-2) 0 var(--space-3); padding: 0; list-style: none; }

@@ -18,6 +18,9 @@ export const BENCHMARK_TESTS = [
   'announcement',
   'hours',
   'release-notes',
+  'bug-fix',
+  'research',
+  'analysis',
   'website',
 ] as const;
 export type BenchmarkTest = (typeof BENCHMARK_TESTS)[number];
@@ -32,6 +35,9 @@ export const TEST_VERSIONS: Readonly<Record<BenchmarkTest, number>> = {
   announcement: 1,
   hours: 1,
   'release-notes': 1,
+  'bug-fix': 1,
+  research: 1,
+  analysis: 1,
   website: 1,
 };
 
