@@ -51,7 +51,8 @@ const run = {
 const base = {
   id: 'my-base',
   format: 2,
-  startedAt: '2026-12-29T10:00:00.000Z',
+  // Later than any that comes with the office, as the newest is listed first
+  startedAt: '2099-12-29T10:00:00.000Z',
   office: { version: '0.5.0', commit: 'abc123' },
   model: 'small-model',
   runs: 'local',
@@ -71,7 +72,7 @@ const base = {
 const swap = {
   ...base,
   id: 'my-swap',
-  startedAt: '2026-12-29T12:00:00.000Z',
+  startedAt: '2099-12-29T12:00:00.000Z',
   swap: { position: 'coder', model: 'big-model', against: 'my-base' },
   team: [
     {
@@ -125,7 +126,7 @@ describe('ai-office benchmark', () => {
 
     const { out } = await cli('list');
     expect(out).toMatch(
-      /my-base +small-model +1\/12 +8\/10 +1 h 5 min +\$0\.020 +2026-12-29 +you/
+      /my-base +small-model +1\/12 +8\/10 +1 h 5 min +\$0\.020 +2099-12-29 +you/
     );
     expect(out).toContain('small-model, with big-model as coder');
     expect(out).toMatch(/claude-haiku-5-5 .* published/);

@@ -28,7 +28,7 @@
 
 4.1 The Library pays €1,850 per month, without VAT.
 
-4.2 For the first month the Supplier sends no invoice.
+4.2 The first month is free. The Supplier sends no invoice for it.
 
 4.3 From 1 September 2027 the Supplier may raise the price once a year, by at most 5%.
 
