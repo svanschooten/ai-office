@@ -23,6 +23,8 @@ export interface JsonSchema {
   'x-options'?: Option[] | undefined;
   /** A text of many lines. */
   'x-multiline'?: boolean | undefined;
+  /** What a notification of this kind says. */
+  'x-example'?: string | undefined;
   /** Not worth a field. */
   'x-hidden'?: boolean | undefined;
   /**

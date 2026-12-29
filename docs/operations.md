@@ -64,6 +64,18 @@ Where the popup shows depends on where you run the command:
 | Linux with a desktop | One of the desktop, through `notify-send` (package `libnotify-bin` on Debian and Ubuntu) |
 | Over SSH, or Linux without those | One of your terminal, on the computer you sit at. kitty, iTerm2, WezTerm and Ghostty support it, and Windows Terminal from 1.26, a preview at the end of 2026, where you switch it on in its settings first. Others ignore it, and leave you the title and the sound |
 
+### In the browser
+
+The web UI and the building do the same while a page of the office is open, also in the background. The bell in the top bar shows what is on, with a switch and a test for each kind and way; in the building it is also in the control panel of the engine room.
+
+- Allow popups once per browser, with the button there. A click on one opens the project, or its floor if you were in the building.
+- Browsers show popups only for a page on `localhost` or on `https`: on this computer, through an SSH tunnel, or with Tailscale Serve. On a plain `http` address in your network you still get the sound and the number in the title.
+- While you use a page of the office there is no popup or sound, as you see it there: only the number changes. They come again once you look elsewhere, or do nothing on the page for two minutes.
+- With several tabs open, one of them tells you. A browser makes no sound in a page you haven't clicked in yet; the popup then makes its own.
+- With a browser and `inbox --watch --notify` both open, both tell you.
+
+### In a terminal
+
 The office can't tell whether your terminal showed the popup. In tmux, that needs `set -g allow-passthrough on`.
 
 ## Upgrading

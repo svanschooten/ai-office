@@ -436,7 +436,7 @@ lessons:
   # model: qwen3.5-4b
   max_per_position: 10            # 1 to 50: the most lessons a task brings
 
-notifications:                    # what the CLI tells you of while you look elsewhere, and how
+notifications:                    # what you are told of while you look elsewhere, and how
   kinds:
     approvals: true
     questions: true

@@ -9,6 +9,8 @@ export const keys = {
   status: ['office', 'status'] as const,
   snapshot: ['snapshot'] as const,
   inbox: ['inbox'] as const,
+  /** Under the inbox: what is told is of what waits there. */
+  notifications: ['inbox', 'notifications'] as const,
   projects: ['projects'] as const,
   /** Folders on the daemon's machine, that no event tells of. */
   folders: ['folders'] as const,
@@ -116,7 +118,7 @@ export function staleAfter(event: ApiEvent): Stale[] {
         // Its plan, proposal and team may have changed with it
         ...(id === undefined ? [] : [all(keys.project(id))]),
         only(keys.snapshot),
-        only(keys.inbox),
+        all(keys.inbox),
         only(keys.status),
         // Its proposals went with it
         ...(what === 'deleted' ? [all(keys.lessons)] : []),
@@ -124,18 +126,18 @@ export function staleAfter(event: ApiEvent): Stale[] {
         ...(what === 'updated' && id !== undefined ? [only(keys.usageOf(id))] : []),
       ];
     case 'lesson':
-      return [all(keys.lessons), only(keys.inbox)];
+      return [all(keys.lessons), all(keys.inbox)];
     case 'task':
       return ofProject(p => [only(keys.tasks(p))]);
     case 'staff':
       return [
         all(keys.staff),
-        only(keys.inbox),
+        all(keys.inbox),
         ...ofProject(p => [only(keys.project(p)), only(keys.team(p))]),
       ];
     case 'team':
       return [
-        only(keys.inbox),
+        all(keys.inbox),
         only(keys.snapshot),
         ...ofProject(p => [
           only(keys.project(p)),
@@ -151,10 +153,10 @@ export function staleAfter(event: ApiEvent): Stale[] {
         ...(id === undefined ? [] : [only(keys.team(id))]),
       ];
     case 'inbox':
-      return [only(keys.inbox)];
+      return [all(keys.inbox)];
     case 'message':
       return [
-        only(keys.inbox),
+        all(keys.inbox),
         all(keys.mail),
         ...chatsOf(event.data).map(w => only(keys.chat(w))),
         ...ofProject(p => [all(keys.threads(p))]),
@@ -187,6 +189,7 @@ export function staleAfter(event: ApiEvent): Stale[] {
       return [
         only(keys.positions),
         all(['config']),
+        only(keys.notifications),
         // Their limit may be another, and that of projects without a budget
         all(keys.lessons),
         all(keys.usage),

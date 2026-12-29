@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Notifications in the terminal:** `ai-office inbox --watch --notify` tells you when something waits for you, an answer came or a project is completed, with a popup, a sound and the number in the title, also over SSH. `ai-office notifications` shows what you are told of, switches each kind and way on or off, and tests them.
+- **Notifications in the browser:** the web UI and the building tell you the same while a page of the office is open, with a popup, a sound and the number in the title of the tab. The bell in the top bar has the switches and a test of each.
 - **Benchmarks per position:** a result shows what each position did: its model, time, tokens and cost, the tool calls that failed, and its tasks that were sent back or blocked. Each test has its own version now, so a new test leaves older results of the others valid.
 - **The benchmark without the source:** the tests come with AI.Office, and `ai-office benchmark run` does them. It says which models it can use and what it takes and costs at most, and asks before it spends money. `ai-office benchmark share` shows what sharing a result tells. `npm run benchmark` in the source does the same as before, but its `--context` is now `--context-tokens`, and with a paid provider it asks, or needs `--yes`.
 - **Benchmark results in the terminal:** `ai-office benchmark list` lists the results, the published ones and your own. `ai-office benchmark show` shows one, or how they all compare in one test.
