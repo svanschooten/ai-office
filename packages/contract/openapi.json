@@ -4356,6 +4356,336 @@
         }
       }
     },
+    "/projects/{id}/save-points": {
+      "get": {
+        "operationId": "getProjectsByIdSavePoints",
+        "summary": "A project's save points, oldest first",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SavePoint"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/changes": {
+      "get": {
+        "operationId": "getProjectsByIdChanges",
+        "summary": "What changed in the files between save points, or since one",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^S\\d+$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^S\\d+$"
+            }
+          },
+          {
+            "name": "file",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          },
+          {
+            "name": "patch",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileChanges"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/save-points/{savePoint}/preview": {
+      "get": {
+        "operationId": "getProjectsByIdSavePointsBySavePointPreview",
+        "summary": "What going back to a save point would change",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "savePoint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^S\\d+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestorePreview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/save-points/{savePoint}/restore": {
+      "post": {
+        "operationId": "postProjectsByIdSavePointsBySavePointRestore",
+        "summary": "Bring a paused project's files and tasks back to a save point, after making one of how it is now",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "savePoint",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^S\\d+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Restored"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/folders": {
       "get": {
         "operationId": "getFolders",
@@ -12038,6 +12368,8 @@
               "project.plan_rejected",
               "project.checks",
               "project.completed",
+              "project.saved",
+              "project.restored",
               "project.cancelled",
               "project.archived",
               "project.status_reported",
@@ -12142,6 +12474,81 @@
         "required": [
           "configured",
           "available"
+        ],
+        "additionalProperties": false
+      },
+      "FileChanges": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "change": {
+                  "type": "string",
+                  "enum": [
+                    "added",
+                    "changed",
+                    "removed"
+                  ]
+                },
+                "added": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "removed": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "path",
+                "change"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "added": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "removed": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "patch": {
+            "type": "string"
+          },
+          "patchTooLarge": {
+            "type": "boolean",
+            "const": true
+          }
+        },
+        "required": [
+          "from",
+          "files",
+          "count",
+          "added",
+          "removed"
         ],
         "additionalProperties": false
       },
@@ -12497,6 +12904,8 @@
               "project.plan_rejected",
               "project.checks",
               "project.completed",
+              "project.saved",
+              "project.restored",
               "project.cancelled",
               "project.archived",
               "project.status_reported",
@@ -14285,6 +14694,224 @@
           "subject",
           "markdown",
           "createdAt"
+        ],
+        "additionalProperties": false
+      },
+      "Restored": {
+        "type": "object",
+        "properties": {
+          "savePoint": {
+            "$ref": "#/components/schemas/SavePoint"
+          },
+          "before": {
+            "$ref": "#/components/schemas/SavePoint"
+          },
+          "files": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string",
+                  "enum": [
+                    "todo",
+                    "ready",
+                    "in_progress",
+                    "blocked",
+                    "review",
+                    "done",
+                    "cancelled"
+                  ]
+                },
+                "to": {
+                  "type": "string",
+                  "enum": [
+                    "todo",
+                    "ready",
+                    "in_progress",
+                    "blocked",
+                    "review",
+                    "done",
+                    "cancelled"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "savePoint",
+          "before",
+          "files",
+          "tasks"
+        ],
+        "additionalProperties": false
+      },
+      "RestorePreview": {
+        "type": "object",
+        "properties": {
+          "savePoint": {
+            "$ref": "#/components/schemas/SavePoint"
+          },
+          "changes": {
+            "$ref": "#/components/schemas/FileChanges"
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "from": {
+                  "type": "string",
+                  "enum": [
+                    "todo",
+                    "ready",
+                    "in_progress",
+                    "blocked",
+                    "review",
+                    "done",
+                    "cancelled"
+                  ]
+                },
+                "to": {
+                  "type": "string",
+                  "enum": [
+                    "todo",
+                    "ready",
+                    "in_progress",
+                    "blocked",
+                    "review",
+                    "done",
+                    "cancelled"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "blocked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "savePoint",
+          "changes",
+          "tasks",
+          "blocked",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "SavePoint": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "start",
+              "task",
+              "completed",
+              "before_restore"
+            ]
+          },
+          "taskId": {
+            "type": "string"
+          },
+          "restored": {
+            "type": "string"
+          },
+          "files": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "leftOut": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string",
+                  "enum": [
+                    "large",
+                    "secret",
+                    "repository",
+                    "unreadable"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "why"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "leftOutCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "createdAt",
+          "reason",
+          "files",
+          "leftOut",
+          "leftOutCount"
         ],
         "additionalProperties": false
       },

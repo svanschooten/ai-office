@@ -148,6 +148,21 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office board show <project>',
     'ai-office board show --watch',
   ],
+  'save-point': [
+    'ai-office save-point list',
+    'ai-office save-point diff',
+    'ai-office save-point restore S3 --dry-run',
+  ],
+  'save-point list': ['ai-office save-point list --project <id>'],
+  'save-point diff': [
+    'ai-office save-point diff',
+    'ai-office save-point diff S2 S3',
+    'ai-office save-point diff S2 --file src/app.js --patch',
+  ],
+  'save-point restore': [
+    'ai-office save-point restore S3 --dry-run',
+    'ai-office project pause && ai-office save-point restore S3',
+  ],
   task: ['ai-office task list'],
   'task list': ['ai-office task list --status blocked'],
   'task show': ['ai-office task show T3'],

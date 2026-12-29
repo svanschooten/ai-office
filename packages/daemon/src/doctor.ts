@@ -10,8 +10,10 @@ import {
   SEARCH_SERVICES,
 } from '@svanschooten/ai-office-core/config/web-search';
 import { X509Certificate } from 'crypto';
+import { execFile } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import { promisify } from 'util';
 import { dataFolderClash, isLoopbackAddress } from './api/guards';
 import { selfSignedFiles } from './api/tls';
 import { TokenService } from './api/auth/tokens';
@@ -105,6 +107,22 @@ async function checkBackend(
   return missing.length > 0
     ? warn(name, `Answers, but does not offer: ${missing.join(', ')}`)
     : ok(name, `Answers with ${listed.size} models`);
+}
+
+/** Save points (ADR-029) are made by the git of this machine. */
+async function checkSavePoints(): Promise<Check> {
+  const name = 'save points';
+  try {
+    const { stdout } = await promisify(execFile)('git', ['--version'], {
+      timeout: 5000,
+    });
+    return ok(name, `Made with ${stdout.trim()}`);
+  } catch {
+    return warn(
+      name,
+      "git isn't found, so there is nothing to compare a project's files with or to go back to. Install it, then restart the office"
+    );
+  }
 }
 
 async function checkBackends(config: OfficeConfig): Promise<Check[]> {
@@ -620,6 +638,7 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
     checks.push(
       ...checkPermissions(home, config, secretsWasOpen),
       freeSpace(home),
+      await checkSavePoints(),
       await checkMigrations(
         database,
         config?.paths.oldDb ?? path.join(home, 'ceo.db')

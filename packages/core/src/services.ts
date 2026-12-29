@@ -2,6 +2,7 @@
  * The services the API and other layers use. The CEO sets them up; callers
  * depend on these interfaces, never on its classes.
  */
+import type { Restored } from './save-points';
 import type {
   InboxItem,
   Project,
@@ -38,6 +39,12 @@ export interface ProjectService {
   setProjectBudget(id: ProjectId, budget: ProjectBudget): Promise<Project>;
   deleteProject(id: ProjectId): Promise<void>;
   resumeProject(id: ProjectId): Promise<void>;
+  /** `version` is of the preview the user was shown: another is refused. */
+  restoreProject(
+    id: ProjectId,
+    savePoint: string,
+    version: string
+  ): Promise<Restored>;
   reEvaluateProject(id: ProjectId, description?: string): Promise<void>;
   /** `plan` is the version the user was shown: another one is refused. */
   approveProjectPlan(

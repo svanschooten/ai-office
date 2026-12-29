@@ -1,0 +1,428 @@
+/**
+ * Save points (ADR-029): a project's files and board at the moments that
+ * matter, to see what changed since, and to go back.
+ */
+import { createHash } from 'node:crypto';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import {
+  ConflictError,
+  NotFoundError,
+  errorMessage,
+} from '@svanschooten/ai-office-core/errors';
+import type { EventSink } from '@svanschooten/ai-office-core/events';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import type {
+  FileChange,
+  FileChanges,
+  RestorePreview,
+  Restored,
+  SavePoint,
+  SavePointReason,
+  SavePointService,
+  TaskReturn,
+} from '@svanschooten/ai-office-core/save-points';
+import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
+import type { OfficeDatabase } from '../../store/office-database';
+import type { SavePointRecord } from '../../store/repositories/save-points';
+import { emitSafely } from '../event-bus';
+import { boardAt, returning } from '../tasks/take-back';
+import { SavedFolder, type FileLimits, type SavedFiles } from './files';
+
+/** The most save points a project keeps, next to its first. */
+export const MAX_SAVE_POINTS = 100;
+/** The most files one answer names. */
+export const MAX_LISTED = 1000;
+const MAX_LEFT_OUT = 100;
+
+export interface SavePointsDeps {
+  /** The office's folder for them; one repository per project in it. */
+  folder: string;
+  database: OfficeDatabase;
+  events: EventSink;
+  project: (id: ProjectId) => Project | undefined;
+  /** The board follows the files. */
+  takeBack: (
+    projectId: ProjectId,
+    point: SavePointRecord
+  ) => Promise<TaskReturn[]>;
+  limits?: Partial<FileLimits> | undefined;
+  /** Next to the first; for tests. */
+  keep?: number | undefined;
+}
+
+interface Made {
+  reason: SavePointReason;
+  taskId?: string | undefined;
+  restored?: string | undefined;
+}
+
+/** The state key of a project that is going back. */
+const restoringKey = (projectId: ProjectId) => `restoring:${projectId}`;
+
+const shown = ({
+  id,
+  projectId,
+  createdAt,
+  reason,
+  taskId,
+  restored,
+  files,
+  leftOut,
+  leftOutCount,
+  error,
+}: SavePointRecord): SavePoint => ({
+  id,
+  projectId,
+  createdAt,
+  reason,
+  taskId,
+  restored,
+  files,
+  leftOut,
+  leftOutCount,
+  error,
+});
+
+const sum = (files: readonly FileChange[], of: 'added' | 'removed') =>
+  files.reduce((total, file) => total + (file[of] ?? 0), 0);
+
+export class SavePoints implements SavePointService {
+  private readonly folders = new Map<ProjectId, SavedFolder>();
+  private closed = false;
+
+  constructor(private readonly deps: SavePointsDeps) {}
+
+  /**
+   * Save a project as it is now. Never fails: work goes on without, and the
+   * list says why there is none.
+   */
+  async save(projectId: ProjectId, made: Made): Promise<void> {
+    if (this.closed || this.deps.project(projectId) === undefined) return;
+    try {
+      await this.folder(projectId).alone(async () => {
+        if (this.closed) return;
+        let files: SavedFiles | string;
+        try {
+          files = await this.folder(projectId).save();
+        } catch (error) {
+          files = errorMessage(error);
+          Logger.warn(`Could not save the files of project ${projectId}`, {
+            error: files,
+          });
+        }
+        await this.add(projectId, made, files);
+      });
+    } catch (error) {
+      Logger.warn(`Could not make a save point of project ${projectId}`, {
+        error: errorMessage(error),
+      });
+    }
+  }
+
+  async list(projectId: ProjectId): Promise<SavePoint[]> {
+    return (await this.points.list(projectId)).map(shown);
+  }
+
+  async changes(
+    projectId: ProjectId,
+    options: Parameters<SavePointService['changes']>[1]
+  ): Promise<FileChanges> {
+    const all = await this.points.list(projectId);
+    const usable = all.filter(point => point.tree !== undefined);
+    const from =
+      options.from === undefined ? usable[0] : pick(all, options.from);
+    if (from === undefined) {
+      throw new ConflictError(
+        all[0]?.error === undefined
+          ? 'The project has no save points yet: the first is made when you approve its plan'
+          : `The project has no save points: ${all[0].error}`
+      );
+    }
+    const to = options.to === undefined ? undefined : pick(all, options.to);
+    const folder = this.folder(projectId);
+    return folder.alone(async () => {
+      const tree = to?.tree ?? (await folder.save()).tree;
+      return this.between(folder, from, { id: to?.id, tree }, options);
+    });
+  }
+
+  async preview(projectId: ProjectId, id: string): Promise<RestorePreview> {
+    const point = pick(await this.points.list(projectId), id);
+    const folder = this.folder(projectId);
+    return folder.alone(async () => {
+      const { tree } = await folder.save();
+      return this.look(folder, point, tree);
+    });
+  }
+
+  /**
+   * Bring the files and the board back. The caller sees to it that nobody is
+   * at work in the project.
+   */
+  async restore(
+    projectId: ProjectId,
+    id: string,
+    version: string
+  ): Promise<Restored> {
+    const point = pick(await this.points.list(projectId), id);
+    const folder = this.folder(projectId);
+    return folder.alone(async () => {
+      const now = await folder.save();
+      const seen = await this.look(folder, point, now.tree);
+      if (seen.version !== version) {
+        throw new ConflictError(
+          'The files or tasks changed since you were shown what going back does. Look at it again, then decide.'
+        );
+      }
+      if (seen.changes.count === 0 && seen.tasks.length === 0) {
+        throw new ConflictError(
+          `The project is as it was at ${point.id} already`
+        );
+      }
+      requireClear(seen.blocked);
+      const before = await this.add(
+        projectId,
+        { reason: 'before_restore', restored: point.id },
+        now
+      );
+      return this.goBack(folder, point, now.tree, before, seen.changes.count);
+    });
+  }
+
+  /**
+   * Finish what the office was stopped in: the user agreed to it, and the
+   * files can be half back while the board isn't. For the start, before any
+   * turn runs.
+   */
+  async finishRestoring(projects: readonly Project[]): Promise<void> {
+    for (const { id: projectId } of projects) {
+      const { state } = this.deps.database;
+      const id = await state.get(restoringKey(projectId));
+      if (id === undefined || id === '') continue;
+      try {
+        const all = await this.points.list(projectId);
+        const point = pick(all, id);
+        const folder = this.folder(projectId);
+        await folder.alone(async () => {
+          const now = await folder.save();
+          const { tree } = now;
+          // The user may have changed files while the office was down
+          const before = await this.add(
+            projectId,
+            { reason: 'before_restore', restored: point.id },
+            now
+          );
+          const files = await folder.changes(tree, point.tree!);
+          requireClear(await folder.blocked(tree, point.tree!));
+          await this.goBack(folder, point, tree, before, files.length);
+        });
+        Logger.info(`Project ${projectId} went back to ${id}, as was begun`);
+      } catch (error) {
+        // Not tried for ever: the save point before it is still there
+        await state.set(restoringKey(projectId), '');
+        Logger.error(`Project ${projectId} could not go back to ${id}`, {
+          error: errorMessage(error),
+        });
+      }
+    }
+  }
+
+  /** Remove those of a project that is deleted. */
+  async forget(projectId: ProjectId): Promise<void> {
+    await this.folder(projectId).alone(() =>
+      fs.promises.rm(this.repository(projectId), {
+        recursive: true,
+        force: true,
+      })
+    );
+    this.folders.delete(projectId);
+  }
+
+  /** Make no more, and wait for what is being saved. */
+  async close(): Promise<void> {
+    this.closed = true;
+    await Promise.all(
+      [...this.folders.values()].map(folder => folder.alone(async () => {}))
+    );
+  }
+
+  private get points() {
+    return this.deps.database.savePoints;
+  }
+
+  private repository(projectId: ProjectId): string {
+    return path.join(this.deps.folder, `${projectId}.git`);
+  }
+
+  private folder(projectId: ProjectId): SavedFolder {
+    let folder = this.folders.get(projectId);
+    if (folder === undefined) {
+      folder = new SavedFolder(
+        this.repository(projectId),
+        () => {
+          const root = this.deps.project(projectId)?.rootDirectory;
+          if (root === undefined || root === '') {
+            throw new NotFoundError('Project', projectId);
+          }
+          return root;
+        },
+        this.deps.limits
+      );
+      this.folders.set(projectId, folder);
+    }
+    return folder;
+  }
+
+  private async goBack(
+    folder: SavedFolder,
+    point: SavePointRecord,
+    now: string,
+    before: SavePoint,
+    files: number
+  ): Promise<Restored> {
+    const { projectId } = point;
+    const { state } = this.deps.database;
+    await state.set(restoringKey(projectId), point.id);
+    let tasks: TaskReturn[];
+    try {
+      await folder.restore(now, point.tree!);
+      tasks = await this.deps.takeBack(projectId, point);
+    } finally {
+      // Only a stop leaves it. After an error the user decides, and may go
+      // on with the project: it must not go back by itself later
+      await state.set(restoringKey(projectId), '');
+    }
+    emitSafely(this.deps.events, {
+      type: 'project.restored',
+      actor: 'user',
+      projectId,
+      data: {
+        savePoint: point.id,
+        before: before.id,
+        tasks: tasks.map(task => task.id),
+      },
+    });
+    return { savePoint: shown(point), before, files, tasks };
+  }
+
+  private async look(
+    folder: SavedFolder,
+    point: SavePointRecord,
+    now: string
+  ): Promise<RestorePreview> {
+    const { projectId } = point;
+    const tasks = returning(
+      await this.deps.database.tasks.list(projectId),
+      point.board
+    );
+    return {
+      savePoint: shown(point),
+      changes: await this.between(
+        folder,
+        { id: point.id, tree: now },
+        { id: point.id, tree: point.tree! },
+        {}
+      ),
+      tasks,
+      blocked: await folder.blocked(now, point.tree!),
+      version: createHash('sha256')
+        .update(JSON.stringify([now, point.id, tasks]))
+        .digest('hex')
+        .slice(0, 16),
+    };
+  }
+
+  private async between(
+    folder: SavedFolder,
+    from: { id: string; tree?: string | undefined },
+    to: { id?: string | undefined; tree: string },
+    { file, patch }: { file?: string | undefined; patch?: boolean | undefined }
+  ): Promise<FileChanges> {
+    const files = await folder.changes(from.tree!, to.tree, file);
+    const text =
+      patch === true
+        ? await folder.patch(from.tree!, to.tree, file)
+        : undefined;
+    return {
+      from: from.id,
+      to: to.id,
+      files: files.slice(0, MAX_LISTED),
+      count: files.length,
+      added: sum(files, 'added'),
+      removed: sum(files, 'removed'),
+      ...(patch !== true
+        ? {}
+        : text === undefined
+          ? { patchTooLarge: true }
+          : { patch: text }),
+    };
+  }
+
+  /** Record a save point, and drop the oldest when there are too many. */
+  private async add(
+    projectId: ProjectId,
+    { reason, taskId, restored }: Made,
+    saved: SavedFiles | string
+  ): Promise<SavePoint> {
+    const folder = this.folder(projectId);
+    const files = typeof saved === 'string' ? undefined : saved;
+    const number = await this.points.nextNumber(projectId);
+    const point: SavePointRecord = {
+      id: `S${number}`,
+      number,
+      projectId,
+      createdAt: new Date().toISOString(),
+      reason,
+      taskId,
+      restored,
+      tree: files?.tree,
+      files: files?.files ?? 0,
+      leftOut: files?.leftOut.slice(0, MAX_LEFT_OUT) ?? [],
+      leftOutCount: files?.leftOut.length ?? 0,
+      board: boardAt(await this.deps.database.tasks.list(projectId)),
+      error: typeof saved === 'string' ? saved : undefined,
+    };
+    // Held first: a save point in the list always has its files
+    if (files !== undefined) await folder.hold(point.id, files.tree);
+    await this.points.add(point);
+    if (files !== undefined) {
+      emitSafely(this.deps.events, {
+        type: 'project.saved',
+        actor: 'system',
+        projectId,
+        data: { savePoint: point.id, reason },
+      });
+    }
+    const all = await this.points.list(projectId);
+    const first = all.find(p => p.tree !== undefined);
+    const rest = all.filter(p => p !== first && p.id !== restored);
+    const keep = this.deps.keep ?? MAX_SAVE_POINTS;
+    for (const old of rest.slice(0, Math.max(0, rest.length - keep))) {
+      await this.points.remove(projectId, old.number);
+      if (old.tree !== undefined) await folder.release(old.id);
+    }
+    return shown(point);
+  }
+}
+
+/** A save point that can be used, by its id. */
+function pick(points: readonly SavePointRecord[], id: string): SavePointRecord {
+  const found = points.find(p => p.id === id.toUpperCase());
+  if (found === undefined) throw new NotFoundError('Save point', id);
+  if (found.tree === undefined) {
+    throw new ConflictError(
+      `${found.id} has no files: ${found.error ?? 'they could not be saved'}`
+    );
+  }
+  return found;
+}
+
+function requireClear(blocked: readonly string[]): void {
+  if (blocked.length === 0) return;
+  const named = blocked.slice(0, 5).join(', ');
+  const more = blocked.length > 5 ? ` and ${blocked.length - 5} more` : '';
+  throw new ConflictError(
+    `These files are not saved, and in the way of files that come back: ${named}${more}. Move them elsewhere first.`
+  );
+}

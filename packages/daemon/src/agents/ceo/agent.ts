@@ -65,6 +65,7 @@ import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templ
 import { builtinMessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
 import type { LessonBook } from '@svanschooten/ai-office-core/config/lessons';
 import { LessonDrafter } from './draft-lessons';
+import { SavePoints } from '../../runtime/save-points/service';
 import { TaskBoardService } from '../../runtime/task-board';
 import { TaskChecks } from '../../runtime/task-checks';
 import { isProjectManager } from '@svanschooten/ai-office-core/roles';
@@ -107,6 +108,8 @@ export interface CEODeps {
   search?: WebSearcher | undefined;
   /** Gives the CEO and its workers their turns; its own when omitted. */
   scheduler?: Scheduler | undefined;
+  /** Where the save points of projects are kept; none are made without. */
+  savePointsDir?: string | undefined;
   /** The office's own folders, which no project may reach. */
   deniedRoots?: readonly string[] | undefined;
 }
@@ -138,6 +141,7 @@ export class CEOWorker extends BaseAgent {
   private oversight: Oversight;
   /** The projects' task boards. */
   readonly board: TaskBoardService;
+  readonly savePoints: SavePoints | undefined;
   private messageBus: MessageBus;
   private messageHandler = this.handleIncomingMessage.bind(this);
   /** What the CEO's services share, its running state included. */
@@ -174,6 +178,17 @@ export class CEOWorker extends BaseAgent {
         execution: () => this.spawner.getExecutionService(),
       }),
     });
+    this.savePoints =
+      deps.savePointsDir === undefined
+        ? undefined
+        : new SavePoints({
+            folder: deps.savePointsDir,
+            database: deps.office.getDatabase(),
+            events: deps.events,
+            project: id => deps.office.getProject(id),
+            takeBack: (projectId, point) =>
+              this.board.takeBack(projectId, point),
+          });
     this.oversight = new Oversight({
       board: this.board,
       templates: messageTemplates,
@@ -225,6 +240,7 @@ export class CEOWorker extends BaseAgent {
       scheduler,
       deniedRoots: deps.deniedRoots ?? [],
       board: this.board,
+      savePoints: this.savePoints,
       oversight: this.oversight,
       spawner: this.spawner,
       nameAllocator: new NameAllocator(deps.namesFile),
@@ -337,6 +353,7 @@ export class CEOWorker extends BaseAgent {
     await this.projects.endOrphans();
     await this.projects.finishCancelled();
     await this.projects.moveStrayWorkers();
+    await this.savePoints?.finishRestoring(this.office.listProjects());
     this.scheduler.accept();
 
     // Put back what a previous run was working on, then start taking turns
@@ -588,6 +605,7 @@ export class CEOWorker extends BaseAgent {
           'unload every worker',
           () => allDone(workers.map(worker => worker.unload(left))),
         ],
+        ['finish the save points', () => this.savePoints?.close()],
         [
           'unregister the CEO',
           () => {

@@ -154,6 +154,12 @@ ai-office message send worker:<name> "Keep it under 200 words."
 
 **In the browser:** the project's page has the board, the messages and the team, with pause and resume. **Building** shows everyone at work; click someone to talk to them.
 
+If the work took a wrong turn, the office can take the files and the tasks back to an earlier [save point](operations.md#save-points):
+
+```bash
+ai-office save-point list
+```
+
 ## 8. Collect the result
 
 The project manager declares the project complete once every task is done. The deliverables are in the folder.

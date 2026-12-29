@@ -24,6 +24,7 @@ import { TaskRepository } from './repositories/tasks';
 import { LessonProposalRepository } from './repositories/lesson-proposals';
 import { ApiTokenRepository } from './repositories/api-tokens';
 import { AuthSessionRepository } from './repositories/auth-sessions';
+import { SavePointRepository } from './repositories/save-points';
 
 /** What to do about an office that only has the database of 0.1.0. */
 export function cannotImport(oldDb: string): string {
@@ -67,6 +68,7 @@ export class OfficeDatabase {
   readonly lessonProposals: LessonProposalRepository;
   readonly apiTokens: ApiTokenRepository;
   readonly authSessions: AuthSessionRepository;
+  readonly savePoints: SavePointRepository;
   private migrated: Promise<void> | null = null;
 
   /**
@@ -95,6 +97,7 @@ export class OfficeDatabase {
     this.lessonProposals = new LessonProposalRepository(this.db);
     this.apiTokens = new ApiTokenRepository(this.db);
     this.authSessions = new AuthSessionRepository(this.db);
+    this.savePoints = new SavePointRepository(this.db);
   }
 
   /**

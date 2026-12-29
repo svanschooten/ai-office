@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Save points:** the office saves a project's files when you approve its plan, at each accepted task and at the end, with or without git in the project. `ai-office save-point diff` shows what changed, and `ai-office save-point restore <id>` takes the files and the tasks of a paused project back. See [Save points](docs/operations.md#save-points). It needs git on the office's computer; the Docker image has it now.
 - **Compare benchmarks by test or by model:** the Benchmarks page and the board in the building compare all results in one test, or up to four models beside each other in every test. Where the rounds of a test differ, each has a mark, so you see how much a single round says. By model it also shows what another model did in one position. You can filter by where a model ran, and add swaps, the offices of others and earlier results. The page's address keeps what you chose, to link to it.
 - **Run the benchmark from the web UI:** the Benchmarks page and the building's board start a run, once they said how long it takes and what it can cost, show how far it is, and stop it. In a terminal the same with `ai-office benchmark run --background`, `benchmark status` and `benchmark stop`, also for an office on another machine. `--backend` tests a model of one of your backends, and `--dry-run` only says what a run would take.
 - **Results of two more models:** DeepSeek V4.1 Flash and GLM 5.3 Flash, at Venice, three rounds of all twelve tests each. See [the results](docs/benchmarks.md).

@@ -185,11 +185,16 @@ export class TaskCounts {
     this.forgetCarryOns(task);
   }
 
-  /** A closed task keeps no counts: reviews of it are over. */
-  close(task: TaskRecord): void {
+  /** The work on a task is gone: it begins as a new one. */
+  forget(task: TaskRecord): void {
     this.sentBack.delete(keyOf(task));
     this.refused.delete(keyOf(task));
     this.startOver(task);
+  }
+
+  /** A closed task keeps no counts: reviews of it are over. */
+  close(task: TaskRecord): void {
+    this.forget(task);
     if (task.status !== 'done') return;
     // What another task waited for may be there now
     for (const other of this.handedBack.keys()) {

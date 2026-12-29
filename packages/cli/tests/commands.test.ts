@@ -89,6 +89,7 @@ describe('the command set', () => {
       notifications: ['show', 'on', 'off', 'test'],
       board: ['show'],
       task: ['list', 'show', 'cancel', 'accept-script'],
+      'save-point': ['list', 'diff', 'restore'],
       open: [],
       playbook: ['list', 'show', 'validate'],
       lesson: [
@@ -430,6 +431,59 @@ describe('working with a project', () => {
       EXIT.conflict
     );
     expect((await cli('task', 'show', 'T9')).code).toBe(EXIT.notFound);
+  });
+
+  it('compares save points and goes back to one', async () => {
+    expect((await cli('save-point', 'list')).out).toContain('No save points');
+    expect((await cli('save-point', 'diff')).err).toContain('no save points');
+
+    fs.writeFileSync(path.join(root, 'page.html'), 'one\n');
+    await json('approve', 'team');
+    await submitPlan();
+    await json('approve', 'plan');
+    // The text of a worker, which could else drive the terminal
+    fs.writeFileSync(path.join(root, 'page.html'), 'two\u001b[2J\n');
+    fs.writeFileSync(path.join(root, '.env'), 'KEY=1');
+
+    const running = await cli('save-point', 'restore', 'S1');
+    expect(running.code).toBe(EXIT.conflict);
+    expect(running.err).toContain('ai-office project pause');
+    await json('project', 'pause');
+    await eventually(() =>
+      expect(app.ceo.getStatus().scheduler.running).toEqual([])
+    );
+
+    expect((await cli('save-point', 'list')).out).toContain('Plan approved');
+    const diff = await cli('save-point', 'diff', '--patch');
+    expect(diff.out).toMatch(/changed\s+\+1 -1\s+page\.html/);
+    expect(diff.out).toContain('-one');
+    expect(diff.out).toContain('+two?[2J');
+    expect(diff.out).not.toContain('\u001b[2J');
+    expect(
+      (await json('save-point', 'diff', '--file', 'other.html')).count
+    ).toBe(0);
+
+    const dry = await json('save-point', 'restore', 'S1', '--dry-run');
+    expect(dry).toMatchObject({ changes: { count: 1 }, blocked: [] });
+    answer = false;
+    asked = [];
+    const declined = await cli('save-point', 'restore', 's1');
+    expect(declined.out).toContain('Nothing was changed.');
+    expect(declined.out + declined.err).toContain('page.html');
+    expect(asked[0]).toContain('your own changes included');
+    expect(fs.readFileSync(path.join(root, 'page.html'), 'utf8')).toContain(
+      'two'
+    );
+
+    answer = true;
+    const restored = await cli('save-point', 'restore', 'S1');
+    expect(restored.code).toBe(EXIT.ok);
+    expect(restored.out).toContain('ai-office save-point restore S2');
+    expect(fs.readFileSync(path.join(root, 'page.html'), 'utf8')).toBe('one\n');
+    const listed = await cli('save-point', 'list');
+    expect(listed.out).toContain('Before going back to S1');
+    expect(listed.out).toContain('.env (can hold keys)');
+    expect((await cli('save-point', 'restore', 'S9')).code).toBe(EXIT.notFound);
   });
 
   it('writes to agents and answers in the thread', async () => {
