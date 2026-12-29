@@ -320,7 +320,7 @@ tools:
 - [CLI reference](docs/cli.md), [API reference](docs/api.md), [event catalogue](docs/events.md)
 - [Running the daemon](docs/operations.md) and [reaching it from another machine](docs/deployment.md)
 - [ARCHITECTURE.md](ARCHITECTURE.md) and [DESIGN.md](DESIGN.md): how it is built, and why
-- [Testing](docs/testing.md), and [how models compare](docs/benchmarks.md): you can [benchmark yours](docs/testing.md#benchmark)
+- [Testing](docs/testing.md), and [how models compare](docs/benchmarks.md): you can [benchmark yours](docs/testing.md#benchmark) with `ai-office benchmark run`
 - [Roadmap](docs/roadmap.md): what comes next
 
 ## Project Status

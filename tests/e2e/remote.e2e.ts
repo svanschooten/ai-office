@@ -462,6 +462,9 @@ describe('the CLI against a remote office', () => {
     expect(completion.code).toBe(0);
     note(['completion']);
     await local('office', 'service', 'install', '--print');
+    // Of the machine they are typed on: `benchmark.e2e.ts` runs them
+    note(['benchmark', 'run']);
+    note(['benchmark', 'share']);
     // The folders of the daemon's machine, from the laptop
     const { path: made, git } = await cli(
       'folder',

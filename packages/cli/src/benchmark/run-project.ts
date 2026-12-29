@@ -7,10 +7,11 @@ import {
   type PositionSetup,
   TEST_VERSIONS,
 } from '@svanschooten/ai-office-core/benchmarks';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 import type { OfficeEvent } from '@svanschooten/ai-office-core/events';
-import { type OfficeOptions, TestOffice } from '../e2e/harness';
-import { measure } from '../eval/measure';
-import type { Check } from '../eval/projects';
+import { type OfficeOptions, TemporaryOffice } from './office';
+import { measure } from './measure';
+import type { Check } from './small-projects';
 import { CEO, type Costs, positionsOf, setupsOf, workerIds } from './positions';
 import { removeKeys } from './own';
 import { changesTo, type Hired, hiredOf } from './swap';
@@ -21,15 +22,15 @@ import { type BenchmarkProject, OFFICE } from './tests';
 const TOKENS = 20_000_000;
 
 /** Also those still starting. */
-const running = new Set<Promise<TestOffice>>();
+const running = new Set<Promise<TemporaryOffice>>();
 
 /** Call `use` with an office that `stopOffices` can stop, and end it after. */
 export async function withOffice<T>(
   options: OfficeOptions,
   keep: boolean,
-  use: (office: TestOffice) => Promise<T>
+  use: (office: TemporaryOffice) => Promise<T>
 ): Promise<T> {
-  const starting = TestOffice.create(options);
+  const starting = TemporaryOffice.create(options);
   running.add(starting);
   try {
     const office = await starting;
@@ -44,7 +45,7 @@ export async function withOffice<T>(
 }
 
 /** Kept to look into, an office keeps no keys. */
-async function end(office: TestOffice, keep: boolean): Promise<void> {
+async function end(office: TemporaryOffice, keep: boolean): Promise<void> {
   await office.destroy(keep);
   if (keep) removeKeys(office.home);
 }
@@ -161,7 +162,7 @@ export async function checksOf(
 }
 
 async function runIn(
-  office: TestOffice,
+  office: TemporaryOffice,
   project: BenchmarkProject,
   options: ProjectOptions,
   minutes: number
@@ -219,22 +220,24 @@ async function runIn(
       positions.map(({ position }) => position),
       office.home
     ),
-    ...(errors.length === 0 ? {} : { error: errors.map(messageOf).join('\n') }),
+    ...(errors.length === 0
+      ? {}
+      : { error: errors.map(errorMessage).join('\n') }),
     pictures:
-      project.browser && unchecked === undefined
+      project.browser === true && unchecked === undefined
         ? await pictures(
             root,
             options.run,
             path.join(options.folder, `${project.test}-${round}`)
           )
         : [],
-    ...(options.keep ? { office: path.dirname(office.home) } : {}),
+    ...(options.keep === true ? { office: path.dirname(office.home) } : {}),
   };
 }
 
 /** Submit the project and approve what is proposed, until it is completed. */
 async function workOn(
-  office: TestOffice,
+  office: TemporaryOffice,
   project: BenchmarkProject,
   { maxCost, team }: ProjectOptions,
   onHired: (team: Hired) => void
@@ -296,7 +299,7 @@ const OWN_ITEM = /^(q-|resume-)/;
  * asked for, as long as the project runs.
  */
 export function answerQuestions(
-  office: Pick<TestOffice, 'cli'>,
+  office: Pick<TemporaryOffice, 'cli'>,
   answer: string,
   say: (line: string) => void,
   everyMs = 3000
@@ -343,13 +346,9 @@ export function answerQuestions(
   };
 }
 
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function endOf(error: unknown): BenchmarkRun['ended'] {
   if (error instanceof OutOfTime) return 'out_of_time';
-  const message = messageOf(error);
+  const message = errorMessage(error);
   if (/^Timed out waiting/.test(message)) return 'out_of_time';
   return /: out of budget/.test(message) ? 'out_of_budget' : 'stopped';
 }
@@ -364,7 +363,7 @@ function modelSeconds(events: OfficeEvent[]): number {
   return Math.round(ms / 100) / 10;
 }
 
-async function costOf(office: TestOffice): Promise<number | undefined> {
+async function costOf(office: TemporaryOffice): Promise<number | undefined> {
   const usage = await office
     .api()
     .getUsage({})
@@ -374,7 +373,7 @@ async function costOf(office: TestOffice): Promise<number | undefined> {
 
 /** What of `total` was spent on each worker; the rest is the CEO's. */
 async function costsOf(
-  office: TestOffice,
+  office: TemporaryOffice,
   total: number,
   events: OfficeEvent[]
 ): Promise<Costs | undefined> {

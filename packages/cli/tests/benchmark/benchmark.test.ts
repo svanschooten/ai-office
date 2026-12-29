@@ -5,11 +5,12 @@ import type {
   BenchmarkResult,
   BenchmarkTest,
 } from '@svanschooten/ai-office-core/benchmarks';
-import { comparisonChart } from './chart';
-import { comparisonPage } from './report';
-import { answerQuestions, checksOf } from './run-project';
-import { containerEnv } from './sandbox';
-import { BENCHMARK, testsNamed } from './tests';
+import { comparisonChart } from '../../src/benchmark/chart';
+import { comparisonPage } from '../../src/benchmark/report';
+import { answerQuestions, checksOf } from '../../src/benchmark/run-project';
+import { containerEnv } from '../../src/benchmark/sandbox';
+import { testsNamed } from '../../src/benchmark/options';
+import { BENCHMARK } from '../../src/benchmark/tests';
 
 const project = (test: string) => BENCHMARK.find(p => p.test === test)!;
 

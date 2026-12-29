@@ -1,6 +1,7 @@
 /**
- * `benchmark`: the results the office has, its own and the published ones.
- * They come from the daemon, so this works for a remote office too.
+ * `benchmark`: the results the office has, its own and the published ones,
+ * from the daemon, so for a remote office too; and a run of the tests, which
+ * is of this machine.
  */
 import { Command } from 'commander';
 import chalk from 'chalk';
@@ -18,6 +19,7 @@ import type {
   BenchmarkTest,
 } from '@svanschooten/ai-office-contract';
 import { allPages, type ApiClient } from '../api/client';
+import { RUN_OPTIONS, type RunOptions } from '../benchmark/options';
 import type { Outcome, Runner } from '../action';
 import type { CommandContext } from '../context';
 import { UsageError } from '../errors';
@@ -336,10 +338,43 @@ async function show(
   return { data: { ...result, tests: [own] }, text: detail(result, own) };
 }
 
+/** The tests read and run on this machine, whichever daemon you talk to. */
+function onlyHere(context: CommandContext, what: string): void {
+  const { context: daemon } = context.options;
+  if (daemon === undefined || daemon === 'local') return;
+  throw new UsageError(
+    `${what} works on this machine only, without --context. The model's context window is --context-tokens`
+  );
+}
+
+async function runTests(
+  context: CommandContext,
+  options: RunOptions
+): Promise<Outcome> {
+  onlyHere(context, 'A run');
+  // Only here: it brings the daemon's sandbox, which no other command needs
+  const { runBenchmark } = await import('../benchmark/run');
+  const done = await runBenchmark(options, {
+    home: context.home,
+    say: line => context.notice(line),
+    confirm: question => context.confirm(question),
+  });
+  if (done === undefined) return { data: null, text: 'Nothing was run.' };
+  const { result, file, report, text } = done;
+  return { data: { result, file, report }, text };
+}
+
+async function share(context: CommandContext, id: string): Promise<Outcome> {
+  onlyHere(context, 'Sharing');
+  const { shareBenchmark } = await import('../benchmark/share');
+  const { text, ...data } = shareBenchmark(id, context.home);
+  return { data, text };
+}
+
 export function registerBenchmarkCommands(program: Command, run: Runner) {
   const benchmark = program
     .command('benchmark')
-    .description('Look at how models did in the benchmark');
+    .description('Test your office or a model, and see how others did');
 
   benchmark
     .command('list')
@@ -352,4 +387,18 @@ export function registerBenchmarkCommands(program: Command, run: Runner) {
     .argument('<id>', 'The id of a result, or the name of a test')
     .argument('[test]', 'Of a result: everything about this test')
     .action(run.action(show));
+
+  const tests = benchmark
+    .command('run')
+    .description(
+      'Let your office do the tests, or with --base any model, each in a temporary office, and save the result'
+    );
+  RUN_OPTIONS.forEach(option => tests.addOption(option));
+  tests.action(run.action(runTests));
+
+  benchmark
+    .command('share')
+    .description('Show what sharing one of your results tells, and how to')
+    .argument('<id>', 'The id of a result of yours')
+    .action(run.action(share));
 }

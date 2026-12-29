@@ -1,5 +1,6 @@
 /**
- * The evals: the fixed projects of `projects.ts`, each in its own office with
+ * The evals: the fixed projects of the CLI's
+ * `benchmark/small-projects.ts`, each in its own office with
  * a real model. A project that isn't completed, or fails a check, is a
  * result, not a failed test; only a harness that can't run fails. Each run
  * is written to `test-data/evals/`. Run by hand; see `docs/testing.md`.
@@ -8,17 +9,22 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { LessonProposal } from '@svanschooten/ai-office-contract';
 import { TestOffice } from '../e2e/harness';
+import { lessons, list, positive, realModel } from '../e2e/real-model';
 import {
-  lessons,
-  list,
-  positive,
-  realModel,
+  commit,
+  lastStatus,
+  measure,
+} from '@svanschooten/ai-office-cli/benchmark/measure';
+import type { RunMetrics } from '@svanschooten/ai-office-cli/benchmark/metrics';
+import {
+  type Check,
+  PROJECTS,
   SMALL_PROJECT_CONFIG,
-} from '../e2e/real-model';
-import { commit, lastStatus, measure } from './measure';
-import type { RunMetrics } from './metrics';
-import { type Check, PROJECTS } from './projects';
-import { nodeRunner, type NodeRun } from './sandbox';
+} from '@svanschooten/ai-office-cli/benchmark/small-projects';
+import {
+  nodeRunner,
+  type NodeRun,
+} from '@svanschooten/ai-office-cli/benchmark/node-sandbox';
 
 /** Which projects run: `AI_OFFICE_EVAL_PROJECTS=library,mixed`, or all. */
 const only = list(process.env.AI_OFFICE_EVAL_PROJECTS);

@@ -1,18 +1,14 @@
 /**
  * The benchmark's tests: the project a team gets in each, the settings of its
  * office and what its work is checked for. A change to any of it, or to the
- * projects of `tests/eval/projects.ts`, can change results: raise the test's
+ * projects of `small-projects.ts`, can change results: raise the test's
  * number in `TEST_VERSIONS` with it.
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import {
-  BENCHMARK_SETS,
-  BENCHMARK_TESTS,
-  type BenchmarkTest,
-} from '@svanschooten/ai-office-core/benchmarks';
-import { SMALL_PROJECT_CONFIG } from '../e2e/real-model';
-import { type Check, PROJECTS } from '../eval/projects';
+import type { BenchmarkTest } from '@svanschooten/ai-office-core/benchmarks';
+import { MATERIAL } from './files';
+import { type Check, PROJECTS, SMALL_PROJECT_CONFIG } from './small-projects';
 import type { SandboxRun } from './sandbox';
 import { MISSING_FACT, PLANTED_ORDERS, REVIEW } from './careful';
 import { ANALYSIS, BUG_FIX, RESEARCH, written } from './work';
@@ -50,7 +46,7 @@ const ANSWER = 'Decide this yourself, as you think best, and go on.';
 /** The image the website test runs its code and its checks in. */
 export const BROWSER_IMAGE = 'mcr.microsoft.com/playwright:v1.66.1-noble';
 
-const WEBSITE = path.join(__dirname, 'website');
+const WEBSITE = path.join(MATERIAL, 'website');
 
 /** The lines of a poem, without headings, rules, fences and blank lines. */
 function verse(text: string): string[] {
@@ -275,21 +271,3 @@ export const BENCHMARK: BenchmarkProject[] = [
   PLANTED_ORDERS,
   SITE,
 ];
-
-/** The tests that `--tests` names, one by one or as a set, each once. */
-export function testsNamed(text: string): {
-  known: BenchmarkTest[];
-  unknown: string[];
-} {
-  const sets: Record<string, readonly string[]> = BENCHMARK_SETS;
-  const asked = text
-    .split(',')
-    .map(name => name.trim())
-    .flatMap(name => (Object.hasOwn(sets, name) ? sets[name]! : [name]));
-  return {
-    known: BENCHMARK_TESTS.filter(test => asked.includes(test)),
-    unknown: asked.filter(
-      name => !(BENCHMARK_TESTS as readonly string[]).includes(name)
-    ),
-  };
-}

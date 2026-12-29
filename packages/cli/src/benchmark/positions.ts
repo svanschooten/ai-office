@@ -7,11 +7,12 @@ import {
   type PositionRun,
   type PositionSetup,
 } from '@svanschooten/ai-office-core/benchmarks';
+import { packageRoot } from '@svanschooten/ai-office-core/config/defaults';
 import { parseLessons } from '@svanschooten/ai-office-core/config/lessons';
 import type { OfficeEvent } from '@svanschooten/ai-office-core/events';
-import { matching } from '../e2e/harness';
+import { matching } from './office';
 
-const SHIPPED = path.resolve(__dirname, '../../packages/core');
+const SHIPPED = packageRoot();
 
 /** The CEO has no worker id. */
 export const CEO = 'ceo';
@@ -67,6 +68,7 @@ export function positionsOf(
   const owners = new Map<string, string | undefined>();
   const done = new Map<string, string | undefined>();
   for (const event of events) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each case knows its event
     const data = event.data as any;
     switch (event.type) {
       case 'llm.call': {

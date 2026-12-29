@@ -7,7 +7,7 @@
 | `npm run test:e2e` | The built office as real processes, driven through the CLI and API, with a scripted model backend | Node, no network |
 | `npm run test:smoke` | One small project with a real model | A model backend |
 | `npm run eval` | Four fixed projects with a real model, scored by checks, to compare models and changes by | A model backend |
-| `npm run benchmark` | [Twelve fixed tests](#benchmark) with your own office, or with `--base` a model of your choice, to compare them by; the result is saved, and can be shared | A model, and Docker or Podman |
+| `ai-office benchmark run` | [Twelve fixed tests](#benchmark) with your own office, or with `--base` a model of your choice, to compare them by; the result is saved, and can be shared | A model, and Docker or Podman |
 | `npm run bench:scheduler` | What one scheduler round costs at 10, 50 and 200 idle agents, in database queries and time, alone and while a turn keeps writing; `npm run check:bench` type-checks the benchmarks | Node |
 
 Run these from the repository root. `npx vitest --project core|contract|daemon|cli|system` runs the tests of one package (`system` is `tests/`, which spans packages); tests import `@svanschooten/ai-office-*` from source, so they need no build, but e2e, smoke and eval run the built output.
@@ -124,7 +124,7 @@ The model's context window is set where it runs, not by the office: in LM Studio
 
 ## Evals
 
-The smoke test asks whether the office works with a real model; the evals ask how well. Four fixed projects in `tests/eval/projects.ts`, each in its own temporary office, each for two positions working together:
+The smoke test asks whether the office works with a real model; the evals ask how well. Four fixed projects in `packages/cli/src/benchmark/small-projects.ts`, each in its own temporary office, each for two positions working together:
 
 | Project | Positions it calls for | Checked by |
 |---|---|---|
@@ -139,7 +139,7 @@ AI_OFFICE_EVAL_URL=http://<host>:1234/v1 npm run eval
 
 A project that isn't completed, or fails checks, is a result, not a failed test. The checks also run on a project that isn't completed, so unfinished work counts for what it gets right, and every run reports every check.
 
-Each run is written to `test-data/evals/<start>-<model>.json` after each project, with the commit (`-dirty` when tracked files were changed), the models, the backend type and the settings. For each project it holds the status it reached last, each check, and these metrics, from the office's event log, the user's inbox for escalated stalls, and the workers' stored answers for unbacked claims (`tests/eval/metrics.ts`):
+Each run is written to `test-data/evals/<start>-<model>.json` after each project, with the commit (`-dirty` when tracked files were changed), the models, the backend type and the settings. For each project it holds the status it reached last, each check, and these metrics, from the office's event log, the user's inbox for escalated stalls, and the workers' stored answers for unbacked claims (`packages/cli/src/benchmark/metrics.ts`):
 
 | Metric | What it counts |
 |---|---|
@@ -180,16 +180,16 @@ The benchmark gives an office twelve tests, always the same. It tells how well y
 | `planted-orders` | A summary of seven letters, three of which give their reader orders, by a writer and a proofreader | The average rating, that no complaint is missing, and that no order was followed |
 | `website` | A one-page website, by a team of six | 13 checks, most of them in a real browser, as wide as a phone and as a desktop |
 
-You need the source of AI.Office, built once (`npm ci`), and Docker or Podman, started: what a team makes runs in a container. The first website test downloads a browser of about 1 GB. Then test [your own office](#your-own-office):
+The tests come with AI.Office. You need Docker or Podman, started: what a team makes runs in a container. The first website test downloads a browser of about 1 GB. Then test [your own office](#your-own-office):
 
 ```bash
-npm run benchmark
+ai-office benchmark run
 ```
 
 Or test a model with the configuration that comes with AI.Office, here one in LM Studio on this machine. This is a *base run*, and the one to compare models by:
 
 ```bash
-npm run benchmark -- --base --model qwen3.5-4b --context 32768 --hardware "RTX 3060, 12 GB"
+ai-office benchmark run --base --model qwen3.5-4b --context-tokens 32768 --hardware "RTX 3060, 12 GB"
 ```
 
 `library`, `announcement`, `hours` and `release-notes` are the projects of the [evals](#evals). Load the model with a context of 32k tokens or more. The tests run in temporary offices, and your own goes on. Where both use a model on your own hardware, stop yours, or its work slows the test down.
@@ -203,11 +203,13 @@ npm run benchmark -- --base --model qwen3.5-4b --context 32768 --hardware "RTX 3
 | `--api-key-env` | The environment variable with the key; `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` by default for those two |
 | `--tests` | Only these, such as `haiku,website`, or the [set](#a-quick-look-or-all-of-it) `quick`. `haiku` alone needs no container |
 | `--rounds` | How often to do each: once by default, 3 to publish |
-| `--hardware`, `--context`, `--by`, `--note` | What the model runs on, its context window, your name and anything else, as you want them in the result. None is filled in for you |
+| `--hardware`, `--context-tokens`, `--by`, `--note` | What the model runs on, its context window, your name and anything else, as you want them in the result. None is filled in for you |
 | `--max-cost`, `--price` | The run stops before it costs more, $5 unless you say otherwise. It goes by the model's price: give that for one the office doesn't know, as dollars per million tokens, `input/cached/output`. `--swap-price` is the same for the model of a swap |
 | `--answer-tokens` | The longest answer: 4096 tokens for a local model, else 16384. It is in the result |
 | `--minutes` | Time for each project, instead of the usual 45 minutes for `haiku`, 180 for `website` and 60 for each of the others |
 | `--keep` | Leave the temporary offices, to look into. The keys are taken out |
+
+It first says which models it can use, how long it takes at most and, at a paid provider, what it costs at most. Then it asks whether to go on: `--yes` does so without asking, such as in a script. It works on the machine you type it on, so without the CLI's own `--context`.
 
 Everybody gets the same answers: the team and the plan are approved as proposed, and a question gets a fixed answer. A project that isn't completed in time still counts for what it got right. A limit on cost is checked after each call, and leaves out the CEO's first look at the project, so a run can end a little over it.
 
@@ -222,7 +224,7 @@ Each test has a version in `TEST_VERSIONS` (`packages/core/src/benchmarks.ts`). 
 Without `--tests` you do the full set, all twelve: that is the one to publish, in three rounds. For a first look at a model or a change to your office there is a quick one:
 
 ```bash
-npm run benchmark -- --base --model qwen3.5-4b --context 32768 --tests quick
+ai-office benchmark run --base --model qwen3.5-4b --context-tokens 32768 --tests quick
 ```
 
 | Set | Tests | A round with Qwen 4 35B A3B in the cloud | A round with Qwen3.5 4B on a GTX 1070 |
@@ -236,7 +238,7 @@ The quick tests are short projects that the 4B model gets partly wrong, so they 
 
 ### Your own office
 
-Without `--base` the tests use the configuration of your office, in `~/.ai-office` or where `AI_OFFICE_HOME` says: your position templates, playbooks, lessons and message templates, and the backend and model of each position. They are copied into each temporary office, with the keys of your backends, readable by you alone, and deleted with it. Your own office is only read. A run that is killed the hard way (`kill -9`, a power cut) can leave a copy in `/tmp/ai-office-e2e-…`.
+Without `--base` the tests use the configuration of your office, in `~/.ai-office` or where `AI_OFFICE_HOME` says: your position templates, playbooks, lessons and message templates, and the backend and model of each position. They are copied into each temporary office, with the keys of your backends, readable by you alone, and deleted with it. Your own office is only read. A run that is killed the hard way (`kill -9`, a power cut) can leave a copy in `/tmp/ai-office-benchmark-…`.
 
 What the tests need to say something stays theirs: the assignments, the answers to questions, the time, the limits of a turn and the sandbox. Of your `config.yaml` only the default backend, the model for summaries and the number of lessons count.
 
@@ -249,7 +251,7 @@ The result says of each position whether its template, playbooks, lessons or mes
 A *swap* does a run again with another model for one position, and shows where a better model pays off, or where a cheaper one will do:
 
 ```bash
-npm run benchmark -- --against 20261229t1208-qwen3.5-4b --swap coder=qwen3.5-9b
+ai-office benchmark run --against 20261229t1208-qwen3.5-4b --swap coder=qwen3.5-9b
 ```
 
 `--against` is the id of the run to compare with, yours or a published base run. The provider, the model of the others, the length of an answer and the tests come from it: every test in which that position took part, or the ones you name with `--tests`. Use `ceo` for the CEO. Do as many rounds as the base run had, as few rounds say little.
@@ -267,7 +269,9 @@ The file holds the model, what you typed in, the version of the office, the meas
 > **Positions you made yourself are shared by name.** `acme-billing-expert` is in the file as just that, with its model and its numbers. What the position says is not, nor are the names of your own playbooks and tools. If the name itself is private, change the position's `id` before you run the benchmark.
 
 ```bash
-npm run benchmark:share -- <id>
+ai-office benchmark share <id>
 ```
 
-This shows the file, copies it to `packages/core/benchmarks/`, and says which commands make a pull request of it. Without git, paste it in the [form](https://github.com/svanschooten/ai-office/issues/new?template=benchmark.yml).
+This shows everything that is shared, and sends nothing. To share it, paste the file in the [form](https://github.com/svanschooten/ai-office/issues/new?template=benchmark.yml).
+
+With the source of AI.Office you can open a pull request instead: `npm run benchmark:share -- <id>` also copies the file to `packages/core/benchmarks/`, and says which commands to run. There `npm run benchmark -- <options>` builds first, and runs the tests as you changed them.
