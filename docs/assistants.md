@@ -37,7 +37,7 @@ AI_OFFICE_TOKEN="$(cat ~/.config/ai-office-assistant)" claude
 | Pass on your answers, and write to workers | Yes |
 | Start a project | No: it gives you the command to run |
 | See and make folders for a project | No: that goes with starting one |
-| Approve, reject, pause, cancel, or change a budget | No: it gives you the command to run |
+| Approve, reject, pause, move, cancel, or change a budget | No: it gives you the command to run |
 | Change settings, positions, backends and tokens | No |
 
 With `approve` added it can start projects, but then it can approve teams and plans too: the office can't tell the two apart. The skill still tells it to ask you first.

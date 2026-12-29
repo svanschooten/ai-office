@@ -10,7 +10,7 @@ import {
 } from '@svanschooten/ai-office-core/project-document';
 import { ApiClient, ApiRequestError, Project } from './api/client';
 import { UsageError } from './errors';
-import { printable } from './format';
+import { printable, shellQuoted } from './format';
 
 export interface ProjectFolder {
   id: string;
@@ -68,7 +68,7 @@ export async function compareFolder(
 
 /** How a user tells the office that a project's folder has moved. */
 export const moveHint = (id: string, status: ProjectState, folder: string) =>
-  `${(ACTIVE_PROJECT_STATES as readonly string[]).includes(status) ? `pause it (ai-office project pause ${id}), then ` : ''}send PATCH /api/v1/projects/${id} with {"rootDirectory": ${JSON.stringify(printable(folder))}} (the CLI has no command for it)`;
+  `${(ACTIVE_PROJECT_STATES as readonly string[]).includes(status) ? `pause it (ai-office project pause ${id}), then ` : ''}run ai-office project move ${shellQuoted(printable(folder))} ${id}`;
 
 export interface FolderProject {
   found?: ProjectFolder | undefined;

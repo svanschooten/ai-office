@@ -9,6 +9,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { promisify } from 'util';
 import { UsageError } from './errors';
+import { shellQuoted } from './format';
 
 /** Its names on Windows, in the Start menu and among what starts with it. */
 const NAME = 'AI.Office';
@@ -23,7 +24,6 @@ export interface LauncherSettings {
   path: string;
 }
 
-const shellQuoted = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
 const powershellQuoted = (value: string) => `'${value.replace(/'/g, "''")}'`;
 
 /** The script on the Linux side: runs the CLI, and shows what went wrong. */

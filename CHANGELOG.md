@@ -4,6 +4,7 @@
 
 ### Added
 
+- Tell the office where a project's folder is after you moved it: `ai-office project move <folder> [id]`, and *Change folder* on the project's page in the web UI and beside its floor in the building. This needed the API. The project has to be paused, and the office moves no files itself.
 - The office notices when a script that a check runs, such as `check.js` in `node check.js`, was changed since the work started: the result says so, and you get a notice. A worker could rewrite such a script, and the check then passed or failed anything without a word. If the change is right, accept it with the button at the check in the web UI, or with `ai-office task accept-script`.
 
 ### Fixed

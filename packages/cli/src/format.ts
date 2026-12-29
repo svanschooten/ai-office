@@ -33,3 +33,7 @@ export function excerpt(text: string, max = 50): string {
   const line = text.replace(/\s+/g, ' ').trim();
   return line.length > max ? `${line.slice(0, max - 1)}…` : line;
 }
+
+/** A text as one word of a shell command, in which nothing is run. */
+export const shellQuoted = (value: string) =>
+  `'${value.replace(/'/g, `'\\''`)}'`;

@@ -271,6 +271,7 @@ describe('OfficeView', () => {
   it("cancels a project from its floor, once that is confirmed", async () => {
     const { view } = await open('/office?floor=project-p1');
     const button = () => view.findAll('.side button').find(b => b.text() === 'Cancel project');
+    expect(view.findAll('.side button').some(b => b.text() === 'Change folder')).toBe(true);
     await button()!.trigger('click');
     await flushPromises();
     const dialog = document.querySelector('.dialog')!;

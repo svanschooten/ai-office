@@ -1,6 +1,5 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
-import * as path from 'path';
 import { ApiClient, allPages, Project } from '../api/client';
 import {
   ApiRequestError,
@@ -16,6 +15,7 @@ import { UsageError } from '../errors';
 import { printable, table } from '../format';
 import { compareFolder, moveHint } from '../project-folder';
 import { proposalLines } from './approve-team';
+import { onDaemon } from './folder';
 
 const listProjects = (client: ApiClient) =>
   allPages(query => client.getProjects(query));
@@ -83,16 +83,16 @@ function details(project: Project): string[] {
 }
 
 /**
- * Submit it; when its folder holds files the office will follow, only once
- * the user has seen which and agrees.
+ * Send what gives a project a folder; when that holds files the office will
+ * follow, only once the user has seen which and agrees. Undefined when not.
  */
-async function submit(
+async function withOfficeFiles<T>(
   context: CommandContext,
-  body: Parameters<ApiClient['postProjects']>[0]
-): Promise<Outcome> {
-  let created: Awaited<ReturnType<ApiClient['postProjects']>>;
+  folder: string,
+  send: (accepted: { acceptOfficeFiles?: true }) => Promise<T>
+): Promise<T | undefined> {
   try {
-    created = await context.client.postProjects(body);
+    return await send({});
   } catch (error) {
     if (
       !(error instanceof ApiRequestError) ||
@@ -107,15 +107,21 @@ async function submit(
       `The folder already holds files the office will follow, which agents may have written. A position template can give workers tools and the network.`
     );
     const agreed = await context.confirm(
-      `use the office files in ${printable(body.rootDirectory)}: ${files.join(', ')}`
+      `use the office files in ${printable(folder)}: ${files.join(', ')}`
     );
-    if (!agreed) {
-      return { data: { cancelled: true }, text: 'No project was created.' };
-    }
-    created = await context.client.postProjects({
-      ...body,
-      acceptOfficeFiles: true,
-    });
+    return agreed ? send({ acceptOfficeFiles: true }) : undefined;
+  }
+}
+
+async function submit(
+  context: CommandContext,
+  body: Parameters<ApiClient['postProjects']>[0]
+): Promise<Outcome> {
+  const created = await withOfficeFiles(context, body.rootDirectory, accepted =>
+    context.client.postProjects({ ...body, ...accepted })
+  );
+  if (created === undefined) {
+    return { data: { cancelled: true }, text: 'No project was created.' };
   }
   context.info(
     'The CEO is analyzing your project and proposing a team. Follow it with: ai-office project status'
@@ -125,6 +131,47 @@ async function submit(
     text: [
       chalk.green(`Project created: ${created.projectId}`),
       chalk.blue(`Project document: ${created.projectUrl}`),
+    ],
+  };
+}
+
+/** Give a project the folder that its user moved or copied it to. */
+async function move(
+  context: CommandContext,
+  folder: string,
+  id: string | undefined
+): Promise<Outcome> {
+  const projectId = await context.requireProject(id);
+  const rootDirectory = onDaemon(context, folder);
+  const before = (await context.client.getProjectsById(projectId))
+    .rootDirectory;
+  const moved = await withOfficeFiles(context, rootDirectory, accepted =>
+    context.client.patchProjectsById(projectId, { rootDirectory, ...accepted })
+  );
+  if (moved === undefined) {
+    return { data: { cancelled: true }, text: 'Nothing was changed.' };
+  }
+  // It is moved: not being able to look is no reason to fail
+  const found = await context.client
+    .getFolders({ path: moved.rootDirectory })
+    .catch(() => undefined);
+  const holdsIt = found === undefined || found.holds === projectId;
+  return {
+    data: moved,
+    text: [
+      chalk.green(
+        `The folder of project ${projectId} is now ${printable(moved.rootDirectory)}`
+      ),
+      ...(holdsIt
+        ? []
+        : [
+            chalk.yellow(
+              `It doesn't hold this project's .ai-office yet. The office moves no files: copy yours there, with .ai-office${before === undefined ? '' : ` from ${printable(before)}`}, before you go on.`
+            ),
+          ]),
+      ...(moved.status === 'paused'
+        ? [`Go on with it: ai-office project resume ${projectId}`]
+        : []),
     ],
   };
 }
@@ -180,14 +227,11 @@ export function registerProjectCommands(program: Command, run: Runner) {
       description: string,
       options: { name?: string; dir?: string }
     ) => {
-      const { cwd } = context.environment;
-      // A remote daemon's folders are not ours to resolve or look into
       const rootDirectory =
         options.dir === undefined
-          ? cwd
-          : context.client.isLocal
-            ? path.resolve(cwd, options.dir)
-            : options.dir;
+          ? context.environment.cwd
+          : onDaemon(context, options.dir);
+      // A remote daemon's folders are not ours to look into
       if (context.client.isLocal) {
         const existing = await readManifest(rootDirectory);
         const known = (await listProjects(context.client)).find(
@@ -328,6 +372,15 @@ export function registerProjectCommands(program: Command, run: Runner) {
         })
       );
   }
+
+  project
+    .command('move')
+    .description(
+      "Say where a project's folder is, after you moved or copied it there yourself; pause the project first"
+    )
+    .argument('<folder>', "The folder, on the daemon's machine")
+    .argument('[id]', ID_ARGUMENT)
+    .action(run.action(move));
 
   // To look only: `approve` shows them too, and then asks
   project

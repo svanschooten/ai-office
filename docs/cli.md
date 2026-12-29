@@ -337,6 +337,8 @@ Commands:
   archive [id]                    Archive a project that has ended: workers are
                                   terminated, history kept
   delete [id]                     Delete a project
+  move <folder> [id]              Say where a project's folder is, after you moved or
+                                  copied it there yourself; pause the project first
   team [id]                       Show the team proposed for a project, or the one it has
   plan [id]                       Show the plan of a project
   questions [id]                  Show what the CEO asks or finds unclear about a project,
@@ -519,6 +521,26 @@ Options:
 
 Examples:
   $ ai-office project delete <id> --yes
+```
+
+## ai-office project move
+
+```text
+Usage: ai-office project move [options] <folder> [id]
+
+Say where a project's folder is, after you moved or copied it there yourself; pause the
+project first
+
+Arguments:
+  folder      The folder, on the daemon's machine
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project move ~/code/new-place <id>
+  $ ai-office project move . <id>
 ```
 
 ## ai-office project team

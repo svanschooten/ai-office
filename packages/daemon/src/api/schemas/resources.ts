@@ -909,6 +909,8 @@ export const FolderResource = z
     refused: z.string().optional(),
     /** The project that has it already. */
     project: FolderProject.optional(),
+    /** The project whose `.ai-office` it holds, by what that says itself. */
+    holds: z.string().optional(),
     /** Whether it is a git repository. */
     git: z.boolean(),
     /** Whether its drive ignores case; not there when that can't be told. */
