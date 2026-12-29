@@ -1017,7 +1017,8 @@ flowchart LR
   month](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
 - **The daemon fetches it,** when someone opens the benchmarks and at most once a
   day, checks it as strictly as a file of your own, and keeps the last good copy. It
-  sends nothing about you or your office, and a setting turns it off.
+  sends nothing about you or your office. This is on by default, and a setting turns
+  it off (decided 2026-12-29).
 - **The wizard** lets you choose runs, shows every line that gets public, and opens
   GitHub in your browser, where you make the pull request with your own account. So
   the office needs no key for GitHub. A link that already holds the file only works
