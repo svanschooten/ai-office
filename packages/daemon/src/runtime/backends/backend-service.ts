@@ -24,6 +24,8 @@ export interface ResolvedModel {
   seesImages?: boolean | undefined;
 }
 
+const INVALID_KEY = 'Authentication failed: Invalid API key';
+
 /** Ends a request at the backend's timeout, or when the caller gives up. */
 function requestSignal(
   config: BackendConfig,
@@ -178,7 +180,7 @@ export class BackendService {
     };
   }
 
-  /** Check that a backend answers: it must list its models. */
+  /** Check that a backend answers: it must list its models and take the key. */
   async test(
     id: BackendId,
     /** Gives up on it early, as when the office stops. */
@@ -187,6 +189,7 @@ export class BackendService {
     const started = Date.now();
     try {
       const models = await this.listModels(id, signal);
+      await this.checkKey(id, signal);
       return {
         ok: true,
         latencyMs: Date.now() - started,
@@ -199,6 +202,38 @@ export class BackendService {
         error: errorMessage(error),
       };
     }
+  }
+
+  /**
+   * Fails when a server refuses the key. Some, such as Venice and OpenRouter,
+   * list their models for anyone, so a list alone says nothing about the key.
+   * A chat request without a model or messages is refused for what is missing
+   * when the key is good, so it runs no model and costs nothing.
+   */
+  async checkKey(id: BackendId, signal?: AbortSignal): Promise<void> {
+    const config = this.getBackend(id);
+    if (config.type !== 'openai-compatible') return;
+    const apiKey = nonEmpty(resolveApiKey(config));
+    if (apiKey === undefined) return;
+    const url = nonEmpty(config.url) ?? DEFAULT_URLS.openai;
+    let status: number;
+    try {
+      const response = await fetch(`${url}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: '{}',
+        signal: requestSignal(config, signal),
+      });
+      status = response.status;
+      await response.body?.cancel().catch(() => undefined);
+    } catch {
+      // It listed its models, and this tells nothing about the key
+      return;
+    }
+    if (status === 401) throw new BackendError(id, INVALID_KEY);
   }
 
   /**
@@ -288,7 +323,7 @@ export class BackendService {
 
       if (!response.ok) {
         if (response.status === 401) {
-          throw new Error('Authentication failed: Invalid API key');
+          throw new Error(INVALID_KEY);
         }
         throw new Error(`Failed to fetch models: ${response.statusText}`);
       }
@@ -335,7 +370,7 @@ export class BackendService {
 
       if (!response.ok) {
         if (response.status === 401) {
-          throw new Error('Authentication failed: Invalid API key');
+          throw new Error(INVALID_KEY);
         }
         throw new Error(`Failed to fetch models: ${response.statusText}`);
       }

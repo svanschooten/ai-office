@@ -97,6 +97,7 @@ async function checkBackend(
   let listed: Set<string>;
   try {
     listed = new Set((await service.listModels(id)).map(m => m.id));
+    await service.checkKey(id);
   } catch (error) {
     return fail(name, `Does not answer: ${errorMessage(error)}`);
   }

@@ -353,14 +353,15 @@ function backendOf({ model: main, swap: swapped, options }: Plan): {
 /** Fail now, and not after an hour, when the model can't be reached. */
 async function reach(model: RealModel): Promise<void> {
   await withOffice({ model }, false, async office => {
+    // The test checks the key too; some servers list their models for anyone
+    const test = await office.runCli(['backend', 'test', 'lmstudio']);
     const { code, out } = await office.runCli([
       'model',
       'list',
       '-b',
       'lmstudio',
     ]);
-    if (code !== 0) {
-      const test = await office.runCli(['backend', 'test', 'lmstudio']);
+    if (test.code !== 0 || code !== 0) {
       let reason = 'it does not answer';
       try {
         reason = (JSON.parse(test.out) as { error?: string }).error ?? reason;
