@@ -5,6 +5,10 @@
 - **Benchmarks per position:** a result shows what each position did: its model, time, tokens and cost, the tool calls that failed, and its tasks that were sent back or blocked. Each test has its own version now, so a new test leaves older results of the others valid.
 - **Swap one position:** `npm run benchmark -- --against <result> --swap coder=<model>` does a benchmark again with another model for one position and the same teams, to see where a better or cheaper model pays off.
 
+### Fixed
+
+- A wrong or old API key went unnoticed with a server that lists its models for anyone, such as Venice or OpenRouter: the office said that the backend answers, and work then waited. `ai-office backend test`, connecting a provider and `ai-office doctor` now check the key as well, without running a model. `npm run benchmark` stops right away instead of waiting out its time.
+
 ## 0.4.1 (2026-12-29)
 
 Projects that no longer get stuck on a check, and folders you can move.
