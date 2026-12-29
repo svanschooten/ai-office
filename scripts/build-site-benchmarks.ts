@@ -6,25 +6,33 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import {
+  type BenchmarkEntry,
   listBenchmarks,
-  PUBLISHED_BENCHMARKS_DIR,
+  readBenchmarks,
   SHARED_BENCHMARKS_URL,
   toShared,
 } from '@svanschooten/ai-office-core/benchmarks';
+import { CONTRIBUTED_BENCHMARKS_DIR } from './check-shared-benchmarks';
 import { benchmarkResource } from '../packages/daemon/src/api/routes/benchmarks';
 
 const out = path.resolve(__dirname, '../clients/web/dist-site');
 // No home: only what the repository has
-const { entries, invalid } = listBenchmarks(
-  path.join(out, 'none'),
-  PUBLISHED_BENCHMARKS_DIR
-);
+const project = listBenchmarks(path.join(out, 'none'));
+const others = readBenchmarks(CONTRIBUTED_BENCHMARKS_DIR);
+const invalid = [...project.invalid, ...others.invalid];
 if (invalid.length > 0) {
   for (const { file, error } of invalid) {
     process.stderr.write(`${file}: ${error}\n`);
   }
   process.exit(1);
 }
+const entries = [
+  ...project.entries,
+  ...others.results.map((result): BenchmarkEntry => ({
+    result,
+    source: 'published',
+  })),
+].sort((a, b) => b.result.startedAt.localeCompare(a.result.startedAt));
 
 const write = (name: string, content: unknown) =>
   fs.writeFileSync(path.join(out, name), `${JSON.stringify(content)}\n`);

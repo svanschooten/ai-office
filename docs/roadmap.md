@@ -1326,9 +1326,9 @@ need none: they start with the results that are there.
 
 - [x] **`ai-office benchmark share`:** choose, read, open the pull request; then the
       wizard in the web UI and the building.
-- [ ] **CI for shared results:** only new files in the right format, within a limit on
-      size, and no two the same.
-- [ ] A guide for sharing, and for how to read the results.
+- [x] **CI for shared results:** only new files in the right format, within a limit on
+      size, and no two the same. They are in `benchmarks/`, apart from the project's own.
+- [x] A guide for sharing, and for how to read the results.
 - [ ] **Advice per position,** once there are enough swaps: beside the model of a
       position, what did well there and on how many runs that rests. It never changes
       a model by itself.

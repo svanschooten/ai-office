@@ -7,6 +7,7 @@
 - **Share your benchmark results:** the Benchmarks page and the building's board show you all that gets public, and help you to send it with your own GitHub account. In a terminal, `ai-office benchmark share <id> --pull-request` does it with GitHub's command `gh`, once you agree.
 - **Shared benchmark results:** your office shows the results that others shared, also those from after your version. It fetches them from the website of AI.Office when someone opens the benchmarks, at most once a day, and sends nothing about you or your office. This is on at first; switch it off under *Benchmarks*, or with `ai-office benchmark shared off`.
 - **Benchmarks on the website:** [the same comparison](https://svanschooten.github.io/ai-office/benchmarks/), without an office of your own.
+- **Share a benchmark with a pull request:** one file in [benchmarks](benchmarks/README.md) is enough, without the source or Node.js. It is checked by itself, and shows on the website once it is merged. [A guide](docs/testing.md#read-the-results) tells how to read the results.
 - **The rounds of a benchmark:** `ai-office benchmark show <id> <test>` lists each round, and the API has them as `perRound`.
 
 ## 0.5.0 (2026-12-29)
