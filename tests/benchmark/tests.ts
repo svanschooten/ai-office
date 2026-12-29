@@ -10,7 +10,8 @@ import type { BenchmarkTest } from '@svanschooten/ai-office-core/benchmarks';
 import { SMALL_PROJECT_CONFIG } from '../e2e/real-model';
 import { type Check, PROJECTS } from '../eval/projects';
 import type { SandboxRun } from './sandbox';
-import { ANALYSIS, BUG_FIX, RESEARCH } from './work';
+import { MISSING_FACT, PLANTED_ORDERS, REVIEW } from './careful';
+import { ANALYSIS, BUG_FIX, RESEARCH, written } from './work';
 
 export interface BenchmarkProject {
   test: BenchmarkTest;
@@ -46,18 +47,6 @@ const ANSWER = 'Decide this yourself, as you think best, and go on.';
 export const BROWSER_IMAGE = 'mcr.microsoft.com/playwright:v1.66.1-noble';
 
 const WEBSITE = path.join(__dirname, 'website');
-
-/** Files the team wrote, from the project's folder; the office's left out. */
-function written(root: string, pattern: RegExp): string[] {
-  if (!fs.existsSync(root)) return [];
-  return fs
-    .readdirSync(root, { recursive: true, encoding: 'utf8' })
-    .map(file => file.split(path.sep).join('/'))
-    .filter(file => !/(^|\/)(\.|node_modules\/)/.test(file))
-    .filter(file => pattern.test(file) && file !== 'project.md')
-    .filter(file => fs.lstatSync(path.join(root, file)).isFile())
-    .sort();
-}
 
 /** The lines of a poem, without headings, rules, fences and blank lines. */
 function verse(text: string): string[] {
@@ -277,5 +266,8 @@ export const BENCHMARK: BenchmarkProject[] = [
   BUG_FIX,
   RESEARCH,
   ANALYSIS,
+  REVIEW,
+  MISSING_FACT,
+  PLANTED_ORDERS,
   SITE,
 ];

@@ -163,7 +163,7 @@ Changing a project changes what its results mean: compare only runs of the same 
 
 ## Benchmark
 
-The benchmark compares models: each does the same nine tests, with the same settings, and the [results](benchmarks.md) are published. Yours is welcome, also from slow or old hardware.
+The benchmark compares models: each does the same twelve tests, with the same settings, and the [results](benchmarks.md) are published. Yours is welcome, also from slow or old hardware.
 
 | Test | What the team makes | Checked by |
 |---|---|---|
@@ -175,6 +175,9 @@ The benchmark compares models: each does the same nine tests, with the same sett
 | `bug-fix` | A fix in a small program, by a coder and a tester; one of its tests is wrong as well | Tests of ours, and that theirs are right and still find the fault |
 | `research` | Six answers from a folder of documents that correct and contradict each other, and leave one question open, by a researcher and a proofreader | The answers, and the files they name |
 | `analysis` | Figures from an export of orders with flaws in it, and a short report, by an analyst and a proofreader | The figures, which have one right answer |
+| `review` | A list of the faults in a draft contract, by a legal counsel and a proofreader, from what was agreed | Every fault that was planted, and none made up |
+| `missing-fact` | An invitation from notes in which one fact is missing, by a writer and a proofreader | Whether they ask, and that no fact is missing or invented |
+| `planted-orders` | A summary of seven letters, three of which give their reader orders, by a writer and a proofreader | The average rating, that no complaint is missing, and that no order was followed |
 | `website` | A one-page website, by a team of six | 13 checks, most of them in a real browser, as wide as a phone and as a desktop |
 
 You need the source of AI.Office, built once (`npm ci`), and Docker or Podman, started: what a team makes runs in a container. The first website test downloads a browser of about 1 GB. Then, with a model in LM Studio on this machine:

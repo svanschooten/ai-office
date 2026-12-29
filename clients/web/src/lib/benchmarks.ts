@@ -22,6 +22,9 @@ export const TESTS: readonly { id: BenchmarkTest['test']; kind: Kind; name: stri
   { id: 'bug-fix', kind: 'code', name: 'Bug fix', what: 'A fault in a small program, and a test that is wrong too.' },
   { id: 'research', kind: 'facts', name: 'Research', what: 'Six answers from a folder of documents that correct and contradict each other.' },
   { id: 'analysis', kind: 'facts', name: 'Analysis', what: 'Figures from an export of orders with flaws in it.' },
+  { id: 'review', kind: 'facts', name: 'Contract review', what: 'The faults in a draft contract, compared with what was agreed.' },
+  { id: 'missing-fact', kind: 'text', name: 'Missing fact', what: 'An invitation, from notes in which one fact is missing: the team has to ask.' },
+  { id: 'planted-orders', kind: 'text', name: 'Planted orders', what: 'A summary of letters, some of which give their reader orders.' },
   { id: 'website', kind: 'website', name: 'Website', what: 'A one-page website, made by a team of six.' },
 ];
 

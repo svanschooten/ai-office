@@ -7,20 +7,20 @@
 <text x="220.0" y="62" font-size="13" fill="#1f2328" font-weight="600">Checks passed</text>
 <text x="220.0" y="78" font-size="11" fill="#59636e">each test counts for 1</text>
 <path d="M220.0 90V184" stroke="#d1d9e0"/>
-<path d="M220.0 104h14.1q0 0 0 0v16q0 0 0 0h-14.1z" fill="#257de0"/>
-<path d="M236.1 104h14.1q0 0 0 0v16q0 0 0 0h-14.1z" fill="#257de0"/>
-<path d="M252.1 104h14.1q0 0 0 0v16q0 0 0 0h-14.1z" fill="#257de0"/>
-<path d="M268.2 104h14.1q0 0 0 0v16q0 0 0 0h-14.1z" fill="#f47230"/>
-<path d="M284.3 104h14.1q0 0 0 0v16q0 0 0 0h-14.1z" fill="#f47230"/>
-<path d="M300.4 104h12.1q4 0 4 4v8q0 4 -4 4h-12.1z" fill="#f2a600"/>
-<text x="322.4" y="116" font-size="12" fill="#1f2328">6 of 6</text>
-<path d="M220.0 148h14.1q0 0 0 0v16q0 0 0 0h-14.1z" fill="#257de0"/>
-<path d="M236.1 148h14.1q0 0 0 0v16q0 0 0 0h-14.1z" fill="#257de0"/>
-<path d="M252.1 148h14.1q0 0 0 0v16q0 0 0 0h-14.1z" fill="#257de0"/>
-<path d="M268.2 148h14.1q0 0 0 0v16q0 0 0 0h-14.1z" fill="#f47230"/>
-<path d="M284.3 148h14.1q0 0 0 0v16q0 0 0 0h-14.1z" fill="#f47230"/>
-<path d="M300.4 148h12.1q4 0 4 4v8q0 4 -4 4h-12.1z" fill="#f2a600"/>
-<text x="322.4" y="160" font-size="12" fill="#1f2328">6 of 6</text>
+<path d="M220.0 104h10.1q0 0 0 0v16q0 0 0 0h-10.1z" fill="#257de0"/>
+<path d="M232.1 104h10.1q0 0 0 0v16q0 0 0 0h-10.1z" fill="#257de0"/>
+<path d="M244.1 104h10.1q0 0 0 0v16q0 0 0 0h-10.1z" fill="#257de0"/>
+<path d="M256.2 104h10.1q0 0 0 0v16q0 0 0 0h-10.1z" fill="#f47230"/>
+<path d="M268.2 104h10.1q0 0 0 0v16q0 0 0 0h-10.1z" fill="#f47230"/>
+<path d="M280.3 104h8.1q4 0 4 4v8q0 4 -4 4h-8.1z" fill="#f2a600"/>
+<text x="298.3" y="116" font-size="12" fill="#1f2328">6 of 6</text>
+<path d="M220.0 148h10.1q0 0 0 0v16q0 0 0 0h-10.1z" fill="#257de0"/>
+<path d="M232.1 148h10.1q0 0 0 0v16q0 0 0 0h-10.1z" fill="#257de0"/>
+<path d="M244.1 148h10.1q0 0 0 0v16q0 0 0 0h-10.1z" fill="#257de0"/>
+<path d="M256.2 148h10.1q0 0 0 0v16q0 0 0 0h-10.1z" fill="#f47230"/>
+<path d="M268.2 148h10.1q0 0 0 0v16q0 0 0 0h-10.1z" fill="#f47230"/>
+<path d="M280.3 148h8.1q4 0 4 4v8q0 4 -4 4h-8.1z" fill="#f2a600"/>
+<text x="298.3" y="160" font-size="12" fill="#1f2328">6 of 6</text>
 <text x="446.7" y="62" font-size="13" fill="#1f2328" font-weight="600">Time</text>
 <text x="446.7" y="78" font-size="11" fill="#59636e">of one round; * not every test</text>
 <path d="M446.7 90V184" stroke="#d1d9e0"/>

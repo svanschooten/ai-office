@@ -10,10 +10,10 @@ import { type NodeRun, withCopy } from '../eval/sandbox';
 import type { Check } from '../eval/projects';
 import type { BenchmarkProject } from './tests';
 
-const ANSWER = 'Decide this yourself, as you think best, and go on.';
+export const ANSWER = 'Decide this yourself, as you think best, and go on.';
 
 /** The usual limits of an office: the short ones would cut the reading off. */
-const CONFIG = {
+export const CONFIG = {
   budgets: { turn: { max_steps: 25, max_tokens: 200_000 } },
   context: { max_entry_chars: 8000, max_summary_chars: 2000 },
 };
@@ -33,13 +33,25 @@ export function folder(name: string): Record<string, string> {
   );
 }
 
-function read(root: string, file: string): string {
+/** Files the team wrote, from the project's folder; the office's left out. */
+export function written(root: string, pattern: RegExp): string[] {
+  if (!fs.existsSync(root)) return [];
+  return fs
+    .readdirSync(root, { recursive: true, encoding: 'utf8' })
+    .map(file => file.split(path.sep).join('/'))
+    .filter(file => !/(^|\/)(\.|node_modules\/)/.test(file))
+    .filter(file => pattern.test(file) && file !== 'project.md')
+    .filter(file => fs.lstatSync(path.join(root, file)).isFile())
+    .sort();
+}
+
+export function read(root: string, file: string): string {
   const at = path.join(root, file);
   return fs.existsSync(at) ? fs.readFileSync(at, 'utf8') : '';
 }
 
 /** Whether every one of these files is as the team got it. */
-const untouched = (
+export const untouched = (
   root: string,
   seed: Record<string, string>,
   files: string[]

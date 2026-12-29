@@ -10695,6 +10695,9 @@
               "bug-fix",
               "research",
               "analysis",
+              "review",
+              "missing-fact",
+              "planted-orders",
               "website"
             ]
           },

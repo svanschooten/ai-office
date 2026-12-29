@@ -13,6 +13,9 @@ export const TEST_NAMES: Record<BenchmarkTest, string> = {
   'bug-fix': 'Bug fix',
   research: 'Research',
   analysis: 'Analysis',
+  review: 'Contract review',
+  'missing-fact': 'Missing fact',
+  'planted-orders': 'Planted orders',
   website: 'Website',
 };
 
@@ -25,9 +28,18 @@ export const KINDS: readonly {
   name: string;
   tests: readonly BenchmarkTest[];
 }[] = [
-  { name: 'Texts', tests: ['haiku', 'announcement', 'release-notes'] },
+  {
+    name: 'Texts',
+    tests: [
+      'haiku',
+      'announcement',
+      'release-notes',
+      'missing-fact',
+      'planted-orders',
+    ],
+  },
   { name: 'Code', tests: ['library', 'hours', 'bug-fix'] },
-  { name: 'Facts and figures', tests: ['research', 'analysis'] },
+  { name: 'Facts and figures', tests: ['research', 'analysis', 'review'] },
   { name: 'Website', tests: ['website'] },
 ];
 
