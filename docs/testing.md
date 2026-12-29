@@ -278,7 +278,7 @@ This shows everything that is shared, and sends nothing. To share it, paste the 
 
 Or open a pull request: put the file in [benchmarks](../benchmarks/README.md), and nothing else with it. The README there has the steps, and what is checked. Once it is merged, it shows on [the website](https://svanschooten.github.io/ai-office/benchmarks/) and in offices.
 
-With the source of AI.Office, `npm run benchmark -- <options>` builds first, and runs the tests as you changed them.
+With the source of AI.Office, `npm run benchmark -- <options>` builds first, and runs the tests as you changed them. `npm run benchmark:share -- <id>` is for the project's own runs: it copies the file to `packages/core/benchmarks/`, which comes with the office, and says which commands to run.
 
 ### Read the results
 
