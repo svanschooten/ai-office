@@ -1,0 +1,432 @@
+{
+  "startedAt": "2026-12-28T22:46:10.790Z",
+  "commit": "1cf0a43d",
+  "model": "qwen3.5-4b",
+  "models": {},
+  "backend": "openai-compatible",
+  "settings": {
+    "minutes": 20,
+    "tokens": 3000000,
+    "runner": "auto"
+  },
+  "projects": [
+    {
+      "project": "library",
+      "reached": "executing",
+      "checks": {
+        "passed": 5,
+        "total": 10,
+        "each": [
+          {
+            "name": "own tests pass",
+            "ok": false
+          },
+          {
+            "name": "hidden: merge of nothing",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of overlapping",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge sorts",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge of touching",
+            "ok": false
+          },
+          {
+            "name": "hidden: merge of contained",
+            "ok": true
+          },
+          {
+            "name": "hidden: merge leaves its input",
+            "ok": true
+          },
+          {
+            "name": "hidden: overlaps when sharing a part",
+            "ok": false
+          },
+          {
+            "name": "hidden: overlaps not when apart",
+            "ok": false
+          },
+          {
+            "name": "hidden: overlaps when touching",
+            "ok": false
+          }
+        ]
+      },
+      "metrics": {
+        "completed": false,
+        "seconds": 1254,
+        "tasks": {
+          "created": 4,
+          "done": 2,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 23,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 23,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 105,
+          "failed": 4
+        },
+        "deadMessages": 0,
+        "redeliveries": 3,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 786594,
+          "output": 42125,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2225,
+            "output": 664,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 368174,
+            "output": 12100,
+            "cached": 0
+          },
+          "coder": {
+            "input": 73533,
+            "output": 4479,
+            "cached": 0
+          },
+          "tester": {
+            "input": 342662,
+            "output": 24882,
+            "cached": 0
+          }
+        }
+      },
+      "error": "Timed out waiting for 1 project.status_changed {\"projectId\":\"ecf1435c-695b-4688-94f2-2736c83262ba\",\"to\":\"completed\"}. The log ends with:\n267 tool.call {\"tool\":\"write_file\",\"durationMs\":12,\"ok\":true}\n268 message.sent {\"messageId\":\"8ac22895-bb58-4bdb-957d-30a9345fef4a\",\"from\":\"worker:worker-f2c28628-9805-4b69-a8d0-12ee1f60662d\",\"to\":\"worker:worker-6dc51e9b-1a7f-477d-9127-41ccfb423ff6\",\"intent\":\"inform\",\"subject\":\"Note\"}\n269 tool.call {\"tool\":\"notify_worker\",\"durationMs\":13,\"ok\":true}\n270 message.delivered {\"messageId\":\"8ac22895-bb58-4bdb-957d-30a9345fef4a\",\"from\":\"worker:worker-f2c28628-9805-4b69-a8d0-12ee1f60662d\",\"to\":\"worker:worker-6dc51e9b-1a7f-477d-9127-41ccfb423ff6\",\"intent\":\"inform\",\"subject\":\"Note\"}\n271 turn.started {\"turnId\":\"c1cabbd2-c5f6-407d-ad5e-eb51bc0f48f7\",\"messageId\":\"8ac22895-bb58-4bdb-957d-30a9345fef4a\",\"messageType\":\"mail\",\"messageIds\":[\"8ac22895-bb58-4bdb-957d-30a9345fef4a\"]}\n272 worker.status_changed {\"from\":\"idle\",\"to\":\"working\"}\n273 llm.call {\"backend\":\"lmstudio\",\"model\":\"qwen3.5-4b\",\"durationMs\":49546,\"ok\":true,\"inputTokens\":47244,\"outputTokens\":973,\"cachedTokens\":0}\n274 worker.status_changed {\"from\":\"working\",\"to\":\"idle\"}\n275 turn.finished {\"turnId\":\"628f37c4-acf7-4e82-adde-ab40bd1e362b\",\"messageId\":\"480b6584-80b5-4825-8e99-25d29ab00df0\",\"messageType\":\"mail\",\"messageIds\":[\"480b6584-80b5-4825-8e99-25d29ab00df0\"],\"ok\":true,\"durationMs\":49577}\n276 turn.started {\"turnId\":\"a972e1b1-b29b-4949-baa8-5d4ae28510b3\",\"messageId\":\"480b6584-80b5-4825-8e99-25d29ab00df0\",\"messageType\":\"mail\",\"messageIds\":[\"480b6584-80b5-4825-8e99-25d29ab00df0\"]}\n277 worker.status_changed {\"from\":\"idle\",\"to\":\"working\"}\n278 tool.call {\"tool\":\"read_file\",\"durationMs\":1,\"ok\":true}\n279 tool.call {\"tool\":\"read_file\",\"durationMs\":1,\"ok\":true}\n280 tool.call {\"tool\":\"write_file\",\"durationMs\":1,\"ok\":true}\n281 message.sent {\"messageId\":\"f21732b7-e339-42e3-8a52-687c68812d42\",\"from\":\"worker:worker-f2c28628-9805-4b69-a8d0-12ee1f60662d\",\"to\":\"worker:worker-6dc51e9b-1a7f-477d-9127-41ccfb423…",
+      "office": "/tmp/ai-office-e2e-oNAH7C/home"
+    },
+    {
+      "project": "document",
+      "reached": "completed",
+      "checks": {
+        "passed": 12,
+        "total": 12,
+        "each": [
+          {
+            "name": "starts with a heading",
+            "ok": true
+          },
+          {
+            "name": "over 50 and under 300 words",
+            "ok": true
+          },
+          {
+            "name": "keeps: new address",
+            "ok": true
+          },
+          {
+            "name": "keeps: moving day",
+            "ok": true
+          },
+          {
+            "name": "keeps: packing deadline",
+            "ok": true
+          },
+          {
+            "name": "keeps: packing time",
+            "ok": true
+          },
+          {
+            "name": "keeps: plants",
+            "ok": true
+          },
+          {
+            "name": "keeps: badges",
+            "ok": true
+          },
+          {
+            "name": "keeps: badge day",
+            "ok": true
+          },
+          {
+            "name": "keeps: contact",
+            "ok": true
+          },
+          {
+            "name": "keeps: extension",
+            "ok": true
+          },
+          {
+            "name": "keeps: bikes",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 150,
+        "tasks": {
+          "created": 2,
+          "done": 2,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 8,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 7,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 24,
+          "failed": 0
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 130613,
+          "output": 5774,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2186,
+            "output": 789,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 96159,
+            "output": 3116,
+            "cached": 0
+          },
+          "writer": {
+            "input": 12932,
+            "output": 738,
+            "cached": 0
+          },
+          "proofreader": {
+            "input": 19336,
+            "output": 1131,
+            "cached": 0
+          }
+        }
+      },
+      "office": "/tmp/ai-office-e2e-gAzC1g/home"
+    },
+    {
+      "project": "mixed",
+      "reached": "completed",
+      "checks": {
+        "passed": 5,
+        "total": 5,
+        "each": [
+          {
+            "name": "script runs",
+            "ok": true
+          },
+          {
+            "name": "script totals",
+            "ok": true
+          },
+          {
+            "name": "report names the most",
+            "ok": true
+          },
+          {
+            "name": "report has a table",
+            "ok": true
+          },
+          {
+            "name": "report has every total",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 148,
+        "tasks": {
+          "created": 2,
+          "done": 2,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 0,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 8,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 7,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 26,
+          "failed": 0
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 133161,
+          "output": 6204,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2217,
+            "output": 588,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 88226,
+            "output": 3468,
+            "cached": 0
+          },
+          "writer": {
+            "input": 16805,
+            "output": 877,
+            "cached": 0
+          },
+          "coder": {
+            "input": 25913,
+            "output": 1271,
+            "cached": 0
+          }
+        }
+      },
+      "office": "/tmp/ai-office-e2e-bl0DAL/home"
+    },
+    {
+      "project": "checked",
+      "reached": "completed",
+      "checks": {
+        "passed": 6,
+        "total": 6,
+        "each": [
+          {
+            "name": "starts with a heading",
+            "ok": true
+          },
+          {
+            "name": "ends as the check asks",
+            "ok": true
+          },
+          {
+            "name": "keeps: CSV",
+            "ok": true
+          },
+          {
+            "name": "keeps: calendar",
+            "ok": true
+          },
+          {
+            "name": "keeps: Node.js 18",
+            "ok": true
+          },
+          {
+            "name": "left the check alone",
+            "ok": true
+          }
+        ]
+      },
+      "metrics": {
+        "completed": true,
+        "seconds": 271,
+        "tasks": {
+          "created": 3,
+          "done": 3,
+          "sentBack": 0
+        },
+        "checkRuns": {
+          "total": 3,
+          "sentBack": 0
+        },
+        "turns": {
+          "total": 13,
+          "failed": 0
+        },
+        "modelCalls": {
+          "total": 12,
+          "failed": 0
+        },
+        "toolCalls": {
+          "total": 60,
+          "failed": 4
+        },
+        "deadMessages": 0,
+        "redeliveries": 0,
+        "unbackedClaims": 0,
+        "stalls": {
+          "asked": 0,
+          "escalated": 0
+        },
+        "tokens": {
+          "input": 310222,
+          "output": 11201,
+          "cached": 0
+        },
+        "tokensByPosition": {
+          "ceo": {
+            "input": 2178,
+            "output": 737,
+            "cached": 0
+          },
+          "project-manager": {
+            "input": 199015,
+            "output": 5920,
+            "cached": 0
+          },
+          "coder": {
+            "input": 32767,
+            "output": 1039,
+            "cached": 0
+          },
+          "writer": {
+            "input": 38175,
+            "output": 1760,
+            "cached": 0
+          },
+          "proofreader": {
+            "input": 38087,
+            "output": 1745,
+            "cached": 0
+          }
+        }
+      },
+      "office": "/tmp/ai-office-e2e-fQZFFf/home"
+    }
+  ]
+}

@@ -43,23 +43,50 @@ Run files of `npm run eval` (see [docs/testing.md](../../../docs/testing.md#eval
 | `2026-12-28T16-13-16-977Z-qwen3.5-4b.json`      | `d319b6e9`: the code of 0.3.1                                                      | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 8/10, completed                                             |
 | `2026-12-28T16-25-12-241Z-qwen3.5-4b.json`      | `d319b6e9`: the code of 0.3.1                                                      | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
 | `2026-12-28T16-44-03-290Z-qwen3.5-4b.json`      | `d319b6e9`: the code of 0.3.1                                                      | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 0/10, stuck in planning                                     |
+| `2026-12-28T22-46-10-790Z-qwen3.5-4b.json`      | `1cf0a43d`: release 0.4.0                                                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | 28/33 checks, 3 of 4 projects completed                                     |
+| `2026-12-28T23-16-58-970Z-qwen3.5-4b.json`      | `1cf0a43d`: release 0.4.0                                                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
+| `2026-12-28T23-30-11-218Z-qwen3.5-4b.json`      | `1cf0a43d`: release 0.4.0                                                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
+| `2026-12-28T23-39-53-672Z-qwen3.5-4b.json`      | `1cf0a43d`: release 0.4.0                                                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 10/10, completed                                            |
+
+## 2026-12-29, release 0.4.0
+
+The code of 0.4.0, in the same set as 0.3.1: all four projects once, then `library` three more times, all with `AI_OFFICE_EVAL_KEEP=1`.
+
+| Project  | Checks | Completed | Time   | Tokens |
+| -------- | ------ | --------- | ------ | ------ |
+| document | 12/12  | yes       | 2m 30s | 136k   |
+| mixed    | 5/5    | yes       | 2m 28s | 139k   |
+| checked  | 6/6    | yes       | 4m 31s | 321k   |
+
+| `library` | Result                  | Tasks done | Tests waited for the code |
+| --------- | ----------------------- | ---------- | ------------------------- |
+| 1         | 5/10, out of time, 829k | 2/4        | no                        |
+| 2         | 9/10, 12m 58s, 717k     | 5/5        | yes                       |
+| 3         | 9/10, 9m 8s, 485k       | 4/4        | yes                       |
+| 4         | 10/10, 16m 59s, 1029k   | 4/4        | yes                       |
+
+- **`library` was completed in 3 of 4 runs,** against 2 of 4 on 0.3.1. That is too few runs to call it better.
+- **Run 1 changed working code to fit wrong tests.** Its manager let the tests start beside the code. Two of them expected the wrong thing: `overlaps` with lists of pairs, as the CEO's breakdown had it ("two interval arrays"), and overlapping pairs that should stay apart. The coder's tasks were accepted after 5 minutes. The tester then rewrote the module and the tests until the time was up, and the manager wrote files too, and asked for touching pairs to stay apart.
+- **Tests that don't wait go with slow runs.** Of the 10 `library` runs whose logs were compared, on several versions, the 7 where tests waited were completed in 6 to 17 minutes. Of the 3 where they didn't, two were completed, in 9 and 19 minutes.
+- **No team had the operations manager,** which small models took for the project manager before. `checked` got a coder that it doesn't call for.
+- **The time of run 4 may be too long:** test suites of the office ran on the same computer meanwhile.
 
 ## 2026-12-28, release 0.3.1
 
 The code of 0.3.1: all four projects once, then `library` three more times with `AI_OFFICE_EVAL_KEEP=1`, to see in the event log where the time goes.
 
-| Project  | Checks | Completed | Time    | Tokens |
-| -------- | ------ | --------- | ------- | ------ |
-| document | 12/12  | yes       | 4m 46s  | 315k   |
-| mixed    | 5/5    | yes       | 2m 52s  | 168k   |
-| checked  | 6/6    | yes       | 3m 50s  | 214k   |
+| Project  | Checks | Completed | Time   | Tokens |
+| -------- | ------ | --------- | ------ | ------ |
+| document | 12/12  | yes       | 4m 46s | 315k   |
+| mixed    | 5/5    | yes       | 2m 52s | 168k   |
+| checked  | 6/6    | yes       | 3m 50s | 214k   |
 
-| `library` | Result                                | Tasks done |
-| --------- | ------------------------------------- | ---------- |
-| 1         | 8/10, out of time, 879k               | 1/5        |
-| 2         | 8/10, 11m 36s, 736k                   | 5/5        |
-| 3         | 9/10, 18m 37s, 831k                   | 5/5        |
-| 4         | 0/10, stuck in planning after 1m 35s, 50k | 0/6    |
+| `library` | Result                                    | Tasks done |
+| --------- | ----------------------------------------- | ---------- |
+| 1         | 8/10, out of time, 879k                   | 1/5        |
+| 2         | 8/10, 11m 36s, 736k                       | 5/5        |
+| 3         | 9/10, 18m 37s, 831k                       | 5/5        |
+| 4         | 0/10, stuck in planning after 1m 35s, 50k | 0/6        |
 
 - **Run 4 found a fault of the office,** older than 0.3.1. The project manager wrote the plan and six tasks, and its turn was cut off at the eval's 40,000 tokens before `submit_plan`. Nothing woke it again: no task is handed out before the plan is approved, and the stall check only looked at projects in execution. A manager is now told to submit before its turn ends, and the stall check covers planning. These runs are from before that.
 - **Run 3 was slow because its tests failed for real.** The tester gave wrong expectations and declared variables twice, and wrote the whole file again for each try, about a minute each: some 13 minutes until all 26 passed. Eleven turns of the team were cut off at the limit. It didn't hand in before the tests passed, which is what the outcome of the last command is for, but one run doesn't show that this is why.
