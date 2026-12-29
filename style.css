@@ -200,6 +200,7 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 .approve-plan-shot { --iw: 800; --x: 0; --y: 0; --w: 500; --h: 276; }
 .board-shot { --iw: 1192; --x: 0; --y: 0; --w: 1192; --h: 230; }
 .workers-shot { --iw: 912; --x: 0; --y: 0; --w: 457; --h: 420; }
+.notifications-shot { --iw: 756; --x: 0; --y: 0; --w: 756; --h: 618; }
 .usage-shot { --iw: 1192; --x: 0; --y: 0; --w: 1192; --h: 324; }
 
 #pin-in-team { --px: 140; --py: 247; }
@@ -221,6 +222,9 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 #pin-w-pause { --px: 62; --py: 395; }
 #pin-w-model { --px: 163; --py: 395; }
 #pin-w-end { --px: 349; --py: 395; }
+#pin-n-what { --px: 152; --py: 53; }
+#pin-n-how { --px: 152; --py: 467; }
+#pin-n-test { --px: 712; --py: 53; }
 #pin-u-cost { --px: 70; --py: 28; }
 #pin-u-tokens { --px: 256; --py: 28; }
 #pin-u-project { --px: 78; --py: 288; }
