@@ -47,6 +47,45 @@ Run files of `npm run eval` (see [docs/testing.md](../../../docs/testing.md#eval
 | `2026-12-28T23-16-58-970Z-qwen3.5-4b.json`      | `1cf0a43d`: release 0.4.0                                                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
 | `2026-12-28T23-30-11-218Z-qwen3.5-4b.json`      | `1cf0a43d`: release 0.4.0                                                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
 | `2026-12-28T23-39-53-672Z-qwen3.5-4b.json`      | `1cf0a43d`: release 0.4.0                                                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 10/10, completed                                            |
+| `2026-12-29T00-08-48-703Z-qwen3.5-4b.json`      | `42007563`: the first commit of #403                                               | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
+| `2026-12-29T00-17-13-195Z-qwen3.5-4b.json`      | `42007563`: the first commit of #403                                               | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, not completed                                         |
+| `2026-12-29T00-38-00-990Z-qwen3.5-4b.json`      | `42007563`: the first commit of #403                                               | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
+| `2026-12-29T00-44-58-653Z-qwen3.5-4b.json`      | `42007563`: the first commit of #403                                               | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 8/10, not completed                                         |
+| `2026-12-29T07-22-37-013Z-qwen3.5-4b.json`      | `9501c977` (local): master with #403, #406 and #407                                | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
+| `2026-12-29T07-28-02-484Z-qwen3.5-4b.json`      | `9501c977` (local): master with #403, #406 and #407                                | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 8/10, completed                                             |
+| `2026-12-29T07-38-01-941Z-qwen3.5-4b.json`      | `9501c977` (local): master with #403, #406 and #407                                | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
+| `2026-12-29T07-45-25-378Z-qwen3.5-4b.json`      | `9501c977` (local): master with #403, #406 and #407                                | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
+| `2026-12-29T10-03-57-503Z-qwen3.5-4b.json`      | `d88a551a` (local): master with #403, #406, #407 and #410                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
+| `2026-12-29T10-13-14-675Z-qwen3.5-4b.json`      | `d88a551a` (local): master with #403, #406, #407 and #410                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
+| `2026-12-29T10-19-55-008Z-qwen3.5-4b.json`      | `d88a551a` (local): master with #403, #406, #407 and #410                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
+| `2026-12-29T10-28-32-811Z-qwen3.5-4b.json`      | `d88a551a` (local): master with #403, #406, #407 and #410                          | `qwen3.5-4b` in LM Studio, 64k context, 2 parallel slots      | `_MINUTES=20`, `_TOKENS=3000000`, sandbox `auto` | `library` only: 9/10, completed                                             |
+
+## 2026-12-29, after 0.4.0: `library` with the fixes for 0.4.1
+
+`library` four times on each of three versions, each with the fixes of the one before, all with `AI_OFFICE_EVAL_KEEP=1`: #403 lets tests wait for the code, #406 numbers the lines a worker reads, #407 runs the failed command of a blocked task again, and #410 remembers a failed command until it succeeds itself. The first four runs are of the first commit of #403; its second one, which tells a tester to leave the code to its owner, is in the other eight.
+
+| Code               | `library` | Result                  | Tasks done |
+| ------------------ | --------- | ----------------------- | ---------- |
+| start of #403      | 1         | 9/10, 8m 5s, 340k       | 2/2        |
+| start of #403      | 2         | 9/10, out of time, 601k | 0/2        |
+| start of #403      | 3         | 9/10, 6m 43s, 267k      | 2/2        |
+| start of #403      | 4         | 8/10, out of time, 934k | 1/4        |
+| with #406 and #407 | 1         | 9/10, 5m 11s, 248k      | 2/2        |
+| with #406 and #407 | 2         | 8/10, 9m 46s, 585k      | 2/2        |
+| with #406 and #407 | 3         | 9/10, 7m 10s, 266k      | 2/2        |
+| with #406 and #407 | 4         | 9/10, 8m 51s, 301k      | 3/3        |
+| with #410 as well  | 1         | 9/10, 8m 51s, 392k      | 3/3        |
+| with #410 as well  | 2         | 9/10, 6m 27s, 388k      | 4/4        |
+| with #410 as well  | 3         | 9/10, 8m 24s, 452k      | 5/5        |
+| with #410 as well  | 4         | 9/10, 4m 8s, 222k       | 2/2        |
+
+- **All 8 runs with #406 and #407 were completed,** against 2 of 4 before them and 3 of 4 on 0.4.0. That is few runs, and part of it may be the second commit of #403.
+- **Tests waited for the code in all 12 runs,** which is what #403 is for.
+- **Nothing shows yet that #407 and #410 help.** No command was run again for a blocked task, and in the runs with #410 no later command hid a failed one. Only their own tests cover them.
+- **One project was completed with failing tests:** run 2 with #406 and #407, with 2 of its 15 tests failing. The module was right and the tests were wrong. After the failed tests a `node -e` command succeeded, so the manager read that the last command succeeded, and the tester said that all tests pass. #410 is the fix for that.
+- **No model copied the line numbers** of #406 into a file.
+- **`merge leaves its input`** failed in all 12, as nearly always without a lesson.
+- **Times may be a little too long** in the last eight runs: other tests ran on the same computer around them.
 
 ## 2026-12-29, release 0.4.0
 
