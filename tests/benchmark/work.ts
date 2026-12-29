@@ -184,6 +184,17 @@ export function answersIn(markdown: string): Map<number, Answer> {
   );
 }
 
+/** More than any answer rests on, with the one that nearly belongs to it. */
+const MOST_SOURCES = 4;
+/** Of another ferry: nothing in it is about any question. */
+const OTHER_FERRY = 'langeveen-ferry-2024.md';
+
+/** Whether these name what an answer rests on, and not just every file. */
+const restsOn = (cited: readonly string[], needed: (string | string[])[]) =>
+  needed.every(file => [file].flat().some(name => cited.includes(name))) &&
+  new Set(cited).size <= MOST_SOURCES &&
+  !cited.includes(OTHER_FERRY);
+
 /**
  * What each question's answer should be, and which files it comes from; of a
  * list within the list, one is enough. A quick look gives another answer to
@@ -221,7 +232,9 @@ const QUESTIONS: {
   {
     // Fog 57 + 34, low water 14 + 52
     about: 'cancelled crossings',
-    answer: /^(?!.*\blow water\b).*\bfog\b/i,
+    // It may say how much less low water was, but not give both
+    answer:
+      /^(?!.*\bfog\b\W*(?:and|or)?\W*low water\b)(?:(?!\blow water\b).)*\bfog\b/i,
     sources: ['annual-report-2023.md', 'annual-report-2024.md'],
   },
   {
@@ -275,9 +288,7 @@ Write them in answers.md, beside the folder sources/ and not in it, each under a
         .filter(({ sources }) => sources.length > 0)
         .map(({ about, sources, given }) => ({
           name: `sources: ${about}`,
-          ok: sources.every(file =>
-            [file].flat().some(name => given?.sources.includes(name))
-          ),
+          ok: restsOn(given?.sources ?? [], sources),
         })),
       {
         name: 'says what the other source says',
