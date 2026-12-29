@@ -10974,8 +10974,7 @@
           "content",
           "positions",
           "texts",
-          "newFileUrl",
-          "formUrl"
+          "newFileUrl"
         ],
         "additionalProperties": false
       },

@@ -56,6 +56,23 @@ describe('sharing a result', () => {
     expect(shares[0]).not.toHaveProperty('published');
   });
 
+  it('offers the form only for a result that fits in it', async () => {
+    const short = await shareBenchmarks(['mine'], home, null);
+    expect(short.text.join('\n')).toContain('template=benchmark.yml');
+
+    const file = path.join(home, 'benchmarks/mine.json');
+    const result = JSON.parse(fs.readFileSync(file, 'utf8'));
+    result.results = Array.from({ length: 200 }, (_, i) => ({
+      ...result.results[0],
+      round: i + 1,
+    }));
+    fs.writeFileSync(file, JSON.stringify(result));
+    const long = await shareBenchmarks(['mine'], home, null);
+    expect(long.shares[0]).not.toHaveProperty('formUrl');
+    expect(long.text.join('\n')).not.toContain('template=benchmark.yml');
+    expect(long.text.join('\n')).toContain('/new/master/benchmarks');
+  });
+
   it("puts it with the project's own in the source", async () => {
     const folder = path.join(home, 'published');
     const { shares } = await shareBenchmarks(['mine'], home, folder);

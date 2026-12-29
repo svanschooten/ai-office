@@ -651,8 +651,8 @@ export const BenchmarkShareResource = z
     missingBase: z.string().optional(),
     /** GitHub's page to add the file, which makes the pull request. */
     newFileUrl: z.string(),
-    /** For who would rather not make one. */
-    formUrl: z.string(),
+    /** For who would rather not make one; unset when the file is too long for it. */
+    formUrl: z.string().optional(),
   })
   .meta({ id: 'BenchmarkShare' });
 

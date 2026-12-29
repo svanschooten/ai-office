@@ -118,8 +118,11 @@ function save() {
           <li>Choose “Commit changes” or “Propose changes”, and GitHub makes the pull request with you. It is checked, and then looked at by a person.</li>
         </ol>
         <p class="muted">
-          Rather not make a pull request?
-          <a :href="share.formUrl" target="_blank" rel="noopener noreferrer">Paste it in the form</a>. In a terminal,
+          <template v-if="share.formUrl">
+            Rather not make a pull request?
+            <a :href="share.formUrl" target="_blank" rel="noopener noreferrer">Paste it in the form</a>.
+          </template>
+          In a terminal,
           with GitHub's command <code>gh</code>, one command does it all:
         </p>
         <pre class="mono">ai-office benchmark share {{ share.id }} --pull-request</pre>

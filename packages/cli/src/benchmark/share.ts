@@ -125,9 +125,13 @@ const forOthers = (shares: Shared['shares']): string[] => [
   '',
   'In your browser: paste the file there, and GitHub makes the pull request:',
   ...shares.flatMap(({ file, newFileUrl }) => [`  ${file}`, `  ${newFileUrl}`]),
-  '',
-  'Without a pull request: paste it in the form at',
-  `  ${shares[0]!.formUrl}`,
+  ...(shares.every(({ formUrl }) => formUrl !== undefined)
+    ? [
+        '',
+        'Without a pull request: paste it in the form at',
+        `  ${shares[0]!.formUrl}`,
+      ]
+    : []),
 ];
 
 const inSource = (
