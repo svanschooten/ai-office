@@ -1,0 +1,51 @@
+name: Benchmarks on the website
+
+# Puts the shared results, and the page that shows them, in benchmarks/ of the
+# branch the website is published from. The rest of the website is made there.
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'packages/core/benchmarks/**'
+      - 'packages/core/src/benchmarks.ts'
+      - 'packages/daemon/src/api/routes/benchmarks.ts'
+      - 'clients/web/site/**'
+      - 'clients/web/vite.site.config.ts'
+      - 'clients/web/src/components/benchmarks/**'
+      - 'clients/web/src/lib/benchmarks.ts'
+      - 'clients/web/src/styles/**'
+      - 'design/sheets/tokens.css'
+      - 'scripts/build-site-benchmarks.ts'
+      - '.github/workflows/site-benchmarks.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: site-benchmarks
+
+jobs:
+  publish:
+    # A run by hand from another branch would publish what nobody merged
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22.2'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run build:site-benchmarks
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gh-pages
+          path: site
+      - name: Update the branch of the website
+        run: .github/scripts/site-benchmarks.sh clients/web/dist-site site
+      # A push by a workflow doesn't always start one
+      - name: Publish the website
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds"
+        env:
+          GH_TOKEN: ${{ github.token }}

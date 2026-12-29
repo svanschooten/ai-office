@@ -1089,6 +1089,10 @@ export type Settings = {
         title: boolean;
       };
     };
+    benchmarks: {
+      /** Show the benchmark results that others shared. The office fetches them from the website of AI.Office when someone opens the benchmarks, at most once a day, and sends nothing about you or your office. */
+      shared: boolean;
+    };
     model_calls: {
       max_retries: number;
       backoff_base_ms: number;
@@ -2054,6 +2058,12 @@ export type GetBenchmarksResponse = {
     file: string;
     error: string;
   }>;
+  shared: {
+    enabled: boolean;
+    checkedAt?: string | undefined;
+    newer: number;
+    error?: string | undefined;
+  };
 };
 
 export type GetMessageTemplatesResponse = {
@@ -2339,6 +2349,12 @@ export type PatchSettingsBody = {
             }
           | null
           | undefined;
+      }
+    | null
+    | undefined;
+  benchmarks?:
+    | {
+        shared?: boolean | null | undefined;
       }
     | null
     | undefined;
@@ -3523,7 +3539,7 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** Benchmark results: the published ones and the office's own, and the files that are invalid */
+  /** Benchmark results: the published and shared ones and the office's own, and the files that are invalid */
   getBenchmarks(
     query: GetBenchmarksQuery = {},
     options: RequestOptions = {}

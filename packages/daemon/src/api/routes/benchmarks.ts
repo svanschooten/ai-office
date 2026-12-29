@@ -49,7 +49,8 @@ function baseOf(result: BenchmarkResult, entries: BenchmarkEntry[]) {
   }));
 }
 
-function resource(
+/** A result as clients get it, beside the others for its base run. */
+export function benchmarkResource(
   { result, source }: BenchmarkEntry,
   entries: BenchmarkEntry[]
 ) {
@@ -88,18 +89,29 @@ export function benchmarkRoutes(deps: ApiDeps): Route[] {
       method: 'get',
       path: '/benchmarks',
       summary:
-        "Benchmark results: the published ones and the office's own, and the files that are invalid",
+        "Benchmark results: the published and shared ones and the office's own, and the files that are invalid",
       tag: 'benchmarks',
       access: 'read',
       query: PageQuery,
       response: pageOf(BenchmarkResource).extend({
         invalid: z.array(z.object({ file: z.string(), error: z.string() })),
+        /** The results on the website of AI.Office. */
+        shared: z.object({
+          /** The setting `benchmarks.shared`. */
+          enabled: z.boolean(),
+          /** When the office last looked, and found them. */
+          checkedAt: z.string().optional(),
+          /** Those that a newer office shows, or shows more of. */
+          newer: z.number(),
+          /** Why it couldn't fetch them now. */
+          error: z.string().optional(),
+        }),
       }),
-      handler: ({ query }) => {
-        const { entries, invalid } = deps.benchmarks();
+      handler: async ({ query }) => {
+        const { entries, invalid, shared } = await deps.benchmarks.list();
         return {
           ...paginate(
-            entries.map(entry => resource(entry, entries)),
+            entries.map(entry => benchmarkResource(entry, entries)),
             query,
             b => b.id
           ),
@@ -107,6 +119,7 @@ export function benchmarkRoutes(deps: ApiDeps): Route[] {
             file: path.basename(file),
             error,
           })),
+          shared,
         };
       },
     }),

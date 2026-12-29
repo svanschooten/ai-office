@@ -225,6 +225,11 @@ export type PositionSetup = z.infer<typeof PositionSetupSchema>;
 
 const ResultId = z.string().regex(/^[a-z0-9][a-z0-9._-]{0,99}$/);
 
+/**
+ * A strict schema: any field it doesn't name is refused. Offices from 0.6.0 on
+ * fetch results that others shared, so a new field takes a new format, with
+ * its own file on the website beside the one of this format.
+ */
 export const BenchmarkResultSchema = z.strictObject({
   format: z.literal(2),
   /** The file's name, without `.json`. */
@@ -462,19 +467,96 @@ export function readBenchmarks(dir: string): {
   return { results, invalid };
 }
 
-/** Published and own results, newest first; one you published is listed once. */
+/** All shared results in one file on the website, made after each merge. */
+export const SHARED_BENCHMARKS_URL =
+  'https://svanschooten.github.io/ai-office/benchmarks/benchmarks-2.json';
+
+const SharedSchema = z.object({
+  format: z.literal(2),
+  results: z.array(z.unknown()),
+});
+
+/** The file on the website, of these results. */
+export const toShared = (results: readonly BenchmarkResult[]) => ({
+  format: 2 as const,
+  results,
+});
+
+/**
+ * What this office can use of the file on the website: a test or a result it
+ * doesn't know is left out. `newer` counts the results that lost something.
+ */
+export function parseShared(content: unknown): {
+  results: BenchmarkResult[];
+  newer: number;
+} {
+  const results = new Map<string, BenchmarkResult>();
+  let newer = 0;
+  for (const found of SharedSchema.parse(content).results) {
+    const all = (found as { results?: unknown } | null)?.results;
+    const runs = Array.isArray(all)
+      ? all.filter(run =>
+          (BENCHMARK_TESTS as readonly unknown[]).includes(
+            (run as { test?: unknown } | null)?.test
+          )
+        )
+      : [];
+    const { success, data } = BenchmarkResultSchema.safeParse({
+      ...(found as object),
+      results: runs,
+    });
+    if (success && !results.has(data.id)) results.set(data.id, data);
+    if (!success || runs.length < (all as unknown[]).length) newer++;
+  }
+  return { results: [...results.values()], newer };
+}
+
+/** The office's copy of the shared results, and when it last looked. */
+export const sharedBenchmarksFile = (home: string = getAIOfficeHome()) =>
+  path.join(home, 'shared-benchmarks.json');
+
+const SharedCopySchema = z.object({
+  checkedAt: z.iso.datetime(),
+  etag: z.string().optional(),
+  shared: z.unknown(),
+});
+export type SharedCopy = z.infer<typeof SharedCopySchema>;
+
+/** Undefined when there is none, or none this version can read. */
+export function readSharedCopy(home?: string): SharedCopy | undefined {
+  try {
+    const copy = SharedCopySchema.parse(
+      JSON.parse(fs.readFileSync(sharedBenchmarksFile(home), 'utf8'))
+    );
+    SharedSchema.parse(copy.shared);
+    return copy;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Published, shared and own results, newest first; one you published is listed once. */
 export function listBenchmarks(
   home?: string,
   published: string = PUBLISHED_BENCHMARKS_DIR
 ): {
   entries: BenchmarkEntry[];
   invalid: { file: string; error: string }[];
+  /** Of the copy of the shared ones, when there is one. */
+  shared?: { checkedAt: string; newer: number };
 } {
   const shipped = readBenchmarks(published);
+  const copy = readSharedCopy(home);
+  const shared = copy && parseShared(copy.shared);
   const own = readBenchmarks(getBenchmarksDir(home));
-  const known = new Set(shipped.results.map(result => result.id));
+  const packed = new Set(shipped.results.map(result => result.id));
+  const others = [
+    ...shipped.results,
+    ...(shared?.results ?? []).filter(({ id }) => !packed.has(id)),
+  ];
+  const known = new Set(others.map(result => result.id));
   const entries = [
-    ...shipped.results.map(result => ({
+    ...others.map(result => ({
       result,
       source: 'published' as const,
     })),
@@ -482,7 +564,13 @@ export function listBenchmarks(
       .filter(result => !known.has(result.id))
       .map(result => ({ result, source: 'own' as const })),
   ].sort((a, b) => b.result.startedAt.localeCompare(a.result.startedAt));
-  return { entries, invalid: [...shipped.invalid, ...own.invalid] };
+  return {
+    entries,
+    invalid: [...shipped.invalid, ...own.invalid],
+    ...(copy && shared
+      ? { shared: { checkedAt: copy.checkedAt, newer: shared.newer } }
+      : {}),
+  };
 }
 
 /** What each test of a result came to, in the order of the tests. */

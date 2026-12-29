@@ -45,3 +45,4 @@ test-data/
 
 # Windows download metadata
 *:Zone.Identifier
+dist-site/

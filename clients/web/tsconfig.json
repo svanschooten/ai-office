@@ -24,5 +24,5 @@
       "@svanschooten/ai-office-contract": ["../../packages/contract/src/index.ts"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.vue", "tests/**/*.ts", "vite.config.ts"]
+  "include": ["src/**/*.ts", "src/**/*.vue", "tests/**/*.ts", "site/**/*.ts", "site/**/*.vue", "vite.config.ts", "vite.site.config.ts"]
 }

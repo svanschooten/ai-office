@@ -7228,7 +7228,7 @@
     "/benchmarks": {
       "get": {
         "operationId": "getBenchmarks",
-        "summary": "Benchmark results: the published ones and the office's own, and the files that are invalid",
+        "summary": "Benchmark results: the published and shared ones and the office's own, and the files that are invalid",
         "tags": [
           "benchmarks"
         ],
@@ -7302,11 +7302,34 @@
                         ],
                         "additionalProperties": false
                       }
+                    },
+                    "shared": {
+                      "type": "object",
+                      "properties": {
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "checkedAt": {
+                          "type": "string"
+                        },
+                        "newer": {
+                          "type": "number"
+                        },
+                        "error": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "enabled",
+                        "newer"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "items",
-                    "invalid"
+                    "invalid",
+                    "shared"
                   ],
                   "additionalProperties": false
                 }
@@ -9611,6 +9634,25 @@
                               {
                                 "type": "null"
                               }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "benchmarks": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "shared": {
+                            "type": [
+                              "boolean",
+                              "null"
                             ]
                           }
                         },
@@ -14182,6 +14224,20 @@
                 ],
                 "additionalProperties": false
               },
+              "benchmarks": {
+                "type": "object",
+                "properties": {
+                  "shared": {
+                    "default": true,
+                    "description": "Show the benchmark results that others shared. The office fetches them from the website of AI.Office when someone opens the benchmarks, at most once a day, and sends nothing about you or your office.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "shared"
+                ],
+                "additionalProperties": false
+              },
               "model_calls": {
                 "type": "object",
                 "properties": {
@@ -14408,6 +14464,7 @@
               "stall",
               "lessons",
               "notifications",
+              "benchmarks",
               "model_calls",
               "budgets",
               "context"

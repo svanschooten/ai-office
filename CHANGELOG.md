@@ -3,6 +3,8 @@
 ## Unreleased
 
 - **Compare benchmarks by test or by model:** the Benchmarks page and the board in the building compare all results in one test, or up to four models beside each other in every test. Where the rounds of a test differ, each has a mark, so you see how much a single round says. By model it also shows what another model did in one position. You can filter by where a model ran, and add swaps, own offices and earlier results. The page's address keeps what you chose, to link to it.
+- **Shared benchmark results:** your office shows the results that others shared, also those from after your version. It fetches them from the website of AI.Office when someone opens the benchmarks, at most once a day, and sends nothing about you or your office. This is on at first; switch it off under *Benchmarks*, or with `ai-office benchmark shared off`.
+- **Benchmarks on the website:** [the same comparison](https://svanschooten.github.io/ai-office/benchmarks/), without an office of your own.
 - **The rounds of a benchmark:** `ai-office benchmark show <id> <test>` lists each round, and the API has them as `perRound`.
 
 ## 0.5.0 (2026-12-29)

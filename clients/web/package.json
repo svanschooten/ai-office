@@ -16,10 +16,11 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
+    "build:site": "vite build --config vite.site.config.ts",
     "typecheck": "vue-tsc --noEmit",
     "preview": "node server/serve.mjs",
     "test": "vitest run",
-    "lint": "eslint src server tests vite.config.ts",
+    "lint": "eslint src server site tests vite.config.ts vite.site.config.ts",
     "office-art": "node --experimental-strip-types scripts/office-art.ts"
   },
   "devDependencies": {

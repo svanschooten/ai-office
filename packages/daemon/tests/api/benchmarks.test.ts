@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import type { AddressInfo } from 'net';
-import { listBenchmarks } from '@svanschooten/ai-office-core/benchmarks';
+import { SharedBenchmarks } from '../../src/runtime/shared-benchmarks';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
 import { testApiDeps } from '../../../../tests/helpers/api-deps';
 import { HttpServer } from '../../src/api/http-server';
@@ -30,7 +30,11 @@ describe('/api/v1/benchmarks', () => {
     const app = new HttpServer(
       testApiDeps({
         auth,
-        benchmarks: () => listBenchmarks(home, path.join(home, 'published')),
+        benchmarks: new SharedBenchmarks({
+          home,
+          enabled: () => false,
+          published: path.join(home, 'published'),
+        }),
       })
     ).getApp();
     const server = await new Promise<ReturnType<typeof app.listen>>(resolve => {

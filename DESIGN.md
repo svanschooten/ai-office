@@ -1568,6 +1568,21 @@ one of changed ones. The full plan is in
 - The user reads the file and opens the pull request. Nothing is sent by
   itself.
 
+**How shared results reach an office** (2026-12-29)
+
+- The repository is the source, one file per run. A workflow of `master`
+  puts all of them in one file on the website, with the page that shows them,
+  made from the web UI's own components.
+- The daemon fetches that file when someone looks at the benchmarks, at most
+  once a day, checks it as strictly as any other, and keeps the last good
+  copy in `shared-benchmarks.json` in the office's folder. The request
+  says nothing about the office. On by default; `benchmarks.shared` switches
+  it off and removes the copy.
+- The name of the file has its format: `benchmarks-2.json`. The check refuses
+  any field it doesn't know, so from 0.6.0 on a new field takes a new format,
+  and the file of the old one stays for older offices. A test or a result an
+  office doesn't know is left out, and it says how many need a newer one.
+
 ### Consequences
 
 - An office of 0.4.1 or older can't read results of the second format, and

@@ -1,4 +1,4 @@
-import type { Benchmark } from '@svanschooten/ai-office-contract';
+import type { ApiClient, Benchmark } from '@svanschooten/ai-office-contract';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -50,8 +50,13 @@ const before = (id: string): Benchmark => {
 
 let results: Benchmark[];
 let invalid: { file: string; error: string }[] = [];
+type Shared = Awaited<ReturnType<ApiClient['getBenchmarks']>>['shared'];
+let shared: Shared = { enabled: true, newer: 0 };
 const api = {
-  getBenchmarks: vi.fn(async () => ({ items: results, invalid })),
+  getBenchmarks: vi.fn(async () => ({ items: results, invalid, shared })),
+  patchSettings: vi.fn(async (patch: { benchmarks: { shared: boolean } }) => {
+    shared = { enabled: patch.benchmarks.shared, newer: 0 };
+  }),
 };
 vi.mock('@/api/client', () => ({ api, may: () => true, describeError: (e: unknown) => String(e) }));
 const { default: BenchmarksView } = await import('@/views/BenchmarksView.vue');
@@ -60,6 +65,7 @@ let unmount = () => {};
 afterEach(() => {
   unmount();
   invalid = [];
+  shared = { enabled: true, newer: 0 };
 });
 /** The page at an address, such as `?test=haiku`. */
 async function open(query = '') {
@@ -225,6 +231,21 @@ describe('the benchmarks page', () => {
     expect(bars[5]).toBe('Cost: no price');
   });
 
+  it('says where the shared results are from, and switches them off', async () => {
+    results = [result('a')];
+    shared = { enabled: true, newer: 2, checkedAt: '2026-12-29T10:00:00.000Z', error: 'no network' };
+    const view = await open();
+    const text = view.get('.shared').text();
+    expect(text).toContain('Last checked');
+    expect(text).toContain('To see all of 2 of them, update your office');
+    expect(text).toContain("can't be fetched now: no network");
+
+    await view.get('.shared input').trigger('change');
+    await flushPromises();
+    expect(api.patchSettings).toHaveBeenCalledWith({ benchmarks: { shared: false } });
+    expect((view.get('.shared input').element as HTMLInputElement).checked).toBe(false);
+  });
+
   it('keeps what you choose in its address', async () => {
     results = [result('a'), result('b', { runs: 'hosted' })];
     const view = await open();
@@ -253,7 +274,7 @@ describe('the benchmarks page', () => {
 
   it('offers only the filters that add something, and hides what they would add', async () => {
     results = [result('a')];
-    expect((await open()).findAll('input[type=checkbox]')).toHaveLength(0);
+    expect((await open()).findAll('.controls input')).toHaveLength(0);
     unmount();
 
     const newer = { model: 'model-a', startedAt: '2026-12-28T10:00:00.000Z', officeVersion: '0.6.0' };
@@ -263,7 +284,7 @@ describe('the benchmarks page', () => {
     expect(names()).toEqual([expect.stringContaining('0.6.0')]);
     expect(view.findAll('.check').map(label => label.text())).toEqual(['Swaps', 'Earlier results']);
 
-    for (const box of view.findAll('input[type=checkbox]')) {
+    for (const box of view.findAll('.controls input')) {
       await box.setValue(true);
       await flushPromises();
     }
