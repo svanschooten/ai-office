@@ -525,6 +525,53 @@ describe('task board', () => {
       expect(again).toHaveBeenCalledTimes(1);
     });
 
+    it('keeps how it ended when it only fails without the network it had', async () => {
+      const again = vi.fn(async () => ({
+        ...ends(1, 'EAI_AGAIN'),
+        offline: true,
+      }));
+      await board.noteRun(ada, { ...failed, exitCode: 2 }, again);
+      await board.noteWrite(ada, 'package.json');
+      await board.block(ada, 'T1', 'Stuck');
+      expect(await news()).toContain('failed (exit code 2)');
+      expect(await news()).toContain('Files were written after it.');
+      expect(await news()).not.toContain('EAI_AGAIN');
+      await board.recheckBlocked(ada);
+      await board.recheckBlocked(ada);
+      expect(again).toHaveBeenCalledTimes(2);
+
+      again.mockResolvedValue({ ...ends(0), offline: true });
+      await board.noteWrite(ada, 'package.json');
+      await board.recheckBlocked(ada);
+      expect(await news()).toContain('succeeded (exit code 0)');
+    });
+
+    it('still says why the task was blocked', async () => {
+      await board.noteRun(ada, failed, async () => ends(0));
+      await board.block(ada, 'T1', 'Which database do you want?');
+      await board.noteWrite(bob, 'a.js');
+      await board.recheckBlocked(bob);
+      expect(await subjects('worker-lead')).toEqual([
+        'Task T1 still blocked: code',
+      ]);
+      expect(await news()).toMatch(
+        /blocked with this reason: <external [^>]*>Which database do you want\?</
+      );
+    });
+
+    it('stops with the turn, and the task is blocked all the same', async () => {
+      const turn = new AbortController();
+      const again = vi.fn(async (signal?: AbortSignal) => {
+        turn.abort();
+        return ends(signal?.aborted === true ? null : 0);
+      });
+      await board.noteRun(ada, failed, again);
+      await board.noteWrite(ada, 'a.js');
+      await board.block(ada, 'T1', 'Stuck', turn.signal);
+      expect(again).toHaveBeenCalledWith(turn.signal);
+      expect(await news()).toContain('failed (exit code 1)');
+    });
+
     it('tries later when it could not run', async () => {
       const again = vi
         .fn()

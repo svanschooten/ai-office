@@ -25,9 +25,11 @@ export interface CommandOutcome {
   timedOut: boolean;
   stdout: string;
   stderr: string;
+  /** The worker's own run could use a network, and this one could not. */
+  offline?: boolean | undefined;
 }
 
-/** Runs a worker's command once more, as the worker ran it. */
+/** Runs a worker's command once more, in the project folder of that moment. */
 export type RunAgain = (signal?: AbortSignal) => Promise<CommandOutcome>;
 
 export const TASK_STATUSES = [
@@ -133,7 +135,13 @@ export interface TaskBoard {
   /** Workers, on their own tasks. */
   mine(actor: TaskActor): Promise<Task[]>;
   start(actor: TaskActor, taskId: string): Promise<Task>;
-  block(actor: TaskActor, taskId: string, reason: string): Promise<Task>;
+  /** With `signal`, a rerun of its failed command stops with the turn. */
+  block(
+    actor: TaskActor,
+    taskId: string,
+    reason: string,
+    signal?: AbortSignal
+  ): Promise<Task>;
   /**
    * Hand a task in. Its checks run first: when a required one fails, the
    * task stays with its owner, and the answer is not in `review`.

@@ -279,9 +279,14 @@ export function createTaskTools(ctx: TaskToolsContext) {
           "Say that you can't go on with your task, and why. Your project manager is told.",
         inputSchema: z.object({ task_id: taskId, reason: z.string().min(1) }),
         outputSchema: answer,
-        execute: async ({ task_id, reason }) => {
+        execute: async (
+          { task_id, reason },
+          context?: { abortSignal?: AbortSignal | undefined }
+        ) => {
           const { board, actor } = use();
-          return done(board.block(actor, task_id, reason));
+          return done(
+            board.block(actor, task_id, reason, context?.abortSignal)
+          );
         },
       }),
 

@@ -226,8 +226,11 @@ export class WorkerInstance extends BaseAgent {
   private mayRetire: WorkerDeps['mayRetire'];
   private oversight: WorkerDeps['oversight'];
   private board: WorkerDeps['board'];
-  /** Runs a command as `execute_command` does, but never with a network. */
-  private rerunTool: WorkerTool | undefined;
+  /**
+   * Makes a tool that runs a command as `execute_command` does, but never with
+   * a network, in the folder the project is in by then.
+   */
+  private rerunTool: (() => WorkerTool | undefined) | undefined;
   private readonly project: WorkerDeps['project'];
   private messageTemplates: MessageRenderer;
   /** The tools the model agent was built with, by name. */
@@ -469,15 +472,25 @@ export class WorkerInstance extends BaseAgent {
    * shows a command, and a manager can't tell what a script was for.
    */
   private runsAgain(toolId: string, args: unknown): RunAgain | undefined {
-    const tool = this.rerunTool;
-    if (toolId !== 'execute_command' || tool?.execute === undefined) {
+    if (toolId !== 'execute_command' || this.rerunTool === undefined) {
       return undefined;
     }
-    const execute = tool.execute as (
-      args: unknown,
-      context: { abortSignal?: AbortSignal | undefined }
-    ) => Promise<CommandOutcome>;
-    return signal => execute(args, { abortSignal: signal });
+    const offline =
+      (this.position.execution?.network ?? this.execution?.config.network) ===
+      'egress';
+    return async signal => {
+      const execute = this.rerunTool?.()?.execute as
+        | ((
+            args: unknown,
+            context: { abortSignal?: AbortSignal | undefined }
+          ) => Promise<CommandOutcome>)
+        | undefined;
+      if (execute === undefined) {
+        throw new Error(`${this.config.name} can't run commands any more`);
+      }
+      const ended = await execute(args, { abortSignal: signal });
+      return offline ? { ...ended, offline } : ended;
+    };
   }
 
   /** This turn's ledger; a new turn starts a new one. */
@@ -581,10 +594,12 @@ export class WorkerInstance extends BaseAgent {
     // Nobody asked for the second run: it reaches nothing outside the project
     this.rerunTool =
       execution && builtIds.includes('execute_command')
-        ? buildTools(['execute_command'], {
-            ...toolContext,
-            execution: { ...execution, network: 'none' },
-          })['execute_command']
+        ? () =>
+            buildTools(['execute_command'], {
+              ...toolContext,
+              rootDirectory: this.config.root_directory,
+              execution: { ...execution, network: 'none' },
+            })['execute_command']
         : undefined;
 
     // Wrap tools with logging
