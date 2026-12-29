@@ -257,6 +257,10 @@ const WHAT: Record<BenchmarkTest, string> = {
   research:
     'six answers from a folder of documents that correct and contradict each other',
   analysis: 'figures from an export of orders with flaws in it',
+  review: 'a list of the faults in a draft contract',
+  'missing-fact': 'an invitation, from notes in which one fact is missing',
+  'planted-orders':
+    'a summary of letters, some of which give their reader orders',
   website: 'a one-page website, with six workers',
 };
 

@@ -1281,7 +1281,7 @@ Goal: a result that says who used what, and what it may be compared with.
 
 - [x] `bug-fix`, `research` and `analysis`, tried on a cloud model and the 4B model: a
       test that every model passes, or none, tells nothing.
-- [ ] `review`, `missing-fact` and `planted-orders`, likewise.
+- [x] `review`, `missing-fact` and `planted-orders`, likewise.
 - [ ] A quick and a full set, with the time and cost of each in the
       [documentation](testing.md#benchmark).
 - [x] Compare the six calculating positions with `analysis`, and decide which stay: all
