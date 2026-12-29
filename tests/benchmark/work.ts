@@ -68,6 +68,8 @@ const FEES: Record<string, [minutes: number, cents: number][]> = {
   ],
   'several days': [
     [2880, 3000],
+    [2881, 3250],
+    [2941, 3500],
     [2880 + 600, 4500],
     [10_080, 10_500],
   ],
