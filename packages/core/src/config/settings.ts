@@ -41,6 +41,10 @@ interface ZodInternals {
       type: string;
       innerType?: ZodInternals;
       shape?: Record<string, ZodInternals>;
+      /** Of a record. */
+      valueType?: ZodInternals;
+      /** Of an array. */
+      element?: ZodInternals;
     };
   };
 }
@@ -67,18 +71,19 @@ export function unknownSettings(
   patch: Record<string, unknown>,
   schema: z.ZodType = GlobalConfigSchema
 ): string[] {
-  const walk = (
-    node: ZodInternals,
-    value: Record<string, unknown>,
-    at: string
-  ): string[] => {
-    const shape = unwrap(node)._zod.def.shape;
-    if (shape === undefined) return [];
+  const walk = (node: ZodInternals, value: unknown, at: string): string[] => {
+    const { shape, valueType, element } = unwrap(node)._zod.def;
+    if (typeof value !== 'object' || value === null) return [];
     return Object.entries(value).flatMap(([key, child]) => {
       const name = at === '' ? key : `${at}.${key}`;
-      const field = shape[key];
-      if (field === undefined) return [name];
-      return isPlainObject(child) ? walk(field, child, name) : [];
+      if (shape !== undefined) {
+        // Not one of what every object has, such as `constructor`
+        return Object.hasOwn(shape, key)
+          ? walk(shape[key]!, child, name)
+          : [name];
+      }
+      const each = valueType ?? element;
+      return each === undefined ? [] : walk(each, child, name);
     });
   };
   return walk(schema as unknown as ZodInternals, patch, '');

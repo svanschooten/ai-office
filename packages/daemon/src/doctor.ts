@@ -23,6 +23,7 @@ import {
 } from '@svanschooten/ai-office-core/config';
 import { lastSettingsFile } from './runtime/last-settings';
 import { credentialsFile } from '@svanschooten/ai-office-core/credentials';
+import { unknownFieldsWarning } from '@svanschooten/ai-office-core/config/unknown-fields';
 import { missingPlaybooks } from '@svanschooten/ai-office-core/config/playbooks';
 import { loadProjectChecks } from '@svanschooten/ai-office-core/config/checks';
 import { getConfigDir } from '@svanschooten/ai-office-core/paths';
@@ -617,6 +618,9 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
   } catch (error) {
     checks.push(fail('configuration', errorMessage(error)));
   }
+
+  const unknown = unknownFieldsWarning(home);
+  if (unknown !== undefined) checks.push(warn('unknown fields', unknown));
 
   const file = config?.paths.officeDb ?? path.join(home, 'office.db');
   const own =

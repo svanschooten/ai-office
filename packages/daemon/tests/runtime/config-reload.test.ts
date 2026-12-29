@@ -7,6 +7,7 @@ import {
   loadOfficeConfig,
   OfficeConfig,
 } from '@svanschooten/ai-office-core/config';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import { createOffice, OfficeApp } from '../../src/composition';
 import { officeHeaders } from '../../../../tests/helpers/auth';
 import { OfficeDatabase } from '../../src/store/office-database';
@@ -62,6 +63,22 @@ describe('hot reload', () => {
       headers: { ...officeHeaders(home), ...init?.headers },
     });
   };
+
+  it('says once that a file got a field the office does not know', async () => {
+    const warn = vi.spyOn(Logger, 'warn');
+    const said = () =>
+      warn.mock.calls.filter(([text]) => text.includes('schedular')).length;
+    edit(config.paths.configFile, data => {
+      data.schedular = { max_parallel_turns: 2 };
+    });
+    await soon(() => expect(said()).toBe(1));
+    edit(config.paths.configFile, data => {
+      data.max_total_workers = 7;
+    });
+    await soon(() => expect(config.global.max_total_workers).toBe(7));
+    expect(said()).toBe(1);
+    warn.mockRestore();
+  });
 
   it('applies new backend limits and office limits without a restart', async () => {
     const [id] = config.backends.ids() as [string];

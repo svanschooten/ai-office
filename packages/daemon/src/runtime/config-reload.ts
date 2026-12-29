@@ -25,6 +25,7 @@ import {
   unknownSettings,
   withoutHidden,
 } from '@svanschooten/ai-office-core/config/settings';
+import { unknownFieldsWarning } from '@svanschooten/ai-office-core/config/unknown-fields';
 import {
   documentData,
   mergeIntoDocument,
@@ -115,6 +116,8 @@ export interface ConfigReloadDeps {
 
 export class ConfigReloader {
   private watcher: { close(): Promise<void> } | undefined;
+  /** The warning about unknown fields that was said last. */
+  private unknown: string | undefined;
   /** What was last seen in the settings that need a restart. */
   private restartSettings: string;
   /** `config.yaml` as last read without errors. */
@@ -123,6 +126,7 @@ export class ConfigReloader {
   constructor(private readonly deps: ConfigReloadDeps) {
     this.saved = structuredClone(deps.saved ?? deps.global);
     this.restartSettings = restartSettingsOf(this.saved);
+    this.unknown = unknownFieldsWarning(deps.home);
   }
 
   watch(): void {
@@ -154,6 +158,9 @@ export class ConfigReloader {
         });
       }
     });
+    const unknown = unknownFieldsWarning(this.deps.home);
+    if (unknown !== undefined && unknown !== this.unknown) Logger.warn(unknown);
+    this.unknown = unknown;
   }
 
   /** The settings as saved, and which of them wait for a restart. */
