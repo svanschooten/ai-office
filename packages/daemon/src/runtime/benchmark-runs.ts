@@ -22,6 +22,8 @@ const RunRecordSchema = z.object({
   startedAt: z.iso.datetime(),
   /** The options it was started with, as `benchmark run` has them. */
   options: z.looseObject({}),
+  /** Its process, while it is at work. */
+  pid: z.number().int().positive().optional(),
   /** Of every round. */
   projects: z.number().int().min(1),
   done: z.number().int().min(0),
@@ -97,7 +99,10 @@ export class RunLog {
     for (let tries = 0; tries < 10; tries++) {
       const lock = await lockHome(lockOf(home, record.id));
       if (lock !== undefined) {
-        const log = new RunLog(fileOf(home, record.id), lock, record);
+        const log = new RunLog(fileOf(home, record.id), lock, {
+          ...record,
+          pid: process.pid,
+        });
         log.update({});
         return log;
       }

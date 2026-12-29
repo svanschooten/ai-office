@@ -243,8 +243,15 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office benchmark run --tests quick',
     'ai-office benchmark run --base --model qwen3.5-4b --hardware "RTX 3060, 12 GB"',
     'ai-office benchmark run --against <id> --swap coder=qwen3.5-9b',
+    'ai-office benchmark run --tests quick --background',
+    'ai-office benchmark run --resume <id>',
   ],
   'benchmark share': ['ai-office benchmark share <id>'],
+  'benchmark status': [
+    'ai-office benchmark status',
+    'ai-office benchmark status <id>',
+  ],
+  'benchmark stop': ['ai-office benchmark stop'],
   'benchmark shared': [
     'ai-office benchmark shared',
     'ai-office benchmark shared off',

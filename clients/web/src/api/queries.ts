@@ -386,6 +386,16 @@ export function useUsages(projects: MaybeRefOrGetter<readonly string[]>) {
   );
 }
 
+/** Runs of the benchmark on the office's machine; in no event, so asked for often while one is at work. */
+export function useBenchmarkRuns() {
+  return useQuery({
+    queryKey: keys.benchmarkRuns,
+    queryFn: ({ signal }) => api.getBenchmarkRuns({ signal }),
+    refetchInterval: ({ state: { data } }) =>
+      data?.starting === true || data?.items.some(({ state }) => state === 'running') === true ? 3_000 : 60_000,
+  });
+}
+
 /** Benchmark results, newest first. */
 export function useBenchmarks() {
   return useQuery({

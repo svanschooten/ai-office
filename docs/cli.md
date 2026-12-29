@@ -2078,6 +2078,9 @@ Commands:
                            the website of AI.Office
   run [options]            Let your office do the tests, or with --base any model, each in
                            a temporary office, and save the result
+  status [id]              The runs of the tests on the office's machine: which is
+                           running, and how far it is
+  stop [id]                Stop a run; what it has done is kept, and it can go on
   share [options] [id...]  Show what sharing results of yours tells, and how to; without
                            an id, which you have
 
@@ -2159,6 +2162,8 @@ Options:
   --provider <id>                     What serves it: lmstudio unless you say so, or that
                                       of the base run (choices: "anthropic", "openai",
                                       "lmstudio", "ollama", "openai-compatible")
+  --backend <id>                      What serves it: this backend of your own office,
+                                      with its address, key and prices
   --url <address>                     The server's address, when it isn't the usual one
   --server <name>                     What to call it in the result, such as the
                                       provider's name
@@ -2188,12 +2193,54 @@ Options:
   --keep                              Leave the temporary offices, to look into
   --resume <id>                       Go on with a run that was stopped, as it was
                                       started; only --max-cost and --keep go with it
+  --dry-run                           Only say what it would do, how long it takes and
+                                      what it can cost
+  --background                        Let the daemon run it, also one on another machine;
+                                      follow it with benchmark status. With --base it
+                                      needs --backend
   -h, --help                          display help for command
 
 Examples:
   $ ai-office benchmark run --tests quick
   $ ai-office benchmark run --base --model qwen3.5-4b --hardware "RTX 3060, 12 GB"
   $ ai-office benchmark run --against <id> --swap coder=qwen3.5-9b
+  $ ai-office benchmark run --tests quick --background
+  $ ai-office benchmark run --resume <id>
+```
+
+## ai-office benchmark status
+
+```text
+Usage: ai-office benchmark status [options] [id]
+
+The runs of the tests on the office's machine: which is running, and how far it is
+
+Arguments:
+  id          The id of a run: the last of what it said
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office benchmark status
+  $ ai-office benchmark status <id>
+```
+
+## ai-office benchmark stop
+
+```text
+Usage: ai-office benchmark stop [options] [id]
+
+Stop a run; what it has done is kept, and it can go on
+
+Arguments:
+  id          The id of a run; the one that is running, if left out
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office benchmark stop
 ```
 
 ## ai-office benchmark share

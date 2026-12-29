@@ -22,6 +22,7 @@ import {
 } from '@svanschooten/ai-office-core/benchmarks';
 import {
   cacheRates,
+  DEFAULT_URLS,
   isLocalServer,
   PROVIDERS,
   findProvider,
@@ -29,7 +30,7 @@ import {
 import { packageRoot } from '@svanschooten/ai-office-core/config/defaults';
 import { errorMessage } from '@svanschooten/ai-office-core/errors';
 import { RunLog } from '@svanschooten/ai-office-daemon/runtime/benchmark-runs';
-import type { OfficeOptions } from './office';
+import type { OfficeOptions, RealModel } from './office';
 import { ownOptions, type Price, type RunOptions } from './options';
 import { expected } from './estimate';
 import { changedSince, picturesOf, type Resumed, resumedRun } from './resume';
@@ -39,8 +40,11 @@ import { setupsOf } from './positions';
 import {
   assign,
   copyOffice,
+  keepKey,
+  keptKey,
   modelsInUse,
   type OwnOffice,
+  readBackends,
   readOwnOffice,
   serverName,
   unpriced,
@@ -67,6 +71,7 @@ const SHIPPED_ONLY = {
   model: '--model',
   url: '--url',
   apiKeyEnv: '--api-key-env',
+  backend: '--backend',
   server: '--server',
   price: '--price',
   swapPrice: '--swap-price',
@@ -76,6 +81,16 @@ const SHIPPED_ONLY = {
 
 function planOf(options: RunOptions, home: string): Plan {
   const { model, swap: of, against } = options;
+  if (
+    options.backend !== undefined &&
+    [options.provider, options.url, options.apiKeyEnv].some(
+      given => given !== undefined
+    )
+  ) {
+    throw new Refused(
+      '--backend says itself where the model is: leave out --provider, --url and --api-key-env'
+    );
+  }
   if ((of === undefined) !== (against === undefined)) {
     throw new Refused(
       '--swap says which position gets another model, and --against which base run it is compared with: give both'
@@ -145,7 +160,14 @@ function planOf(options: RunOptions, home: string): Plan {
   const known = PROVIDERS.find(({ name }) => name === base.server);
   // One that is not in our list was named with --server
   const provider = options.provider ?? known?.id ?? 'openai-compatible';
-  if (known !== undefined) {
+  if (options.backend !== undefined) {
+    const { type } = sourceOf(options, home).backend;
+    if (known !== undefined && type !== known.type) {
+      throw new Refused(
+        `${base.id} ran on ${base.server}, which the backend "${options.backend}" is not`
+      );
+    }
+  } else if (known !== undefined) {
     same('--provider', findProvider(provider)!.name, base.server);
   }
   return {
@@ -154,9 +176,9 @@ function planOf(options: RunOptions, home: string): Plan {
     swap: { base, of },
     options: {
       ...typed,
-      provider,
+      ...(options.backend === undefined ? { provider } : {}),
       server:
-        known === undefined
+        known === undefined || options.backend !== undefined
           ? same('--server', options.server, base.server)
           : options.server,
       answerTokens: same(
@@ -244,6 +266,8 @@ interface Setup {
   priced: boolean;
   prices: BenchmarkPrice[];
   answerTokens?: number;
+  /** Those on hardware of yours, which your office may use too. */
+  servers: { type: string; url?: string | undefined }[];
   /** The models it needs, by the id of their backend. */
   needs: Map<string, Set<string>>;
   /** Of the positions that took part. */
@@ -253,31 +277,79 @@ interface Setup {
   };
 }
 
-function shippedSetup(main: string, { swap: swapped, options }: Plan): Setup {
+/** What serves the models of a run with one of them for every position. */
+interface Source {
+  backend: RealModel['backend'];
+  name: string;
+  local: boolean;
+  /** Its key, where that isn't in a variable or in `backend`. */
+  key?: string | undefined;
+  priceOf(model: string): Price | undefined;
+}
+
+function sourceOf(options: RunOptions, home: string): Source {
+  if (options.backend !== undefined) {
+    const backends = readBackends(home) ?? {};
+    const own = Object.hasOwn(backends, options.backend)
+      ? backends[options.backend]
+      : undefined;
+    if (own === undefined) {
+      const ids = Object.keys(backends);
+      throw new Refused(
+        `Your office has no backend "${options.backend}". ${ids.length === 0 ? 'It has none' : `It has: ${ids.join(', ')}`}`
+      );
+    }
+    return {
+      backend: own,
+      name: serverName(options.backend, own),
+      local: isLocalServer(own),
+      key: keptKey(home, options.backend),
+      priceOf: model => own.pricing?.[model],
+    };
+  }
   const provider = providerOf(options);
   const url = options.url ?? provider.url;
   if (provider.kind === 'local' && url === undefined) {
     throw new Refused(`Give the address of the server with --url`);
   }
-  // The same kind of server can be on this machine or at a provider
-  const local =
-    provider.kind === 'local' && isLocalServer({ type: provider.type, url });
   const key = options.apiKeyEnv ?? provider.env;
   if (key !== undefined && (process.env[key] ?? '') === '') {
     throw new Refused(
       `The environment variable ${key} is empty: put the API key in it, or name another with --api-key-env`
     );
   }
+  return {
+    backend: {
+      type: provider.type,
+      ...(url === undefined ? {} : { url }),
+      ...(key === undefined ? {} : { api_key_env: key }),
+    },
+    name: provider.name,
+    // The same kind of server can be on this machine or at a provider
+    local:
+      provider.kind === 'local' && isLocalServer({ type: provider.type, url }),
+    priceOf: id =>
+      provider.models.find(model => model.id === id)?.pricing as
+        Price | undefined,
+  };
+}
+
+function shippedSetup(
+  main: string,
+  { swap: swapped, options }: Plan,
+  home: string
+): Setup {
+  const source = sourceOf(options, home);
+  const { backend, local, key } = source;
   const pricing: Record<string, Price> = {};
   let priced = true;
   const priceOf = (id: string, given: Price | undefined, option: string) => {
-    const known =
-      given ?? provider.models.find(model => model.id === id)?.pricing;
-    if (known !== undefined) pricing[id] = known as Price;
+    const known = given ?? source.priceOf(id);
+    if (known !== undefined) pricing[id] = known;
     else if (local) priced = false;
     else {
       throw new Refused(
-        `The price of ${id} is not known here, so its cost can't be limited: give it with ${option} input/cached/output`
+        `The price of ${id} is not known here, so its cost can't be limited: give it with ${option} input/cached/output${options.backend === undefined ? '' : ', or with the backend in the web UI'}`
       );
     }
   };
@@ -289,28 +361,30 @@ function shippedSetup(main: string, { swap: swapped, options }: Plan): Setup {
   return {
     priced,
     prices: Object.entries(pricing).map(([id, price]) =>
-      priceFor(provider.type, id, price)
+      priceFor(backend.type, id, price)
     ),
     answerTokens,
     needs: new Map([
       ['lmstudio', new Set([main, ...(swapped ? [swapped.of.model] : [])])],
     ]),
+    servers: local ? [backend] : [],
     served: () => ({
       runs: local ? 'local' : 'hosted',
-      server: options.server ?? provider.name,
+      server: options.server ?? source.name,
     }),
     office: {
+      ...(key === undefined
+        ? {}
+        : { prepare: temporary => keepKey(temporary, 'lmstudio', key) }),
       model: {
         model: main,
         ...(swapped === undefined
           ? {}
           : { models: { [swapped.of.position]: swapped.of.model } }),
         backend: {
-          type: provider.type,
-          ...(url === undefined ? {} : { url }),
-          ...(key === undefined ? {} : { api_key_env: key }),
-          limits: { max_tokens_per_call: answerTokens },
-          ...(priced ? { pricing } : {}),
+          ...backend,
+          limits: { ...backend.limits, max_tokens_per_call: answerTokens },
+          pricing: priced ? pricing : undefined,
         },
       },
     },
@@ -336,6 +410,7 @@ function ownSetup(own: OwnOffice): Setup {
   const isLocal = (id: string) => isLocalServer(own.backends[id]!);
   return {
     needs,
+    servers: [...needs.keys()].filter(isLocal).map(id => own.backends[id]!),
     priced: [...needs.keys()].some(id => !isLocal(id)),
     prices: [...needs].flatMap(([id, models]) =>
       [...models].flatMap(model => {
@@ -406,6 +481,19 @@ async function reach(setup: Setup): Promise<void> {
   });
 }
 
+/** The backend of your office on a server that a run uses too. */
+function sharedServer(
+  home: string,
+  servers: Setup['servers']
+): string | undefined {
+  const at = ({ type, url }: Setup['servers'][number]) =>
+    url ?? DEFAULT_URLS[type as keyof typeof DEFAULT_URLS];
+  const used = new Set(servers.map(at));
+  return Object.entries(readBackends(home) ?? {}).find(([, own]) =>
+    used.has(at(own))
+  )?.[0];
+}
+
 export interface RunContext {
   /** The office whose results these join, and that is tested without --base. */
   home: string;
@@ -413,6 +501,21 @@ export interface RunContext {
   say: (line: string) => void;
   /** Asks before it spends money. */
   confirm: (question: string) => Promise<boolean>;
+}
+
+/** What a run will do, in sentences. */
+export interface RunPreview {
+  what: string;
+  /** Of one that goes on. */
+  done?: string;
+  uses: string;
+  time: string;
+  /** Unset where nothing it uses has a price. */
+  cost?: string;
+  /** In US dollars. */
+  maxCost?: number;
+  /** What to know before it starts. */
+  notes: string[];
 }
 
 export interface RunOutcome {
@@ -461,7 +564,7 @@ let ending: Promise<void> | undefined;
 export async function runBenchmark(
   asked: RunOptions,
   context: RunContext
-): Promise<RunOutcome | undefined> {
+): Promise<RunOutcome | { preview: RunPreview } | undefined> {
   try {
     return await runTests(asked, context);
   } catch (error) {
@@ -487,12 +590,15 @@ interface Step {
 async function runTests(
   request: RunOptions,
   { home, say: tell, confirm }: RunContext
-): Promise<RunOutcome | undefined> {
+): Promise<RunOutcome | { preview: RunPreview } | undefined> {
   const resumed =
     request.resume === undefined
       ? undefined
       : await resumedRun(request.resume, request, home);
-  const asked = resumed?.options ?? request;
+  const asked = {
+    ...(resumed?.options ?? request),
+    dryRun: request.dryRun,
+  };
   const rounds = asked.rounds ?? 1;
   let say = tell;
   // Once there is something to go on with
@@ -501,7 +607,7 @@ async function runTests(
   const { options, swap: swapped, tests } = plan;
   const setup =
     plan.own === undefined
-      ? shippedSetup(plan.model!, plan)
+      ? shippedSetup(plan.model!, plan, home)
       : ownSetup(plan.own);
   const { priced } = setup;
   const projects = BENCHMARK.filter(({ test }) => tests.includes(test));
@@ -593,16 +699,41 @@ async function runTests(
     ([backend, models]) =>
       `${[...models].join(', ')} (${plan.own === undefined ? result.server : backend})`
   );
-  say(
-    `${plan.own !== undefined && swapped === undefined ? 'Your own office' : modelsOf(result)}: ${count(projects.length, 'test')}, ${count(rounds, 'time')}.${resumed === undefined ? '' : `\n${result.results.length} of ${projects.length * rounds} projects are done${before === 0 ? '' : `, for $${before.toFixed(2)}`}.`}
-It can use ${used.join(', ')}.
-It takes ${longest(left, options)} at most. ${expected(
+  const share = sharedServer(home, setup.servers);
+  const preview: RunPreview = {
+    what: `${plan.own !== undefined && swapped === undefined ? 'Your own office' : modelsOf(result)}: ${count(projects.length, 'test')}, ${count(rounds, 'time')}.`,
+    ...(resumed === undefined
+      ? {}
+      : {
+          done: `${result.results.length} of ${projects.length * rounds} projects are done${before === 0 ? '' : `, for $${before.toFixed(2)}`}.`,
+        }),
+    uses: `It can use ${used.join(', ')}.`,
+    time: `It takes ${longest(left, options)} at most. ${expected(
       home,
       result,
       left.map(({ project }) => project.test),
       setup.prices
-    )} Each project's result is saved as it ends.${maxCost === undefined ? '' : `\nIt stops once it has cost $${maxCost}, and can end a little over that: a call that has started is finished, and the CEO's first look at a project is not limited.`}`
-  );
+    )} Each project's result is saved as it ends.`,
+    ...(maxCost === undefined
+      ? {}
+      : {
+          cost: `It stops once it has cost $${maxCost}, and can end a little over that: a call that has started is finished, and the CEO's first look at a project is not limited.`,
+          maxCost,
+        }),
+    notes: [
+      ...(share === undefined
+        ? []
+        : [
+            `Your office has the same model server, as its backend "${share}": while both work, both are slower.`,
+          ]),
+      ...(swapped === undefined ? [] : differences(swapped, result, plan.own)),
+    ],
+  };
+  const { what, done, uses, time, cost, notes } = preview;
+  for (const text of [what, done, uses, time, cost, ...notes]) {
+    if (text !== undefined) say(text);
+  }
+  if (options.dryRun === true) return { preview };
   if (
     maxCost !== undefined &&
     !(await confirm(
@@ -638,12 +769,6 @@ It takes ${longest(left, options)} at most. ${expected(
   };
   const file = path.join(getBenchmarksDir(home), `${result.id}.json`);
   const folder = path.join(getBenchmarksDir(home), result.id);
-  if (swapped !== undefined) {
-    for (const difference of differences(swapped, result, plan.own)) {
-      say(difference);
-    }
-  }
-
   const pictures = picturesOf(folder);
   let missing: string | undefined;
   /** After each project, so that stopping early loses little. */

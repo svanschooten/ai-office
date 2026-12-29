@@ -45,6 +45,7 @@ export const keys = {
   usageOf: (project: string | undefined) => ['usage', project ?? ''] as const,
   /** Files, that no event tells of. */
   benchmarks: ['benchmarks'] as const,
+  benchmarkRuns: ['benchmark-runs'] as const,
   audit: ['audit'] as const,
   // What the settings pages show; `config` is the root of all of them
   backends: ['config', 'backends'] as const,

@@ -1300,7 +1300,7 @@ Goal: a benchmark without a clone of the source.
       set. `benchmark share` shows what sharing a result tells.
 - [x] A run that was stopped goes on where it stopped. An estimate of the time and the
       cost, not only the most there can be.
-- [ ] **In the API, the web UI and the building:** start, follow and stop a run
+- [x] **In the API, the web UI and the building:** start, follow and stop a run
       (`admin`), one at a time. It warns when your office uses the same model server,
       as both get slower.
 - [x] The skill for assistants tells how, and that a run can cost money.

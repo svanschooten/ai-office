@@ -28,10 +28,10 @@ export interface RealModel {
   /** The backend, as an entry of `backends.yaml`. */
   backend: {
     type: string;
-    url?: string;
-    api_key_env?: string;
-    limits?: Record<string, number>;
-    pricing?: Record<string, Price>;
+    url?: string | undefined;
+    api_key_env?: string | undefined;
+    limits?: Record<string, number | undefined> | undefined;
+    pricing?: Record<string, Price> | undefined;
   };
 }
 

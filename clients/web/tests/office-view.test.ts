@@ -124,6 +124,7 @@ vi.mock('@/api/queries', () => ({
     tasks: computed(() => new Map(ids().flatMap(id => (tasks.value && !unread.value ? [[id, tasks.value.filter(t => t.projectId === id)]] : [])))),
     errors: computed(() => new Map(unread.value ? ids().map(id => [id, unread.value]) : [])),
   }),
+  useBenchmarkRuns: () => ({ data: ref({ items: [], starting: false }), isLoading: ref(false) }),
   useBenchmarks: () => ({ data: ref({ results: [], invalid: [] }), error: ref(null) }),
   useNotesOf: (ids: () => string[]) => ({
     notes: computed(() => new Map(unread.value ? [] : ids().map(id => [id, notes.value.filter(() => id === 'p1')]))),

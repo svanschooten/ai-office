@@ -26,7 +26,7 @@ export interface Resumed {
 }
 
 /** What may differ from how it was started. */
-const ALLOWED = ['resume', 'maxCost', 'keep'];
+const ALLOWED = ['resume', 'maxCost', 'keep', 'dryRun'];
 
 export async function resumedRun(
   id: string,

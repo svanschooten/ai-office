@@ -403,7 +403,8 @@ async function runTests(
   context: CommandContext,
   options: RunOptions
 ): Promise<Outcome> {
-  onlyHere(context, 'A run');
+  if (options.background === true) return runInBackground(context, options);
+  onlyHere(context, 'A run without --background');
   // Only here: it brings the daemon's sandbox, which no other command needs
   const { runBenchmark } = await import('../benchmark/run');
   const done = await runBenchmark(options, {
@@ -412,8 +413,183 @@ async function runTests(
     confirm: question => context.confirm(question),
   });
   if (done === undefined) return { data: null, text: 'Nothing was run.' };
+  if ('preview' in done) return { data: done.preview };
   const { result, file, report, text } = done;
   return { data: { result, file, report }, text };
+}
+
+/** Those the daemon takes: it has the backends, and their keys. */
+const FOR_DAEMON = [
+  'base',
+  'backend',
+  'model',
+  'swap',
+  'against',
+  'tests',
+  'rounds',
+  'maxCost',
+  'hardware',
+  'contextTokens',
+  'by',
+  'note',
+  'resume',
+  'background',
+  'dryRun',
+];
+
+/** What the daemon is asked for. */
+function requestOf(options: RunOptions) {
+  const extra = RUN_OPTIONS.filter(option => {
+    const name = option.attributeName();
+    return (
+      !FOR_DAEMON.includes(name) &&
+      options[name as keyof RunOptions] !== undefined
+    );
+  });
+  if (extra.length > 0) {
+    throw new UsageError(
+      `The daemon can't do that with ${extra.map(({ long }) => long).join(', ')}`
+    );
+  }
+  const { base, backend, model, swap, against, ...rest } = options;
+  if ((base === true || swap !== undefined) && backend === undefined) {
+    throw new UsageError(
+      'Say with --backend which backend of the office has the model'
+    );
+  }
+  if (base === true && model === undefined) {
+    throw new UsageError('Give the model with --model');
+  }
+  if ((swap === undefined) !== (against === undefined)) {
+    throw new UsageError('--swap and --against go together');
+  }
+  const { tests, rounds, maxCost, hardware, contextTokens, by, note, resume } =
+    rest;
+  return {
+    ...(base === true ? { base: { backend: backend!, model: model! } } : {}),
+    ...(swap === undefined
+      ? {}
+      : { swap: { ...swap, backend: backend!, against: against! } }),
+    ...{ tests, rounds, maxCost, hardware, contextTokens, by, note, resume },
+  };
+}
+
+async function runInBackground(
+  context: CommandContext,
+  options: RunOptions
+): Promise<Outcome> {
+  const request = requestOf(options);
+  const { client } = context;
+  const preview = await client.postBenchmarkRunsPreview(request);
+  const { what, done, uses, time, cost, notes } = preview;
+  const lines = [what, done, uses, time, cost, ...notes].filter(
+    line => line !== undefined
+  );
+  if (options.dryRun === true) return { data: preview, text: lines };
+  lines.forEach(line => context.notice(line));
+  if (
+    preview.maxCost !== undefined &&
+    !(await context.confirm(
+      `spend about $${preview.maxCost} at most on this benchmark`
+    ))
+  ) {
+    return { data: null, text: 'Nothing was run.' };
+  }
+  const started = await client.postBenchmarkRuns(request);
+  return {
+    data: started,
+    text: 'It is starting. Follow it with: ai-office benchmark status',
+  };
+}
+
+type Runs = Awaited<ReturnType<ApiClient['getBenchmarkRuns']>>;
+
+const STATES: Record<Runs['items'][number]['state'], string> = {
+  running: 'running',
+  done: 'done',
+  stopped: 'stopped',
+  ended: 'ended early',
+};
+
+/** The runs of the office's machine, or the last of what one said. */
+async function status(
+  context: CommandContext,
+  id: string | undefined
+): Promise<Outcome> {
+  const {
+    items,
+    starting,
+    failed: why,
+  } = await context.client.getBenchmarkRuns();
+  if (id !== undefined) {
+    const run = items.find(own => own.id === id);
+    if (run === undefined) throw new NotFoundError('Benchmark run', id);
+    return {
+      data: run,
+      text: [
+        `${chalk.cyan(run.id)}  ${STATES[run.state]}, ${run.done} of ${run.projects} projects`,
+        ...run.lines,
+        ...(run.problem === undefined ? [] : [chalk.yellow(run.problem)]),
+        ...(run.state === 'stopped' || run.state === 'ended'
+          ? [`Go on with it: ai-office benchmark run --resume ${run.id}`]
+          : []),
+      ],
+    };
+  }
+  return {
+    data: { items, starting, failed: why },
+    text: [
+      ...(starting ? ['A run is starting.'] : []),
+      ...(why === undefined
+        ? []
+        : [chalk.red(`The last one did not start: ${why}`)]),
+      ...(items.length === 0
+        ? ['No runs of the benchmark.']
+        : table(
+            items.map(run => ({
+              id: run.id,
+              state: STATES[run.state],
+              projects: `${run.done}/${run.projects}`,
+              cost: dollars(run.cost),
+              'at work on':
+                run.now === undefined
+                  ? '–'
+                  : `${run.now.test}, round ${run.now.round}`,
+            }))
+          )),
+    ],
+  };
+}
+
+async function stop(
+  context: CommandContext,
+  id: string | undefined
+): Promise<Outcome> {
+  const { client } = context;
+  let chosen = id;
+  if (chosen === undefined) {
+    const { items, starting } = await client.getBenchmarkRuns();
+    const running = items.filter(({ state }) => state === 'running');
+    if (running.length > 1) {
+      throw new UsageError(
+        `Say which: ${running.map(own => own.id).join(', ')}`
+      );
+    }
+    if (running.length === 0 && !starting) {
+      return { data: null, text: 'No benchmark is running.' };
+    }
+    chosen = running[0]?.id;
+  }
+  await client.postBenchmarkRunsStop(
+    chosen === undefined ? {} : { id: chosen }
+  );
+  return {
+    data: { id: chosen ?? null, stopping: true },
+    text:
+      chosen === undefined
+        ? 'It is stopping.'
+        : `It is stopping. What it has done is kept. Go on with it: ai-office benchmark run --resume ${chosen}`,
+  };
 }
 
 async function share(
@@ -534,6 +710,20 @@ export function registerBenchmarkCommands(program: Command, run: Runner) {
     );
   RUN_OPTIONS.forEach(option => tests.addOption(option));
   tests.action(run.action(runTests));
+
+  benchmark
+    .command('status')
+    .description(
+      "The runs of the tests on the office's machine: which is running, and how far it is"
+    )
+    .argument('[id]', 'The id of a run: the last of what it said')
+    .action(run.action(status));
+
+  benchmark
+    .command('stop')
+    .description('Stop a run; what it has done is kept, and it can go on')
+    .argument('[id]', 'The id of a run; the one that is running, if left out')
+    .action(run.action(stop));
 
   benchmark
     .command('share')

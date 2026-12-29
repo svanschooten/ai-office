@@ -27,6 +27,7 @@ import type { WebSearcher } from '../../tools/web-search';
 import type { Scheduler } from '../../runtime/scheduler';
 import type { EventRepository } from '../../store/repositories/events';
 import type { MessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
+import type { BenchmarkRunner } from '../../runtime/benchmark-runner';
 import type { SharedBenchmarks } from '../../runtime/shared-benchmarks';
 import type { OfficeNotifications } from '../../agents/ceo/notifications';
 import type { MessageRepository } from '../../store/repositories/messages';
@@ -72,6 +73,8 @@ export interface ApiDeps {
   playbooks: PlaybookRegistry;
   /** Behind `/benchmarks`: the published and shared results and the office's own. */
   benchmarks: Pick<SharedBenchmarks, 'list' | 'share'>;
+  /** Behind `/benchmark-runs`. */
+  benchmarkRunner: Pick<BenchmarkRunner, 'list' | 'preview' | 'start' | 'stop'>;
   /** Behind `/lessons`. */
   lessons: LessonBook;
   /** Behind `/lessons/proposals`. */

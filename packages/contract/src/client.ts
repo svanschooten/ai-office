@@ -102,6 +102,48 @@ export type BenchmarkPosition = {
   tasksBlocked: number;
 };
 
+export type BenchmarkPreview = {
+  what: string;
+  done?: string | undefined;
+  uses: string;
+  time: string;
+  cost?: string | undefined;
+  maxCost?: number | undefined;
+  notes: Array<string>;
+};
+
+export type BenchmarkRun = {
+  id: string;
+  state: 'running' | 'done' | 'stopped' | 'ended';
+  startedAt: string;
+  model?: string | undefined;
+  projects: number;
+  done: number;
+  cost?: number | undefined;
+  maxCost?: number | undefined;
+  now?:
+    | {
+        test:
+          | 'haiku'
+          | 'library'
+          | 'announcement'
+          | 'hours'
+          | 'release-notes'
+          | 'bug-fix'
+          | 'research'
+          | 'analysis'
+          | 'review'
+          | 'missing-fact'
+          | 'planted-orders'
+          | 'website';
+        round: number;
+        since: string;
+      }
+    | undefined;
+  problem?: string | undefined;
+  lines: Array<string>;
+};
+
 export type BenchmarkShare = {
   id: string;
   fileName: string;
@@ -2079,6 +2121,106 @@ export type GetBenchmarksResponse = {
 
 export type GetBenchmarksByIdShareResponse = BenchmarkShare;
 
+export type GetBenchmarkRunsResponse = {
+  items: Array<BenchmarkRun>;
+  starting: boolean;
+  failed?: string | undefined;
+};
+
+export type PostBenchmarkRunsBody = {
+  base?:
+    | {
+        backend: string;
+        model: string;
+      }
+    | undefined;
+  swap?:
+    | {
+        position: string;
+        backend: string;
+        model: string;
+        against: string;
+      }
+    | undefined;
+  tests?:
+    | Array<
+        | 'haiku'
+        | 'library'
+        | 'announcement'
+        | 'hours'
+        | 'release-notes'
+        | 'bug-fix'
+        | 'research'
+        | 'analysis'
+        | 'review'
+        | 'missing-fact'
+        | 'planted-orders'
+        | 'website'
+      >
+    | undefined;
+  rounds?: number | undefined;
+  maxCost?: number | undefined;
+  hardware?: string | undefined;
+  contextTokens?: number | undefined;
+  by?: string | undefined;
+  note?: string | undefined;
+  resume?: string | undefined;
+};
+
+export type PostBenchmarkRunsResponse = {
+  starting: boolean;
+};
+
+export type PostBenchmarkRunsPreviewBody = {
+  base?:
+    | {
+        backend: string;
+        model: string;
+      }
+    | undefined;
+  swap?:
+    | {
+        position: string;
+        backend: string;
+        model: string;
+        against: string;
+      }
+    | undefined;
+  tests?:
+    | Array<
+        | 'haiku'
+        | 'library'
+        | 'announcement'
+        | 'hours'
+        | 'release-notes'
+        | 'bug-fix'
+        | 'research'
+        | 'analysis'
+        | 'review'
+        | 'missing-fact'
+        | 'planted-orders'
+        | 'website'
+      >
+    | undefined;
+  rounds?: number | undefined;
+  maxCost?: number | undefined;
+  hardware?: string | undefined;
+  contextTokens?: number | undefined;
+  by?: string | undefined;
+  note?: string | undefined;
+  resume?: string | undefined;
+};
+
+export type PostBenchmarkRunsPreviewResponse = BenchmarkPreview;
+
+export type PostBenchmarkRunsStopBody = {
+  id?: string | undefined;
+};
+
+export type PostBenchmarkRunsStopResponse = {
+  stopping: boolean;
+};
+
 export type GetMessageTemplatesResponse = {
   items: Array<MessageTemplate>;
   invalid: Array<InvalidMessageTemplate>;
@@ -3572,6 +3714,52 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('GET', `/benchmarks/${encodeURIComponent(id)}/share`, {
       ...options,
       route: '/benchmarks/{id}/share',
+    });
+  }
+
+  /** Runs of the benchmark on the machine of the office, the newest first, also those started in a terminal */
+  getBenchmarkRuns(
+    options: RequestOptions = {}
+  ): Promise<GetBenchmarkRunsResponse> {
+    return this.request('GET', `/benchmark-runs`, {
+      ...options,
+      route: '/benchmark-runs',
+    });
+  }
+
+  /** Start a run, one at a time: of the office's own configuration, unless base or swap says otherwise. It can cost money: see /benchmark-runs/preview */
+  postBenchmarkRuns(
+    body: PostBenchmarkRunsBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostBenchmarkRunsResponse> {
+    return this.request('POST', `/benchmark-runs`, {
+      body,
+      ...options,
+      route: '/benchmark-runs',
+    });
+  }
+
+  /** What a run would do, take and cost; runs nothing */
+  postBenchmarkRunsPreview(
+    body: PostBenchmarkRunsPreviewBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostBenchmarkRunsPreviewResponse> {
+    return this.request('POST', `/benchmark-runs/preview`, {
+      body,
+      ...options,
+      route: '/benchmark-runs/preview',
+    });
+  }
+
+  /** Stop a run; what it has done is kept, and it can go on. Without an id, the one that is starting */
+  postBenchmarkRunsStop(
+    body: PostBenchmarkRunsStopBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostBenchmarkRunsStopResponse> {
+    return this.request('POST', `/benchmark-runs/stop`, {
+      body,
+      ...options,
+      route: '/benchmark-runs/stop',
     });
   }
 

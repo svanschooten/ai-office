@@ -656,6 +656,52 @@ export const BenchmarkShareResource = z
   })
   .meta({ id: 'BenchmarkShare' });
 
+export const BenchmarkRunResource = z
+  .object({
+    id: z.string(),
+    /**
+     * `stopped` by someone, or with its machine; `ended` by itself with
+     * projects left, and `problem` says why. Both can go on.
+     */
+    state: z.enum(['running', 'done', 'stopped', 'ended']),
+    startedAt: z.string(),
+    /** Of every position; unset for the office's own models. */
+    model: z.string().optional(),
+    /** Of every round. */
+    projects: z.number(),
+    done: z.number(),
+    /** In US dollars, so far and at most. */
+    cost: z.number().optional(),
+    maxCost: z.number().optional(),
+    now: z
+      .object({
+        test: z.enum(BENCHMARK_TESTS),
+        round: z.number(),
+        since: z.string(),
+      })
+      .optional(),
+    problem: z.string().optional(),
+    /** The last of what it said. */
+    lines: z.array(z.string()),
+  })
+  .meta({ id: 'BenchmarkRun' });
+
+export const BenchmarkPreviewResource = z
+  .object({
+    what: z.string(),
+    /** Of one that goes on. */
+    done: z.string().optional(),
+    uses: z.string(),
+    time: z.string(),
+    /** Unset where nothing it uses has a price. */
+    cost: z.string().optional(),
+    /** In US dollars. */
+    maxCost: z.number().optional(),
+    /** What to know before it starts. */
+    notes: z.array(z.string()),
+  })
+  .meta({ id: 'BenchmarkPreview' });
+
 export const LessonResource = z
   .object({
     /** Made from its text, so an edited lesson has another. */

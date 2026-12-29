@@ -1548,6 +1548,10 @@ one of changed ones. The full plan is in
   again later than the rest.
 - A project during which the model could no longer be used is no result: it
   ends the run.
+- The daemon runs none itself: it starts the CLI's command as a process of its
+  own, so there is one runner, and a restart of the daemon doesn't end a run.
+  A run writes how far it is in its folder and holds a lock while it is at
+  work, and the clients follow it by those, wherever it was started.
 - A run that was stopped can go on later, with the options in its folder. It
   needs the same version of the office and the same configuration of every
   position that took part, as one result has one of each.

@@ -3,6 +3,7 @@
  * Every dependency is created here and passed in; nothing is looked up
  * globally.
  */
+import { BenchmarkRunner } from './runtime/benchmark-runner';
 import { SharedBenchmarks } from './runtime/shared-benchmarks';
 import {
   opensNetwork,
@@ -663,6 +664,7 @@ export function createOffice(
         home: paths.home,
         enabled: () => global.benchmarks.shared,
       }),
+      benchmarkRunner: new BenchmarkRunner({ home: paths.home }),
       lessons,
       lessonProposals: database.lessonProposals,
       messageTemplates,
