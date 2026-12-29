@@ -109,7 +109,7 @@ export type BenchmarkTest = {
     | 'release-notes'
     | 'website';
   version: number;
-  era: 'current' | 'older' | 'before';
+  era: 'current' | 'newer' | 'older' | 'before';
   rounds: number;
   completed: number;
   checksPassed: number;

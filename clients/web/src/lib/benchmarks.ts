@@ -27,7 +27,7 @@ export interface EraGroup {
 
 /** The tests as they are now first; eras without results and tests nobody ran are left out. */
 export function byEra(results: readonly Benchmark[]): EraGroup[] {
-  return (['current', 'older', 'before'] as const).flatMap(era => {
+  return (['current', 'newer', 'older', 'before'] as const).flatMap(era => {
     const own = results
       .map(result => ({ ...result, tests: result.tests.filter(t => t.era === era) }))
       .filter(result => result.tests.length > 0);

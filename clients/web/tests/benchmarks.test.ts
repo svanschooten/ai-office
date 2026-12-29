@@ -178,6 +178,19 @@ describe('the benchmarks page', () => {
     expect(view.text()).toContain('x.json is not a valid result: broken');
   });
 
+  it('says that results of a newer office need an update', async () => {
+    const newer = result('b');
+    results = [result('a'), { ...newer, tests: newer.tests.map(t => ({ ...t, version: 2, era: 'newer' })) }];
+    invalid = [];
+    const view = await open();
+
+    expect(view.findAll('section h2').map(h => h.text()).slice(0, 2)).toEqual([
+      'Results',
+      'Newer versions of the tests',
+    ]);
+    expect(view.text()).toContain('Update yours');
+  });
+
   it('stacks each result by test in the graph, the best first', async () => {
     const haiku = result('a').tests[0]!;
     results = [

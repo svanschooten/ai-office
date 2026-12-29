@@ -17,6 +17,7 @@ const bases = ({ results }: EraGroup) => results.filter(result => result.swap ==
 
 const HEADINGS: Record<Era, string> = {
   current: 'Results',
+  newer: 'Newer versions of the tests',
   older: 'Older versions of the tests',
   before: 'Earlier numbers',
 };
@@ -38,6 +39,9 @@ const HEADINGS: Record<Era, string> = {
         <template v-if="group.era === 'current'">
           Time, tokens and cost are of one round, the median when there were more. A model never does quite the same
           twice, so small differences say little.
+        </template>
+        <template v-else-if="group.era === 'newer'">
+          Made by a newer office, with tests that changed since. Update yours to compare with them.
         </template>
         <template v-else>Made with other tests or settings, so don't compare these with newer results.</template>
       </p>

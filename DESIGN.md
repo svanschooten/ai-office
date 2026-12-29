@@ -1550,8 +1550,11 @@ one of changed ones. The full plan is in
   is read is checked strictly, and a file of a format the office doesn't know
   is refused with the reason.
 - Shared are the model, what the user typed in, the version of the office, the
-  measurements and the text of the haiku. Of a changed template only that it
-  is changed, and its hash; never its text. No keys, addresses, folders or
+  measurements and the text of the haiku, also of a run with the user's own
+  configuration: it is the sample that people judge a model by. Of a changed
+  template only that it is changed, and its hash; never its text. Positions,
+  tools and playbooks the user made are called "own", unless they choose to
+  name them. No keys, addresses, folders or
   computer names.
 - The user reads the file and opens the pull request. Nothing is sent by
   itself.
