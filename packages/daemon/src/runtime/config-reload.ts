@@ -54,6 +54,7 @@ import { canonicalJson, EventSink } from '@svanschooten/ai-office-core/events';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { watchFolder } from '@svanschooten/ai-office-core/config/watch';
 import { emitSafely } from './event-bus';
+import type { UserNotice } from './user-notices';
 
 /** Settings that are only read at startup. */
 export const RESTART_SETTINGS = [
@@ -108,11 +109,7 @@ export interface ConfigReloadDeps {
   apply: (global: GlobalConfig) => void;
   /** A backend in the file changed. */
   backendReloaded: (id: string) => void;
-  notify: (notice: {
-    subject: string;
-    markdown: string;
-    metadata: Record<string, unknown>;
-  }) => void;
+  notify: (notice: UserNotice & { metadata: Record<string, unknown> }) => void;
   events: EventSink;
 }
 
@@ -332,6 +329,10 @@ export class ConfigReloader {
     if (restart !== this.restartSettings) {
       this.restartSettings = restart;
       this.deps.notify({
+        notify: {
+          kind: 'other',
+          text: 'Saved settings wait for a restart of the office',
+        },
         subject: 'Restart needed',
         markdown: `config.yaml changed settings that are only read at startup (${RESTART_SETTINGS.join(', ')}). Restart the office to apply them.`,
         metadata: { restartSettings: hashOf(restart) },
@@ -385,6 +386,10 @@ export class ConfigReloader {
         error: message,
       });
       this.deps.notify({
+        notify: {
+          kind: 'problems',
+          text: `${path.basename(file)} has a mistake, so your change is not in use`,
+        },
         subject: `Invalid ${path.basename(file)}`,
         markdown: `The change to \`${file}\` was not applied; the previous settings stay in force.\n\n${fenced(message)}`,
         metadata: { configFile: file, hash: hashOf(readOr(file, message)) },

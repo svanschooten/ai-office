@@ -150,6 +150,8 @@ export function staleAfter(event: ApiEvent): Stale[] {
         ...(what === 'hired' || what === 'terminated' ? [only(keys.arrivals)] : []),
         ...(id === undefined ? [] : [only(keys.team(id))]),
       ];
+    case 'inbox':
+      return [only(keys.inbox)];
     case 'message':
       return [
         only(keys.inbox),

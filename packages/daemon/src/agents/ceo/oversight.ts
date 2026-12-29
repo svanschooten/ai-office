@@ -157,6 +157,10 @@ export class Oversight implements ProjectOversight {
     });
     const notes = completionNotes(tasks, final);
     await notifyUser(office.getDatabase().messages, {
+      notify: {
+        kind: 'finished',
+        text: `${project.name ?? project.id} is completed`,
+      },
       subject: 'Project Completed',
       markdown: `${this.deps.templates.render(
         'project_completed',
@@ -235,6 +239,10 @@ export class Oversight implements ProjectOversight {
       }
       if (((await state.get(told)) ?? '') === '') {
         await notifyUser(messages, {
+          notify: {
+            kind: 'problems',
+            text: `${project.name ?? project.id} can't be completed: its checks fail`,
+          },
           ...notCompleteNotice(project, failed),
           projectId: project.id,
           metadata: { projectId: project.id, failedAtTheEnd: project.id },

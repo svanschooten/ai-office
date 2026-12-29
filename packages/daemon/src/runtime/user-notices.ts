@@ -1,6 +1,7 @@
 import { newId } from '@svanschooten/ai-office-core/ids';
 import type { EventInput } from '@svanschooten/ai-office-core/events';
 import type { Message } from '@svanschooten/ai-office-core/message';
+import type { NotificationText } from '@svanschooten/ai-office-core/notifications';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import type { MessageRepository } from '../store/repositories/messages';
 import { errorMessage } from '@svanschooten/ai-office-core/errors';
@@ -11,26 +12,30 @@ export interface UserNotice {
   markdown: string;
   projectId?: string | undefined;
   metadata?: Record<string, unknown> | undefined;
+  /** What it is told as, to a user who isn't looking. */
+  notify: NotificationText;
 }
+
+type Notices = Pick<MessageRepository, 'insert' | 'onNotice'>;
 
 /** Put a notification from the office in the user's inbox. Never throws. */
 export async function notifyUser(
-  messages: Pick<MessageRepository, 'insert'>,
-  notice: UserNotice
+  messages: Notices,
+  { notify, metadata, ...notice }: UserNotice
 ): Promise<void> {
   const now = new Date().toISOString();
   try {
-    await messages.insert(
-      {
-        id: newId(),
-        from: 'ceo',
-        to: 'user',
-        intent: 'notification',
-        createdAt: now,
-        ...notice,
-      },
-      { deliveredAt: now }
-    );
+    const message: Message = {
+      id: newId(),
+      from: 'ceo',
+      to: 'user',
+      intent: 'notification',
+      createdAt: now,
+      ...notice,
+      metadata: { ...metadata, notify },
+    };
+    await messages.insert(message, { deliveredAt: now });
+    messages.onNotice?.(message);
   } catch (error) {
     Logger.error('Could not put a notice in the inbox', {
       subject: notice.subject,
@@ -45,7 +50,7 @@ export async function notifyUser(
  * memory, so they are found again after a restart.
  */
 export async function notifyUserOnce(
-  messages: Pick<MessageRepository, 'insert' | 'mailbox'>,
+  messages: Notices & Pick<MessageRepository, 'mailbox'>,
   notice: UserNotice & {
     metadata: Record<string, unknown>;
   },
@@ -72,7 +77,7 @@ export async function notifyUserOnce(
  * metadata is still open in the user's inbox.
  */
 export async function notifyUserUnlessOpen(
-  messages: Pick<MessageRepository, 'insert' | 'mailbox'>,
+  messages: Notices & Pick<MessageRepository, 'mailbox'>,
   notice: UserNotice & { metadata: Record<string, unknown> },
   key: string
 ): Promise<void> {

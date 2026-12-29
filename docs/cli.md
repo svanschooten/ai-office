@@ -70,6 +70,7 @@ Commands:
   worker              Manage workers
   message             Write to agents and read what was said
   inbox [options]     Manage your inbox
+  notifications       What you are told of while you look elsewhere, and how
   board               A project's tasks and who works on them
   task                Look at a project's tasks (--project, or this folder's)
   position            Work with position templates
@@ -1184,6 +1185,8 @@ Manage your inbox
 
 Options:
   -w, --watch        Show what waits, then each new item as it arrives, until Ctrl+C
+  --notify           Also tell you while you look elsewhere, as set with `ai-office
+                     notifications`; goes on watching until Ctrl+C
   -h, --help         display help for command
 
 Commands:
@@ -1195,6 +1198,7 @@ Commands:
 Examples:
   $ ai-office inbox
   $ ai-office inbox --watch
+  $ ai-office inbox --watch --notify
 ```
 
 ## ai-office inbox list
@@ -1206,6 +1210,8 @@ List all items in your inbox
 
 Options:
   -w, --watch  Show what waits, then each new item as it arrives, until Ctrl+C
+  --notify     Also tell you while you look elsewhere, as set with `ai-office
+               notifications`; goes on watching until Ctrl+C
   -h, --help   display help for command
 
 Examples:
@@ -1262,6 +1268,98 @@ Options:
 
 Examples:
   $ ai-office inbox dismiss <id>
+```
+
+## ai-office notifications
+
+```text
+Usage: ai-office notifications [options] [command]
+
+What you are told of while you look elsewhere, and how
+
+Options:
+  -h, --help                display help for command
+
+Commands:
+  show                      Show which kinds and ways are on
+  on <names...>             Switch kinds of notifications, or ways to tell them, on
+  off <names...>            Switch kinds of notifications, or ways to tell them, off
+  test [options] [ways...]  Try the ways to tell you, on or not
+
+Examples:
+  $ ai-office notifications
+  $ ai-office notifications test
+```
+
+## ai-office notifications show
+
+```text
+Usage: ai-office notifications show [options]
+
+Show which kinds and ways are on
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office notifications show --json
+```
+
+## ai-office notifications on
+
+```text
+Usage: ai-office notifications on [options] <names...>
+
+Switch kinds of notifications, or ways to tell them, on
+
+Arguments:
+  names       Any of approvals, questions, answers, budgets, problems, finished, other,
+              popup, sound, title
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office notifications on sound other
+```
+
+## ai-office notifications off
+
+```text
+Usage: ai-office notifications off [options] <names...>
+
+Switch kinds of notifications, or ways to tell them, off
+
+Arguments:
+  names       Any of approvals, questions, answers, budgets, problems, finished, other,
+              popup, sound, title
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office notifications off budgets title
+```
+
+## ai-office notifications test
+
+```text
+Usage: ai-office notifications test [options] [ways...]
+
+Try the ways to tell you, on or not
+
+Arguments:
+  ways           Any of popup, sound, title; all by default
+
+Options:
+  --kind <kind>  Show an example of this kind (choices: "approvals", "questions",
+                 "answers", "budgets", "problems", "finished", "other", default:
+                 "approvals")
+  -h, --help     display help for command
+
+Examples:
+  $ ai-office notifications test
+  $ ai-office notifications test popup sound --kind questions
 ```
 
 ## ai-office board

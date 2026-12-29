@@ -200,6 +200,7 @@ export class BudgetService {
       this.reportedDay = day;
       this.emit('budget.exceeded', full);
       await notifyUser(this.deps.messages, {
+        notify: { kind: 'budgets', text: 'The daily budget ran out' },
         subject: 'Daily budget reached',
         markdown: this.templates.render('daily_budget', {
           spent: describe(full),
@@ -304,6 +305,13 @@ export class BudgetService {
         : '--tokens';
     Logger.warn(`${subject}: project ${project.id}`, { ...spend });
     await notifyUser(this.deps.messages, {
+      notify: {
+        kind: 'budgets',
+        text:
+          template === 'budget_reached'
+            ? `The budget of ${name} ran out`
+            : `The budget of ${name} is running low`,
+      },
       subject: `${subject}: ${name}`,
       markdown: this.templates.render(template, {
         projectName: name,
@@ -340,6 +348,10 @@ export class BudgetService {
     await notifyUserOnce(
       this.deps.messages,
       {
+        notify: {
+          kind: 'other',
+          text: 'A model has no price, so cost budgets do not count it',
+        },
         subject: `No pricing for ${call.model} on ${call.backend}`,
         markdown:
           `Calls to model ${call.model} on backend ${call.backend} have no ` +

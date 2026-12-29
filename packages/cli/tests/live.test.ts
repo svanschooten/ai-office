@@ -15,6 +15,7 @@ import {
 import { loadOfficeConfig } from '@svanschooten/ai-office-core/config';
 import { LogWriter, readLog } from '@svanschooten/ai-office-core/log-files';
 import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-database';
+import { notifyUser } from '@svanschooten/ai-office-daemon/runtime/user-notices';
 import { ExecutionService } from '@svanschooten/ai-office-daemon/runtime/execution/service';
 import { stubEmbedder } from '../../../tests/helpers/office';
 import { eventually } from '../../../tests/helpers/eventually';
@@ -41,6 +42,7 @@ describe('watching and talking to the office', () => {
   let backend: FakeBackend;
   let app: OfficeApp;
   let projectId: string;
+  let database: OfficeDatabase;
 
   const workers = () => Array.from(app.office.getActiveWorkers().values());
 
@@ -59,8 +61,9 @@ describe('watching and talking to the office', () => {
         ? { text: 'SQLite, as the notes say.' }
         : { text: 'noted' };
     };
+    database = new OfficeDatabase(':memory:');
     app = createOffice(config, {
-      database: new OfficeDatabase(':memory:'),
+      database,
       embeddings: stubEmbedder(),
       execution: new ExecutionService({ runner: 'disabled' } as never),
       models: backend.models,
@@ -240,6 +243,122 @@ describe('watching and talking to the office', () => {
     );
     const ids = jsonLines(result.out).map(i => i.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('tells of what is new, and not of what waited already', async () => {
+    const notice = (kind: 'budgets' | 'problems', text: string) =>
+      notifyUser(database.messages, {
+        subject: 'S',
+        markdown: 'SECRET',
+        notify: { kind, text },
+      });
+    await notice('problems', 'Old');
+    const stop = new AbortController();
+    let written = '';
+    let sent = false;
+    const { code, out } = await runCli(
+      ['inbox', '--watch', '--notify', '--json'],
+      {
+        home,
+        cwd: root,
+        env: { SSH_CONNECTION: 'here' },
+        interrupted: stop.signal,
+        control: sequence => {
+          written += sequence;
+          // The first look is over once the title is set
+          if (!sent) {
+            sent = true;
+            void notice('budgets', 'New')
+              .then(() => notice('problems', 'Newer'))
+              .catch(() => stop.abort());
+          }
+          if (written.includes('777;')) stop.abort();
+        },
+      }
+    );
+    expect(code).toBe(EXIT.ok);
+    expect(written).toContain('777;notify;AI.Office;New, and 1 more');
+    expect(written.split('777;')).toHaveLength(2);
+    expect(written).not.toContain('Old');
+    expect(out).not.toContain('777;');
+    // The title is given back
+    expect(written.endsWith('\u001b[23;0t')).toBe(true);
+  });
+
+  it('only counts what waited when its kind is switched on', async () => {
+    const notice = (text: string) =>
+      notifyUser(database.messages, {
+        subject: 'S',
+        markdown: 'M',
+        notify: { kind: 'other', text },
+      });
+    await notice('Old');
+    await notice('Older');
+    const stop = new AbortController();
+    let written = '';
+    const steps: [string, () => Promise<unknown>][] = [
+      [
+        ']0;AI.Office',
+        () => runCli(['notifications', 'on', 'other'], { home }),
+      ],
+      [']0;(2) AI.Office', () => notice('New')],
+      ['777;', () => Promise.resolve(stop.abort())],
+    ];
+    const { code } = await runCli(['inbox', '--watch', '--notify'], {
+      home,
+      cwd: root,
+      env: { SSH_CONNECTION: 'here' },
+      interrupted: stop.signal,
+      control: sequence => {
+        written += sequence;
+        if (steps.length === 0 || !written.includes(steps[0]![0])) return;
+        const [, next] = steps.shift()!;
+        void next().catch(() => stop.abort());
+      },
+    });
+    expect(code).toBe(EXIT.ok);
+    expect(steps).toEqual([]);
+    expect(written.split('777;').slice(1)).toEqual([
+      expect.stringContaining('notify;AI.Office;New\u001b'),
+    ]);
+  });
+
+  it('switches kinds and ways, and shows them', async () => {
+    const run = (...args: string[]) =>
+      runCli(['notifications', ...args, '--json'], { home });
+    const before = JSON.parse((await run()).out);
+    expect(before.kinds.budgets).toBe(true);
+    expect(before.ways.sound).toBe(false);
+    expect((await run('off', 'budgets')).code).toBe(EXIT.ok);
+    expect((await run('on', 'sound', 'other')).code).toBe(EXIT.ok);
+    const { kinds, ways } = JSON.parse((await run('show')).out);
+    expect(kinds).toEqual({ ...before.kinds, budgets: false, other: true });
+    expect(ways).toEqual({ ...before.ways, sound: true });
+    const wrong = await run('on', 'smoke');
+    expect(wrong.code).toBe(EXIT.usage);
+    expect(wrong.err).toContain('smoke');
+  });
+
+  it('tries the ways that were asked for', async () => {
+    let written = '';
+    const env = { SSH_CONNECTION: 'here' };
+    const run = (...args: string[]) =>
+      runCli(['notifications', 'test', ...args], {
+        home,
+        env,
+        control: sequence => (written += sequence),
+      });
+    const tried = await run('popup', 'sound', '--kind', 'questions');
+    expect(tried.code).toBe(EXIT.ok);
+    expect(written).toContain('Test: Kai has a question about Website');
+    expect(written.endsWith('\u0007')).toBe(true);
+    expect(tried.out).not.toContain('title');
+    const nowhere = await runCli(['notifications', 'test', 'sound'], {
+      home,
+      env,
+    });
+    expect(nowhere.code).toBe(EXIT.usage);
+    expect(nowhere.out).toContain('there is no terminal here');
   });
 
   it("reads the daemon's log, and the file when it is down", async () => {

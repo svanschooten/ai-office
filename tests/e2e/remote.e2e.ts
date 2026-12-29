@@ -335,6 +335,14 @@ describe('the CLI against a remote office', () => {
     await office.event('message.sent', { to: 'user' }, 2);
     const again = await office.inboxItem('Which title');
     await cli('inbox', 'dismiss', again.id);
+    await cli('notifications', 'show');
+    await cli('notifications', 'on', 'sound');
+    await cli('notifications', 'off', 'sound');
+    // It says so when there is no terminal to show it
+    const title = ['notifications', 'test', 'title'];
+    note(title);
+    const tested = await office.runCli(title, laptop, remote);
+    expect(tested.code, tested.err).toBe(1);
 
     const messages = await cli<{ id: string }[]>('message', 'list', '--to', pm);
     await cli('message', 'show', messages[0]!.id);
@@ -418,6 +426,7 @@ describe('the CLI against a remote office', () => {
     for (const live of [
       ['office', 'watch', '--since', '0'],
       ['inbox', '--watch'],
+      ['inbox', '--watch', '--notify'],
     ]) {
       note(live);
       expect(await office.firstLine(live, laptop, remote)).toBeDefined();

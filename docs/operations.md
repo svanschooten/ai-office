@@ -31,6 +31,41 @@ A change to a setting that is read at startup can be wrong in a way that only sh
 - Only `config.yaml` is covered. If `backends.yaml` or the CEO's position doesn't load, the daemon doesn't start.
 - The previous settings may be less strict than the new ones, for instance without TLS. Look at the notice after you tightened something.
 
+## Be told what waits for you
+
+```bash
+ai-office inbox --watch --notify
+```
+
+Leave this running in a terminal. It lists your inbox, and tells you when something new waits for you or a project is completed. What waited already is only counted, also when you switch its kind on, and several at once are told as one. A notification names the project and what is asked, not what is in it, as others may see your screen. You approve and answer in the office itself.
+
+Try it first. This shows a popup, makes a sound and changes the title of the terminal, whether they are on or not, and says how each was sent:
+
+```bash
+ai-office notifications test
+```
+
+`ai-office notifications` shows what is on. Switch a kind or a way with `on` or `off`, which takes an admin token, as every setting does:
+
+```bash
+ai-office notifications on sound
+```
+
+- Kinds: `approvals`, `questions`, `answers`, `budgets`, `problems` and `finished` are on at first. `other` is off: that is what can wait, such as lessons to look at.
+- Ways: `popup` and `title` are on at first, `sound` is off.
+- They are the section `notifications` of `config.yaml`, so you also find them in the settings of the web UI and the building. They hold for every terminal that watches, and apply at once.
+
+Where the popup shows depends on where you run the command:
+
+| Where | Popup |
+|---|---|
+| WSL and Windows | One of Windows, under the name Windows PowerShell. A click opens the web UI if it runs on this machine |
+| Mac | One of macOS |
+| Linux with a desktop | One of the desktop, through `notify-send` (package `libnotify-bin` on Debian and Ubuntu) |
+| Over SSH, or Linux without those | One of your terminal, on the computer you sit at. kitty, iTerm2, WezTerm and Ghostty support it, and Windows Terminal from 1.26, a preview at the end of 2026, where you switch it on in its settings first. Others ignore it, and leave you the title and the sound |
+
+The office can't tell whether your terminal showed the popup. In tmux, that needs `set -g allow-passthrough on`.
+
 ## Upgrading
 
 ```bash

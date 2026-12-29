@@ -1,6 +1,7 @@
 import { fenced } from '@svanschooten/ai-office-core/checks';
 import type {
   Address,
+  Message,
   StoredMessage,
 } from '@svanschooten/ai-office-core/message';
 import type { Database, Executor } from '../store/database';
@@ -18,6 +19,7 @@ import {
   NO_EVENTS,
 } from '@svanschooten/ai-office-core/events';
 import { newId } from '@svanschooten/ai-office-core/ids';
+import type { NotificationText } from '@svanschooten/ai-office-core/notifications';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { emitSafely } from './event-bus';
 import { notifyUser, UserNotice } from './user-notices';
@@ -642,8 +644,12 @@ export class TurnRunner {
     const park = task !== undefined && asked.length > 0;
     const done = [...(task && !park ? [task.id] : []), ...handled];
 
+    let told: Message[] = [];
     const released = await this.deps.database.transaction(async tx => {
       const leases = new MessageLeases(tx);
+      const messages = new MessageRepository(tx);
+      told = [];
+      messages.onNotice = message => told.push(message);
       await leases.ack(turn.id, done);
       if (park) await leases.park(turn.id, turn.task!.id);
       await this.recordWaits(tx, agent, turn, asked);
@@ -654,7 +660,7 @@ export class TurnRunner {
         this.retryAt(deferrals)
       );
       for (const notice of result.notices ?? []) {
-        await notifyUser(new MessageRepository(tx), notice);
+        await notifyUser(messages, notice);
       }
       const failed: Failure[] = [];
       for (const input of failedInput.values()) {
@@ -686,6 +692,14 @@ export class TurnRunner {
       await this.noticeDead(tx, agent, failed);
       return failed;
     });
+    for (const { id, from, projectId, subject } of told) {
+      this.emit({
+        type: 'inbox.added',
+        actor: from,
+        projectId,
+        data: { messageId: id, subject },
+      });
+    }
     this.emitDead(released);
   }
 
@@ -885,7 +899,13 @@ export class TurnRunner {
           createdAt: now,
           threadId: m.threadId,
           projectId: m.projectId,
-          metadata: { deadMessageId: m.id },
+          metadata: {
+            deadMessageId: m.id,
+            notify: {
+              kind: 'problems',
+              text: `${agent.label} could not deal with a message`,
+            } satisfies NotificationText,
+          },
         },
         { deliveredAt: now }
       );

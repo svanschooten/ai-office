@@ -4,6 +4,7 @@
  * turn that runs finishes on the old ones; the next one starts with
  * `applyAll`.
  */
+import type { NotificationText } from '@svanschooten/ai-office-core/notifications';
 import type { z } from 'zod';
 import { fenced } from '@svanschooten/ai-office-core/checks';
 import type { Playbook } from '@svanschooten/ai-office-core/config/playbooks';
@@ -59,6 +60,7 @@ export interface ChangesHost {
     intent: MessageIntent;
     subject: string;
     markdown: string;
+    metadata?: Record<string, unknown> | undefined;
   }) => Promise<string>;
   templates: WorkerDeps['templates'];
   playbookStore: WorkerDeps['playbooks'];
@@ -249,6 +251,12 @@ export class WorkerChanges {
       .post({
         to: 'user',
         intent: 'notification',
+        metadata: {
+          notify: {
+            kind: 'other',
+            text: `${this.now.config.name} could not move to its new template`,
+          } satisfies NotificationText,
+        },
         subject: `Reload of ${this.now.config.name} failed`,
         markdown: `${this.now.config.name} could not move to version ${failed} of template \`${position.id}\` and keeps working from version ${version}.\n\n${fenced(reason)}`,
       })

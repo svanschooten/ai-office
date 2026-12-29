@@ -78,6 +78,7 @@ import { ProjectLifecycle } from './projects';
 import { TeamHiring } from './hiring';
 import { TeamProposals } from './team-proposals';
 import { OfficeInbox } from './inbox';
+import { OfficeNotifications } from './notifications';
 import { reloadWorker, type Reloaded } from './reload-worker';
 import { CeoRequests, projectOf } from './requests';
 
@@ -145,6 +146,7 @@ export class CEOWorker extends BaseAgent {
   readonly hiring: TeamHiring;
   readonly proposals: TeamProposals;
   readonly inbox: OfficeInbox;
+  readonly notifications: OfficeNotifications;
   private readonly requests: CeoRequests;
   private readonly lessonDrafter: LessonDrafter;
 
@@ -254,6 +256,7 @@ export class CEOWorker extends BaseAgent {
     );
     this.projects = new ProjectLifecycle(this.context, this.projectManager);
     this.inbox = new OfficeInbox(this.context);
+    this.notifications = new OfficeNotifications(this.context);
     this.requests = new CeoRequests({
       office: deps.office,
       messageBus: deps.messageBus,
@@ -715,6 +718,7 @@ export class CEOWorker extends BaseAgent {
         receivedAt: new Date().toISOString(),
       };
       await this.office.getDatabase().addToInbox(inboxMessage);
+      this.office.getDatabase().messages.onNotice?.(message);
     }
 
     // Handle Submit Plan from worker

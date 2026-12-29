@@ -58,6 +58,9 @@ const OPEN = OPEN_STATUSES.map(s => `'${s}'`).join(', ');
  * "what is in X's queue" and "show the board for project P".
  */
 export class MessageRepository {
+  /** Hears of each notice the office put in the user's inbox. */
+  onNotice?: ((message: Message) => void) | undefined;
+
   constructor(private readonly db: Executor) {}
 
   /**

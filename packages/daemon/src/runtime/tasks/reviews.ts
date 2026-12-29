@@ -75,6 +75,7 @@ export class TaskReviews {
     task.noteBy = undefined;
     await blocked();
     await notifyUser(this.database.messages, {
+      notify: { kind: 'problems', text: 'A task is stuck on its checks' },
       subject: `Task ${task.id} is stuck on its checks: ${task.title}`,
       markdown: `Its owner could not get these checks to pass, and the project manager can't accept it like this:\n\n${renderChecks(failed)}\n\nMend what makes them fail, or change them in ${CHECKS_FILE}. If this task was never meant to pass them, the project manager can take them off it. Then have the project manager hand it back to its owner, with \`ai-office message send pm:${task.projectId} "Hand ${task.id} back to its owner"\`, or call it off with \`ai-office task cancel ${task.id}\`.`,
       projectId: task.projectId,
@@ -93,6 +94,10 @@ export class TaskReviews {
       this.counts.countHandBack(task);
       const why = task.note === undefined ? '' : `\n\n> ${quoted(task.note)}`;
       await notifyUser(this.database.messages, {
+        notify: {
+          kind: 'problems',
+          text: 'A task is stuck, and its project manager can not help it',
+        },
         subject: `Task ${task.id} is stuck: ${task.title}`,
         markdown: `Its owner got it back ${MAX_HAND_BACKS} times and it was blocked again each time, so the project manager can't hand it back once more.${why}\n\nThe project manager can give it to someone else, or replace it. To help its owner yourself, write to it with \`ai-office message send worker:${task.owner!} "<text>" --project ${task.projectId}\`; it can still take the task up and hand it in. Or call it off with \`ai-office task cancel ${task.id} --project ${task.projectId}\`.`,
         projectId: task.projectId,

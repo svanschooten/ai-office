@@ -50,6 +50,7 @@ import {
   notifyUserUnlessOpen,
   closedMessage,
   resolveNotices,
+  type UserNotice,
 } from './runtime/user-notices';
 import { findSearchKey } from '@svanschooten/ai-office-core/config/web-search';
 import { WebSearch } from './tools/web-search';
@@ -156,6 +157,13 @@ export function createOffice(
     options.database ??
     new OfficeDatabase(paths.officeDb, { oldDb: paths.oldDb });
   const events = new EventBus(database.events);
+  database.messages.onNotice = ({ id, from, projectId, subject }) =>
+    emitSafely(events, {
+      type: 'inbox.added',
+      actor: from,
+      projectId,
+      data: { messageId: id, subject },
+    });
   /** Close the notices whose trouble is over, and have the clients show it. */
   const closeNotices = async (key: string) => {
     for (const notice of await resolveNotices(database.messages, key)) {
@@ -217,6 +225,10 @@ export function createOffice(
               notifyUserUnlessOpen(
                 database.messages,
                 {
+                  notify: {
+                    kind: 'problems',
+                    text: 'Wiki search does not work',
+                  },
                   subject: 'Wiki search has no model',
                   markdown: `The embedding model \`${global.embedding_model}\` could not be loaded, so wiki search does not work.\n\nIf this machine had no internet, nothing needs changing: the next search tries again, and documents that were missed are indexed after a restart or when they change. Otherwise choose another model in the web UI under Settings, Office, "Embedding model" (or \`embedding_model\` in config.yaml), then restart the office.\n\n${fenced(error)}`,
                   metadata: { embeddingModel: global.embedding_model },
@@ -286,6 +298,7 @@ export function createOffice(
       notifyUserUnlessOpen(
         database.messages,
         {
+          notify: { kind: 'problems', text: 'Web search does not work' },
           subject: 'Web search does not work',
           markdown:
             problem.reason === 'not_set_up'
@@ -387,12 +400,8 @@ export function createOffice(
   // A changed backend takes effect at once
   config.backends.onChange(id => scheduler.backendChanged(id));
 
-  const notifyOnce = (notice: {
-    subject: string;
-    markdown: string;
-    projectId?: string | undefined;
-    metadata: Record<string, unknown>;
-  }) => void notifyUserOnce(database.messages, notice, '');
+  const notifyOnce = (notice: Parameters<typeof notifyUserOnce>[1]) =>
+    void notifyUserOnce(database.messages, notice, '');
   let askedForProvider = false;
   /** Once per start: a dismissed notice comes back with the next, not before. */
   const askForProvider = async (
@@ -474,6 +483,10 @@ export function createOffice(
             ? ''
             : ` It replaces the ${shared.level} one for that project.`;
         notifyOnce({
+          notify: {
+            kind: 'problems',
+            text: "A project's folder changes what its workers may do: look at it",
+          },
           subject:
             shared === undefined
               ? 'Project template opens the network'
@@ -499,6 +512,10 @@ export function createOffice(
     });
     templates.onInvalid(invalid => {
       notifyOnce({
+        notify: {
+          kind: 'problems',
+          text: 'A position template has a mistake, so your change is not in use',
+        },
         subject: 'Invalid position template',
         markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, stays in use.\n\n${fenced(invalid.error)}`,
         metadata: { templateFile: invalid.file, hash: invalid.hash },
@@ -516,6 +533,10 @@ export function createOffice(
           : undefined;
       if (shared !== undefined && change.projectRoot !== undefined) {
         notifyOnce({
+          notify: {
+            kind: 'problems',
+            text: "A project's folder changes what its workers do: look at it",
+          },
           subject: 'Project playbook overrides a playbook',
           markdown: `The project at \`${change.projectRoot}\` has its own \`${change.id}\` playbook, which replaces the ${shared.level} one for that project. Check \`${projectPlaybooksDir(change.projectRoot)}\` if you did not put it there.`,
           metadata: {
@@ -528,6 +549,10 @@ export function createOffice(
     });
     playbooks.onInvalid(invalid => {
       notifyOnce({
+        notify: {
+          kind: 'problems',
+          text: 'A playbook has a mistake, so your change is not in use',
+        },
         subject: 'Invalid playbook',
         markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, stays in use.\n\n${fenced(invalid.error)}`,
         metadata: { playbookFile: invalid.file, hash: invalid.hash },
@@ -535,6 +560,10 @@ export function createOffice(
     });
     messageTemplates.onInvalid(invalid => {
       notifyOnce({
+        notify: {
+          kind: 'problems',
+          text: 'A message template has a mistake, so your change is not in use',
+        },
         subject: 'Invalid message template',
         markdown: `\`${invalid.file}\` is not valid; a previous version of it, if the office had one, or the built-in stays in use.\n\n${fenced(invalid.error)}`,
         metadata: { templateFile: invalid.file, hash: invalid.hash },
@@ -696,6 +725,10 @@ export function createOffice(
       options.running?.(global);
       if (options.serverUndone === true) {
         await notifyUser(database.messages, {
+          notify: {
+            kind: 'problems',
+            text: 'The new server settings were undone',
+          },
           subject: 'New server settings undone',
           markdown:
             'Nobody said that the new `server` settings work, so the previous ones are back, also in `config.yaml`.\n\nTo try again, change them and restart. Then sign in and press **Keep** within two minutes, or run `ai-office office keep`.',
@@ -726,6 +759,10 @@ export function createOffice(
         return;
       }
       await askForProvider({
+        notify: {
+          kind: 'problems',
+          text: 'No backend answers, so nobody can work',
+        },
         subject: 'Connect a provider',
         markdown: [
           config.backends.ids().length === 0
@@ -755,12 +792,19 @@ function embeddingModel(global: OfficeConfig['global'], home: string): string {
 }
 
 /** Tells the user which settings are not in use, and what to do. */
-function refusedNotice({ keys, error }: RefusedSettings, file: string) {
+function refusedNotice(
+  { keys, error }: RefusedSettings,
+  file: string
+): UserNotice {
   const what =
     keys.length === 0
       ? `\`${file}\` can't be loaded`
       : `The office can't start with what you saved for ${keys.map(k => `\`${k}\``).join(', ')}`;
   return {
+    notify: {
+      kind: 'problems',
+      text: 'The office can not use your new settings',
+    },
     subject: 'New settings not in use',
     markdown: `${what}, so it runs with the settings it had before:\n\n${fenced(error)}\n\nYour change is still saved in \`${file}\`. Correct it or change it back, then restart the office.`,
     metadata: { refusedSettings: true },

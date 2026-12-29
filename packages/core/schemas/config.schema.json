@@ -366,6 +366,76 @@
         }
       }
     },
+    "notifications": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "kinds": {
+          "description": "What to tell you",
+          "default": {},
+          "type": "object",
+          "properties": {
+            "approvals": {
+              "default": true,
+              "description": "A team, a plan or extra staff that waits for your approval",
+              "type": "boolean"
+            },
+            "questions": {
+              "default": true,
+              "description": "A question, or a decision that only you can make",
+              "type": "boolean"
+            },
+            "answers": {
+              "default": true,
+              "description": "An answer to a message of yours",
+              "type": "boolean"
+            },
+            "budgets": {
+              "default": true,
+              "description": "A budget that runs low or ran out",
+              "type": "boolean"
+            },
+            "problems": {
+              "default": true,
+              "description": "Work that stands still until you look, such as a backend that is gone or a task that is stuck",
+              "type": "boolean"
+            },
+            "finished": {
+              "default": true,
+              "description": "A project that is completed",
+              "type": "boolean"
+            },
+            "other": {
+              "default": false,
+              "description": "What can wait, such as lessons to look at or settings that need a restart",
+              "type": "boolean"
+            }
+          }
+        },
+        "ways": {
+          "description": "How to tell you",
+          "default": {},
+          "type": "object",
+          "properties": {
+            "popup": {
+              "default": true,
+              "description": "A notification of your computer, or of the terminal over SSH",
+              "type": "boolean"
+            },
+            "sound": {
+              "default": false,
+              "description": "A sound with it",
+              "type": "boolean"
+            },
+            "title": {
+              "default": true,
+              "description": "How many wait, in the title of the terminal or the browser tab",
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
     "model_calls": {
       "default": {},
       "type": "object",

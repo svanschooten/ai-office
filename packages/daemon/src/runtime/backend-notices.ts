@@ -39,6 +39,10 @@ export function reportBackendFault(
   void notifyUserOnce(
     messages,
     {
+      notify: {
+        kind: 'problems',
+        text: `${what} can't be used, and its agents wait`,
+      },
       subject: `${what} can't be used`,
       markdown:
         `${what} refused a call (${failure.reason.replace(/_/g, ' ')}):` +

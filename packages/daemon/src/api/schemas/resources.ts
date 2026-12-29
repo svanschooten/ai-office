@@ -3,6 +3,10 @@
  * leaves the office, whatever the internal object holds.
  */
 import {
+  NOTIFICATION_KIND_IDS,
+  NOTIFICATION_WAY_IDS,
+} from '@svanschooten/ai-office-core/notifications';
+import {
   BENCHMARK_ERAS,
   BENCHMARK_TESTS,
 } from '@svanschooten/ai-office-core/benchmarks';
@@ -386,6 +390,38 @@ export const InboxItemResource = z
     createdAt: z.string(),
   })
   .meta({ id: 'InboxItem' });
+
+/** A switch for each. */
+const switches = <T extends string>(ids: readonly [T, ...T[]]) =>
+  z.object(
+    Object.fromEntries(ids.map(id => [id, z.boolean()])) as Record<
+      T,
+      z.ZodBoolean
+    >
+  );
+
+export const NotificationsResource = z
+  .object({
+    /** What to tell of, as set in `config.yaml`. */
+    kinds: switches(NOTIFICATION_KIND_IDS),
+    /** How to tell it. */
+    ways: switches(NOTIFICATION_WAY_IDS),
+    /** The oldest first; one goes when it is dealt with or dismissed. */
+    items: z.array(
+      z
+        .object({
+          /** The same for as long as it waits. */
+          id: z.string(),
+          kind: z.enum(NOTIFICATION_KIND_IDS),
+          /** The project and what is asked, not what is in it. */
+          text: z.string(),
+          projectId: z.string().optional(),
+          createdAt: z.string(),
+        })
+        .meta({ id: 'Notification' })
+    ),
+  })
+  .meta({ id: 'Notifications' });
 
 const positionFields = {
   id: z.string(),
