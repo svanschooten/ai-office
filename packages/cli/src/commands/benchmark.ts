@@ -252,6 +252,26 @@ function againstBase({ swap }: Benchmark, { base }: BenchmarkTest): string[] {
   ];
 }
 
+/** How much the rounds differ; nothing for a single one. */
+function byRound({ perRound }: BenchmarkTest): string[] {
+  // A daemon of before 0.6.0 doesn't tell
+  if ((perRound ?? []).length < 2) return [];
+  return [
+    chalk.bold('By round'),
+    ...table(
+      perRound.map((own, i) => ({
+        round: i + 1,
+        completed: own.completed ? 'yes' : 'no',
+        checks: `${own.checksPassed}/${own.checksTotal}`,
+        time: duration(own.seconds),
+        cost: dollars(own.cost),
+        'failed calls': `${own.toolCallsFailed}/${own.toolCalls}`,
+      }))
+    ),
+    '',
+  ];
+}
+
 /** Everything of one test in one result. */
 function detail(result: Benchmark, test: BenchmarkTest): string[] {
   const { name, what } = BENCHMARK_TEST_INFO[test.test];
@@ -270,6 +290,7 @@ function detail(result: Benchmark, test: BenchmarkTest): string[] {
       },
     ]),
     '',
+    ...byRound(test),
     ...againstBase(result, test),
     ...(test.failedChecks.length === 0
       ? []

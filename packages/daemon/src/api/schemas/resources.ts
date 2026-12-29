@@ -575,6 +575,18 @@ const BenchmarkTestResource = z
     tokensPerSecond: z.number().optional(),
     toolCalls: z.number(),
     toolCallsFailed: z.number(),
+    /** Each round by itself, in order, to see how much they differ. */
+    perRound: z.array(
+      z.object({
+        completed: z.boolean(),
+        checksPassed: z.number(),
+        checksTotal: z.number(),
+        seconds: z.number(),
+        cost: z.number().optional(),
+        toolCalls: z.number(),
+        toolCallsFailed: z.number(),
+      })
+    ),
     /** Times work was handed back to be done again. */
     sentBack: z.number().optional(),
     /** What the model wrote, for people to judge: the haiku of each round. */

@@ -229,3 +229,17 @@ a.panel:hover { border-color: var(--border-strong); }
 .tab[data-state='active'] { color: var(--accent-fg); border-bottom-color: var(--accent-fg); }
 .tab svg { width: 14px; height: 14px; }
 .tab-panel { padding-top: var(--space-3); }
+
+/*
+ * ---- Benchmarks: a color for each kind of work ----
+ * In the order they are stacked: neighbours stay apart for color-blind readers.
+ * `packages/cli/src/benchmark/chart.ts` has the same ones.
+ */
+.kind-text { --kind: #257de0; }
+.kind-code { --kind: #f47230; }
+.kind-facts { --kind: #00b894; }
+.kind-website { --kind: #f2a600; }
+[data-mode='dark'] .kind-text { --kind: #338ced; }
+[data-mode='dark'] .kind-code { --kind: #e76624; }
+[data-mode='dark'] .kind-facts { --kind: #00a888; }
+[data-mode='dark'] .kind-website { --kind: #d28e05; }

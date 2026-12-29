@@ -2,6 +2,7 @@ import type { Benchmark } from '@svanschooten/ai-office-contract';
 import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createMemoryHistory, createRouter } from 'vue-router';
 
 const result = (id: string, more: Partial<Benchmark> = {}): Benchmark => ({
   id,
@@ -26,6 +27,14 @@ const result = (id: string, more: Partial<Benchmark> = {}): Benchmark => ({
       outputTokens: 200,
       toolCalls: 20,
       toolCallsFailed: 3,
+      perRound: [5, 4, 4].map((checksPassed, i) => ({
+        completed: i > 0,
+        checksPassed,
+        checksTotal: 5,
+        seconds: 7500,
+        toolCalls: 7,
+        toolCallsFailed: 1,
+      })),
       texts: ['A dragon counts\nto four'],
       positions: [],
     },
@@ -52,21 +61,27 @@ afterEach(() => {
   unmount();
   invalid = [];
 });
-async function open() {
+/** The page at an address, such as `?test=haiku`. */
+async function open(query = '') {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/benchmarks', component: BenchmarksView }],
+  });
+  await router.push(`/benchmarks${query}`);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const view = mount(BenchmarksView, { global: { plugins: [[VueQueryPlugin, { queryClient }]] } });
+  const view = mount(BenchmarksView, { global: { plugins: [router, [VueQueryPlugin, { queryClient }]] } });
   unmount = () => view.unmount();
   await flushPromises();
-  return view;
+  return Object.assign(view, { address: () => router.currentRoute.value.fullPath });
 }
 
 describe('the benchmarks page', () => {
-  it('shows your own results beside the published ones, newest first', async () => {
+  it('shows your own results beside the published ones, the best first', async () => {
     results = [
-      result('a', { hardware: 'RTX 3060' }),
+      result('a', { hardware: 'RTX 3060', tests: [{ ...result('a').tests[0]!, checksPassed: 5 }] }),
       result('b', { source: 'own', startedAt: '2026-12-26T10:00:00.000Z', runs: 'hosted', server: 'Anthropic' }),
     ];
-    const view = await open();
+    const view = await open('?test=haiku');
 
     const rows = view.findAll('tbody tr').map(row => row.text());
     expect(rows).toHaveLength(2);
@@ -78,7 +93,7 @@ describe('the benchmarks page', () => {
 
   it('opens a row to what did not pass and what the model wrote', async () => {
     results = [result('a')];
-    const view = await open();
+    const view = await open('?test=haiku');
     expect(view.text()).not.toContain('three lines');
 
     const button = view.get('button[aria-expanded]');
@@ -122,7 +137,7 @@ describe('the benchmarks page', () => {
         ],
       },
     ];
-    const view = await open();
+    const view = await open('?test=haiku');
     await view.get('button[aria-expanded]').trigger('click');
 
     const [ceo, coder] = view.findAll('.positions tbody tr').map(row => row.text());
@@ -131,7 +146,7 @@ describe('the benchmarks page', () => {
     expect(coder).toMatch(/coder.*other.*Changed template/s);
   });
 
-  it('shows a swap beside its base run, and not in the graph', async () => {
+  it('shows a swap beside its base run', async () => {
     const base = result('a');
     const beside = { rounds: 2, completed: 1, checksPassed: 7, checksTotal: 10 };
     const swap = { position: 'writer', model: 'model-b' };
@@ -140,9 +155,8 @@ describe('the benchmarks page', () => {
       { ...result('c'), swap: { ...swap, against: 'gone' } },
       base,
     ];
-    const view = await open();
+    const view = await open('?test=haiku&more=swaps');
 
-    expect(view.findAll('.chart .name')).toHaveLength(1);
     const swapped = view.findAll('button[aria-expanded]').slice(0, 2);
     expect(swapped[0]!.text()).toContain('with model-b as writer');
     for (const button of swapped) await button.trigger('click');
@@ -153,18 +167,21 @@ describe('the benchmarks page', () => {
     expect(gone).toMatch(/gone, of which there is no round/);
   });
 
-  it('names an own office as one, and leaves it out of the graph', async () => {
+  it('names an own office as one, and leaves it and swaps out of the graph of all tests', async () => {
     results = [{ ...result('mine'), own: true, model: 'model-a, model-b' }, result('base')];
-    const view = await open();
+    const view = await open('?more=offices');
 
     expect(view.findAll('.chart .name')).toHaveLength(1);
-    expect(view.get('button[aria-expanded]').text()).toBe('own office (model-a, model-b)');
+    expect(view.findAll('tbody .mono').map(model => model.text())).toEqual([
+      'own office (model-a, model-b)',
+      'model-base',
+    ]);
   });
 
   it('keeps results of other tests apart, and says that there are none of these', async () => {
     results = [before('old')];
     invalid = [{ file: 'x.json', error: 'broken' }];
-    const view = await open();
+    const view = await open('?more=earlier');
 
     expect(view.text()).toContain('Nobody has published');
     expect(view.text()).toContain('Earlier numbers');
@@ -176,10 +193,10 @@ describe('the benchmarks page', () => {
     const newer = result('b');
     results = [result('a'), { ...newer, tests: newer.tests.map(t => ({ ...t, version: 2, era: 'newer' })) }];
     invalid = [];
-    const view = await open();
+    const view = await open('?more=earlier');
 
     expect(view.findAll('section h2').map(h => h.text()).slice(0, 2)).toEqual([
-      'Results',
+      'All tests together',
       'Newer versions of the tests',
     ]);
     expect(view.text()).toContain('Update yours');
@@ -206,5 +223,165 @@ describe('the benchmarks page', () => {
     expect(view.get('.chart').text()).toContain('* Did not do every test');
     expect(bars[3]).toBe('Checks passed: 0.33 of 1, Haiku 5 of 15 checks');
     expect(bars[5]).toBe('Cost: no price');
+  });
+
+  it('keeps what you choose in its address', async () => {
+    results = [result('a'), result('b', { runs: 'hosted' })];
+    const view = await open();
+    const [test, ran] = view.findAll('select');
+
+    await test!.setValue('haiku');
+    await flushPromises();
+    await ran!.setValue('hosted');
+    await flushPromises();
+
+    expect(view.address()).toBe('/benchmarks?test=haiku&runs=hosted');
+    expect(view.findAll('.test-chart .name').map(name => name.text())).toEqual([expect.stringContaining('model-b')]);
+
+    await view.findAll('button').find(button => button.text() === 'By model')!.trigger('click');
+    await flushPromises();
+    expect(view.address()).toBe('/benchmarks?by=model&test=haiku&runs=hosted');
+  });
+
+  it('ignores what an address can not ask for', async () => {
+    results = [result('a')];
+    const view = await open('?by=x&test=nothing&runs=moon&more=all&model=gone');
+
+    expect(view.get('.controls [aria-pressed=true]').text()).toBe('By test');
+    expect(view.text()).toContain('All tests together');
+  });
+
+  it('offers only the filters that add something, and hides what they would add', async () => {
+    results = [result('a')];
+    expect((await open()).findAll('input[type=checkbox]')).toHaveLength(0);
+    unmount();
+
+    const newer = { model: 'model-a', startedAt: '2026-12-28T10:00:00.000Z', officeVersion: '0.6.0' };
+    results = [result('a'), result('a2', newer), result('b', { swap: { position: 'writer', model: 'x', against: 'a' } })];
+    const view = await open('?test=haiku');
+    const names = () => view.findAll('.test-chart .name').map(name => name.text());
+    expect(names()).toEqual([expect.stringContaining('0.6.0')]);
+    expect(view.findAll('.check').map(label => label.text())).toEqual(['Swaps', 'Earlier results']);
+
+    for (const box of view.findAll('input[type=checkbox]')) {
+      await box.setValue(true);
+      await flushPromises();
+    }
+    expect(names()).toHaveLength(3);
+  });
+
+  it('keeps an earlier result that did a test the newer one did not', async () => {
+    const haiku = result('a').tests[0]!;
+    results = [
+      result('a', { tests: [haiku, { ...haiku, test: 'website' }] }),
+      result('quick', { model: 'model-a', startedAt: '2026-12-28T10:00:00.000Z' }),
+    ];
+    expect((await open()).findAll('.chart .name')).toHaveLength(2);
+  });
+
+  it('keeps an earlier result of more rounds than the newer one', async () => {
+    const haiku = result('a').tests[0]!;
+    const newer = { model: 'model-a', startedAt: '2026-12-28T10:00:00.000Z' };
+    results = [result('a'), result('short', { ...newer, tests: [{ ...haiku, rounds: 1 }] })];
+    expect((await open('?test=haiku')).findAll('.test-chart .name')).toHaveLength(2);
+  });
+
+  it('shows the result of your own office from the start, and those of others with a filter', async () => {
+    results = [
+      result('mine', { own: true, source: 'own', model: 'model-m' }),
+      result('theirs', { own: true, model: 'model-t' }),
+    ];
+    const view = await open('?test=haiku');
+    const names = () => view.findAll('.test-chart .name').map(name => name.text());
+    expect(names()).toEqual([expect.stringMatching(/own office \(model-m\).*Yours/)]);
+
+    await view.get('input[type=checkbox]').setValue(true);
+    await flushPromises();
+    expect(names()).toHaveLength(2);
+  });
+
+  it('works with an office of before 0.6.0, which does not tell the rounds', async () => {
+    results = [result('a', { tests: [{ ...result('a').tests[0]!, perRound: undefined as never }] })];
+    const view = await open('?test=haiku');
+    expect(view.get('.test-chart .round-bar').text()).toBe('13/15');
+    expect(view.findAll('.mark')).toHaveLength(0);
+    unmount();
+    expect((await open('?by=model')).get('.models tbody td').text()).toBe('13/15');
+  });
+
+  it('marks each round where they differ', async () => {
+    results = [result('a')];
+    const view = await open('?test=haiku');
+
+    const [checks, time] = view.findAll('.test-chart .round-bar');
+    expect(checks!.findAll('.mark').map(mark => mark.attributes('style'))).toEqual([
+      'left: 100%;',
+      'left: 80%;',
+      'left: 80%;',
+    ]);
+    expect(checks!.text()).toBe('13/15');
+    expect(time!.findAll('.mark')).toHaveLength(0);
+  });
+
+  describe('by model', () => {
+    const haiku = result('a').tests[0]!;
+    const cells = (view: Awaited<ReturnType<typeof open>>) =>
+      view.findAll('.models tbody tr').map(row => row.findAll('td').map(cell => cell.text()));
+
+    it('puts the three best beside each other, in each test', async () => {
+      results = ['a', 'b', 'c', 'd'].map((id, i) => result(id, { tests: [{ ...haiku, checksPassed: 12 + i }] }));
+      results[3]!.tests.push({ ...haiku, test: 'website' });
+      const view = await open('?by=model');
+
+      expect(cells(view)).toEqual([
+        ['15/15', '14/15', '13/15'],
+        ['13/15', 'not done', 'not done'],
+      ]);
+      // The website test would favor those that skipped it
+      expect(view.get('.models tfoot').text()).toContain('1 test that all did');
+      expect(view.get('.models tfoot td').text()).toContain('15 of 15 checks');
+    });
+
+    it('compares those you choose, in that order, and keeps at least one', async () => {
+      results = [result('a'), result('b')];
+      const view = await open('?by=model&model=b');
+      const choices = () => view.findAll('.choice');
+      expect(choices().map(choice => choice.attributes('aria-pressed'))).toEqual(['false', 'true']);
+      expect(choices()[1]!.attributes('disabled')).toBeDefined();
+
+      await choices()[0]!.trigger('click');
+      await flushPromises();
+      expect(view.address()).toBe('/benchmarks?by=model&model=b&model=a');
+      expect(view.findAll('.models thead .model').map(model => model.text())).toEqual(['model-b', 'model-a']);
+    });
+
+    it('says what a swap changed, or how to make one', async () => {
+      results = [result('a')];
+      expect((await open('?by=model')).text()).toContain('benchmark run --against a --swap');
+      unmount();
+
+      const base = { rounds: 3, completed: 1, checksPassed: 7, checksTotal: 15 };
+      results = [
+        result('a'),
+        // One test without a round of the same team, which tells nothing
+        result('b', {
+          model: 'model-a',
+          swap: { position: 'writer', model: 'model-x', against: 'a' },
+          tests: [{ ...haiku, base }, { ...haiku, test: 'website', checksPassed: 1 }],
+        }),
+      ];
+      const view = await open('?by=model');
+      expect(view.findAll('.choice')).toHaveLength(1);
+      expect(view.findAll('.swaps tbody td').map(cell => cell.text()).slice(0, 8)).toEqual([
+        'writer',
+        'model-x',
+        'model-a',
+        '1',
+        '13/15',
+        '7/15',
+        '2 h 5 min',
+        'other hardware',
+      ]);
+    });
   });
 });

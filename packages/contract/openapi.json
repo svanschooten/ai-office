@@ -10925,6 +10925,44 @@
           "toolCallsFailed": {
             "type": "number"
           },
+          "perRound": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "completed": {
+                  "type": "boolean"
+                },
+                "checksPassed": {
+                  "type": "number"
+                },
+                "checksTotal": {
+                  "type": "number"
+                },
+                "seconds": {
+                  "type": "number"
+                },
+                "cost": {
+                  "type": "number"
+                },
+                "toolCalls": {
+                  "type": "number"
+                },
+                "toolCallsFailed": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "completed",
+                "checksPassed",
+                "checksTotal",
+                "seconds",
+                "toolCalls",
+                "toolCallsFailed"
+              ],
+              "additionalProperties": false
+            }
+          },
           "sentBack": {
             "type": "number"
           },
@@ -10986,6 +11024,7 @@
           "outputTokens",
           "toolCalls",
           "toolCallsFailed",
+          "perRound",
           "texts",
           "positions"
         ],

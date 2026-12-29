@@ -1312,14 +1312,15 @@ The rest is on hold, with phases 18 and 19 (2026-12-29).
 
 ## Phase 18: Base runs, graphs and the website
 
-On hold, as the base runs take many hours and cost money. The two views and the page on
-the website need none: they can start with the results that are there.
+The base runs take many hours and cost money. The two views and the page on the website
+need none: they start with the results that are there.
 
 - [ ] **Base runs** of the full set, three rounds each: Claude Haiku 5.5, GPT-6 Luna
       and Qwen3.5 4B on the GTX 1070. Then swaps between the 4B model and a cloud
       model, one position at a time.
-- [ ] **By test and by model** in the web UI, with the filters, and the building's
-      benchmark board leads there.
+- [x] **By test and by model** in the web UI, with the filters, and the same on the
+      building's benchmark board. Your own runs are shown from the start, with a badge;
+      swaps, offices of others and earlier results are added by a filter (2026-12-29).
 - [ ] **The shared results on the website,** one file per version of the format, built
       after each merge.
 - [ ] **A page on the website** with the same two views.
