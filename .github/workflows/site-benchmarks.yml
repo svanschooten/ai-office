@@ -6,6 +6,7 @@ on:
   push:
     branches: [master]
     paths:
+      - 'benchmarks/**'
       - 'packages/core/benchmarks/**'
       - 'packages/core/src/benchmarks.ts'
       - 'packages/daemon/src/api/routes/benchmarks.ts'
