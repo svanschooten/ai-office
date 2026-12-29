@@ -35,6 +35,7 @@ This document records the architectural decisions, patterns, and rationale behin
 | [025](#adr-025-lessons-from-reviews) | Lessons from Reviews | Accepted |
 | [026](#adr-026-what-a-worker-remembers-between-turns) | What a Worker Remembers Between Turns | Accepted |
 | [027](#adr-027-settings-managed-from-clients) | Settings Managed From Clients | Accepted |
+| [028](#adr-028-benchmarks-per-position) | Benchmarks per Position | Accepted |
 | [029](#adr-029-save-points-and-opening-files-on-the-desktop) | Save Points, and Opening Files on the Desktop | Accepted |
 
 After the decisions: [Patterns](#patterns), [Anti-Patterns Avoided](#anti-patterns-avoided), [Future Considerations](#future-considerations), [References](#references).
@@ -1751,7 +1752,7 @@ name programs for git to run, in its hooks, filters, diff drivers and
   playbooks, checks, `project.md` and the workers' notes. Going back takes back
   work, not your rules or what was learnt.
 - A project of more than 100,000 files or 1 GB gets no save points.
-- What was left out for another reason than a `.gitignore` is listed with the
+- Large files, `.env` files and repositories that were left out are listed with the
   save point.
 
 **How git runs**
@@ -1781,7 +1782,7 @@ name programs for git to run, in its hooks, filters, diff drivers and
   saved, such as an ignored one, and is in the way of one that comes back makes
   the office refuse, by name. It never writes through a link.
 - The files come first, then the board. If the daemon stops in between, the
-  next start finishes the board.
+  next start finishes it.
 
 **The board**
 
