@@ -1,6 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 (2026-12-29)
+
+Hear of what waits for you without looking, and see which model suits which position.
+
+- **Notifications:** you are told in the terminal and in the browser when something waits for you, an answer came or a project is completed.
+- **Benchmarks per position:** see what each position did, swap the model of one, and test your own office.
+- **Six new benchmark tests:** and a quick set of four, for a first look at a model.
+
+### Upgrading from 0.4.1
+
+Stop the office, run `npm install -g @svanschooten/ai-office@latest`, and start it again with `ai-office start --web`. If it runs as a service, restart that instead. The database stays as it is. Notifications are on at first: `ai-office notifications` shows them and switches them off, as does the bell in the web UI.
+
+### Added
 
 - **Notifications in the terminal:** `ai-office inbox --watch --notify` tells you when something waits for you, an answer came or a project is completed, with a popup, a sound and the number in the title, also over SSH. `ai-office notifications` shows what you are told of, switches each kind and way on or off, and tests them.
 - **Notifications in the browser:** the web UI and the building tell you the same while a page of the office is open, with a popup, a sound and the number in the title of the tab. The bell in the top bar has the switches and a test of each.
