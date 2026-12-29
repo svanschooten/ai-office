@@ -22,8 +22,12 @@ export function outcomeOf({
 /**
  * Said with a task that is handed in, blocked or gone on with; nothing when no
  * command ran for it. The command is a worker's own text: material (ADR-024).
+ * The task's owner may be the tester, who leaves the code to who made it.
  */
-export function lastRunLine(run: TaskRun | undefined): string {
+export function lastRunLine(
+  run: TaskRun | undefined,
+  reader: 'owner' | 'manager'
+): string {
   if (run === undefined) return '';
   const flat = run.command.replace(/\s+/g, ' ').trim();
   const command =
@@ -34,6 +38,9 @@ export function lastRunLine(run: TaskRun | undefined): string {
     (run.changedSince ? ' Files were written after it.' : '') +
     (good
       ? ''
-      : ' If the definition of done needs it to succeed, the task is not finished, whatever its summary says.')
+      : ' If the definition of done needs it to succeed, the task is not finished, whatever its summary says. If it ran tests, what the user asked for decides which side is wrong, the test or what it tests: ' +
+        (reader === 'owner'
+          ? "change only that one, and only if it is your task to make it. If it isn't, say in your hand-in what it should do."
+          : 'have only that one changed.'))
   );
 }

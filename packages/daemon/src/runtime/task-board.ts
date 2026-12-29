@@ -483,7 +483,7 @@ export class TaskBoardService implements TaskBoard {
       actor.workerId,
       id,
       cutShort,
-      this.lastRun(task)
+      this.lastRun(task, 'owner')
     );
     await this.counts.save(task);
   }
@@ -541,8 +541,8 @@ export class TaskBoardService implements TaskBoard {
     );
   }
 
-  private lastRun(task: Task): string {
-    return lastRunLine(this.runs.get(`${task.projectId}/${task.id}`));
+  private lastRun(task: Task, reader: 'owner' | 'manager' = 'manager'): string {
+    return lastRunLine(this.runs.get(`${task.projectId}/${task.id}`), reader);
   }
 
   writtenFor(projectId: ProjectId, taskId: string): readonly string[] {

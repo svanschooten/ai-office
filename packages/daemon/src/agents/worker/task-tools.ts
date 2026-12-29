@@ -117,7 +117,12 @@ export function createTaskTools(ctx: TaskToolsContext) {
             .string()
             .min(1)
             .describe('How to tell that it is finished'),
-          depends_on: z.array(z.string()).optional().describe('Task ids'),
+          depends_on: z
+            .array(z.string())
+            .optional()
+            .describe(
+              'Ids of the tasks that must be done first: those that make what this one builds on, tests or reviews'
+            ),
           owner: z.string().optional().describe('Worker id or name'),
           workstream: z.string().optional(),
           checks: z

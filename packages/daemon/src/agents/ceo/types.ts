@@ -13,7 +13,7 @@ export const ProjectAnalysisSchema = z.object({
   details: z
     .string()
     .describe(
-      'A detailed technical breakdown of the project requirements and scope'
+      'A detailed technical breakdown of the project requirements and scope. Repeat exactly what the user fixed, such as names, files, formats, and what a function takes and returns: the team works from this too'
     ),
   subprojects: z
     .array(

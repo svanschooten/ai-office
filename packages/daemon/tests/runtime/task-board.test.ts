@@ -396,6 +396,10 @@ describe('task board', () => {
     expect(await said('worker-ada', 'Task T1 (continued)')).toContain(
       'failed (exit code 1)'
     );
+    // A tester must not change the code it tests
+    expect(await said('worker-ada', 'Task T1 (continued)')).toContain(
+      'only if it is your task to make it'
+    );
 
     // To the manager, with a block and with a hand-in
     await board.block(ada, 'T1', 'Stuck');
@@ -408,6 +412,9 @@ describe('task board', () => {
     );
     expect(await said('worker-lead', 'Task T1 submitted')).toContain(
       'the task is not finished'
+    );
+    expect(await said('worker-lead', 'Task T1 submitted')).toContain(
+      'which side is wrong, the test or what it tests: have only that one changed'
     );
     expect(await said('worker-lead', 'Task T1 submitted')).not.toContain(
       'written after it'

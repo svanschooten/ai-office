@@ -50,6 +50,15 @@ describe('message templates', () => {
     expect(text).toContain('## Blockers\nNone');
   });
 
+  it('has tests wait for what they test when the work is planned', () => {
+    const text = templates.render('execution_kickoff', {
+      projectId: 'p1',
+      members: [],
+    });
+
+    expect(text).toMatch(/tests or reviews .* depends on the task that makes/);
+  });
+
   it('lets a user, and then a position, override a message', () => {
     write('escalation', 'Please decide: {{title}}\n{{details}}');
     templates.refresh();
