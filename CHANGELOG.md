@@ -5,7 +5,7 @@
 Hear of what waits for you without looking, and see which model suits which position.
 
 - **Notifications:** you are told in the terminal and in the browser when something waits for you, an answer came or a project is completed.
-- **Benchmarks per position:** see what each position did, swap the model of one, and test your own office.
+- **Benchmarks per position:** see what each position did, swap the model of one, and test your own office. `ai-office benchmark` shows the results in the terminal.
 - **Six new benchmark tests:** and a quick set of four, for a first look at a model.
 
 ### Upgrading from 0.4.1
