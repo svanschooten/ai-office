@@ -28,7 +28,10 @@ export const succeeded = (
   run: Pick<TaskRun, 'exitCode' | 'timedOut'>
 ): boolean => run.exitCode === 0 && !run.timedOut;
 
-/** The run as it ends now; undefined when it could not be run again. */
+/**
+ * The run as it ends now; undefined when it could not be run again. One that
+ * fails without the network it had stays as it was: that may be why.
+ */
 export async function runAgain(
   run: NotedRun,
   signal?: AbortSignal
@@ -47,6 +50,7 @@ export async function runAgain(
   if (signal?.aborted === true || (now.exitCode === null && !now.timedOut)) {
     return undefined;
   }
+  if (now.offline === true && !succeeded(now)) return run;
   return {
     ...run,
     exitCode: now.exitCode,

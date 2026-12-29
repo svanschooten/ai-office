@@ -34,6 +34,7 @@ import {
   TaskRun,
   TaskStatus,
   TaskSubmission,
+  noteForModel,
   renderBoard,
 } from '@svanschooten/ai-office-core/tasks';
 import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
@@ -394,9 +395,14 @@ export class TaskBoardService implements TaskBoard {
     return this.work(actor, taskId, 'start', undefined);
   }
 
-  async block(actor: TaskActor, taskId: string, reason: string): Promise<Task> {
+  async block(
+    actor: TaskActor,
+    taskId: string,
+    reason: string,
+    signal?: AbortSignal
+  ): Promise<Task> {
     const why = required('reason', reason);
-    await this.refreshRun(actor, taskId);
+    await this.refreshRun(actor, taskId, signal);
     return this.work(actor, taskId, 'block', why);
   }
 
@@ -405,7 +411,11 @@ export class TaskBoardService implements TaskBoard {
    * written: its manager decides by it. Outside the queue of changes, as it
    * can take a minute.
    */
-  private async refreshRun(actor: TaskActor, taskId: string): Promise<void> {
+  private async refreshRun(
+    actor: TaskActor,
+    taskId: string,
+    signal: AbortSignal | undefined
+  ): Promise<void> {
     const runs = this.runs.get(`${actor.projectId}/${taskId}`);
     const failing = runs?.failing;
     if (runs === undefined || failing?.changedSince !== true) return;
@@ -413,8 +423,9 @@ export class TaskBoardService implements TaskBoard {
     if (!mine.some(t => t.id === taskId && WORKED_ON.includes(t.status))) {
       return;
     }
-    const now = await runAgain(failing);
-    if (now !== undefined && runs.failing === failing) runs.note(now);
+    const now = await runAgain(failing, signal);
+    if (now === undefined || now === failing) return;
+    if (runs.failing === failing) runs.note(now);
   }
 
   async recheckBlocked(actor: TaskActor, signal?: AbortSignal): Promise<void> {
@@ -430,9 +441,13 @@ export class TaskBoardService implements TaskBoard {
         const runs = this.runsOf(key);
         runs.note(run);
         await this.messages.replace(told);
+        // The message that is taken back said it: it may be about more
+        const why = noteForModel(task);
+        const reason =
+          why === undefined ? '' : ` It was blocked with this reason: ${why}`;
         const id = await this.messages.tellManager(projectId, 'system', {
           subject: `Task ${taskId} still blocked: ${task.title}`,
-          markdown: `Task ${taskId} is still blocked, but the command that failed for it succeeds now. Files were changed since, and the office ran it again.${this.lastRun(task, 'manager')}\n\nThis replaces what you heard before of that command. If nothing else stops the task, hand it back to its owner with task_update status 'ready', and a note that the command succeeds and the task can be handed in.`,
+          markdown: `Task ${taskId} is still blocked, but the command that failed for it succeeds now. Files were changed since, and the office ran it again.${this.lastRun(task, 'manager')}\n\nThis replaces what you heard before of that command.${reason}\n\nIf nothing else stops the task, hand it back to its owner with task_update status 'ready', and a note that the command succeeds and the task can be handed in.`,
           metadata: { taskId },
         });
         // Another of its commands may have failed, too
