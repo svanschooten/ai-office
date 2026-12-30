@@ -11,6 +11,8 @@ import {
 import { BENCHMARK } from '@svanschooten/ai-office-cli/benchmark/tests';
 import { CLI } from '@svanschooten/ai-office-cli/benchmark/office';
 import { packageRoot } from '@svanschooten/ai-office-core/config/defaults';
+import type { FakeCall } from '@svanschooten/ai-office-daemon/runtime/backends/fake/model';
+import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-database';
 import { fakeModel } from './harness';
 
 const nothing = () => Promise.resolve({ ok: false, out: '' });
@@ -151,6 +153,37 @@ describe('ai-office benchmark run', () => {
       (error: { stderr: string }) => error
     );
     expect(shared.stderr).toContain('works on this machine only');
+  });
+
+  it('has its workers never know what your office remembers of you', async () => {
+    prepareOffice();
+    const calls = path.join(home, 'calls.jsonl');
+    fs.appendFileSync(
+      path.join(home, 'config/backends.yaml'),
+      `    record: ${JSON.stringify(calls)}\n`
+    );
+    fs.writeFileSync(
+      path.join(home, 'config/config.yaml'),
+      'memory: { propose: true }\n'
+    );
+    const database = new OfficeDatabase(path.join(home, 'office.db'));
+    await database.initializeSchema();
+    const fact = await database.memory.add('I write about otters', 20);
+    await database.close();
+    expect(fact).toBeDefined();
+
+    const { stdout } = await cli('run', '--tests', 'haiku', '--json');
+
+    expect(JSON.parse(stdout).result.results).toMatchObject([
+      { ended: 'completed' },
+    ]);
+    const asked = fs.readFileSync(calls, 'utf8').trim().split('\n');
+    // The instructions of every agent are in there
+    const systems = asked.map(line => (JSON.parse(line) as FakeCall).system);
+    for (const agent of ['the CEO', 'lead Project Manager', 'content writer']) {
+      expect(systems.join()).toContain(agent);
+    }
+    expect(asked.join()).not.toMatch(/otters|asked the office to remember/);
   });
 
   it('goes on with a run that was stopped, where it was', async () => {
