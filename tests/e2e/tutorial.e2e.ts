@@ -44,7 +44,7 @@ describe('the tutorial', () => {
       },
       'project status': () => office.status(project, 'completed'),
       // Once the team made the change that was asked for
-      'project accept': () => office.status(project, 'completed'),
+      'project accept': () => office.status(project, 'completed', 2),
     };
 
     expect(commands.length).toBeGreaterThan(15);
