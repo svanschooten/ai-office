@@ -5,6 +5,6 @@ export type TextRule = NonNullable<Project['textRule']>;
 
 export const TEXT_RULES: readonly { value: TextRule; label: string }[] = [
   { value: 'anywhere', label: 'Any model' },
-  { value: 'private', label: 'Local models, and those marked private' },
-  { value: 'local', label: 'Models on your computer or network only' },
+  { value: 'private', label: 'Local and private models' },
+  { value: 'local', label: 'Local models only' },
 ];

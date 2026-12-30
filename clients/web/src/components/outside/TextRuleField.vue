@@ -12,6 +12,6 @@ const rule = defineModel<TextRule | ''>({ required: true });
       <option value="">As set for the office</option>
       <option v-for="r in TEXT_RULES" :key="r.value" :value="r.value">{{ r.label }}</option>
     </select>
-    <span class="hint">This is about models. The web and connections are apart, under From outside.</span>
+    <span class="hint">Local models run on your computer or network; private ones are those marked so in Settings, Backends. The web and connections are apart, under From outside.</span>
   </label>
 </template>

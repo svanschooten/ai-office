@@ -25,6 +25,7 @@ const choose = async (event: Event) => {
         <option v-for="r in TEXT_RULES" :key="r.value" :value="r.value">{{ r.label }}</option>
       </select>
       <span class="hint">
+        Local models run on your computer or network; private ones are those marked so in Settings, Backends.
         If the model of somebody at work on it isn't allowed, the project is paused, and your inbox says what to do. The web and connections are apart, under From outside.
       </span>
     </label>
