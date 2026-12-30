@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- stands in for Phaser, and looks at private parts of the scenes */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // Keep startGame and its live wiring real; replace Phaser's renderer and scenes.

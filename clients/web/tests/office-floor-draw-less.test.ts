@@ -1,6 +1,7 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- stands in for Phaser, and looks at private parts of the scenes */
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('phaser', () => ({ default: { Scene: class { constructor(_key: string) {} } } }));
+vi.mock('phaser', () => ({ default: { Scene: class {} } }));
 import { FloorScene } from '@/office/game/floor-scene';
 
 function harness(still: boolean) {

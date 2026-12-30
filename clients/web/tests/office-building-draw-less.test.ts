@@ -1,7 +1,8 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- stands in for Phaser, and looks at private parts of the scenes */
 import { describe, expect, it, vi } from 'vitest';
 
 // The real building scene uses static images, even while the floor scene animates.
-vi.mock('phaser', () => ({ default: { Scene: class { constructor(_key: string) {} update(_time: number, _delta: number) {} } } }));
+vi.mock('phaser', () => ({ default: { Scene: class { update() {} } } }));
 import { BuildingScene } from '@/office/game/building-scene';
 
 describe('Draw less whole building', () => {
