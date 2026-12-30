@@ -50,39 +50,39 @@ A floor your token may not use shows a locked elevator button.
 
 ### Floors
 
-| Floor | In the room | Click | Opens | Needs |
-|---|---|---|---|---|
-| **Roof terrace** | Plants, benches, a parasol, the city | Worker | The same worker panel: one in three takes their break here, others each day | |
-| **Penthouse** | CEO at the desk, its lamp on while it thinks | CEO | Chat; its queue | `interact` |
-| | Your tray, filling with paper | Tray | Inbox: team, plan and staff decisions | `approve` |
-| | A notebook open on a stand, with a slip in it while a suggestion waits | Notebook | What the office remembers of you: read, approve, add, edit, remove | `read`, `approve` to change |
-| | Blank blueprint on a drafting table | Blueprint | New project | `approve` |
-| **Accounting** | A meter per project on the wall, a calculator, the ledger | Meter | That project's usage and budget | `read`, `approve` to change |
-| | | Ledger | All usage and cost | `read` |
-| **HR** | Filing drawers, one per position; a pinboard of open requests | Drawer | The position template and who holds it | `admin` |
-| | | Pinboard | Staff requests | `approve` |
-| **Library** | Shelves with a book per playbook | Book | Read the playbook | `admin` |
-| | Shelves with a binder per project whose workers wrote something down | Binder | Read their notes | `read` |
-| | A shelf of lessons, with a tray for the proposals | Lessons shelf | The lessons page: read, approve, edit, remove | `read`, `approve` to change |
-| **Project** | Whiteboard with notes and lines | Whiteboard | Description, status, plan, task board | `read` |
-| | Post box | Post box | The project's message board | `read` |
-| | Workers at desks, in a cluster per workstream; the manager by the board | Worker | Chat, state, history, pause, resume, terminate, reload | `approve` |
-| | Meeting room: the team gathers there while the plan is made or waits for you | Table | The plan | `read` |
-| | Stack of boxes, one per finished task | Boxes | Done tasks | `read` |
-| | Floor sign by the elevator | Sign | Pause, resume, budget, whether it uses the memory | `read`, `approve` to change |
-| **Test lab** | Benches where handed-in work is checked | Bench | Check results | `read` |
-| | A board with how models compare | Benchmark board | The benchmarks page | `read` |
-| **Lounge** | Coffee machine, arcade cabinet, sofas | Worker | The same worker panel | |
-| **Lobby** | Reception with a directory board of all floors | Directory | Office status, counts per floor | `read` |
-| | Front door where hires arrive | Door | New project | `approve` |
-| | Mail room in a corner; a red bin for undeliverable mail | Mail room | All messages; dead letters | `read` |
-| | A delivery table, with a parcel per completed project you didn't accept yet | Delivery table | Accept the result, or ask for a change | `read`, `approve` to decide |
-| | A calendar on the wall, with a note on it when the office stopped a routine | Calendar | Routines: what comes up, history, add, run, pause, change, remove | `read`, `approve` to change |
-| | A plaque per completed project | Plaque | That project, read-only | `read` |
-| **Archive** | Filing cabinets and boxes | Cabinet | Audit log and its verification | `admin` |
-| | | Box | Archived projects | `read` |
-| **Engine room** | A server rack per backend, red when unavailable | Rack | Backend state, models, test, resume, change, remove | `admin` |
-| | Control panel | Panel | Doctor, daemon log, settings, tokens and signed-in browsers, restart | `admin` |
+| Floor            | In the room                                                                  | Click           | Opens                                                                       | Needs                       |
+| ---------------- | ---------------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------- | --------------------------- |
+| **Roof terrace** | Plants, benches, a parasol, the city                                         | Worker          | The same worker panel: one in three takes their break here, others each day |                             |
+| **Penthouse**    | CEO at the desk, its lamp on while it thinks                                 | CEO             | Chat; its queue                                                             | `interact`                  |
+|                  | Your tray, filling with paper                                                | Tray            | Inbox: team, plan and staff decisions                                       | `approve`                   |
+|                  | A notebook open on a stand, with a slip in it while a suggestion waits       | Notebook        | What the office remembers of you: read, approve, add, edit, remove          | `read`, `approve` to change |
+|                  | Blank blueprint on a drafting table                                          | Blueprint       | New project                                                                 | `approve`                   |
+| **Accounting**   | A meter per project on the wall, a calculator, the ledger                    | Meter           | That project's usage and budget                                             | `read`, `approve` to change |
+|                  |                                                                              | Ledger          | All usage and cost                                                          | `read`                      |
+| **HR**           | Filing drawers, one per position; a pinboard of open requests                | Drawer          | The position template and who holds it                                      | `admin`                     |
+|                  |                                                                              | Pinboard        | Staff requests                                                              | `approve`                   |
+| **Library**      | Shelves with a book per playbook                                             | Book            | Read the playbook                                                           | `admin`                     |
+|                  | Shelves with a binder per project whose workers wrote something down         | Binder          | Read their notes                                                            | `read`                      |
+|                  | A shelf of lessons, with a tray for the proposals                            | Lessons shelf   | The lessons page: read, approve, edit, remove                               | `read`, `approve` to change |
+| **Project**      | Whiteboard with notes and lines                                              | Whiteboard      | Description, status, plan, task board                                       | `read`                      |
+|                  | Post box                                                                     | Post box        | The project's message board                                                 | `read`                      |
+|                  | Workers at desks, in a cluster per workstream; the manager by the board      | Worker          | Chat, state, history, pause, resume, terminate, reload                      | `approve`                   |
+|                  | Meeting room: the team gathers there while the plan is made or waits for you | Table           | The plan                                                                    | `read`                      |
+|                  | Stack of boxes, one per finished task                                        | Boxes           | Done tasks                                                                  | `read`                      |
+|                  | Floor sign by the elevator                                                   | Sign            | Pause, resume, budget, whether it uses the memory                           | `read`, `approve` to change |
+| **Test lab**     | Benches where handed-in work is checked                                      | Bench           | Check results                                                               | `read`                      |
+|                  | A board with how models compare                                              | Benchmark board | The benchmarks page                                                         | `read`                      |
+| **Lounge**       | Coffee machine, arcade cabinet, sofas                                        | Worker          | The same worker panel                                                       |                             |
+| **Lobby**        | Reception with a directory board of all floors                               | Directory       | Office status, counts per floor                                             | `read`                      |
+|                  | Front door where hires arrive                                                | Door            | New project                                                                 | `approve`                   |
+|                  | Mail room in a corner; a red bin for undeliverable mail                      | Mail room       | All messages; dead letters                                                  | `read`                      |
+|                  | A delivery table, with a parcel per completed project you didn't accept yet  | Delivery table  | Accept the result, or ask for a change                                      | `read`, `approve` to decide |
+|                  | A calendar on the wall, with a note on it when the office stopped a routine  | Calendar        | Routines: what comes up, history, add, run, pause, change, remove           | `read`, `approve` to change |
+|                  | A plaque per completed project                                               | Plaque          | That project, read-only                                                     | `read`                      |
+| **Archive**      | Filing cabinets and boxes                                                    | Cabinet         | Audit log and its verification                                              | `admin`                     |
+|                  |                                                                              | Box             | Archived projects                                                           | `read`                      |
+| **Engine room**  | A server rack per backend, red when unavailable                              | Rack            | Backend state, models, test, resume, change, remove                         | `admin`                     |
+|                  | Control panel                                                                | Panel           | Doctor, daemon log, settings, tokens and signed-in browsers, restart        | `admin`                     |
 
 The lobby's lights go out when the daemon can't be reached, and come back on with the stream.
 
@@ -102,24 +102,24 @@ A tool that needs something of the user, such as a key, is set up in the setting
 
 ### Waves
 
-| Wave | Floors | Why then |
-|---|---|---|
-| 0 | The building, elevator, one floor drawn from data, placeholder art | Everything else stands on it |
-| 1 | Project floors, lounge, lobby, penthouse | The daily loop: watch work, answer the tray, start projects |
-| 2 | Accounting, HR, archive | Admin pages that already exist, given a place |
-| 3 | Engine room, roof terrace; day and night cycle | Nice to have |
-| 4 | Test lab, library | Waited for roadmap phases 2, 4 and 5, which are done |
+| Wave | Floors                                                             | Why then                                                    |
+| ---- | ------------------------------------------------------------------ | ----------------------------------------------------------- |
+| 0    | The building, elevator, one floor drawn from data, placeholder art | Everything else stands on it                                |
+| 1    | Project floors, lounge, lobby, penthouse                           | The daily loop: watch work, answer the tray, start projects |
+| 2    | Accounting, HR, archive                                            | Admin pages that already exist, given a place               |
+| 3    | Engine room, roof terrace; day and night cycle                     | Nice to have                                                |
+| 4    | Test lab, library                                                  | Waited for roadmap phases 2, 4 and 5, which are done        |
 
 ### Workers
 
-| State | Where and what | Marker |
-|---|---|---|
-| `hired` | Comes in at the lobby, rides up, walks to its desk | Dashed outline |
-| `working` | Types at its desk, screen lit | Pulsing ring or blinking lamp |
-| `waiting` | At the desk, hand raised | `?` for `reply`, hourglass for `capacity` |
-| `paused` | Chair turned away | Pause bar |
-| `idle` | After a minute, takes the elevator to the lounge, or one in three to the roof | Steady ring |
-| `terminated` | Walks out through the lobby; the desk stays empty | none |
+| State        | Where and what                                                                | Marker                                                               |
+| ------------ | ----------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `hired`      | Comes in at the lobby, rides up, walks to its desk                            | Dashed outline                                                       |
+| `working`    | Types at its desk, screen lit                                                 | Pulsing ring or blinking lamp                                        |
+| `waiting`    | At the desk, hand raised                                                      | `?` for `reply`, hourglass for a slot, a sandbox or `room` on the PC |
+| `paused`     | Chair turned away                                                             | Pause bar                                                            |
+| `idle`       | After a minute, takes the elevator to the lounge, or one in three to the roof | Steady ring                                                          |
+| `terminated` | Walks out through the lobby; the desk stays empty                             | none                                                                 |
 
 The delay on `idle` matters: workers flip between idle and working between turns, and without it they would bounce between floors. A worker with new work leaves the lounge at once. Labels and colors are those of [DESIGN.md](DESIGN.md#worker-states).
 
@@ -127,20 +127,20 @@ Project managers stay on their floor, by the whiteboard.
 
 ### What events look like
 
-| Event | On screen |
-|---|---|
-| `message.sent` | On the same floor the sender walks over and a speech bubble shows the subject; otherwise an envelope goes to the post box |
-| `tool.call` | The tool's icon over the worker; red when it failed |
-| `task.updated` | A note moves on the whiteboard; a finished task adds a box |
-| `staff.requested`, `team.proposed` | Paper lands in your tray |
-| `turn.started` with `actor: ceo` | The CEO's lamp is on until `turn.finished` |
-| `message.failed` with `dead` | A crumpled letter in the mail room's red bin |
-| `backend.unavailable` | The rack turns red; its workers show the pause bar |
-| `budget.warning`, `budget.exceeded` | The project's meter in accounting turns amber or red; so does its floor sign |
-| `project.created` | A floor is added, and the team gathers in its meeting room |
-| `project.completed` | A plaque appears in the lobby, and a parcel on its delivery table |
-| `project.accepted`, `project.change_requested` | The parcel goes; after a change is asked for, the plaque too |
-| `project.archived` | The floor goes; its boxes go to the archive |
+| Event                                          | On screen                                                                                                                 |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `message.sent`                                 | On the same floor the sender walks over and a speech bubble shows the subject; otherwise an envelope goes to the post box |
+| `tool.call`                                    | The tool's icon over the worker; red when it failed                                                                       |
+| `task.updated`                                 | A note moves on the whiteboard; a finished task adds a box                                                                |
+| `staff.requested`, `team.proposed`             | Paper lands in your tray                                                                                                  |
+| `turn.started` with `actor: ceo`               | The CEO's lamp is on until `turn.finished`                                                                                |
+| `message.failed` with `dead`                   | A crumpled letter in the mail room's red bin                                                                              |
+| `backend.unavailable`                          | The rack turns red; its workers show the pause bar                                                                        |
+| `budget.warning`, `budget.exceeded`            | The project's meter in accounting turns amber or red; so does its floor sign                                              |
+| `project.created`                              | A floor is added, and the team gathers in its meeting room                                                                |
+| `project.completed`                            | A plaque appears in the lobby, and a parcel on its delivery table                                                         |
+| `project.accepted`, `project.change_requested` | The parcel goes; after a change is asked for, the plaque too                                                              |
+| `project.archived`                             | The floor goes; its boxes go to the archive                                                                               |
 
 Nothing animates while old events are replayed after a reconnect, or under `prefers-reduced-motion`. At most one bubble per worker.
 
@@ -158,14 +158,14 @@ On opening, a note on the lobby's reception desk: what finished, what failed and
 
 Concept art: [`concepts/`](concepts/), rendered from [`sheets/office.html`](sheets/office.html) (see [Rendering the concepts](#rendering-the-concepts)). It is drawn in code to show palette, layout and mood, not final sprites.
 
-| | Cyber | Retro |
-|---|---|---|
-| Room | Dark glass and steel; a neon trim along floors and walls | Carpet, wood paneling, cream walls |
-| Desks | Slim slabs with a glowing edge, flat screens | Walnut desks, beige CRT monitors |
-| Whiteboard | A glass board with glowing notes and lines | A cork board with memo notes and red string |
-| Post box | A cyan drop slot | A brass mail chute |
-| Screens of working workers | Cyan or green | Green phosphor (light), amber (dark) |
-| Night | Neon and screens light the room | Desk lamps and CRT glow |
+|                            | Cyber                                                    | Retro                                       |
+| -------------------------- | -------------------------------------------------------- | ------------------------------------------- |
+| Room                       | Dark glass and steel; a neon trim along floors and walls | Carpet, wood paneling, cream walls          |
+| Desks                      | Slim slabs with a glowing edge, flat screens             | Walnut desks, beige CRT monitors            |
+| Whiteboard                 | A glass board with glowing notes and lines               | A cork board with memo notes and red string |
+| Post box                   | A cyan drop slot                                         | A brass mail chute                          |
+| Screens of working workers | Cyan or green                                            | Green phosphor (light), amber (dark)        |
+| Night                      | Neon and screens light the room                          | Desk lamps and CRT glow                     |
 
 Labels, badges, bubbles and panels are HTML in the app's own fonts and components, so text stays sharp and themed.
 
@@ -173,11 +173,11 @@ Labels, badges, bubbles and panels are HTML in the app's own fonts and component
 
 Light mode is day and dark mode is night: windows, sky and lighting follow `data-mode`. The theme switch has four choices, for the whole app:
 
-| Choice | Mode |
-|---|---|
-| Light | Day |
-| Dark | Night |
-| System | Follows `prefers-color-scheme`, as today |
+| Choice       | Mode                                                   |
+| ------------ | ------------------------------------------------------ |
+| Light        | Day                                                    |
+| Dark         | Night                                                  |
+| System       | Follows `prefers-color-scheme`, as today               |
 | By the clock | Day from 07:00 to 19:00 by your clock, night otherwise |
 
 Dusk and dawn transitions could come later.
@@ -194,13 +194,13 @@ This narrows the art: a bought pack must be recolorable, with few colors per mat
 
 PixiJS would still work. It was the better pick for a single floor drawn in code. With pixel art, designed rooms, walking characters and several floors, Phaser ships what PixiJS would leave to write.
 
-| Need | Phaser 4 (MIT) | PixiJS 8 (MIT) |
-|---|---|---|
-| Rooms designed in [Tiled](https://www.mapeditor.org), isometric | Built-in loader (CPU tilemap layer; the GPU layer is orthographic only) | Own loader |
-| Characters from Aseprite | Loads the JSON; animations from its tags | Own converter |
-| Camera, tweens, a scene per floor | Built in | `pixi-viewport` and own code |
-| Path finding, depth sorting | Own code | Own code |
-| Size, gzipped, whole library | about 350 kB | about 255 kB, less when tree-shaken |
+| Need                                                            | Phaser 4 (MIT)                                                          | PixiJS 8 (MIT)                      |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------- |
+| Rooms designed in [Tiled](https://www.mapeditor.org), isometric | Built-in loader (CPU tilemap layer; the GPU layer is orthographic only) | Own loader                          |
+| Characters from Aseprite                                        | Loads the JSON; animations from its tags                                | Own converter                       |
+| Camera, tweens, a scene per floor                               | Built in                                                                | `pixi-viewport` and own code        |
+| Path finding, depth sorting                                     | Own code                                                                | Own code                            |
+| Size, gzipped, whole library                                    | about 350 kB                                                            | about 255 kB, less when tree-shaken |
 
 The extra size only affects the lazy-loaded building. Phaser 4 is young (April 2026), so the spike proves the setup before anything depends on it.
 
@@ -253,11 +253,11 @@ One hand-designed map per kind of floor, and one for project floors. Each has an
 
 The art drawn by code stays for now (decided 2026-12-25). Should bought art replace it later, it must be isometric (top-down packs don't fit), have sitting and typing poses, and be recolorable. Checked 2026-12-10, from the store pages; read the license file before buying.
 
-| Pack | Has | Lacks | License on the page |
-|---|---|---|---|
-| [Khaleeji office character](https://othman737.itch.io/khaleeji-office-character), $7.99–9.99 | 8 directions, walk, sit, type, talk; props and tiles | Variety: one character style plus a winter one; no manual pixel clean-up | No reselling; animations come from Mixamo |
-| [Meru Stack office characters](https://merustack.itch.io/office-characters), name your price | 12 characters, 8 directions, walk, drink, Aseprite JSON | Sit and type | No redistributing the assets |
-| [ThirdAngle office pack](https://thirdangle.itch.io/office-pack), $4.99 | Furniture on a 64×32 grid | Characters | No redistributing the sprites |
+| Pack                                                                                         | Has                                                     | Lacks                                                                    | License on the page                       |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------- |
+| [Khaleeji office character](https://othman737.itch.io/khaleeji-office-character), $7.99–9.99 | 8 directions, walk, sit, type, talk; props and tiles    | Variety: one character style plus a winter one; no manual pixel clean-up | No reselling; animations come from Mixamo |
+| [Meru Stack office characters](https://merustack.itch.io/office-characters), name your price | 12 characters, 8 directions, walk, drink, Aseprite JSON | Sit and type                                                             | No redistributing the assets              |
+| [ThirdAngle office pack](https://thirdangle.itch.io/office-pack), $4.99                      | Furniture on a 64×32 grid                               | Characters                                                               | No redistributing the sprites             |
 
 The repository is public, so bought sprites can't be committed to it unless their author permits that. They would have to stay outside it, and the code would then find art by name from one manifest, with plain placeholder blocks when a file is missing. That manifest is not built yet.
 
@@ -272,16 +272,16 @@ Both are done:
 
 One pull request per step.
 
-| # | Step | Done when | Size |
-|---|---|---|---|
-| 1 | `role` and CEO state in the snapshot | In the contract and docs, with tests | S, done |
-| 2 | Spike: Phaser in the web UI | One Tiled floor recolored per theme and one walking Aseprite character, in the built app under its security policy | S, done |
-| 3 | Building model and elevator | `/office` on desktop lists floors and who is on them; zoomed-out building; pure code tested | M, done |
-| 4 | Project floor | Seated workers by state; whiteboard, post box and worker panels open | L, done |
-| 5 | Worker chat and actions | Message, pause, resume, terminate, reload from a desk | M, done |
-| 6 | Life | Walking, lounge, event reactions; reduced motion respected | M, done |
-| 7 | Lobby and penthouse | Directory, arrivals, while-you-were-away; CEO, tray, blueprint | M, done |
-| — | Wave 2, 3, 4 | A pull request per floor, in the order of [phase 8 of the roadmap](../docs/archive/phases-0-to-9.md#phase-8-the-other-floors) | M each, done |
+| #   | Step                                 | Done when                                                                                                                     | Size         |
+| --- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| 1   | `role` and CEO state in the snapshot | In the contract and docs, with tests                                                                                          | S, done      |
+| 2   | Spike: Phaser in the web UI          | One Tiled floor recolored per theme and one walking Aseprite character, in the built app under its security policy            | S, done      |
+| 3   | Building model and elevator          | `/office` on desktop lists floors and who is on them; zoomed-out building; pure code tested                                   | M, done      |
+| 4   | Project floor                        | Seated workers by state; whiteboard, post box and worker panels open                                                          | L, done      |
+| 5   | Worker chat and actions              | Message, pause, resume, terminate, reload from a desk                                                                         | M, done      |
+| 6   | Life                                 | Walking, lounge, event reactions; reduced motion respected                                                                    | M, done      |
+| 7   | Lobby and penthouse                  | Directory, arrivals, while-you-were-away; CEO, tray, blueprint                                                                | M, done      |
+| —   | Wave 2, 3, 4                         | A pull request per floor, in the order of [phase 8 of the roadmap](../docs/archive/phases-0-to-9.md#phase-8-the-other-floors) | M each, done |
 
 After step 5, use it for a week before adding more.
 
@@ -306,15 +306,15 @@ After step 5, use it for a week before adding more.
 ![The penthouse, with the CEO thinking about a question](building/penthouse.png)
 
 - **Floors:** one per project, newest on top, until it is archived (every ended project can be). Some are locked without the `admin` scope; the elevator passes them.
-- **View options:** three buttons under the elevator say how much of the screen the building gets. *Normal* has the app's menu beside it. *Theatre* folds that menu away behind a button in the top bar, and is remembered per browser (`aio.office.view`). *Fullscreen* leaves only the building, its elevator and its panels, and a note when the office restarts or is offline; it ends when you leave the page. `Esc` first closes what is open, then the floor, and only then fullscreen, where the browser lets the page have that key (Chrome and Edge, on https or localhost; there, holding `Esc` always leaves). In other browsers `Esc` leaves fullscreen at once and closes nothing.
+- **View options:** three buttons under the elevator say how much of the screen the building gets. _Normal_ has the app's menu beside it. _Theatre_ folds that menu away behind a button in the top bar, and is remembered per browser (`aio.office.view`). _Fullscreen_ leaves only the building, its elevator and its panels, and a note when the office restarts or is offline; it ends when you leave the page. `Esc` first closes what is open, then the floor, and only then fullscreen, where the browser lets the page have that key (Chrome and Edge, on https or localhost; there, holding `Esc` always leaves). In other browsers `Esc` leaves fullscreen at once and closes nothing.
 - **People:** a project's workers are on its floor, except on a break; the CEO is in the penthouse, and the lounge also has workers without a project.
 - **Desks:** a project's workers sit at desks, managers stand by the whiteboard. A workstream sits together, the next one in another row. Nobody moves when someone else comes or goes, also not when the team outgrows its floor and the next map takes over, which keeps the view too; each browser remembers who sits where (`aio.office.seats`). Past 22 desks, the list beside the floor still has everyone.
 - **States** show in pose and marker, as under [Workers](#workers): typing with the screen on, a hand raised with `?` or an hourglass, the chair turned away, or sitting before a dark screen. A manager at work writes on the board. Under `prefers-reduced-motion` nothing types or blinks.
 - **The whiteboard and the boxes** show real work: a note per task in to do, under way and done (12 per column), and a box per finished task (up to 6).
 - **Panels** open over the drawing and leave the rest of the page usable: the whiteboard (tasks, plan, brief), the meeting table (the same, at the plan), the post box (messages) and the boxes (finished tasks), made of the project page's own components. Someone's panel has their card, with pause, resume, reload and terminate, and their open tasks; a chat; and their history. All of them also open from buttons beside the floor. `PgUp` and `PgDn` scroll what is open, and `Esc` goes back one step at a time: out of a text, the panel, the floor. A message being written waits, per project, until it is sent, the page is reloaded or you sign out.
-- **Chat:** you *ask* (a `request`, which the worker always answers), leave a *note* (an `inform`, which it reads and may not answer) or *answer* the question it waits with, which went through the CEO. Each message of yours says how far it has come: queued, being read, read or answered. It opens by itself for someone who has something in your inbox, also from "Waits for you" beside the floor; *Clear* takes what you read out of the inbox. What you are writing is kept per worker, like the post box's drafts, and stays an ask, a note or an answer to that one question, whatever comes in meanwhile; if its question is gone, you choose again.
+- **Chat:** you _ask_ (a `request`, which the worker always answers), leave a _note_ (an `inform`, which it reads and may not answer) or _answer_ the question it waits with, which went through the CEO. Each message of yours says how far it has come: queued, being read, read or answered. It opens by itself for someone who has something in your inbox, also from "Waits for you" beside the floor; _Clear_ takes what you read out of the inbox. What you are writing is kept per worker, like the post box's drafts, and stays an ask, a note or an answer to that one question, whatever comes in meanwhile; if its question is gone, you choose again.
 - **The lobby:** whoever is hired walks in from the front door to the elevator, one after another, and whoever is terminated walks out. The directory says how the office is doing, who is on which floor and who came and went; the mail room has the latest 100 messages of the whole office with how far each has come, those that are still open, of which yours can be dismissed or opened there, and those that could not be delivered, which also fill the red bin until you have looked at them (`aio.office.undeliverable`, per browser: the daemon keeps them for good). A plaque hangs there per completed project, until it is archived (10 on the wall, all in the panel). Across from the elevator is the delivery table: a parcel (three fit) for each completed project whose result you didn't accept yet. Its panel lists every completed project, to accept the result, ask for a change, or go to what it made; the finished work on the project's own floor has the same buttons. The lights go out while the daemon can't be reached.
-- **The penthouse:** the CEO at its desk, with a lamp that is on while it thinks. You can only *ask* it something: it answers a `request` in a turn of its own, and does nothing with a note. Your tray holds paper for what waits for you, and opens the inbox, where an answer you are writing waits as in a chat; a team or plan to approve opens at its project's meeting table. It is dark for a token that doesn't show the CEO.
+- **The penthouse:** the CEO at its desk, with a lamp that is on while it thinks. You can only _ask_ it something: it answers a `request` in a turn of its own, and does nothing with a note. Your tray holds paper for what waits for you, and opens the inbox, where an answer you are writing waits as in a chat; a team or plan to approve opens at its project's meeting table. It is dark for a token that doesn't show the CEO.
 - **A new project** is described at the front door or on the blueprint, as on the projects page, and you go to its floor. What you typed stays until it is sent. In an office without any project they show the first steps of the web UI: a model, the sandbox, a folder, the project.
 - **Small jobs:** the reception desk's panel also has a form to have one worker do something, which comes first when there is no note. The job gets a floor as a project does, without a plan on its meeting table.
 - **While you were away:** a card on the reception desk, also told of beside the building, when something happened since you were last there: what finished, what went wrong, who came and went. Each line leads to where it is. "There" is the building open in a tab you look at, with the daemon reachable; less than a minute doesn't count as away, and a computer that slept does. It is kept per browser (`aio.office.seen`, the last event seen) until you read it, and reads the first 2,000 events since, and after more the latest 200 of each kind too.
@@ -324,7 +324,7 @@ After step 5, use it for a week before adding more.
 - **Meetings:** while the plan is made or waits for you, those with nothing else to do stand around the meeting table, up to eight.
 - **Events:** for a message to someone on the same floor the sender walks over and says its subject, or its first words when the subject is only "Note" or the like. A click on the bubble opens the message, and it stays while the pointer is on it. Up to three walk at a time; any other message is a letter to or from the post box. A tool shows as an icon over who used it, red when it failed. Notes slide over the whiteboard, and boxes are set down on the pallet.
 - **Nothing is acted out twice:** events sent again after a reconnect are skipped, told apart by the pace they come in, as the clocks may differ. Nor is anything while the page is in the background. Under `prefers-reduced-motion` everyone is simply where they belong, and bubbles still show.
-- **The floor sign** hangs between the window and the elevator: a play sign while the project goes on, two bars while it is paused and a square before it starts or once it has ended, over a bar that fills as its budget goes, amber when it runs low and red when it is gone. It opens why the project is paused, *Pause* or *Resume*, what it used and its limits.
+- **The floor sign** hangs between the window and the elevator: a play sign while the project goes on, two bars while it is paused and a square before it starts or once it has ended, over a bar that fills as its budget goes, amber when it runs low and red when it is gone. It opens why the project is paused, _Pause_ or _Resume_, what it used and its limits.
 - **From outside** each person lights a window: standing at work, a raised hand when waiting, the blind half down when paused, sitting when idle. Those at work come first, up to ten per floor.
 - **What waits for you** is marked on its project's floor, and all of it on the penthouse.
 - **Below 1280 px** the list of people goes under the drawing, so that a floor still fits beside the elevator.

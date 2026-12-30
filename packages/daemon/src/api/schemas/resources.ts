@@ -1640,6 +1640,18 @@ export const OfficeStatusResource = z
       ),
       queuedProjects: z.array(z.string()),
     }),
+    /** The sandboxes on this PC, and what waits for room. */
+    sandboxes: z.object({
+      running: z.number(),
+      waiting: z.number(),
+      maxSandboxes: z.number().nullable(),
+      /** In MB, less what those that just started may take; null if unknown. */
+      freeMemoryMb: z.number().nullable(),
+      /** What has to be free for another one to start; 0 if that is off. */
+      neededMemoryMb: z.number(),
+      /** What those that wait are short of. */
+      lacks: z.enum(['number', 'memory']).nullable(),
+    }),
     ceo: CeoStateResource,
   })
   .meta({ id: 'OfficeStatus' });

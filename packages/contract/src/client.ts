@@ -951,6 +951,14 @@ export type OfficeStatus = {
     }>;
     queuedProjects: Array<string>;
   };
+  sandboxes: {
+    running: number;
+    waiting: number;
+    maxSandboxes: number | null;
+    freeMemoryMb: number | null;
+    neededMemoryMb: number;
+    lacks: 'number' | 'memory' | null;
+  };
   ceo: CeoState;
 };
 
@@ -1585,6 +1593,10 @@ export type Settings = {
     };
     scheduler: {
       max_parallel_turns: number;
+      /** Most sandboxes running at once on this PC, over all projects. Another command waits until one ends. As many as `max_parallel_turns` when unset. */
+      max_sandboxes?: number | undefined;
+      /** Memory of this PC, in MB, that stays free: another sandbox waits as long as it could take more than that leaves (`execution.memory_mb`). One can always run. 0 turns it off. */
+      min_free_memory_mb: number;
     };
     shutdown: {
       timeout_seconds: number;
@@ -3585,6 +3597,8 @@ export type PatchSettingsBody = {
   scheduler?:
     | {
         max_parallel_turns?: number | null | undefined;
+        max_sandboxes?: number | null | undefined;
+        min_free_memory_mb?: number | null | undefined;
       }
     | null
     | undefined;

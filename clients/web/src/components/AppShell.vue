@@ -8,6 +8,7 @@ import {
   ChartColumn,
   FlaskConical,
   FolderKanban,
+  Hourglass,
   Inbox,
   Lightbulb,
   LogOut,
@@ -22,7 +23,7 @@ import { may, session, signOut } from '@/api/client';
 import { live } from '@/api/live';
 import { useInbox, useLessonProposals, useMemoryProposals, usePendingStaff, useProjects, useStatus } from '@/api/queries';
 import { withoutDecisions } from '@/lib/inbox';
-import { AWAITS_USER } from '@/lib/states';
+import { AWAITS_USER, roomWait } from '@/lib/states';
 import { room, shell } from '@/office/view-options';
 import NotificationBell from './NotificationBell.vue';
 import RestartBanner from './settings/RestartBanner.vue';
@@ -71,6 +72,7 @@ const office = computed(() => {
     running: s.scheduler.running.length - (s.scheduler.standing?.length ?? 0),
     generating: s.isGenerating,
     faults: faults.length,
+    room: roomWait(s),
   };
 });
 
@@ -138,6 +140,9 @@ async function leave() {
             <span class="muted">
               <b class="mono">{{ office.workers }}</b> workers ·
               <b class="mono">{{ office.running }}</b> turns running
+            </span>
+            <span v-if="office.room" class="badge tone-info" :title="office.room.why">
+              <Hourglass aria-hidden="true" />{{ office.room.count }} waiting for room on this PC
             </span>
             <span v-if="office.faults" class="badge tone-danger">
               {{ office.faults }} backend{{ office.faults === 1 ? '' : 's' }} faulted

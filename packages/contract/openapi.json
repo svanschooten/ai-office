@@ -15527,6 +15527,30 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "max_sandboxes": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "min_free_memory_mb": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "additionalProperties": false
@@ -19868,6 +19892,55 @@
             ],
             "additionalProperties": false
           },
+          "sandboxes": {
+            "type": "object",
+            "properties": {
+              "running": {
+                "type": "number"
+              },
+              "waiting": {
+                "type": "number"
+              },
+              "maxSandboxes": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "freeMemoryMb": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "neededMemoryMb": {
+                "type": "number"
+              },
+              "lacks": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "number",
+                      "memory"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "running",
+              "waiting",
+              "maxSandboxes",
+              "freeMemoryMb",
+              "neededMemoryMb",
+              "lacks"
+            ],
+            "additionalProperties": false
+          },
           "ceo": {
             "$ref": "#/components/schemas/CeoState"
           }
@@ -19879,6 +19952,7 @@
           "activeWorkersCount",
           "isGenerating",
           "scheduler",
+          "sandboxes",
           "ceo"
         ],
         "additionalProperties": false
@@ -22296,10 +22370,24 @@
                     "type": "integer",
                     "exclusiveMinimum": 0,
                     "maximum": 9007199254740991
+                  },
+                  "max_sandboxes": {
+                    "description": "Most sandboxes running at once on this PC, over all projects. Another command waits until one ends. As many as `max_parallel_turns` when unset.",
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "min_free_memory_mb": {
+                    "default": 512,
+                    "description": "Memory of this PC, in MB, that stays free: another sandbox waits as long as it could take more than that leaves (`execution.memory_mb`). One can always run. 0 turns it off.",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [
-                  "max_parallel_turns"
+                  "max_parallel_turns",
+                  "min_free_memory_mb"
                 ],
                 "additionalProperties": false
               },

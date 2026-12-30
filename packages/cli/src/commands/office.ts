@@ -540,6 +540,23 @@ function schedulerLines({ scheduler }: OfficeStatus): string[] {
   ];
 }
 
+/** The sandboxes on this PC, and what waits for room; that is no fault. */
+function sandboxLines({ sandboxes }: OfficeStatus): string[] {
+  // A daemon before 0.8.0 doesn't tell
+  if ((sandboxes as typeof sandboxes | undefined) === undefined) return [];
+  const { running, waiting, maxSandboxes, lacks } = sandboxes;
+  const of = maxSandboxes === null ? '' : ` of ${maxSandboxes}`;
+  const memory =
+    lacks === 'memory'
+      ? ` (${sandboxes.freeMemoryMb} MB of memory is free, ${sandboxes.neededMemoryMb} MB is needed)`
+      : '';
+  return [
+    `Sandboxes running: ${running}${of}${
+      waiting === 0 ? '' : `, waiting for room on this PC: ${waiting}${memory}`
+    }`,
+  ];
+}
+
 async function checkStatus(context: CommandContext): Promise<Outcome> {
   const { client } = context;
   // Unreachable is a failure here too, for scripts to tell
@@ -570,7 +587,9 @@ async function checkStatus(context: CommandContext): Promise<Outcome> {
                 `The web UI on ${web.url} does not answer. Start it: ai-office start --web`
               ),
             ]),
-      ...(status === undefined ? [] : schedulerLines(status)),
+      ...(status === undefined
+        ? []
+        : [...schedulerLines(status), ...sandboxLines(status)]),
       ...(project === undefined
         ? []
         : [

@@ -172,12 +172,23 @@ describe('office status', () => {
           faults: [{ backend: 'claude', failure: { reason: 'auth' } }],
           queuedProjects: ['p-2'],
         },
+        sandboxes: {
+          running: 1,
+          waiting: 2,
+          maxSandboxes: 8,
+          freeMemoryMb: 900,
+          neededMemoryMb: 1024,
+          lacks: 'memory',
+        },
       },
     };
     const { code, out } = await cli('status');
     expect(code).toBe(EXIT.ok);
     expect(out).toContain(
       'Turns running: 2, waiting for capacity: 2, waiting part way for a sandbox or a slot: 1'
+    );
+    expect(out).toContain(
+      'Sandboxes running: 1 of 8, waiting for room on this PC: 2 (900 MB of memory is free, 1024 MB is needed)'
     );
     expect(out).toContain("Backend claude can't be used (auth)");
     expect(out).toContain('ai-office backend resume claude');

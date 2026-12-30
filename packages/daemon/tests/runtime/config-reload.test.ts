@@ -342,7 +342,7 @@ execution:
 
       const response = await patch({
         max_total_workers: 4,
-        scheduler: { max_parallel_turns: 2 },
+        scheduler: { max_parallel_turns: 2, min_free_memory_mb: 100 },
       });
 
       expect(response.status).toBe(200);
@@ -351,6 +351,10 @@ execution:
       expect(body.restart).toEqual({ needed: false, keys: [] });
       expect(config.global.max_total_workers).toBe(4);
       expect(config.global.scheduler.max_parallel_turns).toBe(2);
+      // As many sandboxes as turns, unless it says otherwise
+      expect(app.ceo.getStatus().sandboxes).toMatchObject({
+        maxSandboxes: 2,
+      });
       const text = fs.readFileSync(file, 'utf8');
       expect(text).toContain('# Mine');
       expect(text).toContain('max_total_workers: 4 # all');
@@ -736,7 +740,7 @@ execution:
       // The defaults it was shown are not written into the file
       const text = fs.readFileSync(config.paths.configFile, 'utf8');
       expect(text).not.toMatch(/^server:/m);
-      expect(text).not.toContain('memory_mb');
+      expect(text).not.toMatch(/^\s*memory_mb/m);
     });
 
     it('removes one entry of a record with null', async () => {

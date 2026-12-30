@@ -18,6 +18,7 @@ import {
   engineCalls,
   execConfig,
   fakeEngine,
+  nextWait,
   tempDir,
 } from './helpers';
 
@@ -34,6 +35,37 @@ async function settledRunner(service: ExecutionService) {
   }
   return runner;
 }
+
+describe('the room on this PC', () => {
+  it('is shared by its runs, and a wait is not in their time limit', async () => {
+    const dir = tempDir('room');
+    try {
+      const service = new ExecutionService(execConfig({ runner: 'docker' }), {
+        docker: fakeEngine(dir),
+      });
+      service.room.configure({ maxSandboxes: 1, minFreeMemoryMb: 0 });
+      const runner = (await settledRunner(service))!;
+      const held = service.room.place();
+      await service.room.take(held, undefined, () => undefined);
+      const waits = nextWait();
+      const run = runner.run({ cmd: 'x', workspace: dir, timeoutMs: 100 });
+      await waits;
+      await new Promise(resolve => setTimeout(resolve, 300));
+      expect(engineCalls(dir).some(call => call.startsWith('run '))).toBe(
+        false
+      );
+
+      service.room.leave(held);
+
+      const result = await run;
+      expect(result.waitedMs).toBeGreaterThanOrEqual(290);
+      expect(engineCalls(dir).some(call => call.startsWith('run '))).toBe(true);
+      expect(service.room.status().running).toBe(0);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('detectRunner', () => {
   it('is unavailable when disabled', async () => {

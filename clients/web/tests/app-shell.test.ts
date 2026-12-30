@@ -39,6 +39,25 @@ it.each([
   expect(view.text()).toContain(shown);
 });
 
+it('says apart from a fault what waits for room on the PC, and why', async () => {
+  const stubs = { RouterLink: true, RouterView: true, RestartBanner: true, TrialBanner: true, ThemeSwitch: true, NotificationBell: true };
+  const sandboxes = { running: 8, waiting: 2, maxSandboxes: 8, freeMemoryMb: 5000, neededMemoryMb: 1024, lacks: 'number' };
+  const shown = (room: object) =>
+    ({ activeWorkersCount: 3, scheduler: { running: [], standing: [], faults: [] }, sandboxes: { ...sandboxes, ...room } }) as unknown as OfficeStatus;
+  status.value = shown({});
+  const view = mount(AppShell, { global: { stubs } });
+  const badge = () => view.find('.office .tone-info');
+  expect(badge().text()).toBe('2 waiting for room on this PC');
+  expect(badge().attributes('title')).toContain('8 sandboxes run.');
+  expect(view.find('.office .tone-danger').exists()).toBe(false);
+  status.value = shown({ lacks: 'memory', freeMemoryMb: 900 });
+  await nextTick();
+  expect(badge().attributes('title')).toContain('900 MB of memory is free, and 1024 MB is needed.');
+  status.value = shown({ waiting: 0, lacks: null });
+  await nextTick();
+  expect(badge().exists()).toBe(false);
+});
+
 it('still says in fullscreen, without the top bar, that the office restarts or is offline', async () => {
   const view = mount(AppShell, { global: { plugins: [VueQueryPlugin], stubs: { RouterLink: true, ThemeSwitch: true, NotificationBell: true } } });
   const notices = () => view.get('.notices').text();
