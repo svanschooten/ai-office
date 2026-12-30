@@ -72,7 +72,7 @@ const EXPLAIN: Record<ModelErrorReason, string> = {
   output: 'invalid output',
   auth: 'authentication failed (check the API key)',
   quota: 'quota or credit used up',
-  model_not_found: 'model not found (check the model id and the URL)',
+  model_not_found: 'model not found (check that it is loaded, its id and the URL)',
   context_too_long: 'the prompt is too long for the model',
   bad_request: 'request refused',
 };
@@ -107,6 +107,9 @@ const CONTEXT_TEXT =
   /context[ _](length|window)|maximum context|prompt is too long|too many (input )?tokens|input is too long|exceeds the available context size|exceed_context_size/i;
 const QUOTA_TEXT = /insufficient[ _]quota|credit balance|billing/i;
 const MODEL_TEXT = /model[ _]not[ _]found|unknown model|no such model/i;
+/** LM Studio, about a model that went away under a call. */
+const MODEL_GONE_TEXT = /model (was |has been )?unloaded|model has crashed/i;
+const NO_MODEL_TEXT = /no models? loaded/i;
 const TOOLS_TEXT =
   /does not support tools|tools? (?:is |are )?not supported|tool choice requires|tools param requires/i;
 const AUTH_TEXT = /api[ _-]?key|unauthorized|authentication/i;
@@ -195,6 +198,17 @@ const RULES: readonly Rule[] = [
     reason: 'context_too_long',
     when: ({ codes, text }) =>
       codes.includes('context_length_exceeded') || CONTEXT_TEXT.test(text),
+  },
+  // The next call loads it again, or says that it can't
+  {
+    kind: 'transient',
+    reason: 'server',
+    when: ({ text }) => MODEL_GONE_TEXT.test(text),
+  },
+  {
+    kind: 'fatal',
+    reason: 'model_not_found',
+    when: ({ text }) => NO_MODEL_TEXT.test(text),
   },
   // The backend answered
   { kind: 'fatal', reason: 'auth', when: hasStatus(401, 403) },

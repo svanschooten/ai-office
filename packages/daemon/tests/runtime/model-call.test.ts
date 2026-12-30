@@ -10,6 +10,11 @@ import { BackendFaults } from '../../src/runtime/backend-faults';
 const http = (statusCode: number, message = 'no', data?: unknown) =>
   Object.assign(new Error(message), { statusCode, data });
 
+const bodied = (status: number, error: string) =>
+  Object.assign(http(status, 'Bad Request'), {
+    responseBody: JSON.stringify({ error }),
+  });
+
 describe('classifyModelError', () => {
   it.each([
     [http(429), 'rate_limited', 'rate_limit'],
@@ -30,6 +35,21 @@ describe('classifyModelError', () => {
       }),
       'fatal',
       'context_too_long',
+    ],
+    // LM Studio, when a model goes away under a call, and when none is there
+    [bodied(400, 'Model unloaded.'), 'transient', 'server'],
+    [
+      bodied(
+        400,
+        'The model has crashed without additional information. (Exit code: 6)'
+      ),
+      'transient',
+      'server',
+    ],
+    [
+      bodied(400, 'No models loaded. Please load a model first.'),
+      'fatal',
+      'model_not_found',
     ],
     // Only the overflow itself: a hint about the context size is not one
     [
