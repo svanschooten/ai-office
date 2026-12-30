@@ -1388,8 +1388,9 @@ Goal: involved where you want to be, and nowhere else.
       approval: when creating a project, with the plan and while it runs, in the API and
       the CLI.
 - [x] The same in the web UI and the building.
-- [ ] **Proposed in the plan,** each with a reason, to change or drop with the approval.
-      Tried with a long research project on a capable model, and on the 4B model.
+- [x] **Proposed in the plan,** each with a reason, to change or drop with the approval.
+      Tried with a long research project on a capable model, and on the 4B model
+      (2026-12-30).
 - [x] **How many it may propose:** a setting, two at first, and a number per project that
       goes before it, in the CLI.
 - [x] The same in the clients.
