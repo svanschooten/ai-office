@@ -2463,6 +2463,193 @@
         }
       }
     },
+    "/projects/{id}/accept": {
+      "post": {
+        "operationId": "postProjectsByIdAccept",
+        "summary": "Accept the result of a completed project",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The resource has changed since it was read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/change": {
+      "post": {
+        "operationId": "postProjectsByIdChange",
+        "summary": "Ask for a change in a completed project, which then goes on",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "change": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "more": {
+                    "type": "object",
+                    "properties": {
+                      "tokens": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "cost": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "change"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeAsked"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "The resource has changed since it was read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{id}/resume": {
       "post": {
         "operationId": "postProjectsByIdResume",
@@ -12929,6 +13116,22 @@
         ],
         "additionalProperties": false
       },
+      "ChangeAsked": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "$ref": "#/components/schemas/Project"
+          },
+          "taskId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "taskId"
+        ],
+        "additionalProperties": false
+      },
       "Check": {
         "type": "object",
         "properties": {
@@ -13176,6 +13379,8 @@
               "project.plan_rejected",
               "project.checks",
               "project.completed",
+              "project.accepted",
+              "project.change_requested",
               "project.saved",
               "project.restored",
               "project.cancelled",
@@ -13890,6 +14095,8 @@
               "project.plan_rejected",
               "project.checks",
               "project.completed",
+              "project.accepted",
+              "project.change_requested",
               "project.saved",
               "project.restored",
               "project.cancelled",
@@ -15421,6 +15628,9 @@
           },
           "draftLessons": {
             "type": "boolean"
+          },
+          "acceptedAt": {
+            "type": "string"
           },
           "createdAt": {
             "type": "string"

@@ -1366,14 +1366,16 @@ Goal: see what was made, and go on from there.
       and the building.
 - [x] **Files and changes** in the API, the web UI and the building: a small diff there,
       a large one as numbers, and downloads.
-- [x] **Open on the desktop,** in the CLI: the file browser and the editor of this
+- [x] **Open on the desktop, in the CLI:** the file browser and the editor of this
       computer, WSL included. Refused elsewhere, also through a tunnel.
-- [ ] **The same in the web UI and the building,** for a browser that `ai-office open`
-      opened on this computer, or that you said is. Off for a browser elsewhere, tested
-      through an SSH tunnel too.
-- [ ] Try it on a Linux desktop and on a Mac.
-- [ ] **Accept, or ask for a change,** after which a completed project goes on. First
-      in the CLI, then in the clients, with the delivery table.
+- [ ] **Open on the desktop, in the web UI and the building,** for a browser that
+      `ai-office open` opened on this computer, or that you said is. Off for a browser
+      elsewhere, tested through an SSH tunnel too.
+- [ ] Try opening on a Linux desktop and on a Mac.
+- [x] **Accept, or ask for a change, in the CLI:** a completed project goes on at once,
+      with its own team and a budget for the change. No new plan to approve.
+- [ ] **Accept, or ask for a change, in the web UI and the building,** with the delivery
+      table.
 
 ## Phase 22: Checkpoints you choose
 

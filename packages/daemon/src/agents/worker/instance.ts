@@ -135,6 +135,9 @@ type WorkerConfig = z.infer<typeof WorkerSchema>;
  */
 type PositionConfig = z.infer<typeof PositionSchema>;
 
+/** An idle worker stays, leaves for good, or rests until it is needed. */
+export type IdleChoice = 'stay' | 'leave' | 'rest';
+
 /** What a worker needs from the office. */
 export interface WorkerDeps {
   messageBus: MessageBus;
@@ -152,8 +155,10 @@ export interface WorkerDeps {
   scheduler?: Scheduler | undefined;
   /** Called when the worker has terminated. */
   onTerminated?: ((workerId: string) => unknown) | undefined;
-  /** Whether an idle worker may be retired now. */
-  mayRetire?: ((config: WorkerConfig) => boolean) | undefined;
+  /** What becomes of a worker that was idle for long; it leaves when unset. */
+  whenIdle?: ((config: WorkerConfig) => IdleChoice) | undefined;
+  /** It rests: kept, but not served until its project goes on. */
+  onResting?: ((workerId: string, projectId: string) => void) | undefined;
   /** What a project manager asks the office to do. */
   oversight?: ProjectOversight | undefined;
   /** Message templates; the package's alone when omitted. */
@@ -229,7 +234,8 @@ export class WorkerInstance extends BaseAgent {
   /** What this turn's tools did with files. */
   private ledger = new TurnLedger(undefined);
   private onTerminated: WorkerDeps['onTerminated'];
-  private mayRetire: WorkerDeps['mayRetire'];
+  private whenIdle: WorkerDeps['whenIdle'];
+  private onResting: WorkerDeps['onResting'];
   private oversight: WorkerDeps['oversight'];
   private board: WorkerDeps['board'];
   /**
@@ -266,7 +272,8 @@ export class WorkerInstance extends BaseAgent {
       contextSettings: deps.context ?? {},
     };
     this.onTerminated = deps.onTerminated;
-    this.mayRetire = deps.mayRetire;
+    this.whenIdle = deps.whenIdle;
+    this.onResting = deps.onResting;
     this.oversight = deps.oversight;
     this.board = deps.board;
     this.project = deps.project;
@@ -1187,10 +1194,19 @@ export class WorkerInstance extends BaseAgent {
     await this.rest();
   }
 
-  /** Terminate a worker that has had nothing to do for too long. */
+  /** Let a worker go, or rest, that has had nothing to do for too long. */
   async retire(): Promise<void> {
     if (this.terminated || (await this.db.status()) !== 'idle') return;
-    if (this.mayRetire?.(this.config) === false) return;
+    const choice = this.whenIdle?.(this.config) ?? 'leave';
+    if (choice === 'stay') return;
+    if (choice === 'rest') {
+      Logger.info(`Worker ${this.config.name} rests`, {
+        workerId: this.config.id,
+      });
+      await this.unload();
+      this.onResting?.(this.config.id, this.config.current_project ?? '');
+      return;
+    }
     Logger.info(`Worker ${this.config.name} was idle too long`, {
       workerId: this.config.id,
     });

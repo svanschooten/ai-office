@@ -20,6 +20,7 @@ import { Route, route, Versioned } from '../route';
 import {
   AcceptedScripts,
   AnswersResource,
+  ChangeAskedResource,
   PlanResource,
   ProjectResource,
   ReportResource,
@@ -55,6 +56,18 @@ const ProjectPatchBody = z.strictObject({
 });
 
 const TeamPatchBody = z.strictObject({ status: z.string().min(1) });
+
+const ChangeBody = z.strictObject({
+  /** What to change, in your own words. */
+  change: z.string().min(1).max(20_000),
+  /** What it may use, on top of what the project used so far. */
+  more: z
+    .strictObject({
+      tokens: z.number().int().positive().optional(),
+      cost: z.number().positive().optional(),
+    })
+    .optional(),
+});
 
 const ApproveBody = z.strictObject({ budget: BudgetBody.optional() });
 
@@ -304,6 +317,37 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       handler: ({ params }) => {
         requireProject(deps, params.id);
         return ceo.projects.archiveProject(params.id);
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/projects/:id/accept',
+      summary: 'Accept the result of a completed project',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      response: ProjectResource,
+      version: project,
+      handler: ({ params }) => {
+        requireProject(deps, params.id);
+        return ceo.projects.acceptProject(params.id);
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/projects/:id/change',
+      summary: 'Ask for a change in a completed project, which then goes on',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      body: ChangeBody,
+      response: ChangeAskedResource,
+      version: project,
+      handler: ({ params, body }) => {
+        requireProject(deps, params.id);
+        return ceo.projects.askForChange(params.id, body.change, body.more);
       },
     }),
     command('resume', 'Resume a project', id => ceo.projects.resumeProject(id)),

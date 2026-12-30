@@ -82,6 +82,8 @@ export const ProjectResource = z
     budget: Budget.optional(),
     /** Whether lessons are drafted from it; the office's setting if unset. */
     draftLessons: z.boolean().optional(),
+    /** When you accepted the result of a completed project. */
+    acceptedAt: z.string().optional(),
     createdAt: z.string(),
     updatedAt: z.string(),
   })
@@ -101,6 +103,14 @@ const TeamSlot = z
     network: z.literal('egress').optional(),
   })
   .meta({ id: 'TeamSlot' });
+
+export const ChangeAskedResource = z
+  .object({
+    project: ProjectResource,
+    /** The change on the task board. */
+    taskId: z.string(),
+  })
+  .meta({ id: 'ChangeAsked' });
 
 export const TeamResource = z
   .object({

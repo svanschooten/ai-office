@@ -67,6 +67,8 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /projects/{id}/pause` | Pause a project | `approve` |  |
 | `POST /projects/{id}/cancel` | Call off a project for good: its workers leave, its files and history stay | `approve` |  |
 | `POST /projects/{id}/archive` | Archive a project that has ended; it becomes read-only | `approve` |  |
+| `POST /projects/{id}/accept` | Accept the result of a completed project | `approve` |  |
+| `POST /projects/{id}/change` | Ask for a change in a completed project, which then goes on | `approve` | `change` `more?` |
 | `POST /projects/{id}/resume` | Resume a project | `approve` |  |
 | `POST /projects/{id}/re-evaluate` | Analyse a project again | `approve` |  |
 | `POST /projects/{id}/approve-plan` | Approve the execution plan, with the budget to run it on | `approve` | `budget?` `plan?` |

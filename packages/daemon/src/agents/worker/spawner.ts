@@ -100,7 +100,8 @@ export class WorkerSpawner {
       messageTemplates: deps.messageTemplates,
       templates: deps.store.templateVersions,
       playbooks: deps.store.playbookVersions,
-      mayRetire: deps.mayRetire,
+      whenIdle: deps.whenIdle,
+      onResting: deps.onResting,
       ...liveSettingsOf(globalConfig),
     };
   }

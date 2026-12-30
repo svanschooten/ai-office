@@ -451,7 +451,7 @@ notifications:                    # what you are told of while you look elsewher
     title: true
 
 desktop:
-  # editor: vscode                # what `ai-office file open` uses; default: the first one found
+  editor: vscode                  # what `ai-office file open` uses; default: the first one found
 
 benchmarks:
   shared: true                    # fetch the results that others shared, at most once a day
