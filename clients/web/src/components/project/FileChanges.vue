@@ -7,7 +7,7 @@ import { api } from '@/api/client';
 import { useChanges, useFileChange } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
-import { count, diffLines, pointName, saveFile } from '@/lib/files';
+import { count, diffLines, pointName, saveFile, visible } from '@/lib/files';
 
 const props = defineProps<{ projectId: string; /** With files, oldest first. */ points: readonly SavePoint[] }>();
 
@@ -81,11 +81,11 @@ const saveOne = () =>
 
       <div v-if="changes.data.value.ignored" class="note tone-warn">
         <div>
-          A <span class="mono">.gitignore</span> changed since the start: {{ changes.data.value.ignored.changed.join(', ') }}.
+          A <span class="mono">.gitignore</span> changed since the start: {{ changes.data.value.ignored.changed.map(visible).join(', ') }}.
           <template v-if="changes.data.value.ignored.count > 0">
             That hides {{ changes.data.value.ignored.atLeast ? 'at least ' : '' }}{{ count(changes.data.value.ignored.count, 'file') }}, which are not in this list:
             <ul>
-              <li v-for="hidden in changes.data.value.ignored.hidden" :key="hidden.path"><span class="mono">{{ hidden.path }}</span><template v-if="hidden.path.endsWith('/')"> ({{ count(hidden.files, 'file') }})</template></li>
+              <li v-for="hidden in changes.data.value.ignored.hidden" :key="hidden.path"><span class="mono">{{ visible(hidden.path) }}</span><template v-if="hidden.path.endsWith('/')"> ({{ count(hidden.files, 'file') }})</template></li>
             </ul>
           </template>
         </div>
@@ -95,7 +95,7 @@ const saveOne = () =>
         <li v-for="file in files" :key="file.path">
           <button type="button" class="line" :aria-expanded="file.path === open" @click="open = file.path === open ? undefined : file.path">
             <span class="badge" :class="SIGN[file.change]">{{ file.change }}</span>
-            <span class="mono path">{{ file.path }}</span>
+            <span class="mono path">{{ visible(file.path) }}</span>
             <span v-if="file.added === undefined" class="muted numbers">not text</span>
             <span v-else class="mono numbers"><span class="plus">+{{ file.added }}</span> <span class="minus">−{{ file.removed }}</span></span>
           </button>
@@ -106,7 +106,7 @@ const saveOne = () =>
             <p v-else-if="one.data.value?.patchTooLarge" class="muted">The change is too long to show here.</p>
             <p v-else-if="lines?.length === 0" class="muted">No lines changed: the file is empty, or only whether it can be run changed.</p>
             <!-- eslint-disable-next-line vuejs-accessibility/no-noninteractive-tabindex -- to scroll it with the keys -->
-            <pre v-else-if="lines" class="diff" tabindex="0" :aria-label="`Changes in ${file.path}`"><span v-for="(line, i) in lines" :key="i" :class="line.kind">{{ line.text }}
+            <pre v-else-if="lines" class="diff" tabindex="0" :aria-label="`Changes in ${visible(file.path)}`"><span v-for="(line, i) in lines" :key="i" :class="line.kind">{{ line.text }}
 </span></pre>
             <div>
               <button type="button" class="button small" :disabled="busy" @click="saveOne"><Download aria-hidden="true" />Download {{ file.change === 'removed' ? 'it as it was' : 'the file' }}</button>

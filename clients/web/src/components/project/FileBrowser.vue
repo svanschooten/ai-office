@@ -54,9 +54,9 @@ const save = (path: string) => run(async () => saveFile(await api.getProjectsByI
     <nav class="trail mono" aria-label="Folder">
       <button type="button" class="link" :aria-current="folder === '' && open === undefined" @click="goTo('')">project</button>
       <template v-for="part in trail(folder)" :key="part.path">
-        / <button type="button" class="link" :aria-current="part.path === folder && open === undefined" @click="goTo(part.path)">{{ part.name }}</button>
+        / <button type="button" class="link" :aria-current="part.path === folder && open === undefined" @click="goTo(part.path)">{{ visible(part.name) }}</button>
       </template>
-      <template v-if="open"> / {{ nameOf(open) }}</template>
+      <template v-if="open"> / {{ visible(nameOf(open)) }}</template>
     </nav>
     <ErrorNote :error="listing.error.value ?? error" />
 
@@ -71,7 +71,7 @@ const save = (path: string) => run(async () => saveFile(await api.getProjectsByI
         </div>
         <p v-if="text.data.value.text === ''" class="muted">It is empty.</p>
         <!-- eslint-disable-next-line vuejs-accessibility/no-noninteractive-tabindex -- to scroll it with the keys -->
-        <pre v-else-if="text.data.value.text !== undefined" class="text" tabindex="0" :aria-label="open">{{ visible(text.data.value.text) }}</pre>
+        <pre v-else-if="text.data.value.text !== undefined" class="text" tabindex="0" :aria-label="visible(open)">{{ visible(text.data.value.text) }}</pre>
       </template>
     </template>
 
@@ -83,7 +83,7 @@ const save = (path: string) => run(async () => saveFile(await api.getProjectsByI
           <li v-for="entry in listing.data.value.entries" :key="entry.path">
             <button type="button" class="line" @click="entry.type === 'folder' ? goTo(entry.path) : (open = entry.path)">
               <component :is="ICONS[entry.type]" aria-hidden="true" />
-              <span class="mono path">{{ nameOf(entry.path) }}<template v-if="entry.type === 'folder'">/</template></span>
+              <span class="mono path">{{ visible(nameOf(entry.path)) }}<template v-if="entry.type === 'folder'">/</template></span>
               <span class="muted">{{ entry.size === undefined ? (entry.type === 'link' ? 'link' : '') : size(entry.size) }}</span>
             </button>
           </li>
@@ -92,7 +92,7 @@ const save = (path: string) => run(async () => saveFile(await api.getProjectsByI
         <div v-if="listing.data.value.leftOut.length" class="muted hidden">
           There, and not shown:
           <ul>
-            <li v-for="file in listing.data.value.leftOut" :key="file.path"><span class="mono">{{ file.path }}</span> ({{ LEFT_OUT[file.why] }})</li>
+            <li v-for="file in listing.data.value.leftOut" :key="file.path"><span class="mono">{{ visible(file.path) }}</span> ({{ LEFT_OUT[file.why] }})</li>
           </ul>
         </div>
         <p class="muted">What a <span class="mono">.gitignore</span> leaves out isn’t here either. Agents wrote these files, so look at a program before you run it.</p>

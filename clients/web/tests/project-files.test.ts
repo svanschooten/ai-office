@@ -128,6 +128,16 @@ describe('what changed in a project', () => {
     expect(api.getProjectsByIdFilesDownload).toHaveBeenLastCalledWith('p1', { path: 'gone.txt', at: 'S1' });
   });
 
+  it('shows the signs in a name that can not be seen', async () => {
+    const path = 'a\u202Etxt.exe';
+    api.getProjectsByIdChanges.mockResolvedValue({ ...CHANGES, files: [{ path, change: 'added' }] });
+    api.getProjectsByIdFiles.mockResolvedValue({ ...LISTING, entries: [{ path, type: 'file', size: 1 }] });
+    const { view, press } = await open();
+    expect(view.get('.changes .path').text()).toBe('a\uFFFDtxt.exe');
+    await press('All files');
+    expect(view.get('.browser .path').text()).toBe('a\uFFFDtxt.exe');
+  });
+
   it('names what a changed .gitignore hides, and why a download failed', async () => {
     api.getProjectsByIdChanges.mockResolvedValue({
       ...CHANGES,
