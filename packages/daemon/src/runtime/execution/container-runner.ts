@@ -2,9 +2,10 @@ import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import {
   InternetOnlyError,
-  RESOLVER,
+  QUAD9,
   hostTool,
   internetOnlyRules,
+  ownNameServer,
   problemOf,
 } from './internet-only';
 import { failure, hostToolEnv, spawnBounded } from './process';
@@ -60,6 +61,8 @@ export interface ContainerRunnerOptions {
    * host user, so the container runs as root to own the workspace.
    */
   rootless?: boolean;
+  /** Where this computer's name server is named, for tests. */
+  resolvConf?: string | undefined;
   /** Marks this office's containers, so that it finds what it left behind. */
   officeId?: string | undefined;
   /** The room on this PC, shared by all that the office runs. */
@@ -97,6 +100,7 @@ export class ContainerRunner implements ExecutionRunner {
   private readonly gid: number | undefined;
   private readonly rootless: boolean;
   private readonly room: SandboxRoom | undefined;
+  private readonly resolvConf: string | undefined;
   /** The label on every container. */
   private readonly label: string;
   /** Images that are present locally, or being pulled. */
@@ -112,6 +116,7 @@ export class ContainerRunner implements ExecutionRunner {
     this.gid = options.gid ?? process.getgid?.();
     this.rootless = options.rootless ?? false;
     this.room = options.room;
+    this.resolvConf = options.resolvConf;
     this.label = `ai-office.execution=${options.officeId ?? '1'}`;
   }
 
@@ -270,7 +275,17 @@ export class ContainerRunner implements ExecutionRunner {
 
   /** Looks at what it needs; starting a container for it can take long. */
   internetOnlyProblem(): Promise<string | undefined> {
-    return problemOf(async () => this.rulePrograms());
+    return problemOf(async () => {
+      this.rulePrograms();
+      this.nameServer();
+    });
+  }
+
+  /** This computer's name server, or undefined for Quad9. */
+  private nameServer(): string | undefined {
+    return this.config.quad9
+      ? undefined
+      : ownNameServer(false, this.resolvConf);
   }
 
   /** The programs of this computer that set the rules, and keep them. */
@@ -294,6 +309,7 @@ export class ContainerRunner implements ExecutionRunner {
     timeoutMs: number
   ): Promise<void> {
     const { nft, sleep } = this.rulePrograms();
+    const nameServer = this.nameServer();
     const must = async (args: string[], stdin?: string) => {
       const done = await this.engine(args, stdin);
       if (done.exitCode === 0) return;
@@ -312,14 +328,14 @@ export class ContainerRunner implements ExecutionRunner {
       ...['--cap-drop', 'ALL', '--cap-add', 'NET_ADMIN'],
       ...['--security-opt', 'no-new-privileges'],
       ...['--memory', '64m', '--pids-limit', '16'],
-      ...['--dns', RESOLVER, '--dns-search', '.'],
+      ...['--dns', nameServer ?? QUAD9, '--dns-search', '.'],
       ...['/usr', ...libraries].flatMap(dir => [
         '--mount',
         `type=bind,source=${fs.realpathSync(dir)},target=${dir},readonly`,
       ]),
       ...['--entrypoint', sleep, EMPTY_IMAGE, String(seconds)],
     ]);
-    await must(['exec', holder, nft, internetOnlyRules()]);
+    await must(['exec', holder, nft, internetOnlyRules(nameServer)]);
   }
 
   private async closeNetwork(holder: string): Promise<void> {

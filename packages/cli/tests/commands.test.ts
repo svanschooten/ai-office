@@ -52,6 +52,7 @@ describe('the command set', () => {
         'logs',
         'service',
         'shortcut',
+        'quad9',
         'doctor',
       ],
       project: [

@@ -147,6 +147,7 @@ describe('the CLI against a remote office', () => {
     await cli('status');
     await cli('office', 'status');
     await cli('office', 'doctor');
+    expect(await cli('office', 'quad9')).toMatchObject({ quad9: true });
     await cli('office', 'logs', '-n', '5');
     await cli('backend', 'list');
     await cli('backend', 'test', 'lmstudio');

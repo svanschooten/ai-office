@@ -134,6 +134,8 @@ Commands:
   service             Run the office as a service of this machine
   shortcut [options]  Put the office in Windows's Start menu, when it runs in WSL: starts
                       and opens it
+  quad9 [to]          Show or choose who looks up names for code that may reach the
+                      internet only
   doctor              Check the system configuration and backends
 
 Examples:
@@ -314,6 +316,24 @@ Examples:
   $ ai-office office shortcut
   $ ai-office office shortcut --at-sign-in
   $ ai-office office shortcut --remove
+```
+
+## ai-office office quad9
+
+```text
+Usage: ai-office office quad9 [options] [to]
+
+Show or choose who looks up names for code that may reach the internet only
+
+Arguments:
+  to          on: Quad9, a public service; off: this computer's own name server
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office office quad9
+  $ ai-office office quad9 off
 ```
 
 ## ai-office office doctor

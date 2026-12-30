@@ -1,4 +1,5 @@
 import * as fs from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import * as net from 'node:net';
 import * as os from 'node:os';
 import type { AddressInfo } from 'node:net';
@@ -9,6 +10,7 @@ import {
   hostTool,
   internetOnlyRules,
   openInternetOnly,
+  ownNameServer,
   problemOf,
   socketFilter,
 } from '../../../src/runtime/execution/internet-only';
@@ -31,7 +33,7 @@ const address = (at: string, cidr: string, internal = false) =>
 
 describe('the rules of the internet only', () => {
   it('refuse what is not the internet, and the networks of this computer', () => {
-    const rules = internetOnlyRules({
+    const rules = internetOnlyRules(undefined, {
       eth0: [address('81.2.69.142', '81.2.69.142/20')],
       vpn: [address('5.6.7.8', '5.6.7.8/1')],
       lo: [address('127.0.0.1', '127.0.0.1/8', true)],
@@ -54,7 +56,53 @@ describe('the rules of the internet only', () => {
     expect(() => hostTool('nft', ['/nowhere'])).toThrow(
       /Nothing ran.*nftables.*own_network/
     );
-    expect(() => socketFilter('mips')).toThrow('Nothing ran');
+    expect(socketFilter('mips')).toBeUndefined();
+  });
+});
+
+describe("this computer's own name server", () => {
+  const server = (text: string, sameComputer = false) => {
+    const dir = tempDir('resolv');
+    try {
+      fs.writeFileSync(`${dir}/resolv.conf`, text);
+      return ownNameServer(sameComputer, `${dir}/resolv.conf`, {
+        lo: [
+          address('127.0.0.1', '127.0.0.1/8', true),
+          address('10.255.255.254', '10.255.255.254/32', true),
+        ],
+      });
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it('is the first one that a sandbox can ask', () => {
+    expect(
+      server('# nameserver 1.1.1.1\nnameserver ::1\nnameserver 192.168.1.1\n')
+    ).toBe('192.168.1.1');
+    // WSL's own answers bubblewrap, which starts from this computer
+    expect(server('nameserver 10.255.255.254\n', true)).toBe('10.255.255.254');
+  });
+
+  it.each([
+    ['nameserver 10.255.255.254\n', "not in Docker's network"],
+    ['nameserver 127.0.0.1\n', 'only answers on this computer'],
+    ['nameserver fe80::1\n', 'IPv6'],
+    ['search home\n', 'names none'],
+  ])('is refused, never replaced by Quad9: %j', (text, why) => {
+    expect(() => server(text)).toThrow(why);
+    expect(() => server(text)).toThrow(/Nothing ran.*office quad9 on/);
+  });
+
+  it('is only open for names', () => {
+    const rules = internetOnlyRules('192.168.1.1', {});
+    const [open, shut] = [
+      'ip daddr 192.168.1.1 meta l4proto { tcp, udp } th dport 53 accept',
+      'ip daddr 192.168.1.1 reject',
+    ].map(rule => rules.indexOf(rule));
+    expect(open).toBeGreaterThan(0);
+    expect(shut).toBeGreaterThan(open!);
+    expect(rules.indexOf('@own reject')).toBeGreaterThan(shut!);
   });
 });
 
@@ -158,6 +206,29 @@ function serve(): Promise<{ port: number; close: () => void }> {
 
 const INTERNET = '9.9.9.9|53';
 
+/** Answers 192.168.77.7 to every question for an IPv4 address. */
+const NAME_SERVER = `
+const socket = require('dgram').createSocket('udp4');
+socket.on('message', (asked, from) => {
+  let end = 12;
+  while (asked[end] !== 0) end += asked[end] + 1;
+  end += 5;
+  const isA = asked[end - 3] === 1;
+  const head = Buffer.from(asked.subarray(0, 12));
+  head.writeUInt16BE(0x8180, 2);
+  head.writeUInt16BE(isA ? 1 : 0, 6);
+  head.writeUInt16BE(0, 8);
+  head.writeUInt16BE(0, 10);
+  const answer = Buffer.from([0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 9, 0, 4, 192, 168, 77, 7]);
+  socket.send(
+    Buffer.concat([head, asked.subarray(12, end), ...(isA ? [answer] : [])]),
+    from.port, from.address
+  );
+});
+const net = require('net');
+const open = port => new Promise(done => net.createServer(s => s.destroy()).listen(port, done));
+socket.bind(53, () => Promise.all([open(53), open(8053)]).then(() => console.log('ready')));`;
+
 function holdsFor(
   make: () => ExecutionRunner,
   probe: { cmd: string; args: string[] },
@@ -238,6 +309,73 @@ describe.skipIf(!bwrap)('the internet only, with bubblewrap', () => {
     }
   });
 
+  it('has no way to the host of a virtual machine without a network', async () => {
+    const workspace = tempDir('no-net');
+    try {
+      const result = await make().run({
+        cmd: 'python3',
+        args: ['-c', PYTHON_PROBE],
+        workspace,
+        timeoutMs: 60_000,
+        network: 'none',
+      });
+      expect(result.stdout.trim()).toBe('vsock 1');
+    } finally {
+      fs.rmSync(workspace, { recursive: true, force: true });
+    }
+  });
+
+  // Where this computer is its own name server, as in WSL, so nobody else's
+  // ports are tried
+  const wsl = Object.values(os.networkInterfaces())
+    .flatMap(found => found ?? [])
+    .find(
+      i => i.internal && !i.address.startsWith('127.') && i.family === 'IPv4'
+    );
+  const self =
+    wsl !== undefined &&
+    fs
+      .readFileSync('/etc/resolv.conf', 'utf8')
+      .includes(`nameserver ${wsl.address}\n`);
+  it.skipIf(!self)(
+    'asks only port 53 of its name server with Quad9 off',
+    async () => {
+      const workspace = tempDir('own-names');
+      const server = await serve();
+      try {
+        const probe = async (quad9: boolean) => {
+          const result = await new BwrapRunner(execConfig({ quad9 })).run({
+            cmd: 'sh',
+            args: [
+              '-c',
+              'cat /etc/resolv.conf; exec python3 -c "$@"',
+              'sh',
+              PYTHON_PROBE,
+              `${wsl!.address}|53`,
+              `${wsl!.address}|${server.port}`,
+            ],
+            workspace,
+            timeoutMs: 60_000,
+            network: 'egress',
+          });
+          return result.stdout;
+        };
+        const off = await probe(false);
+        expect(off).toContain(`nameserver ${wsl!.address}\n`);
+        expect(off).not.toContain('9.9.9.9');
+        expect(off).toContain(`${wsl!.address}|53 REACHED`);
+        expect(off).not.toContain(`|${server.port} REACHED`);
+        const on = await probe(true);
+        expect(on).toContain('nameserver 9.9.9.9');
+        expect(on).not.toContain('REACHED');
+      } finally {
+        server.close();
+        fs.rmSync(workspace, { recursive: true, force: true });
+      }
+    },
+    120_000
+  );
+
   it('ends a run at its time limit', async () => {
     const workspace = tempDir('net-late');
     try {
@@ -271,6 +409,60 @@ describe.skipIf(!dockerWithImage() || lan === undefined)(
       '::1',
       `::ffff:${lan}`,
     ]);
+
+    it('asks only port 53 of its name server with Quad9 off', async () => {
+      const name = `ai-office-test-names-${process.pid}`;
+      const docker = (...args: string[]) =>
+        spawnSync('docker', args, { encoding: 'utf8', timeout: 60_000 });
+      const workspace = tempDir('own-names');
+      try {
+        docker(
+          ...['run', '--detach', '--rm', '--name', name, '--pull', 'never'],
+          ...['--entrypoint', 'node', TEST_IMAGE, '-e', NAME_SERVER]
+        );
+        await vi.waitFor(
+          () => expect(docker('logs', name).stdout).toContain('ready'),
+          { timeout: 30_000, interval: 300 }
+        );
+        const at = docker(
+          ...['inspect', '--format'],
+          ...['{{.NetworkSettings.Networks.bridge.IPAddress}}', name]
+        ).stdout.trim();
+        fs.writeFileSync(`${workspace}/resolv.conf`, `nameserver ${at}\n`);
+        const probe = async (quad9: boolean) => {
+          const result = await new ContainerRunner(
+            'docker',
+            execConfig({ image: TEST_IMAGE, quad9 }),
+            {
+              officeId: `test-net-${process.pid}`,
+              resolvConf: `${workspace}/resolv.conf`,
+            }
+          ).run({
+            cmd: 'node',
+            args: [
+              '-e',
+              `require('dns').lookup('nas.house.test', (e, a) => { console.log('name', e?.code ?? a); ${NODE_PROBE} });`,
+              ...[`${at}|53`, `${at}|8053`],
+            ],
+            workspace,
+            timeoutMs: 60_000,
+            network: 'egress',
+          });
+          return `${result.stdout}${result.stderr}`;
+        };
+        const off = await probe(false);
+        // Only our own server knows this name
+        expect(off).toContain('name 192.168.77.7');
+        expect(off).toContain(`${at}|53 REACHED`);
+        expect(off).not.toContain(`${at}|8053 REACHED`);
+        const on = await probe(true);
+        expect(on).toContain('name ENOTFOUND');
+        expect(on).not.toContain('REACHED');
+      } finally {
+        docker('rm', '--force', name);
+        fs.rmSync(workspace, { recursive: true, force: true });
+      }
+    }, 200_000);
 
     it('can be kept here', async () => {
       expect(await make().internetOnlyProblem()).toBeUndefined();

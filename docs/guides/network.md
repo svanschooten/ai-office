@@ -12,8 +12,31 @@ Set it for the office under **Settings, Office**, or for one position in its tem
 
 - It needs Linux with `nft` (package `nftables`), and with bubblewrap also `slirp4netns`. With Podman, rootless Docker or on a Mac the office can't guarantee it yet: such programs don't run there, and say why.
 - It has no IPv6, as computers at home have public addresses there.
-- Names are looked up at Quad9 (`9.9.9.9`), so names of devices in your house don't work. Quad9 sees which names a program asks for.
+- Names are looked up at Quad9, unless you [turn that off](#who-looks-up-names).
 - Code with internet can still send files of its project out. Leave it at `none` where that matters.
+
+## Who looks up names
+
+A program with the internet only asks somebody which address belongs to a name such as `example.com`. You choose who, with `execution.quad9` under **Settings, Office** or:
+
+```bash
+ai-office office quad9 off
+```
+
+| `quad9` | Who looks up | What it means |
+|---|---|---|
+| on, at first | Quad9 (`9.9.9.9`), a public service | Quad9 sees the names. Names of devices in your house don't work. |
+| off | The name server this computer uses itself | Your router or provider sees the names. A program can look up the devices in your house by their full name, such as `nas.fritz.box`, but not reach them. |
+
+It takes a restart of the office, as the other settings of the sandbox do.
+
+With Quad9 off, a program may reach that name server on port 53, and nothing else of it. The office takes it from `/etc/resolv.conf`. Where a sandbox can't reach it, nothing runs and the result says why; the office never goes back to Quad9 by itself. That happens:
+
+- **In WSL, with Docker.** WSL's own name server (`10.255.255.254`) doesn't answer there. With bubblewrap it does.
+- **With a name server on this computer** at an address that starts with `127.`. The one of systemd-resolved, as on Ubuntu, is no problem: the office takes the server that it asks itself.
+- **With only an IPv6 address.**
+
+Turn Quad9 on again, or put the address of a name server that can be reached, such as your router's, in `/etc/resolv.conf`. WSL writes that file itself, unless `/etc/wsl.conf` has `generateResolvConf = false` under `[network]`.
 
 ## Your own network too
 

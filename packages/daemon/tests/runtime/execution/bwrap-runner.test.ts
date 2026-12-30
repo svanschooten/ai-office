@@ -78,7 +78,7 @@ describe('BwrapRunner arguments', () => {
     await expect(runner.buildArgs(egress)).rejects.toThrow(
       'network of its own'
     );
-    const args = await runner.buildArgs(egress, [], '/net');
+    const args = await runner.buildArgs(egress, [], '/net', true);
     expect(args.join(' ')).toContain('--cap-drop ALL --seccomp 5');
     expect(args.join(' ')).toContain('/net/resolv.conf /etc/resolv.conf');
   });

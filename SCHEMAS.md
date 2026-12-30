@@ -392,6 +392,7 @@ server:                           # see docs/deployment.md
 execution:
   runner: auto                    # auto (docker, then podman) | docker | podman | bwrap | disabled
   network: none                   # none | egress (internet only) | own_network
+  quad9: true                     # for egress: who looks up names; false: this computer's name server
   image: "node:22-bookworm"
   browser_image: "mcr.microsoft.com/playwright:v1.66.1-noble"   # for take_screenshot
   memory_mb: 512
@@ -623,7 +624,7 @@ Hired workers follow changes to `turns`, `context`, `web` and `default_position_
 
 A client with an `admin` token can change `config.yaml` through the API as well: `GET /api/v1/settings` shows the saved settings and which of them wait for a restart, and `PATCH /api/v1/settings` takes the settings to change, as in the file (an object merges, `null` removes a key). The change is checked first, unknown keys included, and written with the file's comments kept. The values of `execution.env` are never shown.
 
-- What gives workers more reach is only saved once you agree: `execution.network: egress` or `own_network`, another sandbox image, the `bwrap` runner, any runner when it was `disabled`, a variable in `execution.env`, `web.allow_private`, and `workspace_roots` outside the ones you had. The answer is `409` with `confirmation_required`, and its `details` say what each does; send the change again with `?confirm=` and those names. The web UI asks you.
+- What gives workers more reach is only saved once you agree: `execution.network: egress` or `own_network`, `execution.quad9: false`, another sandbox image, the `bwrap` runner, any runner when it was `disabled`, a variable in `execution.env`, `web.allow_private`, and `workspace_roots` outside the ones you had. The answer is `409` with `confirmation_required`, and its `details` say what each does; send the change again with `?confirm=` and those names. The web UI asks you.
 - A folder in `workspace_roots` must exist and not be in the office's own.
 - `log_directory` must be new, empty, or have only the office's logs, and not be in a project. The daemon makes it as you save.
 - New `server` settings are on trial: once the office has restarted with them, you have two minutes to say that they work, with **Keep** in the web UI, `ai-office office keep` or `POST /api/v1/settings/server/keep`. Otherwise the previous ones come back, also in the file. See [running the office on another machine](docs/deployment.md#changing-the-server-from-a-client).
@@ -641,7 +642,7 @@ Changes to `backends.yaml` through the API keep its comments too.
 
 When the office stops a run, at its time limit or because a worker is paused, it ends the sandbox. Where Docker or Podman can't remove the container, the result names it, so that you can remove it yourself. The office doesn't watch for containers left behind when it loses the connection to the engine.
 
-With `network: egress` a program reaches the internet, but not your own network, this machine, or a cloud provider's metadata. The rules are in the sandbox's own network, where the program can't change them ([how](docs/decisions/038-internet-without-your-own-network.md)). It has IPv4 only, and looks names up at Quad9 (`9.9.9.9`), so names from your own network don't work. The office needs `nft` (package `nftables`) on Linux for it, and with bwrap also `slirp4netns`. Where it can't be kept, such as with Podman or rootless Docker for now, nothing runs and the result says why.
+With `network: egress` a program reaches the internet, but not your own network, this machine, or a cloud provider's metadata. The rules are in the sandbox's own network, where the program can't change them ([how](docs/decisions/038-internet-without-your-own-network.md)). It has IPv4 only, and looks names up at Quad9 (`9.9.9.9`), or with `quad9: false` at this computer's own name server ([the difference](docs/guides/network.md#who-looks-up-names)). The office needs `nft` (package `nftables`) on Linux for it, and with bwrap also `slirp4netns`. Where it can't be kept, such as with Podman or rootless Docker for now, nothing runs and the result says why.
 
 Inside the project folder, the sandbox follows the same rules as the file tools. Paths matching the forbidden patterns (the defaults plus the position's `workspace.forbidden_paths`) are protected:
 

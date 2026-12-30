@@ -69,9 +69,13 @@ offices that had it as they were. The office says so once after the upgrade, in 
 - All of IPv6. The computers in a house have public addresses there, so the rules can't tell
   them from the internet.
 - With bubblewrap, sockets to the host of a virtual machine, and the ways to make one unseen.
+  `none` refuses those too.
 
 **Names** are looked up at Quad9 (`9.9.9.9`), over the internet. Your own resolver is often
-the router, which is out of reach, and would tell the names of your devices.
+the router, which is out of reach, and would tell the names of your devices. The owner chose
+this on 2026-12-30, with a switch to turn it off (`execution.quad9`). Off, the name server of
+this computer is asked, and only its port 53 is open. Where a sandbox can't reach that one,
+nothing runs: the office doesn't go back to Quad9 unasked.
 
 **Where it can't be kept, nothing runs.** The result says why. That goes for Podman and
 rootless Docker until somebody has tried them, for a computer without `nft`, and for
@@ -83,13 +87,14 @@ bubblewrap without `slirp4netns`. The office never takes something wider instead
 
 - Code with a network can send project files to anyone, in web requests or in the names it
   looks up. This is about what it can reach, not what it can tell.
-- Quad9 sees which names that code asks for. A network that blocks other resolvers leaves it
-  without names.
+- Whoever looks up the names sees which ones that code asks for. A network that blocks other resolvers leaves it
+  without names, unless Quad9 is off.
 - Your router also has a public address, which the office doesn't know. What the router shows
   there, to somebody inside, stays within reach. The same goes for a port it forwards.
 - A company network with public addresses, reached through a VPN, looks like the internet,
   unless this computer has an address in it.
-- `own_network` and `none` with bubblewrap still allow sockets to a virtual machine's host.
+- `own_network` with bubblewrap allows sockets to a virtual machine's host, as it does this
+  computer. On processors other than x86 and ARM of 64 bits, `none` does too.
 
 **Accepted**
 

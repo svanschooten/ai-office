@@ -6,6 +6,7 @@
  */
 import { spawn, type ChildProcess } from 'node:child_process';
 import * as fs from 'node:fs';
+import { isIPv4 } from 'node:net';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type { Readable } from 'node:stream';
@@ -13,10 +14,14 @@ import { errorMessage } from '@svanschooten/ai-office-core/errors';
 import { hostToolEnv } from './process';
 
 /**
- * Who looks up names: Quad9, a public service. The network's own would tell
- * the names of the devices in the house, and is often the router itself.
+ * Who looks up names, unless the user turned it off: Quad9, a public service.
+ * This computer's own name server is often the router itself.
  */
-export const RESOLVER = '9.9.9.9';
+export const QUAD9 = '9.9.9.9';
+
+/** Of systemd-resolved: where programs ask it, and whom it asks itself. */
+const RESOLVED_STUBS = ['127.0.0.53', '127.0.0.54'];
+const RESOLVED_FILE = '/run/systemd/resolve/resolv.conf';
 
 /** What is not the internet, or is a cloud provider's own service. */
 const NOT_INTERNET = [
@@ -47,6 +52,61 @@ export class InternetOnlyError extends Error {
       `Nothing ran: this program may reach the internet but not your own network, and the office can't guarantee that here (${why}). Fix that, or set execution.network to none, or to own_network if it may reach your own network too.`
     );
   }
+}
+
+/** With Quad9 off: why this computer's name server can't be used. Nothing ran. */
+export class NameServerError extends Error {
+  constructor(why: string) {
+    super(
+      `Nothing ran: Quad9 is off, so names are looked up at this computer's own name server, and ${why}. Turn Quad9 on (ai-office office quad9 on), or put the address of a name server that can be reached, such as your router's, in /etc/resolv.conf.`
+    );
+  }
+}
+
+/**
+ * This computer's own name server, for a sandbox. `sameComputer` says that the
+ * sandbox's network starts from here, not from Docker's.
+ */
+export function ownNameServer(
+  sameComputer: boolean,
+  file = '/etc/resolv.conf',
+  interfaces = os.networkInterfaces()
+): string {
+  const serversIn = (at: string): string[] => {
+    try {
+      return [
+        ...fs.readFileSync(at, 'utf8').matchAll(/^\s*nameserver\s+(\S+)/gm),
+      ].map(found => found[1]!);
+    } catch {
+      return [];
+    }
+  };
+  const named = serversIn(file);
+  const servers = named.some(at => RESOLVED_STUBS.includes(at))
+    ? serversIn(RESOLVED_FILE)
+    : named;
+  const usual = servers.filter(at => isIPv4(at));
+  if (usual.length === 0) {
+    throw new NameServerError(
+      servers.length === 0
+        ? `${file} names none`
+        : `it only has an IPv6 address (${servers.join(', ')}), which sandboxes don't have`
+    );
+  }
+  // Only programs of this computer itself can ask it there, such as WSL's own
+  const local = Object.values(interfaces)
+    .flatMap(found => found ?? [])
+    .filter(({ internal }) => internal)
+    .map(({ address }) => address);
+  const found = usual.find(
+    at => !at.startsWith('127.') && (sameComputer || !local.includes(at))
+  );
+  if (found === undefined) {
+    throw new NameServerError(
+      `${usual.join(', ')} only answers on this computer, not in ${sameComputer ? 'a sandbox' : "Docker's network"}`
+    );
+  }
+  return found;
 }
 
 /** Why `open` fails, if it does. */
@@ -83,10 +143,21 @@ function ownNetworks(interfaces: ReturnType<typeof os.networkInterfaces>) {
 
 /**
  * The rules, for `nft`. No IPv6 at all: the computers in a house have public
- * addresses there, so none of it can be told from the internet.
+ * addresses there, so none of it can be told from the internet. Of a name
+ * server of your own only what answers for names is open.
  */
-export function internetOnlyRules(interfaces = os.networkInterfaces()): string {
+export function internetOnlyRules(
+  /** This computer's own name server, where names are looked up there. */
+  nameServer?: string,
+  interfaces = os.networkInterfaces()
+): string {
   const refused = [...new Set([...NOT_INTERNET, ...ownNetworks(interfaces)])];
+  const names =
+    nameServer === undefined
+      ? ''
+      : `
+    ip daddr ${nameServer} meta l4proto { tcp, udp } th dport 53 accept
+    ip daddr ${nameServer} reject`;
   return `table inet ai_office {
   set own {
     type ipv4_addr
@@ -97,7 +168,7 @@ export function internetOnlyRules(interfaces = os.networkInterfaces()): string {
   chain out {
     type filter hook output priority 0; policy accept;
     oif lo accept
-    meta nfproto ipv6 reject
+    meta nfproto ipv6 reject${names}
     ip daddr @own reject
   }
 }`;
@@ -126,44 +197,71 @@ const AF_VSOCK = 40;
 const EPERM = 1;
 const ENOSYS = 38;
 
-/** By processor: its number, and that of the call `socket`. */
-const SYSCALLS: Record<string, [arch: number, socket: number]> = {
-  x64: [0xc000003e, 41],
-  arm64: [0xc00000b7, 198],
+/** By processor, and its 32-bit kin: its number, and that of `socket`. */
+const SYSCALLS: Record<string, [arch: number, socket: number][]> = {
+  x64: [
+    [0xc000003e, 41],
+    [0x40000003, 359],
+  ],
+  arm64: [
+    [0xc00000b7, 198],
+    [0x40000028, 281],
+  ],
 };
+const IO_URING_SETUP = 425;
+/** Of 32-bit x86: does the same as `socket`, but hides for what. */
+const SOCKETCALL = 102;
+const X86_32 = 0x40000003;
 
 /**
- * A seccomp filter against the ways around the network's rules: sockets to
- * the host of a virtual machine, made directly, by a 32-bit program or
- * through io_uring. Docker's own filter has these already.
+ * A seccomp filter against the ways around a sandbox's network: sockets to the
+ * host of a virtual machine, made directly, by a 32-bit program or through
+ * io_uring. Docker's own filter has these already. Undefined for a processor
+ * it isn't made for.
  */
-export function socketFilter(arch: string = process.arch): Buffer {
-  const known = SYSCALLS[arch];
-  if (known === undefined) {
-    throw new InternetOnlyError(`not for a processor of the kind ${arch}`);
-  }
-  const [audit, socket] = known;
+export function socketFilter(arch: string = process.arch): Buffer | undefined {
+  const kinds = SYSCALLS[arch];
+  if (kinds === undefined) return undefined;
   const [load, equal, and, ret] = [0x20, 0x15, 0x54, 0x06];
   const [allow, errno] = [0x7fff0000, 0x00050000];
-  // Each: code, how many to skip if true, if false, value
-  const steps: Array<[number, number, number, number]> = [
-    [load, 0, 0, 4], // the processor's kind
-    [equal, 0, 8, audit], // another: ENOSYS
-    [load, 0, 0, 0], // the call
-    [and, 0, 0, 0xbfffffff], // x32's calls have a bit more
-    [equal, 5, 0, 425], // io_uring_setup: ENOSYS
-    [equal, 0, 3, socket],
-    [load, 0, 0, 16], // the socket's family
-    [equal, 0, 1, AF_VSOCK],
-    [ret, 0, 0, errno | EPERM],
-    [ret, 0, 0, allow],
-    [ret, 0, 0, errno | ENOSYS],
+  // Each: code, value, and the names of where to go if it equals, or not
+  type Step = {
+    is?: string;
+    code: number;
+    value: number;
+    yes?: string;
+    no?: string;
+  };
+  const steps: Step[] = [
+    { code: load, value: 4 }, // the processor's kind
+    ...kinds.map(([kind], i) => ({
+      code: equal,
+      value: kind,
+      yes: `kind${i}`,
+    })),
+    { code: ret, value: errno | ENOSYS },
+    ...kinds.flatMap(([kind, socket], i): Step[] => [
+      { is: `kind${i}`, code: load, value: 0 }, // the call
+      { code: and, value: 0xbfffffff }, // x32's calls have a bit more
+      { code: equal, value: IO_URING_SETUP, yes: 'missing' },
+      ...(kind === X86_32
+        ? [{ code: equal, value: SOCKETCALL, yes: 'missing' }]
+        : []),
+      { code: equal, value: socket, yes: 'family', no: 'fine' },
+    ]),
+    { is: 'family', code: load, value: 16 }, // the socket's family
+    { code: equal, value: AF_VSOCK, yes: 'refused' },
+    { is: 'fine', code: ret, value: allow },
+    { is: 'refused', code: ret, value: errno | EPERM },
+    { is: 'missing', code: ret, value: errno | ENOSYS },
   ];
+  const skip = (from: number, to: string | undefined) =>
+    to === undefined ? 0 : steps.findIndex(({ is }) => is === to) - from - 1;
   const bytes = Buffer.alloc(steps.length * 8);
-  steps.forEach(([code, yes, no, value], i) => {
+  steps.forEach(({ code, value, yes, no }, i) => {
     bytes.writeUInt16LE(code, i * 8);
-    bytes.writeUInt8(yes, i * 8 + 2);
-    bytes.writeUInt8(no, i * 8 + 3);
+    bytes.writeUInt8(skip(i, yes), i * 8 + 2);
+    bytes.writeUInt8(skip(i, no), i * 8 + 3);
     bytes.writeUInt32LE(value, i * 8 + 4);
   });
   return bytes;
@@ -200,7 +298,7 @@ function firstWord(child: ChildProcess, from: Readable): Promise<void> {
 export interface OpenedNetwork {
   /** What to run a program with, to have it in this network. */
   enter: string[];
-  /** A folder with `resolv.conf`, `hosts` and the `filter` for sockets. */
+  /** A folder with `resolv.conf` and `hosts`. */
   files: string;
   close(): void;
 }
@@ -209,14 +307,15 @@ export interface OpenedNetwork {
  * A network namespace of the user's own, with the rules in it before it is
  * connected. Nobody needs root for it. It ends with `close`, or the daemon.
  */
-export async function openInternetOnly(): Promise<OpenedNetwork> {
+export async function openInternetOnly(
+  nameServer?: string
+): Promise<OpenedNetwork> {
   const [nft, slirp, unshare, nsenter] = [
     hostTool('nft'),
     hostTool('slirp4netns'),
     hostTool('unshare'),
     hostTool('nsenter'),
   ];
-  const filter = socketFilter();
   const files = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-net-'));
   const children: ChildProcess[] = [];
   const close = () => {
@@ -226,10 +325,9 @@ export async function openInternetOnly(): Promise<OpenedNetwork> {
   try {
     fs.writeFileSync(
       path.join(files, 'resolv.conf'),
-      `nameserver ${RESOLVER}\n`
+      `nameserver ${nameServer ?? QUAD9}\n`
     );
     fs.writeFileSync(path.join(files, 'hosts'), '127.0.0.1 localhost\n');
-    fs.writeFileSync(path.join(files, 'filter'), filter);
 
     const env = hostToolEnv();
     const holder = spawn(
@@ -238,7 +336,7 @@ export async function openInternetOnly(): Promise<OpenedNetwork> {
         ...['--user', '--map-root-user', '--net', '--', 'sh', '-c'],
         // It stays for as long as its input is open
         '"$1" "$2" && echo ready && exec cat >/dev/null',
-        ...['sh', nft, internetOnlyRules()],
+        ...['sh', nft, internetOnlyRules(nameServer)],
       ],
       { env, stdio: ['pipe', 'pipe', 'pipe'] }
     );

@@ -55,6 +55,12 @@ export function risksOf(
       'Code that workers run can reach the internet and your own network, such as your router, other computers and, with bwrap, services on this machine. It can send what it finds there, and project files, to the internet.'
     );
   }
+  if (!is.quad9 && was.quad9) {
+    add(
+      'execution.quad9',
+      "Code that may reach the internet only can also ask this computer's own name server, often your router. It can look up the names of devices in your house there, but not reach them."
+    );
+  }
   const turnedOn = was.runner === 'disabled' && is.runner !== 'disabled';
   if (turnedOn || (is.runner === 'bwrap' && was.runner !== 'bwrap')) {
     const runs =

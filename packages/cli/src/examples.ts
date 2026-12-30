@@ -32,6 +32,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   ],
   'office keep': ['ai-office office keep', 'ai-office office keep --undo'],
   'office doctor': ['ai-office office doctor'],
+  'office quad9': ['ai-office office quad9', 'ai-office office quad9 off'],
   'office watch': [
     'ai-office office watch --types "task.*,project.*"',
     'ai-office office watch --json | jq .type',
