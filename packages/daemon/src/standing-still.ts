@@ -61,7 +61,7 @@ function budgetToRaise(project: Project, inbox: InboxMessage[]): string {
 }
 
 /** Why a project is paused, and what gets it going again. */
-function paused(
+export function paused(
   project: Project,
   inbox: InboxMessage[]
 ): Pick<StandingStill, 'reason' | 'steps'> {

@@ -26,7 +26,8 @@ const staff = computed(() => pending.data.value ?? []);
 const decisions = computed(() => projects.data.value?.filter(p => AWAITS_USER.includes(p.status)) ?? []);
 const jobOf = (id: string | undefined) => projects.data.value?.find(p => p.id === id && p.kind === 'job');
 const projectName = (id: string | undefined) => projects.data.value?.find(p => p.id === id)?.name ?? id;
-const isPaused = (id: string | undefined) => projects.data.value?.find(p => p.id === id)?.status === 'paused';
+const pausedProject = (id: string | undefined) => projects.data.value?.find(p => p.id === id && p.status === 'paused');
+const isPaused = (id: string | undefined) => pausedProject(id) !== undefined;
 
 /** Less what is among the decisions already. */
 const messages = computed(() =>
@@ -80,7 +81,7 @@ const empty = computed(
         Showing the oldest {{ LIST_CAP }}: answer or dismiss some to see the rest.
       </p>
     </template>
-    <InboxMessage v-for="item in written" :key="item.id" :item="item" :project="projectName(item.projectId)" :job="jobOf(item.projectId)" />
+    <InboxMessage v-for="item in written" :key="item.id" :item="item" :project="projectName(item.projectId)" :job="jobOf(item.projectId)" :stopped="pausedProject(item.projectId)" />
   </section>
 </template>
 

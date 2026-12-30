@@ -966,10 +966,17 @@ export const InboxItemResource = z
     /**
      * What a notice asks the user to do: `connect_provider` (no backend
      * answers), `connect_search` (`web_search` doesn't work), `restart`
-     * (saved settings wait for one) or `continue_job` (its small job stopped).
+     * (saved settings wait for one), `continue_job` (its small job stopped) or
+     * `go_on_project` (its project is paused).
      */
     action: z
-      .enum(['connect_provider', 'connect_search', 'restart', 'continue_job'])
+      .enum([
+        'connect_provider',
+        'connect_search',
+        'restart',
+        'continue_job',
+        'go_on_project',
+      ])
       .optional(),
     createdAt: z.string(),
   })

@@ -154,6 +154,17 @@ const PAUSE_REASONS: Record<string, string> = {
 export const pausedBecause = ({ status, pauseReason: why }: Pick<Project, 'status' | 'pauseReason'>): string | undefined =>
   status === 'paused' && why ? (PAUSE_REASONS[why] ?? why) : undefined;
 
+/** What helps with a paused project, and what the way to its page is called. */
+export const PAUSE_HELPS: Record<string, { hint: string; label: string }> = {
+  user: { hint: 'Resume it or call it off on its page.', label: 'Resume or call it off' },
+  budget: { hint: 'Raise the limit that ran out, then resume it. Or call it off.', label: 'Raise the budget or call it off' },
+  project_manager: { hint: 'Approve the replacement in your inbox, which resumes it. Or call it off.', label: 'Open the project' },
+  recovered_after_crash: { hint: 'Check its work, then resume it. Or call it off.', label: 'Resume or call it off' },
+  restored: { hint: 'Its files may be newer than the backup. Check them, then resume it. Or call it off.', label: 'Resume or call it off' },
+  office_folder: { hint: 'Move its folder out of there with “ai-office project move” on the office’s PC, then resume it. Or call it off.', label: 'Open the project' },
+  text_rule: { hint: 'Move that worker to another model, or change which models may get its text, then resume it. Or call it off.', label: 'Open the project' },
+};
+
 /** States a project can be archived in. */
 export const ENDED: readonly string[] = ['completed', 'failed', 'cancelled'];
 
