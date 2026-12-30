@@ -20,37 +20,14 @@ describe('freeMemoryMb', () => {
     expect(from({ '/proc/meminfo': MEMINFO })).toBe(6857);
   });
 
-  it.each([
-    ['v2', 'memory.max', 'memory.current', 'memory.stat', ''],
-    [
-      'v1',
-      'memory/memory.limit_in_bytes',
-      'memory/memory.usage_in_bytes',
-      'memory/memory.stat',
-      'total_',
-    ],
-  ])(
-    'is no more than a container has left, cgroup %s',
-    (_, limit, used, stat, prefix) => {
-      const files = {
-        '/proc/meminfo': MEMINFO,
-        [`/sys/fs/cgroup/${limit}`]: `${2048 * MB}\n`,
-        [`/sys/fs/cgroup/${used}`]: `${1500 * MB}\n`,
-        [`/sys/fs/cgroup/${stat}`]: `anon 5\n${prefix}inactive_file ${200 * MB}\n`,
-      };
-      expect(from(files)).toBe(748);
-      // A limit above what the machine has says nothing
-      files[`/sys/fs/cgroup/${limit}`] = '9223372036854771712';
-      expect(from(files)).toBe(6857);
-    }
-  );
-
-  it('knows a container without a limit', () => {
+  it('is that of the PC when the office is in a container with a limit', () => {
+    // Docker on the host runs the sandboxes beside it, outside that limit
     expect(
       from({
         '/proc/meminfo': MEMINFO,
-        '/sys/fs/cgroup/memory.max': 'max\n',
-        '/sys/fs/cgroup/memory.current': '1000\n',
+        '/sys/fs/cgroup/memory.max': `${1024 * MB}\n`,
+        '/sys/fs/cgroup/memory.current': `${400 * MB}\n`,
+        '/sys/fs/cgroup/memory.stat': 'inactive_file 0\n',
       })
     ).toBe(6857);
   });

@@ -16,6 +16,5 @@ because something is set up wrong.
 - One that waits says `room`, not `sandbox` or `capacity`. It holds no turn and no place on its
   backend meanwhile, and the time limit of its command has not begun.
 - After the wait the project is searched again for files to protect, as it may have changed.
-- Free memory is what Linux calls `MemAvailable`, or what is left of the limit of the container
-  that the office runs in. The limit of a systemd unit is not looked at: Docker runs the
-  sandboxes outside it.
+- Free memory is what Linux calls `MemAvailable`. The limit of a container or a systemd unit
+  that the office runs in is not looked at: Docker runs the sandboxes outside it.
