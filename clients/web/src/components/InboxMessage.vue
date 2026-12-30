@@ -1,21 +1,28 @@
 <script setup lang="ts">
 /** A message in the inbox: what it says, what helps with it, and answering or dismissing it. */
-import type { InboxItem } from '@svanschooten/ai-office-contract';
+import type { InboxItem, Project } from '@svanschooten/ai-office-contract';
 import { Paperclip, PlugZap, RotateCw, Search, Send, X, type LucideIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import { api, may } from '@/api/client';
 import { chatsOf, keys } from '@/api/keys';
 import ErrorNote from '@/components/ErrorNote.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
+import JobHelp from '@/components/project/JobHelp.vue';
 import RelTime from '@/components/RelTime.vue';
 import { useAction } from '@/lib/action';
 import { answers } from '@/lib/drafts';
 import { canAnswer, isMessage, senderOf } from '@/lib/inbox';
 
-const props = defineProps<{ item: InboxItem; /** The name of its project. */ project: string | undefined }>();
+const props = defineProps<{
+  item: InboxItem;
+  /** The name of its project. */
+  project: string | undefined;
+  /** The small job it is about, if it is about one. */
+  job?: Project | undefined;
+}>();
 
 /** Where what it asks for is done. */
-const HELPS: Record<NonNullable<InboxItem['action']>, { to: string; label: string; icon: LucideIcon }> = {
+const HELPS: Partial<Record<NonNullable<InboxItem['action']>, { to: string; label: string; icon: LucideIcon }>> = {
   connect_provider: { to: '/settings/backends?connect=1', label: 'Connect a provider', icon: PlugZap },
   connect_search: { to: '/settings/tools', label: 'Set up web search', icon: Search },
   restart: { to: '/settings/office', label: 'Restart from Settings', icon: RotateCw },
@@ -54,6 +61,7 @@ async function dismiss() {
     <div v-if="help" class="row">
       <RouterLink class="button primary" :to="help.to"><component :is="help.icon" aria-hidden="true" />{{ help.label }}</RouterLink>
     </div>
+    <JobHelp v-if="job && item.action === 'continue_job'" :project="job" told />
     <component
       :is="canAnswer(item) ? 'form' : 'div'"
       v-if="may('interact') && isMessage(item)"

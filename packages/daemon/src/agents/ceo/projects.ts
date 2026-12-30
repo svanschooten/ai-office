@@ -1148,7 +1148,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     }
 
     await this.requireManager(project);
-    if (project.kind === 'job') await this.ctx.jobs.carryOn(project);
+    if (project.kind === 'job') await this.ctx.jobs.resumed(project);
     else if (project.status === 'executing') {
       await this.ctx.board.dispatch(projectId);
       await this.ctx.checkpoints.complete(projectId);

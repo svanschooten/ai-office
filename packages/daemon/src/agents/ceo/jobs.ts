@@ -242,6 +242,15 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
     return this.ctx.serialize(() => this.carryOnNow(project));
   }
 
+  /** The user resumed it: that it stopped is over, unless its worker is stuck. */
+  async resumed(project: Project): Promise<void> {
+    const { tasks, messages } = this.ctx.office.getDatabase();
+    if ((await tasks.list(project.id)).every(t => t.status !== 'blocked')) {
+      await resolveNotices(messages, 'jobStopped', project.id);
+    }
+    await this.carryOn(project);
+  }
+
   async carryOnNow(project: Project): Promise<void> {
     if (project.kind !== 'job') return;
     if (project.status === 'staffing') {

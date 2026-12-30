@@ -15071,7 +15071,8 @@
             "enum": [
               "connect_provider",
               "connect_search",
-              "restart"
+              "restart",
+              "continue_job"
             ]
           },
           "createdAt": {
