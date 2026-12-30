@@ -290,7 +290,7 @@
             </div>
             <div class="floor-text">
               <div><h3>Engine room</h3><p class="stands">AI models and settings</p></div>
-              <p>Each AI model service you connect has a <a class="t" href="#pin-racks"><span class="n">rack<b aria-hidden="true">1</b></span></a>. It is lit while it works and red when the office can't use it. The <a class="t" href="#pin-control">control <span class="n">panel<b aria-hidden="true">2</b></span></a> opens the settings, the notifications, a health check and the log. The <a class="t" href="#pin-workbench"><span class="n">workbench<b aria-hidden="true">3</b></span></a> has the tools that need setting up, such as web search.</p>
+              <p>Each AI model service you connect has a <a class="t" href="#pin-racks"><span class="n">rack<b aria-hidden="true">1</b></span></a>. It is lit while it works and red when the office can't use it. The <a class="t" href="#pin-control">control <span class="n">panel<b aria-hidden="true">2</b></span></a> opens the settings, the notifications, a health check and the log. The <a class="t" href="#pin-workbench"><span class="n">workbench<b aria-hidden="true">3</b></span></a> has the tools that need setting up, such as web search and the connections to GitHub, your mail and your calendar.</p>
             </div>
           </article>
         </div>
@@ -578,6 +578,8 @@ tools:
         <li><h3>Checks</h3><p>Your own commands, such as tests, run before a task is reviewed. If they fail, the task goes straight back to the worker.</p></li>
         <li><h3>Checkpoints</h3><p>The work waits where you want to look first.</p></li>
         <li><h3>Save points</h3><p>The office keeps the project's files as they were when you approved the plan and after each accepted task. You can go back to any of them.</p></li>
+        <li><h3>Connections</h3><p>Workers reach GitHub, GitLab, Gmail or Google Calendar only in the projects you choose, with the tools you turned on. What sends or changes something asks you first and shows you all of it, unless you let that tool go ahead.</p></li>
+        <li><h3>Where the text goes</h3><p>Choose for each project which AI models may get its text: any model, local and private ones, or only those on your own computer or network.</p></li>
         <li><h3>Your own git</h3><p>The office commits and pushes only after you saw the files, the message and the address. It stays off your own branch, and never pushes with force.</p></li>
         <li><h3>What it remembers of you</h3><p>Only short facts that you wrote or approved. You can change or remove them, or leave a project out.</p></li>
         <li><h3>A record of changes</h3><p>Every change is written to a log that you can verify.</p></li>
@@ -720,6 +722,15 @@ ai-office routine add "Sum up what changed here in weekly.md" --every monday --a
             <pre role="group" aria-label="Code: What the office remembers"><code>ai-office memory add "I write British English"</code></pre>
           </div>
           <p>It can also suggest such facts from what you type, for you to approve. That is off until you turn it on.</p>
+          </div>
+          <div>
+          <h3>Connect your mail, calendar or GitHub</h3>
+          <p>In the browser this is under <strong>Settings</strong>, <strong>Tools</strong>: <strong>Add a connection</strong> shows each step. For Google you sign in, for GitHub you give a key. Then turn on the tools you want, and give the connection to a project.</p>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-15">A connection to your calendar</span></div>
+            <pre role="group" aria-label="Code: A connection to your calendar"><code>ai-office connection add google-calendar</code></pre>
+          </div>
+          <p>By default it can only read. <a href="https://github.com/svanschooten/ai-office/blob/HEAD/docs/operations.md#connections">How connections work</a></p>
           </div>
           <div>
           <h3>Put the work in your own git</h3>
