@@ -61,9 +61,12 @@ watch(
 );
 
 const id = computed(() => props.connection?.id ?? service.value?.id ?? form.name.trim());
+/** Signing in to add this one: that ends at the office, not here. */
+const signing = ref(false);
+watch(id, () => (signing.value = false));
 const taken = computed(
   // Not while adding: the list then has the new one already
-  () => !busy.value && props.connection === undefined && (connections.data.value?.some(c => c.id === id.value) ?? false)
+  () => !busy.value && !signing.value && props.connection === undefined && (connections.data.value?.some(c => c.id === id.value) ?? false)
 );
 const lost = ref(false);
 
@@ -130,7 +133,7 @@ async function save() {
     </p>
 
     <template v-if="google">
-      <GoogleSetup v-if="!taken" :key="google.id" :service="google" :connection="connection" @added="emit('added', $event)">
+      <GoogleSetup v-if="!taken" :key="google.id" :service="google" :connection="connection" @signing="signing = true" @added="emit('added', $event)">
         <slot />
       </GoogleSetup>
       <div v-else class="row"><span class="grow" /><slot /></div>

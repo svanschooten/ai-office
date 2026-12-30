@@ -13,7 +13,8 @@ import { keys } from '@/api/keys';
 import ErrorNote from '@/components/ErrorNote.vue';
 
 const props = defineProps<{ service: ConnectionService; connection?: McpConnection | undefined }>();
-const emit = defineEmits<{ added: [id: string] }>();
+/** `signing`: from now on the connection can appear, as the one being added here. */
+const emit = defineEmits<{ signing: []; added: [id: string] }>();
 
 const ID_END = '.apps.googleusercontent.com';
 const POLL_MS = 2000;
@@ -122,6 +123,7 @@ async function prepare() {
     another.value = false;
     clientId.value = '';
     step.value = 4;
+    emit('signing');
     poll(round);
   } catch (e) {
     error.value = e;
