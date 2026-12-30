@@ -9,6 +9,9 @@
 
 ### Added
 
+- **Waiting for a model server:** when a server or the network is away, the agents that use it wait, without using up attempts or blocking tasks. You get one notice per backend, and the work goes on by itself.
+- **Resume all at once:** `ai-office project resume --all`, or a button in the web UI and the building, resumes the projects that a stop or crash of the office paused.
+- **The inbox says why a project is paused** and what helps; in the web UI and the building it links to the project.
 - **Internet without your own network,** for the programs that workers run: they can fetch packages and pages, and whatever a model tries, your home network stays out of reach. See [the guide](docs/guides/network.md).
 - **When the PC, WSL or a model stops:** [a new guide](docs/guides/when-things-stop.md) says for each case what the office does and what you do. These were fixed along the way:
   - After a power failure, what the office had saved is still there. Before, the last changes could be lost, and a save point that was cut off could stop the next ones.

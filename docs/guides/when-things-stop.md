@@ -12,7 +12,7 @@ The office gets no time to stop. This also counts for `wsl --shutdown`, and it c
 
 1. Start the office, if it doesn't [start by itself](../operations.md#as-a-service).
 2. Look at the files of each paused project, for example with `ai-office save-point diff`. `ai-office office doctor` names the projects that are paused.
-3. Run `ai-office project resume <id>` for each.
+3. Run `ai-office project resume <id>` for each, or `ai-office project resume --all` for all that this stop paused. The web UI and the building have a button for it. It leaves what you paused, what ran out of budget and what a restored backup paused, and says why.
 
 - **A connection:** if a worker was just sending something, such as a mail, the office doesn't send it again. It tells you, so you can look whether it arrived.
 - **Your own git:** if git says that `index.lock` or another lock exists, it was stopped halfway in your repository. The office leaves that file alone. Check that no git is running, and remove the file that git names.
@@ -35,15 +35,11 @@ With `ai-office stop`, or by systemd when Linux shuts down.
 
 For example, LM Studio is closed, crashes or restarts. A cloud service that can't be reached is the same, so this is also what happens **when the network is gone**.
 
-**The office:** tries again for about two minutes, with longer waits in between. If the server is back by then, the work goes on. If not, it gives up on the message, tells you in your inbox that it couldn't be delivered, and the task can be blocked. Once a project has stood still for `stall.minutes` (30), the office asks the project manager to look, who can hand the task out again if the server is back by then.
+**The office:** tries again for about two minutes, with longer waits in between. If the server is still away then, the agents that use it **wait**. No attempt is used up, no task is blocked, and agents on another backend work on. It looks again after a few seconds, then less often, at most a minute apart. A look costs nothing. Your inbox gets one notice per backend. `ai-office status`, the web UI and the building say what is waited for and since when. When the server answers, the work goes on by itself, also after a restart of the office. Waiting doesn't count as a project that stands still.
 
-**You:** start the server. If you don't want to wait for that, tell the project manager:
+**You:** start the server, or check the network. A budget that runs out, or your own pause, still counts at once.
 
-```bash
-ai-office message send pm:<project> "The model server is back. Go on with the blocked tasks."
-```
-
-To have it try for longer, raise `turns.max_attempts` in the [settings](../../SCHEMAS.md#global-configuration).
+A refusal is not a server that is away: a wrong key, no credit or an unknown model pauses the workers, as below.
 
 **If the server takes the request but never answers,** the office gives up after `model_calls.timeout_seconds` (10 minutes) and tries again.
 

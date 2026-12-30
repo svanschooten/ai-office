@@ -158,7 +158,7 @@ async function leave() {
             <span v-if="office.room" class="badge tone-info" :title="office.room.why">
               <Hourglass aria-hidden="true" />{{ office.room.count }} waiting for room on this PC
             </span>
-            <span v-for="w in office.waits" :key="w.backend" class="badge tone-warn" :title="`Can’t be reached since ${dateTime(w.since)}: ${w.error}. Its agents go on by themselves once it answers.`">
+            <span v-for="w in office.waits" :key="w.backend" class="badge tone-warn waits" :title="`Can’t be reached since ${dateTime(w.since)}: ${w.error}. Its agents go on by themselves once it answers.`">
               <Hourglass aria-hidden="true" />Waiting for {{ w.backend }}, away since {{ clock(w.since) }}
             </span>
             <span v-if="office.faults" class="badge tone-danger">
@@ -217,7 +217,9 @@ async function leave() {
   border-bottom: 1px solid var(--border); background: var(--surface); position: sticky; top: 0; z-index: 10;
   flex-wrap: wrap;
 }
-.office { gap: 10px; font-size: 12px; }
+.office { gap: 10px; font-size: 12px; min-width: 0; }
+/* A long name of a backend wraps on a phone, rather than widen the page */
+.office .waits { white-space: normal; overflow-wrap: anywhere; }
 .who { font-size: 12px; }
 .menu-button { display: none; }
 

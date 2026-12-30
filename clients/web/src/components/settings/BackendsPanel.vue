@@ -178,7 +178,7 @@ function moveCeo() {
                 {{ faultOf(status.data.value, b.id)?.failure.reason }}
               </span>
               <template v-else-if="waitOf(status.data.value, b.id)">
-                <span class="badge tone-warn">away since {{ dateTime(waitOf(status.data.value, b.id)!.since) }}</span>
+                <span class="badge tone-warn away">away since {{ dateTime(waitOf(status.data.value, b.id)!.since) }}</span>
                 <div class="muted small error">{{ waitOf(status.data.value, b.id)!.error }}. Its agents go on by themselves once it answers.</div>
               </template>
               <span v-else-if="testing[b.id]" class="badge tone-muted">testing…</span>
@@ -273,5 +273,6 @@ tr[aria-current='true'] { background: color-mix(in srgb, var(--accent-fill) 14%,
 .ceo { align-items: flex-start; }
 .narrow { width: auto; min-width: 160px; }
 .error { max-width: 260px; overflow-wrap: anywhere; }
+.away { white-space: normal; }
 .models { margin: 0; padding-left: 18px; max-height: 50vh; overflow: auto; display: grid; gap: 2px; }
 </style>

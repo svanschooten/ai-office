@@ -9,3 +9,11 @@ resumes it, also when its budget ran out and resuming alone doesn't help.
   `ai-office office doctor` already knows.
 - **In the web UI and the building,** no command but a link to the project, with buttons for what
   helps there: raise the budget, resume, or call it off. The CLI keeps the command.
+
+## What was decided
+
+- The inbox item has the action `go_on_project`. The web UI then shows its own words and one link to
+  the project, where the budget, resume and cancel are. Without it, the office's text with commands stays.
+- A project whose folder reaches the office's own can only be moved with the CLI, so the web UI names
+  that command there.
+

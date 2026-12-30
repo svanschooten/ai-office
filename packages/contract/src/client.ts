@@ -765,6 +765,7 @@ export type InboxItem = {
     | 'connect_search'
     | 'restart'
     | 'continue_job'
+    | 'go_on_project'
     | undefined;
   createdAt: string;
 };

@@ -20514,7 +20514,8 @@
               "connect_provider",
               "connect_search",
               "restart",
-              "continue_job"
+              "continue_job",
+              "go_on_project"
             ]
           },
           "createdAt": {
