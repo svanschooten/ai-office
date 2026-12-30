@@ -31,6 +31,7 @@ import type { Check } from '@svanschooten/ai-office-core/diagnosis';
 import { ACTIVE_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
 import type { Project } from '@svanschooten/ai-office-core/types';
 import { BackendService } from './runtime/backends/backend-service';
+import { namedBySettings } from './runtime/backends/missing-backend';
 import { ExecutionService } from './runtime/execution/service';
 import type { ExecutionStatus } from './runtime/execution/service';
 import {
@@ -152,9 +153,15 @@ async function checkBackends(config: OfficeConfig): Promise<Check[]> {
   return [
     ...checks,
     ...keys,
-    ...unknown.map(id =>
-      warn(`backend ${id}`, 'Named by a position, but not configured')
-    ),
+    ...unknown.map(id => {
+      const named = namedBySettings(config, id);
+      return warn(
+        `backend ${id}`,
+        named.length === 0
+          ? 'Named by a position, but not configured'
+          : `Named by ${named.map(n => `${n.setting} in ${n.file}`).join(', ')}, but not configured`
+      );
+    }),
   ];
 }
 
