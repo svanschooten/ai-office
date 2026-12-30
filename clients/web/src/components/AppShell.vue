@@ -16,7 +16,7 @@ import {
   ShieldCheck,
   WifiOff,
 } from '@lucide/vue';
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { may, session, signOut } from '@/api/client';
 import { live } from '@/api/live';
@@ -79,6 +79,14 @@ watch(
   () => (shell.menu = false)
 );
 
+const menuButton = ref<HTMLButtonElement>();
+/** Without choosing a page: back to where it was opened. */
+function closeMenu() {
+  if (!shell.menu) return;
+  shell.menu = false;
+  menuButton.value?.focus();
+}
+
 async function leave() {
   await signOut();
   await router.push('/sign-in');
@@ -86,7 +94,9 @@ async function leave() {
 </script>
 
 <template>
-  <div class="shell" :class="[room, { 'menu-open': shell.menu }]">
+  <div class="shell" :class="[room, { 'menu-open': shell.menu }]" @keydown.esc="closeMenu">
+    <!-- On a phone the menu lies over its own button -->
+    <div v-if="shell.menu" class="behind-menu" @click="closeMenu" />
     <div class="rail">
     <nav class="nav" aria-label="Main">
       <div class="brand display">AI.Office</div>
@@ -110,6 +120,7 @@ async function leave() {
     <div class="main">
       <header class="topbar">
         <button
+          ref="menuButton"
           class="button ghost small menu-button"
           type="button"
           aria-label="Menu"
@@ -199,11 +210,15 @@ async function leave() {
 .who { font-size: 12px; }
 .menu-button { display: none; }
 
+/* Shown where the menu lies over the page */
+.behind-menu { display: none; position: fixed; z-index: 35; inset: 0; background: rgb(0 0 0 / 0.4); }
+
 /* The building with the menu folded away, and alone on the screen (office/view-options.ts) */
 .shell.theatre, .shell.fullscreen { grid-template-columns: minmax(0, 1fr); }
 .theatre .rail { display: contents; }
 .theatre .nav { display: none; position: fixed; z-index: 40; width: 220px; top: 45px; height: calc(100vh - 45px); box-shadow: 0 0 24px rgb(0 0 0 / 0.3); }
 .theatre.menu-open .nav { display: flex; }
+.theatre .behind-menu { display: block; }
 .theatre .menu-button { display: inline-flex; }
 .theatre .topbar { padding-left: var(--space-3); }
 .fullscreen .rail, .fullscreen .topbar { display: none; }
@@ -216,6 +231,7 @@ async function leave() {
   .rail { display: contents; }
   .nav { display: none; position: fixed; z-index: 40; width: 220px; box-shadow: 0 0 24px rgb(0 0 0 / 0.3); }
   .menu-open .nav { display: flex; }
+  .behind-menu { display: block; }
   .menu-button { display: inline-flex; }
   .topbar { padding: 8px var(--space-3); }
 }

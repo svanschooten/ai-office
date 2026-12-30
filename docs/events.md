@@ -88,10 +88,10 @@ A token limited to projects receives only their events; `project=` with another 
 | `project.completed` | The lead declared the project done | none |
 | `project.accepted` | You accepted the result of a completed project | none |
 | `project.change_requested` | You asked for a change in a completed project, which goes on | `taskId` (the change on the board) |
-| `project.checkpoint` | A [checkpoint](operations.md#checkpoints) was proposed, added, changed or dropped, was reached, or got your answer | `checkpoint`, `what` (`proposed`, `added`, `changed`, `dropped`, `reached`, `approved` or `change_requested`), `status` (after that), `taskId?` (the change on the board) |
-| `project.saved` | A [save point](operations.md#save-points) was made | `savePoint`, `reason` |
+| `project.checkpoint` | A [checkpoint](guides/checkpoints.md) was proposed, added, changed or dropped, was reached, or got your answer | `checkpoint`, `what` (`proposed`, `added`, `changed`, `dropped`, `reached`, `approved` or `change_requested`), `status` (after that), `taskId?` (the change on the board) |
+| `project.saved` | A [save point](guides/save-points.md) was made | `savePoint`, `reason` |
 | `project.restored` | The files and tasks went back to a save point | `savePoint`, `before` (made beforehand), `tasks` (those whose status changed) |
-| `project.committed` | The project's work was put on a branch of [your own git](operations.md#your-own-git) | `id` (`C1`), `commit`, `branch` |
+| `project.committed` | The project's work was put on a branch of [your own git](guides/git.md) | `id` (`C1`), `commit`, `branch` |
 | `project.pushed` | That branch was pushed | `id`, `commit`, `branch`, `remote` (its name, not its address) |
 | `project.cancelled` | You called a project off | none |
 | `project.archived` | A project was archived | none |
@@ -102,15 +102,15 @@ A token limited to projects receives only their events; `project=` with another 
 
 | Type | When | `data` |
 |---|---|---|
-| `routine.changed` | You added, changed or removed a [routine](operations.md#routines), or it stopped by itself | `routine`, `name`, `what` (`added`, `changed`, `paused`, `resumed`, `removed` or `stopped`) |
+| `routine.changed` | You added, changed or removed a [routine](guides/routines.md), or it stopped by itself | `routine`, `name`, `what` (`added`, `changed`, `paused`, `resumed`, `removed` or `stopped`) |
 | `routine.run` | A run started, ended or was skipped | `routine`, `run`, `outcome` (`running`, `completed`, `failed`, `cancelled` or `skipped`), `note?` (why) |
 
 ### Connections
 
 | Type | When | `data` |
 |---|---|---|
-| `connection.changed` | You added, changed or removed a [connection](operations.md#connections) | `connection`, `what` (`added`, `key`, `tools` or `removed`), `tools?` (those turned on, as `+name`, or off, as `-name`) |
-| `connection.call` | A call of a tool that [asks first](operations.md#connections) | `callId`, `connection`, `tool`, `what` (`waits`, `allowed`, `refused`, `sent`, `failed`, `unknown` or `closed`), `remember?` (your answer was remembered) |
+| `connection.changed` | You added, changed or removed a [connection](guides/connections.md) | `connection`, `what` (`added`, `key`, `tools` or `removed`), `tools?` (those turned on, as `+name`, or off, as `-name`) |
+| `connection.call` | A call of a tool that [asks first](guides/connections.md) | `callId`, `connection`, `tool`, `what` (`waits`, `allowed`, `refused`, `sent`, `failed`, `unknown` or `closed`), `remember?` (your answer was remembered) |
 | `project.connections` | You changed what a project has from outside | `connections`, `web` (whether its workers may use it) |
 
 A call through a connection is a `tool.call`, with the tool as `github__issue_read`. What was sent isn't in the events: see `ai-office connection log`.
@@ -119,7 +119,7 @@ A call through a connection is a `tool.call`, with the tool as `github__issue_re
 
 | Type | When | `data` |
 |---|---|---|
-| `memory.changed` | You changed [what the office remembers of you](operations.md#what-the-office-remembers-of-you); its text is not told | `action` (`added`, `edited` or `removed`), `factId` |
+| `memory.changed` | You changed [what the office remembers of you](guides/memory.md); its text is not told | `action` (`added`, `edited` or `removed`), `factId` |
 | `memory.proposed` | The office drafted a fact from what you typed, which waits for you | `proposalId` |
 | `memory.rejected` | You turned that down, and its text is erased | `proposalId` |
 
