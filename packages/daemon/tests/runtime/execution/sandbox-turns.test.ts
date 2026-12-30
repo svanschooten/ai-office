@@ -6,6 +6,7 @@ import {
   type ProtectedPath,
 } from '../../../src/runtime/execution/protected-paths';
 import { withProtectedPaths } from '../../../src/runtime/execution/sandbox-turns';
+import { SandboxRoom } from '../../../src/runtime/execution/sandbox-room';
 import type { RunResult } from '../../../src/runtime/execution/types';
 import { nextWait, tempDir } from './helpers';
 
@@ -60,7 +61,8 @@ describe('withProtectedPaths', () => {
   function start(
     workspace = project,
     patterns: string[] = [],
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    room?: SandboxRoom
   ) {
     let end!: () => void;
     let began!: () => void;
@@ -79,7 +81,8 @@ describe('withProtectedPaths', () => {
           end = () => resolve({ ...RESULT });
           open.push(end);
           began();
-        })
+        }),
+      room
     );
     return {
       state,
@@ -303,6 +306,77 @@ describe('withProtectedPaths', () => {
     const after = await outcome(() => start());
     expect(after.first).toBe('started');
     await finish(after);
+  });
+
+  describe('with room for one', () => {
+    let room: SandboxRoom;
+    const other = () => path.join(root, 'other');
+
+    beforeEach(() => {
+      write('other/file');
+      room = new SandboxRoom(() => undefined);
+      room.configure({
+        maxSandboxes: 1,
+        minFreeMemoryMb: 0,
+        sandboxMemoryMb: 500,
+      });
+    });
+
+    const begin = (workspace = project, patterns: string[] = []) =>
+      outcome(() => start(workspace, patterns, undefined, room));
+
+    /** Whichever starts first, the other one waits for it. */
+    async function finishBoth(
+      a: ReturnType<typeof start>,
+      b: ReturnType<typeof start>
+    ) {
+      await Promise.race([a.started, b.started]);
+      const [next, last] = a.state.started ? [a, b] : [b, a];
+      expect(last.state.started).toBe(false);
+      await finish(next, last);
+    }
+
+    it('waits for another project, and finds what was made meanwhile', async () => {
+      const one = await begin(other());
+      const two = await begin();
+      expect(two.first).toBe('waiting');
+      expect(room.status()).toMatchObject({ running: 1, waiting: 1 });
+      write('project/later/.env');
+
+      await finish(one);
+      await two.started;
+
+      expect(two.state.paths).toContain('later/.env');
+      await finish(two);
+      expect(room.status()).toMatchObject({ running: 0, waiting: 0 });
+    });
+
+    it('goes on when its project and the room are both short', async () => {
+      const one = await begin();
+      const two = await begin(project, MORE);
+      // It waits for the project, and holds nobody up in the room
+      expect(room.status()).toMatchObject({ running: 1, waiting: 0 });
+      const three = await begin(other());
+      expect([two.first, three.first]).toEqual(['waiting', 'waiting']);
+
+      await finish(one);
+      await finishBoth(two, three);
+    });
+
+    it('starts over when one beside it changed what it mounts', async () => {
+      const one = await begin(other());
+      const two = await begin();
+      const three = await begin();
+      write('project/later/.env');
+
+      await finish(one);
+      await finishBoth(two, three);
+
+      for (const { state } of [two, three]) {
+        expect(state.paths).toContain('later/.env');
+      }
+      expect(room.status()).toMatchObject({ running: 0, waiting: 0 });
+    });
   });
 
   it('says how long it waited, and how much it had to mount when slow', async () => {

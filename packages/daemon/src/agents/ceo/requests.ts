@@ -18,7 +18,7 @@ import type { TaskBoard } from '@svanschooten/ai-office-core/tasks';
 import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
 import { InvalidOutputError } from '../../runtime/model-call';
 import { answerByTool, answersByTool } from '../answer-tool';
-import type { CallMeter, ModelCallOptions } from '../base-agent';
+import type { BeforeStep, CallMeter, ModelCallOptions } from '../base-agent';
 import type { Office } from '../office';
 import {
   PROGRESS_RULES,
@@ -50,7 +50,7 @@ export interface RequestsDeps {
   ) => Promise<T>;
   /** Whether the CEO's model may get the text of a project. */
   mayAnswer: (projectId: ProjectId) => boolean;
-  beforeStep: (step: { stepNumber: number }) => Promise<undefined>;
+  beforeStep: BeforeStep;
 }
 
 export class CeoRequests {
@@ -81,7 +81,7 @@ export class CeoRequests {
     const agent = this.deps.agent();
     if (agent === null) throw new Error('CEO model is not set up');
     const projectId =
-      projectOf(request) ?? (await this.projectOfSender(request));
+      (await this.projectOfSender(request)) ?? projectOf(request);
     if (projectId !== undefined && !this.deps.mayAnswer(projectId)) {
       await this.reply(
         request,
@@ -236,7 +236,7 @@ export class CeoRequests {
     )?.id;
   }
 
-  /** A worker's words are its project's text, also where it names none. */
+  /** A worker's words are its own project's text, whatever they name. */
   private async projectOfSender(
     request: Message
   ): Promise<ProjectId | undefined> {

@@ -2,11 +2,32 @@
 
 ## Unreleased
 
-- **Backups:** once you choose a folder with `ai-office backup folder`, the office makes a backup each day while it runs, checks it, and keeps the ones you want. Your keys are never in it. Before a new version changes the database, the office makes one copy by itself.
 - **A smaller database:** the first start removes a search index that was hardly ever used. In an office with 13 projects the database went from 570 to 35 MB. The copy from before the upgrade has the old size, until the next upgrade.
+- **Backups:** once you choose a folder with `ai-office backup folder`, the office makes a backup each day while it runs, checks it, and keeps the ones you want. Your keys are never in it. Before a new version changes the database, the office makes one copy by itself.
+- **Limits for your PC:** `scheduler.max_sandboxes` is how many sandboxes run at once, and `scheduler.min_free_memory_mb` how much memory stays free before another starts. A command that finds no room waits, in order, and starts by itself. `ai-office status`, the web UI and the building say that it waits for room on this PC. Change both under **Settings, Office**; they apply at once. After the upgrade as many run as turns do (`max_parallel_turns`), and 512 MB stays free.
+- **A key or token you change or withdraw counts at once:** also for a worker in the middle of its turn, whose next request takes the new key, and for a key you change in `secrets.yaml` by hand. If the old key is refused after that, nobody is paused for it. Revoking a token or signing a browser out ends its live updates at once, and signing in again ends the earlier sign-in of that browser. After signing in with another Google client, the office withdraws the sign-in it replaced.
+- **Where a backend's key comes from:** `ai-office backend update <id> --clear-api-key-env` stops taking it from a variable. The office now says so when a variable is still used after you change or remove the stored key, also when that is `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, which it takes by itself.
+- **Forget your Google client** under **Settings, Tools** in the web UI and the building, also when no connection is left.
+
+## 0.7.1 (2026-12-30)
+
+Fixes that keep your projects apart and your git safer, and three small additions. Update if you have 0.7.0.
+
+Stop the office, run `npm install -g @svanschooten/ai-office@latest`, and start it again. The database stays as it is, so 0.7.0 can still open it.
+
+A project where `.git` is a link, or whose worktrees lie inside a bare repository, runs no code until you change that; the message says how. Ordinary git repositories, worktrees and submodules work as before.
+
+### Added
+
 - **Results of finished projects:** `ai-office project results` compares them by time, time at work, cost, tokens and models.
 - **What stands still:** `ai-office office doctor` names the projects that are paused or wait for you, since when, why, and the command that gets each going again.
 - **Starting with a missing backend:** `ai-office start` now says that the backend of your CEO isn't set up, which file to change and how. For other settings that name one that isn't there, the log and `ai-office office doctor` say which.
+
+### Fixed
+
+- **Projects stay apart:** a worker's messages reach only the workers of its own project, the CEO and you. The rule for where a project's text may go now also holds for each message that a worker reads.
+- **Links and git files in a project:** the sandbox and the file tools now also protect the git folder that a `.git` *file* or link leads to, and what a link named `.env`, or another hidden name, leads to in the project. See [the sandbox](SCHEMAS.md#execution-sandbox).
+- **The menu on a phone** closes when you tap beside it.
 
 ## 0.7.0 (2026-12-30)
 

@@ -209,6 +209,7 @@ describe('poses', () => {
     expect(poseOf(is('working'), seat)).toEqual({ action: 'type', facing: 'ne', screen: true, marker: 'working' });
     expect(poseOf(is('waiting', 'reply'), seat)).toMatchObject({ action: 'hand', screen: false, marker: 'reply' });
     expect(poseOf(is('waiting', 'capacity'), seat)).toMatchObject({ action: 'hand', marker: 'capacity' });
+    expect(poseOf(is('waiting', 'room'), seat)).toMatchObject({ action: 'hand', marker: 'capacity' });
     expect(poseOf(is('paused', 'user'), seat)).toMatchObject({ action: 'sit', facing: 'sw', marker: 'paused' });
     expect(poseOf(is('idle'), seat)).toMatchObject({ action: 'sit', facing: 'ne', marker: 'idle' });
     expect(poseOf(is('hired'), seat)).toMatchObject({ marker: 'hired' });

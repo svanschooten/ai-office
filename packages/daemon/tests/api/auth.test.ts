@@ -425,6 +425,21 @@ describe('authentication', () => {
       expect((await redeemed({}, { remember: true })).status).toBe(400);
     });
 
+    it('ends when its browser signs in again', async () => {
+      const { secret } = await newToken();
+      const login = (headers = {}) =>
+        post('/auth/session', { ...headers, ...bearer(secret) });
+      const before = browserOf(await login());
+      const other = browserOf(await login());
+      // A wrong token changes nothing
+      await post('/auth/session', { ...before, ...bearer('wrong') });
+      expect((await get('/inbox', before)).status).toBe(200);
+      const after = browserOf(await login(before));
+      expect((await get('/inbox', before)).status).toBe(401);
+      expect((await get('/inbox', after)).status).toBe(200);
+      expect((await get('/inbox', other)).status).toBe(200);
+    });
+
     it('is listed, and can be ended from elsewhere', async () => {
       const { secret: admin } = await newToken();
       const agent = {
