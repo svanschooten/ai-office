@@ -23,6 +23,9 @@ vi.mock('@/api/queries', () => ({
   usePositions: (enabled: unknown) => ({ data: toValue(enabled as boolean) ? positions : ref(undefined), error: ref(null) }),
   useProject: () => ({ data: ref({ project: projects.value[0], etag: '"1"' }), error: ref(null) }),
   useProposal: () => ({ data: proposal, error: ref(null) }),
+  useConnections: () => ({ data: ref([{ id: 'github', tools: [{ state: 'on' }] }]), error: ref(null) }),
+  useOutside: () => ({ data: ref({ connections: [], web: true, backends: [] }), error: ref(null) }),
+  useOutgoing: none,
   useCheckpoints: none,
   usePlan: none,
   useAnswers: none,
@@ -144,6 +147,20 @@ describe('starting a small job', () => {
     expect(api.postJobs).toHaveBeenCalledWith({
       description: 'Sum it up', rootDirectory: '/work/notes', position: 'writer', backend: 'claude', model: 'haiku', budget: { tokens: 20000 },
     });
+  });
+
+  it('takes a connection for its worker, and keeps it off the web', async () => {
+    const view = mount(NewJobForm, { global });
+    await view.get('textarea').setValue('Sum it up');
+    await view.get('input[placeholder^="/home"]').setValue('/work/notes');
+    const box = (label: string) => view.findAll('label').find(l => l.text().startsWith(label))!.get('input');
+    await box('github').setValue(true);
+    expect(view.text()).not.toContain('All workers');
+    expect(view.get('[role="note"]').text()).toContain('web address');
+    await box('Workers may use the web').setValue(false);
+    expect(view.find('[role="note"]').exists()).toBe(false);
+    await send(view);
+    expect(api.postJobs).toHaveBeenCalledWith({ description: 'Sum it up', rootDirectory: '/work/notes', connections: [{ connection: 'github' }], web: false });
   });
 
   it('takes the office files of the folder once they were shown', async () => {

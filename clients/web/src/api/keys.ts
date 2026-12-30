@@ -49,6 +49,13 @@ export const keys = {
   /** What the office remembers of the user, and under it the proposals. */
   memory: ['memory'] as const,
   memoryProposals: ['memory', 'proposals'] as const,
+  /** The connections of the office, with their tools. */
+  connections: ['connections'] as const,
+  connectionServices: ['connection-services'] as const,
+  /** What a project has from outside. */
+  outside: (id: string) => ['projects', id, 'outside'] as const,
+  /** What its workers sent there, that no event tells of. */
+  outgoing: (id: string) => ['projects', id, 'outgoing'] as const,
   usage: ['usage'] as const,
   /** One project's, or the whole office's. */
   usageOf: (project: string | undefined) => ['usage', project ?? ''] as const,
@@ -134,6 +141,8 @@ export function staleAfter(event: ApiEvent): Stale[] {
         only(keys.status),
         // Its proposals went with it
         ...(what === 'deleted' ? [all(keys.lessons)] : []),
+        // A connection says which projects have it
+        ...(what === 'connections' || what === 'deleted' ? [all(keys.connections)] : []),
         // Its budget, perhaps
         ...(what === 'updated' && id !== undefined ? [only(keys.usageOf(id))] : []),
       ];
@@ -141,6 +150,9 @@ export function staleAfter(event: ApiEvent): Stale[] {
       return [all(keys.lessons), all(keys.inbox)];
     case 'memory':
       return [all(keys.memory), all(keys.inbox)];
+    case 'connection':
+      // One that is gone is gone from its projects
+      return [all(keys.connections), ...ofProject(p => [only(keys.outside(p))])];
     case 'routine':
       return [all(keys.routines)];
     case 'task':

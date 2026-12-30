@@ -161,6 +161,7 @@ What a background daemon prints before it can log, such as a crash while startin
 | save points | There is no git, so no [save points](#save-points) are made |
 | disk space | Less than 1 GB (warn) or 200 MB (fail) is free |
 | database | Migrations are pending, or the schema is newer than this build |
+| database integrity | SQLite's quick check finds `office.db` damaged (fail), or it can't be checked, such as when it is locked (warn). The check changes nothing. For damage: `ai-office stop` (or stop the service, if the office runs as one), move `office.db` aside with its `-wal` and `-shm` files, and put back those of a [backup](#upgrading). Without one, the next start makes an empty office |
 
 It exits with 1 if anything fails. With this machine's daemon not running, it checks the installation all the same.
 
@@ -280,6 +281,54 @@ ai-office routine show R1
 **In the web UI** all of this is on *Routines*, with the runs of the coming two weeks. In the building it is on the calendar in the lobby, with a note on it when a routine stopped.
 
 In the API these are at `/api/v1/routines`; changing one takes the scope `approve`.
+
+## Connections
+
+A connection lets workers read from a service, such as the issues, pull requests and code of a private repository on GitHub. It goes through MCP, the common way to give a model tools. Workers can only read through one for now. How it is made safe is in [ADR-033](../DESIGN.md).
+
+**1. Make a key** that can do no more than it needs. On GitHub that is a [fine-grained token](https://github.com/settings/personal-access-tokens/new), for only the repositories it is about, with only rights to read. It is the one limit that holds whatever a model does.
+
+**2. Add the connection.** This asks for the key, without showing it in your shell history:
+
+```bash
+ai-office connection add github --api-key -
+```
+
+**3. Look at its tools, and turn on what you want.** They are all off at first. You see all that a model gets of each, also what it says of its arguments. Workers use a tool that is on without asking you:
+
+```bash
+ai-office connection show github
+```
+
+```bash
+ai-office connection allow github issue_read list_issues
+```
+
+**4. Give it to a project** or small job. Its workers have it from their next turn on; `--position researcher` gives it to only those:
+
+```bash
+ai-office connection give <project> github
+```
+
+Or give it from the start, to a small job, a project or each run of a routine. `--no-web` keeps its workers off the web, and `github=researcher` gives it to that position only:
+
+```bash
+ai-office job start "Sum up the issues of this week" --connection github --no-web
+```
+
+**In the web UI** you add a connection and turn on its tools in **Settings, Tools**, and in the building at the workbench in the engine room. A project's page and its floor sign show under *From outside* what it has, let you change that, and list what went out. The forms for a new project, a small job and a routine have the same choice.
+
+- **What a service says is not trusted.** What a tool answers is marked as from outside, like a web page. It can still fool a model, so think of who can write there: anyone can open an issue in a public repository.
+- **What workers read goes to the models they run on.** `ai-office connection project <project>` shows which backends those are.
+- **The web is on beside it.** So a worker that was fooled can put what it read in an address it opens. `ai-office connection log <project>` shows every call, address and search since the project had a connection. What code does in a sandbox with a network isn't in there. `ai-office connection web <project> off` turns the web off for a project, also in the sandbox.
+- **A tool that changes goes off.** If the service gives a tool another text or other arguments, workers no longer get it, and your inbox says so. `connection show` has both texts, and `connection allow` agrees to the new one. The office looks at least once an hour while the tools are used, and with `ai-office connection check github`.
+- **At most 20 tools** for one project: each costs tokens in every call, and a small model loses its way.
+- **When it fails three times in a row,** it is left alone for five minutes and your inbox says why. Give another key with `ai-office connection key github --api-key -`.
+- **GitLab** works the same, with `connection add gitlab`. Its key has to be a fine-grained token with *MCP tool: Execute*. For your own GitLab, use a name of your own and `--url https://<address>/api/v4/mcp`.
+- **Any other MCP server** with an address works with a name of your own and `--url`. One on your own network needs `--local`. The office doesn't start servers itself, and services where you sign in with a browser, such as Gmail, don't work yet.
+- **Project managers** and the CEO never have a connection.
+
+In the API these are at `/api/v1/connections` and `/api/v1/projects/<id>/connections`. Adding one or turning on tools takes the scope `admin`, giving one to a project `approve`.
 
 ## What the office remembers of you
 

@@ -91,6 +91,8 @@ Commands:
   model               Look at the models the backends offer
   benchmark           Test your office or a model, and see how others did
   web-search          Manage the search service behind web_search
+  connection          Let workers read from a service such as GitHub, through MCP: tools
+                      you turn on, in projects you choose
   token               Manage API access tokens
   session             See and end browser sessions of the web UI
   context             The daemons the CLI can talk to
@@ -390,11 +392,18 @@ Options:
   --no-checkpoint             Start with none, also not your default
   --max-checkpoints <number>  The most its plan may propose, in place of the setting
   --no-memory                 Leave out what the office remembers of you
+  --connection <name>         Let its workers read from a connection, and send what they
+                              read to their models; more than once for more. For some
+                              positions only: github=researcher,writer
+  --no-connection             Without connections
+  --web                       Let its workers use the web (default)
+  --no-web                    Keep its workers off the web, also in a sandbox
   -h, --help                  display help for command
 
 Examples:
   $ ai-office project create "A blog with markdown support"
   $ ai-office project create "A shop" --name shop --dir ~/code/shop
+  $ ai-office project create "Answer the open questions" --connection github=researcher
 ```
 
 ## ai-office project status
@@ -802,22 +811,29 @@ Usage: ai-office job start [options] <what>
 Have one worker do something, by default in this folder
 
 Arguments:
-  what                What to do, or - to read it from stdin
+  what                 What to do, or - to read it from stdin
 
 Options:
-  -n, --name <name>   Name of the job
-  -d, --dir <folder>  The folder to work in, on the daemon's machine (default: this one)
-  --position <id>     Who does it (default: assistant)
-  --backend <id>      Backend, instead of the position's own; with --model
-  --model <model>     Model, instead of the position's own; with --backend
-  --no-memory         Leave out what the office remembers of you
-  --tokens <number>   Tokens it may use (default: budgets.job of the settings)
-  --cost <dollars>    What it may cost (default: budgets.job of the settings)
-  -h, --help          display help for command
+  -n, --name <name>    Name of the job
+  -d, --dir <folder>   The folder to work in, on the daemon's machine (default: this one)
+  --position <id>      Who does it (default: assistant)
+  --backend <id>       Backend, instead of the position's own; with --model
+  --model <model>      Model, instead of the position's own; with --backend
+  --no-memory          Leave out what the office remembers of you
+  --connection <name>  Let its workers read from a connection, and send what they read to
+                       their models; more than once for more. For some positions only:
+                       github=researcher,writer
+  --no-connection      Without connections
+  --web                Let its workers use the web (default)
+  --no-web             Keep its workers off the web, also in a sandbox
+  --tokens <number>    Tokens it may use (default: budgets.job of the settings)
+  --cost <dollars>     What it may cost (default: budgets.job of the settings)
+  -h, --help           display help for command
 
 Examples:
   $ ai-office job start "Summarize the PDF files in this folder"
   $ ai-office job start "Fix the broken links in the docs" --dir ~/code/shop --position coder --cost 0.50
+  $ ai-office job start "Sum up the issues of this week" --connection github --no-web
 ```
 
 ## ai-office job list
@@ -922,25 +938,31 @@ Usage: ai-office routine add [options] <what>
 Add a routine, by default in this folder. This approves each of its runs
 
 Arguments:
-  what                What to do, or - to read it from stdin
+  what                 What to do, or - to read it from stdin
 
 Options:
-  --every <days>      day, weekday, days such as monday,thursday, or month=1 for a day of
-                      the month
-  --at <times>        One or more times, by the clock of the office's computer:
-                      08:00,13:30
-  -n, --name <name>   Name of the routine
-  -d, --dir <folder>  The folder to work in, on the daemon's machine (default: this one)
-  --team              Make each run a project with a team, and not a small job; needs
-                      --tokens or --cost
-  --tokens <number>   Tokens that each run may use (default for a small job: budgets.job
-                      of the settings)
-  --cost <dollars>    What each run may cost (default for a small job: budgets.job of the
-                      settings)
-  --position <id>     Who does a small job (default: assistant)
-  --backend <id>      Backend, instead of the position's own; with --model
-  --model <model>     Model, instead of the position's own; with --backend
-  -h, --help          display help for command
+  --every <days>       day, weekday, days such as monday,thursday, or month=1 for a day of
+                       the month
+  --at <times>         One or more times, by the clock of the office's computer:
+                       08:00,13:30
+  -n, --name <name>    Name of the routine
+  -d, --dir <folder>   The folder to work in, on the daemon's machine (default: this one)
+  --team               Make each run a project with a team, and not a small job; needs
+                       --tokens or --cost
+  --connection <name>  Let its workers read from a connection, and send what they read to
+                       their models; more than once for more. For some positions only:
+                       github=researcher,writer
+  --no-connection      Without connections
+  --web                Let its workers use the web (default)
+  --no-web             Keep its workers off the web, also in a sandbox
+  --tokens <number>    Tokens that each run may use (default for a small job: budgets.job
+                       of the settings)
+  --cost <dollars>     What each run may cost (default for a small job: budgets.job of the
+                       settings)
+  --position <id>      Who does a small job (default: assistant)
+  --backend <id>       Backend, instead of the position's own; with --model
+  --model <model>      Model, instead of the position's own; with --backend
+  -h, --help           display help for command
 
 Examples:
   $ ai-office routine add "Sum up what changed in this folder in weekly.md" --every monday --at 08:00
@@ -987,26 +1009,33 @@ Usage: ai-office routine edit [options] <id>
 Change a routine, from its next run on
 
 Arguments:
-  id                  The routine, such as R1: see ai-office routine list
+  id                   The routine, such as R1: see ai-office routine list
 
 Options:
-  --what <text>       What to do, or - to read it from stdin
-  --every <days>      day, weekday, days such as monday,thursday, or month=1 for a day of
-                      the month
-  --at <times>        One or more times, such as 08:00,13:30
-  -n, --name <name>   Name of the routine
-  -d, --dir <folder>  The folder to work in
-  --tokens <number>   Tokens that each run may use
-  --cost <dollars>    What each run may cost
-  --position <id>     Who does a small job (default: assistant)
-  --backend <id>      Backend, instead of the position's own; with --model
-  --model <model>     Model, instead of the position's own; with --backend
-  --no-own-budget     Back to budgets.job of the settings
-  -h, --help          display help for command
+  --what <text>        What to do, or - to read it from stdin
+  --every <days>       day, weekday, days such as monday,thursday, or month=1 for a day of
+                       the month
+  --at <times>         One or more times, such as 08:00,13:30
+  -n, --name <name>    Name of the routine
+  -d, --dir <folder>   The folder to work in
+  --connection <name>  Let its workers read from a connection, and send what they read to
+                       their models; more than once for more. For some positions only:
+                       github=researcher,writer
+  --no-connection      Without connections
+  --web                Let its workers use the web (default)
+  --no-web             Keep its workers off the web, also in a sandbox
+  --tokens <number>    Tokens that each run may use
+  --cost <dollars>     What each run may cost
+  --position <id>      Who does a small job (default: assistant)
+  --backend <id>       Backend, instead of the position's own; with --model
+  --model <model>      Model, instead of the position's own; with --backend
+  --no-own-budget      Back to budgets.job of the settings
+  -h, --help           display help for command
 
 Examples:
   $ ai-office routine edit R1 --every weekday --at 09:00
   $ ai-office routine edit R1 --cost 0.50
+  $ ai-office routine edit R1 --connection github
 ```
 
 ## ai-office routine pause
@@ -3374,6 +3403,284 @@ Options:
 
 Examples:
   $ ai-office web-search disconnect
+```
+
+## ai-office connection
+
+```text
+Usage: ai-office connection [options] [command]
+
+Let workers read from a service such as GitHub, through MCP: tools you turn on, in
+projects you choose
+
+Options:
+  -h, --help                         display help for command
+
+Commands:
+  add [options] <name>               Add a service and read its tools, which are all off
+  list                               List the connections
+  show <name> [tool]                 Show a connection and its tools, with what a model
+                                     reads
+  allow [options] <name> [tools...]  Turn on tools that only read; workers use them
+                                     unasked
+  off <name> <tools...>              Turn tools off, at once and for every project
+  key [options] <name>               Give a connection another key, which is tried first
+  check <name>                       Try a connection, and see whether its tools changed
+  remove <name>                      Remove a connection and its key
+  project <project>                  Show which connections a project has
+  give [options] <project> <name>    Give a project a connection, from the next turn on
+  take <project> <name>              Take a connection from a project, at once
+  web <project> <on|off>             Turn the web on or off for the workers of a project,
+                                     also in a sandbox
+  log <project>                      Show what workers sent to connections and the web
+                                     since the project had a connection
+
+Examples:
+  $ ai-office connection add github --api-key -
+```
+
+## ai-office connection add
+
+```text
+Usage: ai-office connection add [options] <name>
+
+Add a service and read its tools, which are all off
+
+Arguments:
+  name                  github, gitlab, or a name of your own with --url
+
+Options:
+  --url <address>       The address of an MCP server
+  --local               Allow an address of the office's computer or your own network
+  --api-key <key>       The key, kept in secrets.yaml for your user alone; - reads it from
+                        stdin, which keeps it out of your shell history
+  --api-key-env <name>  Or the environment variable the daemon reads the key from; one
+                        that isn't the service's own must be listed in
+                        config/api-key-variables.txt where the daemon runs
+  -h, --help            display help for command
+
+Examples:
+  $ ai-office connection add github --api-key -
+  $ ai-office connection add gitlab --api-key-env GITLAB_TOKEN
+  $ ai-office connection add notes --url http://192.168.1.20:8080/mcp --local
+```
+
+## ai-office connection list
+
+```text
+Usage: ai-office connection list [options]
+
+List the connections
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office connection list
+```
+
+## ai-office connection show
+
+```text
+Usage: ai-office connection show [options] <name> [tool]
+
+Show a connection and its tools, with what a model reads
+
+Arguments:
+  name        The connection: see ai-office connection list
+  tool        Only this tool; --json has its arguments in full
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office connection show github
+  $ ai-office connection show github issue_read
+```
+
+## ai-office connection allow
+
+```text
+Usage: ai-office connection allow [options] <name> [tools...]
+
+Turn on tools that only read; workers use them unasked
+
+Arguments:
+  name        The connection: see ai-office connection list
+  tools       The tools
+
+Options:
+  --reading   All that the service says only read
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office connection allow github issue_read list_issues
+  $ ai-office connection allow notes --reading
+```
+
+## ai-office connection off
+
+```text
+Usage: ai-office connection off [options] <name> <tools...>
+
+Turn tools off, at once and for every project
+
+Arguments:
+  name        The connection: see ai-office connection list
+  tools       The tools
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office connection off github issue_read
+```
+
+## ai-office connection key
+
+```text
+Usage: ai-office connection key [options] <name>
+
+Give a connection another key, which is tried first
+
+Arguments:
+  name                  The connection: see ai-office connection list
+
+Options:
+  --api-key <key>       The key, kept in secrets.yaml for your user alone; - reads it from
+                        stdin, which keeps it out of your shell history
+  --api-key-env <name>  Or the environment variable the daemon reads the key from; one
+                        that isn't the service's own must be listed in
+                        config/api-key-variables.txt where the daemon runs
+  -h, --help            display help for command
+
+Examples:
+  $ ai-office connection key github --api-key -
+```
+
+## ai-office connection check
+
+```text
+Usage: ai-office connection check [options] <name>
+
+Try a connection, and see whether its tools changed
+
+Arguments:
+  name        The connection: see ai-office connection list
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office connection check github
+```
+
+## ai-office connection remove
+
+```text
+Usage: ai-office connection remove [options] <name>
+
+Remove a connection and its key
+
+Arguments:
+  name        The connection: see ai-office connection list
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office connection remove github
+```
+
+## ai-office connection project
+
+```text
+Usage: ai-office connection project [options] <project>
+
+Show which connections a project has
+
+Arguments:
+  project     The project or small job
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office connection project <id>
+```
+
+## ai-office connection give
+
+```text
+Usage: ai-office connection give [options] <project> <name>
+
+Give a project a connection, from the next turn on
+
+Arguments:
+  project                  The project or small job
+  name                     The connection: see ai-office connection list
+
+Options:
+  -p, --position <ids...>  Only these positions (default: all workers; a project manager
+                           never has any)
+  -h, --help               display help for command
+
+Examples:
+  $ ai-office connection give <id> github
+  $ ai-office connection give <id> github --position researcher
+```
+
+## ai-office connection take
+
+```text
+Usage: ai-office connection take [options] <project> <name>
+
+Take a connection from a project, at once
+
+Arguments:
+  project     The project or small job
+  name        The connection: see ai-office connection list
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office connection take <id> github
+```
+
+## ai-office connection web
+
+```text
+Usage: ai-office connection web [options] <project> <on|off>
+
+Turn the web on or off for the workers of a project, also in a sandbox
+
+Arguments:
+  project     The project or small job
+  on|off      on or off
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office connection web <id> off
+```
+
+## ai-office connection log
+
+```text
+Usage: ai-office connection log [options] <project>
+
+Show what workers sent to connections and the web since the project had a connection
+
+Arguments:
+  project     The project or small job
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office connection log <id>
 ```
 
 ## ai-office token

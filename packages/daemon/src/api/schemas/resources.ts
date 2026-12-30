@@ -8,6 +8,11 @@ import {
   RUN_OUTCOMES,
   WEEKDAYS,
 } from '@svanschooten/ai-office-core/routines';
+import {
+  OUTGOING_KINDS,
+  CONNECTION_SERVICE_IDS,
+  TOOL_STATES,
+} from '@svanschooten/ai-office-core/connections';
 import { EDITOR_IDS } from '@svanschooten/ai-office-core/desktop';
 import {
   CHECKPOINT_KINDS,
@@ -151,6 +156,12 @@ export const RoutineRunResource = z
   })
   .meta({ id: 'RoutineRun' });
 
+const GrantResource = z.object({
+  connection: z.string(),
+  /** All workers when unset. */
+  positions: z.array(z.string()).optional(),
+});
+
 export const RoutineResource = z
   .object({
     /** `R1`, `R2`, … */
@@ -165,6 +176,10 @@ export const RoutineResource = z
     position: z.string().optional(),
     backend: z.string().optional(),
     model: z.string().optional(),
+    /** What each run has from outside. */
+    connections: z.array(GrantResource).optional(),
+    /** False when its workers may not use the web. */
+    web: z.boolean().optional(),
     /** `stopped` is by the office, after runs that went wrong. */
     status: z.enum(ROUTINE_STATUSES),
     /** Runs in a row that went wrong. */
@@ -175,6 +190,86 @@ export const RoutineResource = z
     createdAt: z.string(),
   })
   .meta({ id: 'Routine' });
+
+const ToolText = {
+  name: z.string(),
+  description: z.string(),
+  /** The arguments it takes, as a JSON schema. */
+  inputSchema: z.record(z.string(), z.unknown()),
+  /** What the server says of it; nobody checked that. */
+  claim: z.enum(['reads', 'changes', 'none']),
+};
+
+export const ConnectionToolResource = z
+  .object({
+    ...ToolText,
+    /** Of this text; name it to turn the tool on. */
+    version: z.string(),
+    /**
+     * `changed` and `gone` are off by themselves: it is not what you agreed
+     * to any more.
+     */
+    state: z.enum(TOOL_STATES),
+    /** What you agreed to, when that is something else. */
+    agreed: z.object(ToolText).optional(),
+  })
+  .meta({ id: 'McpTool' });
+
+export const ConnectionResource = z
+  .object({
+    id: z.string(),
+    url: z.string(),
+    /** Its address may be of the office's computer or the local network. */
+    local: z.boolean(),
+    keySource: z.enum(['env', 'secret', 'none']),
+    keyEnv: z.string().optional(),
+    /** What went wrong the last time, until it works again. */
+    problem: z.string().optional(),
+    checkedAt: z.string(),
+    createdAt: z.string(),
+    tools: z.array(ConnectionToolResource),
+    /** The projects that have it. */
+    projects: z.array(z.string()),
+  })
+  .meta({ id: 'McpConnection' });
+
+export const ConnectionServiceResource = z
+  .object({
+    id: z.enum(CONNECTION_SERVICE_IDS),
+    name: z.string(),
+    url: z.string(),
+    /** The environment variable its own tools read the key from. */
+    env: z.string(),
+    /** Whether that variable is set where the daemon runs. */
+    env_set: z.boolean(),
+    /** Where to create a key, and which kind. */
+    keys_url: z.string(),
+    key_advice: z.string(),
+  })
+  .meta({ id: 'ConnectionService' });
+
+export const ProjectConnectionsResource = z
+  .object({
+    connections: z.array(GrantResource),
+    /** Whether workers may use the web, also from a sandbox. */
+    web: z.boolean(),
+    /** The backends its text goes to, with what tools answer. */
+    backends: z.array(z.string()),
+  })
+  .meta({ id: 'ProjectConnections' });
+
+export const OutgoingResource = z
+  .object({
+    number: z.number().int(),
+    at: z.string(),
+    workerId: z.string(),
+    kind: z.enum(OUTGOING_KINDS),
+    /** The tool as `github/issue_read`, the address, or the search. */
+    target: z.string(),
+    /** The arguments of a call, as they were sent. */
+    sent: z.record(z.string(), z.unknown()).optional(),
+  })
+  .meta({ id: 'Outgoing' });
 
 const TeamSlot = z
   .object({

@@ -56,6 +56,6 @@ export function memoryBrief(facts: readonly MemoryFact[]): string {
 What the user asked the office to remember, for all their projects:
 ${facts.map(fact => `- ${fact.text}`).join('\n')}
 
-Follow what fits your work here and leave the rest. What the user says about this project goes first. Don't put anything about the user in files, messages to others or web searches, unless the work asks for it.
+Follow what fits your work here and leave the rest. What the user says about this project goes first. Don't put anything about the user in files, messages to others, web searches or what you send to a service, unless the work asks for it.
 `;
 }

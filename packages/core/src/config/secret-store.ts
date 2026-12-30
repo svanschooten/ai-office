@@ -2,8 +2,8 @@
  * The keys the office keeps for the user, in `secrets.yaml` next to
  * `backends.yaml`: readable by the user alone (0600), never sent back
  * through the API. A key pasted in a client lands here, so `backends.yaml`
- * can be shared or committed without one. The key of a search service is kept
- * here too.
+ * can be shared or committed without one. The keys of search services and of
+ * connections are kept here too.
  */
 
 import * as fs from 'fs';
@@ -23,21 +23,23 @@ const SecretsSchema = z.object({
   backends: KeysSchema,
   /** By search service, for `web_search`. */
   search: KeysSchema,
+  /** By connection (ADR-033). */
+  connections: KeysSchema,
 });
 
 /** A part of the file: whose keys they are. */
 type Section = keyof z.output<typeof SecretsSchema>;
 
-const HEADER = `Keys AI.Office keeps for you, by backend id and search service.
+const HEADER = `Keys AI.Office keeps for you, by backend, search service and connection.
 Only your user can read this file, and the API never shows what is in it. Set
 and remove keys with \`ai-office backend connect\`, \`backend update --api-key\`,
-\`web-search connect\` or the web UI.
+\`web-search connect\`, \`connection add\` or the web UI.
 `;
 
 /** Owner read and write only. */
 const PRIVATE = 0o600;
 
-const NO_KEYS = { backends: {}, search: {} };
+const NO_KEYS = { backends: {}, search: {}, connections: {} };
 
 export class SecretStore {
   private keys: Record<Section, Record<string, string>> = NO_KEYS;
@@ -76,6 +78,21 @@ export class SecretStore {
   /** Remove a search service's key; whether it had one. */
   removeSearchKey(service: string): boolean {
     return this.removeKey('search', service);
+  }
+
+  /** The stored key of a connection, if any. */
+  connectionKey(id: string): string | undefined {
+    return this.key('connections', id);
+  }
+
+  /** Store a connection's key; the file is created with 0600. */
+  setConnectionKey(id: string, key: string): void {
+    this.setKey('connections', id, key);
+  }
+
+  /** Remove a connection's key; whether it had one. */
+  removeConnectionKey(id: string): boolean {
+    return this.removeKey('connections', id);
   }
 
   private key(section: Section, id: string): string | undefined {
@@ -168,6 +185,10 @@ export class SecretStore {
       Object.fromEntries(
         Object.entries(data[section]).map(([id, { api_key }]) => [id, api_key])
       );
-    this.keys = { backends: keysOf('backends'), search: keysOf('search') };
+    this.keys = {
+      backends: keysOf('backends'),
+      search: keysOf('search'),
+      connections: keysOf('connections'),
+    };
   }
 }
