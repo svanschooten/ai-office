@@ -47,7 +47,7 @@ export interface Thing {
 export const THINGS = {
   whiteboard: { name: 'Whiteboard', about: 'The tasks, the plan and the brief', icon: Presentation, on: 'project' },
   postbox: { name: 'Post box', about: 'The project’s messages', icon: Mail, on: 'project' },
-  plan: { name: 'Meeting table', about: 'The plan', icon: ScrollText, on: 'project' },
+  plan: { name: 'Meeting table', about: 'The plan and the checkpoints', icon: ScrollText, on: 'project' },
   boxes: { name: 'Finished work', about: 'The tasks that are done, and the files', icon: Package, on: 'project' },
   sign: { name: 'Floor sign', about: 'Pause, resume and the budget', icon: Signpost, on: 'project', narrow: true },
   note: { name: 'Reception', about: 'While you were away', icon: NotebookPen, on: 'lobby', narrow: true },
