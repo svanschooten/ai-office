@@ -31,6 +31,7 @@ import {
   TeamResource,
 } from '../schemas/resources';
 import { BudgetBody, IdParams, done, requireProject } from './common';
+import { NewCheckpointBody } from './checkpoints';
 import type { ApiDeps } from './deps';
 
 /**
@@ -44,6 +45,8 @@ const SubmitBody = z.strictObject({
   name: z.string().optional(),
   rootDirectory: z.string().min(1),
   acceptOfficeFiles: AcceptOfficeFiles,
+  /** Where you want to look before the work goes on. */
+  checkpoints: z.array(NewCheckpointBody).max(20).optional(),
 });
 
 const ProjectPatchBody = z.strictObject({
@@ -191,6 +194,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
           name: body.name,
           rootDirectory: safeRoot(body.rootDirectory),
           acceptOfficeFiles: body.acceptOfficeFiles,
+          checkpoints: body.checkpoints,
         }),
     }),
     route({

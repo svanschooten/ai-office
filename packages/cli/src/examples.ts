@@ -163,6 +163,32 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office file download report.pdf',
     'ai-office --context home file download report.pdf --output ~/Downloads',
   ],
+  checkpoint: [
+    'ai-office checkpoint add design',
+    'ai-office checkpoint show',
+    'ai-office checkpoint approve',
+  ],
+  'checkpoint list': ['ai-office checkpoint list --project <id>'],
+  'checkpoint show': [
+    'ai-office checkpoint show',
+    'ai-office checkpoint show C2',
+  ],
+  'checkpoint add': [
+    'ai-office checkpoint add design',
+    'ai-office checkpoint add "before the web pages are built"',
+    'ai-office checkpoint add milestones --notify',
+    'ai-office checkpoint add cost=5',
+  ],
+  'checkpoint edit': [
+    'ai-office checkpoint edit C1 --after T1,T2',
+    'ai-office checkpoint edit C1 --notify',
+  ],
+  'checkpoint drop': ['ai-office checkpoint drop C1'],
+  'checkpoint approve': ['ai-office checkpoint approve'],
+  'checkpoint change': [
+    'ai-office checkpoint change "Use less text on the first page"',
+  ],
+  'checkpoint stop': ['ai-office checkpoint stop'],
   'save-point': [
     'ai-office save-point list',
     'ai-office save-point diff',

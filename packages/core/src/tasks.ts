@@ -3,6 +3,7 @@
  * project managers plan and decide, workers report on their own tasks, and
  * the office moves tasks along as their dependencies finish.
  */
+import type { CheckpointPlacer } from './checkpoints';
 import type { CheckRun } from './checks';
 import { wrapExternal } from './external-content';
 import type { ProjectId } from './types';
@@ -123,6 +124,8 @@ export interface TaskSubmission {
 
 /** The board as the agents use it. */
 export interface TaskBoard {
+  /** Where the user wants to look before the work goes on. */
+  readonly checkpoints?: CheckpointPlacer | undefined;
   /** Project managers. */
   create(actor: TaskActor, task: NewTask): Promise<Task>;
   assign(actor: TaskActor, taskId: string, owner: string): Promise<Task>;

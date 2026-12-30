@@ -1379,15 +1379,16 @@ Goal: involved where you want to be, and nowhere else.
 
 - [x] An ADR: what a checkpoint is, and how the office holds the tasks behind it
       ([ADR-030](../DESIGN.md)).
-- [ ] **Your own checkpoints,** from the list or in your own words, with or without
-      approval: when creating a project, with the plan and while it runs. First in the
-      CLI, then in the clients.
+- [x] **Your own checkpoints,** from the list or in your own words, with or without
+      approval: when creating a project, with the plan and while it runs, in the API and
+      the CLI.
+- [ ] The same in the web UI and the building.
 - [ ] **Proposed in the plan,** each with a reason, to change or drop with the approval.
       Tried with a long research project on a capable model, and on the 4B model.
 - [ ] **How many it may propose:** a setting, two at first, and a number per project that
       goes before it, in the CLI and the clients.
 - [ ] **Your default** for new projects as a setting; it starts empty.
-- [ ] They notify you, and show the changes since the one before.
+- [x] They notify you, and show the changes since the one before.
 
 ## Phase 23: Small jobs, and release 0.6.0
 

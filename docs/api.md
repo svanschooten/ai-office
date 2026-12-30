@@ -59,7 +59,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /projects` | List projects | `read` | `?cursor?` `?limit?` |
-| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` |
+| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` `checkpoints?` |
 | `GET /projects/{id}` | A project | `read` |  |
 | `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), or whether lessons are drafted from it | `approve` | `name?` `description?` `rootDirectory?` `acceptOfficeFiles?` `draftLessons?` |
 | `DELETE /projects/{id}` | Delete a project | `approve` |  |
@@ -99,6 +99,13 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /projects/{id}/changes` | What changed in the files between save points, or since one | `read` | `?from?` `?to?` `?file?` `?patch?` |
 | `GET /projects/{id}/save-points/{savePoint}/preview` | What going back to a save point would change | `read` |  |
 | `POST /projects/{id}/save-points/{savePoint}/restore` | Bring a paused project's files and tasks back to a save point, after making one of how it is now | `approve` | `version` |
+| `GET /projects/{id}/checkpoints` | Where you want to look before the work goes on | `read` | `?cursor?` `?limit?` |
+| `POST /projects/{id}/checkpoints` | Add a checkpoint | `approve` | `kind` `text?` `amount?` `approval?` |
+| `PATCH /projects/{id}/checkpoints/{checkpoint}` | Change a checkpoint you have not answered, also which tasks it is for | `approve` | `text?` `amount?` `approval?` `after?` `meanwhile?` |
+| `DELETE /projects/{id}/checkpoints/{checkpoint}` | Drop a checkpoint: nothing waits for it any more | `approve` |  |
+| `POST /projects/{id}/checkpoints/{checkpoint}/approve` | Approve the work at a checkpoint, which then goes on | `approve` |  |
+| `POST /projects/{id}/checkpoints/{checkpoint}/change` | Ask for a change at a checkpoint, and look again after it | `approve` | `change` |
+| `POST /projects/{id}/checkpoints/{checkpoint}/stop` | Pause the project at a checkpoint, and answer it later | `approve` |  |
 | `GET /projects/{id}/notes` | The notes the project's workers keep for later, one file each | `read` | `?cursor?` `?limit?` |
 | `GET /projects/{id}/notes/{notes}` | The notes of one worker, with their text | `read` |  |
 

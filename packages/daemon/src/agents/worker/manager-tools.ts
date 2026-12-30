@@ -179,12 +179,12 @@ export function createManagerTools(ctx: ManagerToolsContext) {
           { summary },
           context?: { abortSignal?: AbortSignal | undefined }
         ) => {
-          await oversight().completeProject(
+          const waits = await oversight().completeProject(
             manager(),
             summary,
             context?.abortSignal
           );
-          return { message: 'The project is complete' };
+          return { message: waits ?? 'The project is complete' };
         },
       }),
   };

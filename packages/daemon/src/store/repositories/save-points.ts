@@ -40,15 +40,16 @@ export class SavePointRepository {
   async add(point: SavePointRecord): Promise<void> {
     await this.db.execute({
       sql: `INSERT INTO save_points (project_id, number, created_at, reason,
-              task_id, restored, tree, modes, files, left_out, left_out_count, board,
+              task_id, checkpoint, restored, tree, modes, files, left_out, left_out_count, board,
               error, ignored)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         point.projectId,
         point.number,
         point.createdAt,
         point.reason,
         point.taskId ?? null,
+        point.checkpoint ?? null,
         point.restored ?? null,
         point.tree ?? null,
         point.modes ?? null,
@@ -88,6 +89,7 @@ function toRecord(row: Row): SavePointRecord {
     createdAt: str(row, 'created_at'),
     reason: str(row, 'reason') as SavePointReason,
     taskId: optStr(row, 'task_id'),
+    checkpoint: optStr(row, 'checkpoint'),
     restored: optStr(row, 'restored'),
     tree: optStr(row, 'tree'),
     modes: optStr(row, 'modes'),

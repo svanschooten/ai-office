@@ -369,7 +369,28 @@ describe('the CLI against a remote office', () => {
     expect(chat.code, chat.err).toBe(0);
     expect(chat.out).toContain('I am here.');
 
+    const at = ['--project', done];
+    expect(
+      await cli('checkpoint', 'add', 'the texts are written', ...at)
+    ).toMatchObject({ id: 'C1', status: 'open' });
+    await cli('checkpoint', 'edit', 'C1', '--after', 'T1', ...at);
     await cli('task', 'cancel', 'T1', '--project', done);
+    expect(await cli('checkpoint', 'show', ...at)).toMatchObject({
+      status: 'waiting',
+      cancelled: ['T1'],
+    });
+    await cli('checkpoint', 'stop', ...at);
+    await cli('project', 'resume', done);
+    const { taskId } = await cli<{ taskId: string }>(
+      ...['checkpoint', 'change', 'Shorter, please', ...at]
+    );
+    await cli('task', 'cancel', taskId, ...at);
+    await cli('checkpoint', 'approve', ...at);
+    await cli('checkpoint', 'add', 'design', '--notify', ...at);
+    await cli('checkpoint', 'drop', 'C2', ...at);
+    expect(await cli('checkpoint', 'list', ...at)).toMatchObject([
+      { id: 'C1', status: 'passed' },
+    ]);
     await cli('worker', 'terminate', writer.name);
     // A terminated worker's history is still there
     await cli('worker', 'export', writer.name);
@@ -377,6 +398,9 @@ describe('the CLI against a remote office', () => {
     // S1 is of the approved plan; the files are the daemon's
     expect(await cli('save-point', 'list', '--project', done)).toMatchObject([
       { id: 'S1', reason: 'start' },
+      // Reached twice, with a change in between
+      { id: 'S2', reason: 'checkpoint', checkpoint: 'C1' },
+      { id: 'S3', reason: 'checkpoint', checkpoint: 'C1' },
     ]);
     fs.writeFileSync(path.join(office.work, 'done', 'later.txt'), 'later\n');
     expect(await cli('save-point', 'diff', '--project', done)).toMatchObject({
@@ -396,7 +420,7 @@ describe('the CLI against a remote office', () => {
     expect(fs.readFileSync(saved, 'utf8')).toBe('later\n');
     expect(
       await cli('save-point', 'restore', 'S1', '--project', done, '--yes')
-    ).toMatchObject({ before: { id: 'S2' } });
+    ).toMatchObject({ before: { id: 'S4' } });
     expect(fs.existsSync(path.join(office.work, 'done', 'later.txt'))).toBe(
       false
     );

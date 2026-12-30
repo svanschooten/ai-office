@@ -66,6 +66,7 @@ export const FINAL_PROJECT_STATES: readonly ProjectStatus[] = [
 
 /** What the hiring services ask of the project lifecycle. */
 export interface ProjectSteps {
+  pauseProject(projectId: ProjectId): Promise<Project>;
   resumeProject(projectId: ProjectId): Promise<void>;
   reEvaluateProject(
     projectId: ProjectId,

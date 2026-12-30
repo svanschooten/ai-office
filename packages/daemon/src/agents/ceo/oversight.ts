@@ -57,6 +57,12 @@ export interface OversightDeps {
       projectId: ProjectId,
       signal?: AbortSignal
     ): Promise<FinalChecks>;
+    checkpoints: {
+      /** What the user was asked to look at, for the manager. */
+      waiting(projectId: ProjectId): Promise<string | undefined>;
+      /** The same once the tasks are finished, when the last ones come. */
+      atTheEnd(projectId: ProjectId): Promise<string | undefined>;
+    };
   };
 }
 
@@ -109,7 +115,7 @@ export class Oversight implements ProjectOversight {
     manager: ManagerRef,
     summary: string,
     signal?: AbortSignal
-  ): Promise<void> {
+  ): Promise<string | undefined> {
     const { project, record } = await this.managerOf(manager);
     if (record.config.lead === false) {
       throw new AIOfficeError(
@@ -122,8 +128,11 @@ export class Oversight implements ProjectOversight {
       mayComplete(project, now);
       return now;
     });
+    const asked = await board.checkpoints.waiting(project.id);
+    if (asked !== undefined) return asked;
     let final: FinalChecks;
     let completed: boolean;
+    let waits: string | undefined;
     do {
       final = await this.checkResult(project, signal);
       const checked = tasks;
@@ -132,6 +141,9 @@ export class Oversight implements ProjectOversight {
       [tasks, completed] = await board.settle(project.id, async now => {
         mayComplete(project, now);
         if (!sameBoard(checked, now)) return [now, false];
+        // What the user wants to see before it is over, with the checks passed
+        waits = await board.checkpoints.atTheEnd(project.id);
+        if (waits !== undefined) return [now, true];
         await office.lifecycle.project(
           project,
           'complete',
@@ -140,6 +152,9 @@ export class Oversight implements ProjectOversight {
         return [now, true];
       });
     } while (!completed);
+    if (waits !== undefined) {
+      return `The project is not completed yet. ${waits}`;
+    }
     await events.emit({
       type: 'project.completed',
       actor: `worker:${record.id}`,
@@ -182,6 +197,7 @@ export class Oversight implements ProjectOversight {
         error: errorMessage(error),
       });
     });
+    return undefined;
   }
 
   async awaitsCompletion(manager: ManagerRef): Promise<boolean> {
@@ -190,7 +206,11 @@ export class Oversight implements ProjectOversight {
     const reason = await this.deps.board.settle(project.id, async tasks =>
       whyNotComplete(project, tasks)
     );
-    return reason === undefined && !(await this.waitsForUser(project.id));
+    return (
+      reason === undefined &&
+      (await this.deps.board.checkpoints.waiting(project.id)) === undefined &&
+      !(await this.waitsForUser(project.id))
+    );
   }
 
   async awaitsPlan(manager: ManagerRef): Promise<boolean> {

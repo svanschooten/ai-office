@@ -179,7 +179,7 @@ The forbidden paths always include `.git/`, `.env`, `.env.*`, `.ai-office/projec
 | `ask_user`, `ask_worker`, `write_note` | Questions and long-term notes | when listed |
 | `notify_worker`, `respond`, `mark_handled` | Messaging | always |
 | `task_list_mine`, `task_start`, `task_block`, `task_submit` | Your own tasks | to every `worker` |
-| `task_create`, `task_assign`, `task_update`, `task_list`, `report_status`, `escalate`, `request_staff`, `project_complete` | Running a project | to every `project_manager` |
+| `task_create`, `task_assign`, `task_update`, `task_list`, `report_status`, `escalate`, `request_staff`, `project_complete`, `checkpoint_place` | Running a project | to every `project_manager` |
 
 A position listing an unknown tool, or another role's, is invalid.
 

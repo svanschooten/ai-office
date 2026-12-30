@@ -250,6 +250,26 @@ export type Check = {
   message: string;
 };
 
+export type Checkpoint = {
+  id: string;
+  projectId: string;
+  kind: 'own' | 'design' | 'milestones' | 'result' | 'cost';
+  text: string;
+  amount?: number | undefined;
+  approval: boolean;
+  status: 'open' | 'placed' | 'waiting' | 'passed';
+  after: Array<string>;
+  meanwhile: Array<string>;
+  holds: Array<string>;
+  cancelled: Array<string>;
+  rounds: number;
+  savePoint?: string | undefined;
+  since?: string | undefined;
+  createdAt: string;
+  reachedAt?: string | undefined;
+  answeredAt?: string | undefined;
+};
+
 export type CheckResult = {
   id: string;
   command: string;
@@ -317,6 +337,7 @@ export type ApiEvent = {
     | 'project.completed'
     | 'project.accepted'
     | 'project.change_requested'
+    | 'project.checkpoint'
     | 'project.saved'
     | 'project.restored'
     | 'project.cancelled'
@@ -546,6 +567,7 @@ export type LogEntry = {
     | 'project.completed'
     | 'project.accepted'
     | 'project.change_requested'
+    | 'project.checkpoint'
     | 'project.saved'
     | 'project.restored'
     | 'project.cancelled'
@@ -700,6 +722,7 @@ export type Notification = {
     | 'budgets'
     | 'problems'
     | 'finished'
+    | 'checkpoints'
     | 'gitignore'
     | 'other';
   text: string;
@@ -715,6 +738,7 @@ export type Notifications = {
     budgets: boolean;
     problems: boolean;
     finished: boolean;
+    checkpoints: boolean;
     gitignore: boolean;
     other: boolean;
   };
@@ -872,6 +896,7 @@ export type PositionTemplate = {
               | 'escalate'
               | 'request_staff'
               | 'project_complete'
+              | 'checkpoint_place'
               | 'task_create'
               | 'task_assign'
               | 'task_update'
@@ -1145,8 +1170,9 @@ export type SavePoint = {
   id: string;
   projectId: string;
   createdAt: string;
-  reason: 'start' | 'task' | 'completed' | 'before_restore';
+  reason: 'start' | 'task' | 'checkpoint' | 'completed' | 'before_restore';
   taskId?: string | undefined;
+  checkpoint?: string | undefined;
   restored?: string | undefined;
   files: number;
   leftOut: Array<{
@@ -1283,6 +1309,8 @@ export type Settings = {
         problems: boolean;
         /** A project that is completed */
         finished: boolean;
+        /** A checkpoint that you only want to be told of; one that waits for you is an approval */
+        checkpoints: boolean;
         /** A change to .gitignore by a team, as it hides files from the changes and the save points */
         gitignore: boolean;
         /** What can wait, such as lessons to look at or settings that need a restart */
@@ -1777,6 +1805,14 @@ export type PostProjectsBody = {
   name?: string | undefined;
   rootDirectory: string;
   acceptOfficeFiles?: boolean | undefined;
+  checkpoints?:
+    | Array<{
+        kind: 'own' | 'design' | 'milestones' | 'result' | 'cost';
+        text?: string | undefined;
+        amount?: number | undefined;
+        approval?: boolean | undefined;
+      }>
+    | undefined;
 };
 
 export type PostProjectsResponse = {
@@ -2043,6 +2079,50 @@ export type PostProjectsByIdSavePointsBySavePointRestoreBody = {
 };
 
 export type PostProjectsByIdSavePointsBySavePointRestoreResponse = Restored;
+
+export type GetProjectsByIdCheckpointsQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetProjectsByIdCheckpointsResponse = {
+  items: Array<Checkpoint>;
+  nextCursor?: string | undefined;
+};
+
+export type PostProjectsByIdCheckpointsBody = {
+  kind: 'own' | 'design' | 'milestones' | 'result' | 'cost';
+  text?: string | undefined;
+  amount?: number | undefined;
+  approval?: boolean | undefined;
+};
+
+export type PostProjectsByIdCheckpointsResponse = Checkpoint;
+
+export type PatchProjectsByIdCheckpointsByCheckpointBody = {
+  text?: string | undefined;
+  amount?: number | undefined;
+  approval?: boolean | undefined;
+  after?: Array<string> | undefined;
+  meanwhile?: Array<string> | undefined;
+};
+
+export type PatchProjectsByIdCheckpointsByCheckpointResponse = Checkpoint;
+
+export type DeleteProjectsByIdCheckpointsByCheckpointResponse = Success;
+
+export type PostProjectsByIdCheckpointsByCheckpointApproveResponse = Checkpoint;
+
+export type PostProjectsByIdCheckpointsByCheckpointChangeBody = {
+  change: string;
+};
+
+export type PostProjectsByIdCheckpointsByCheckpointChangeResponse = {
+  checkpoint: Checkpoint;
+  taskId: string;
+};
+
+export type PostProjectsByIdCheckpointsByCheckpointStopResponse = Checkpoint;
 
 export type GetFoldersQuery = {
   path?: string | undefined;
@@ -2719,6 +2799,7 @@ export type PatchSettingsBody = {
               budgets?: boolean | null | undefined;
               problems?: boolean | null | undefined;
               finished?: boolean | null | undefined;
+              checkpoints?: boolean | null | undefined;
               gitignore?: boolean | null | undefined;
               other?: boolean | null | undefined;
             }
@@ -3612,6 +3693,103 @@ export abstract class ApiClient extends ApiTransport {
         ...options,
         route: '/projects/{id}/save-points/{savePoint}/restore',
       }
+    );
+  }
+
+  /** Where you want to look before the work goes on */
+  getProjectsByIdCheckpoints(
+    id: string,
+    query: GetProjectsByIdCheckpointsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdCheckpointsResponse> {
+    return this.request(
+      'GET',
+      `/projects/${encodeURIComponent(id)}/checkpoints`,
+      { query, ...options, route: '/projects/{id}/checkpoints' }
+    );
+  }
+
+  /** Add a checkpoint */
+  postProjectsByIdCheckpoints(
+    id: string,
+    body: PostProjectsByIdCheckpointsBody,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdCheckpointsResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/checkpoints`,
+      { body, ...options, route: '/projects/{id}/checkpoints' }
+    );
+  }
+
+  /** Change a checkpoint you have not answered, also which tasks it is for */
+  patchProjectsByIdCheckpointsByCheckpoint(
+    id: string,
+    checkpoint: string,
+    body: PatchProjectsByIdCheckpointsByCheckpointBody,
+    options: RequestOptions = {}
+  ): Promise<PatchProjectsByIdCheckpointsByCheckpointResponse> {
+    return this.request(
+      'PATCH',
+      `/projects/${encodeURIComponent(id)}/checkpoints/${encodeURIComponent(checkpoint)}`,
+      { body, ...options, route: '/projects/{id}/checkpoints/{checkpoint}' }
+    );
+  }
+
+  /** Drop a checkpoint: nothing waits for it any more */
+  deleteProjectsByIdCheckpointsByCheckpoint(
+    id: string,
+    checkpoint: string,
+    options: RequestOptions = {}
+  ): Promise<DeleteProjectsByIdCheckpointsByCheckpointResponse> {
+    return this.request(
+      'DELETE',
+      `/projects/${encodeURIComponent(id)}/checkpoints/${encodeURIComponent(checkpoint)}`,
+      { ...options, route: '/projects/{id}/checkpoints/{checkpoint}' }
+    );
+  }
+
+  /** Approve the work at a checkpoint, which then goes on */
+  postProjectsByIdCheckpointsByCheckpointApprove(
+    id: string,
+    checkpoint: string,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdCheckpointsByCheckpointApproveResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/checkpoints/${encodeURIComponent(checkpoint)}/approve`,
+      { ...options, route: '/projects/{id}/checkpoints/{checkpoint}/approve' }
+    );
+  }
+
+  /** Ask for a change at a checkpoint, and look again after it */
+  postProjectsByIdCheckpointsByCheckpointChange(
+    id: string,
+    checkpoint: string,
+    body: PostProjectsByIdCheckpointsByCheckpointChangeBody,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdCheckpointsByCheckpointChangeResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/checkpoints/${encodeURIComponent(checkpoint)}/change`,
+      {
+        body,
+        ...options,
+        route: '/projects/{id}/checkpoints/{checkpoint}/change',
+      }
+    );
+  }
+
+  /** Pause the project at a checkpoint, and answer it later */
+  postProjectsByIdCheckpointsByCheckpointStop(
+    id: string,
+    checkpoint: string,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdCheckpointsByCheckpointStopResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/checkpoints/${encodeURIComponent(checkpoint)}/stop`,
+      { ...options, route: '/projects/{id}/checkpoints/{checkpoint}/stop' }
     );
   }
 

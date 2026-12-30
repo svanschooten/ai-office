@@ -222,6 +222,7 @@ beforeAll(async () => {
     messageTemplate: 'status_report',
     taskId: 'T1',
     savePoint: 'S1',
+    checkpoint: 'C1',
   };
   await app.ceo.savePoints!.save(projectId, { reason: 'start' });
 }, 30_000);
@@ -398,6 +399,9 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /projects/:id/dismiss-ambiguity': { ambiguity: 'Unclear' },
   'post /projects/:id/reject-plan': { reason: 'x' },
   'post /projects/:id/save-points/:savePoint/restore': { version: 'x' },
+  'post /projects/:id/checkpoints': { kind: 'design' },
+  'patch /projects/:id/checkpoints/:checkpoint': { approval: false },
+  'post /projects/:id/checkpoints/:checkpoint/change': { change: 'x' },
   'patch /projects/:id/team': { status: 'approved' },
   'patch /projects/:id/team-proposal': {
     operations: [{ op: 'set_pm_count', count: 1 }],

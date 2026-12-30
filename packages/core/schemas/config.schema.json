@@ -411,6 +411,12 @@
               "x-example": "Website is completed",
               "type": "boolean"
             },
+            "checkpoints": {
+              "default": true,
+              "description": "A checkpoint that you only want to be told of; one that waits for you is an approval",
+              "x-example": "Website reached a checkpoint",
+              "type": "boolean"
+            },
             "gitignore": {
               "default": false,
               "description": "A change to .gitignore by a team, as it hides files from the changes and the save points",

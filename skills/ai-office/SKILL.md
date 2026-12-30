@@ -45,7 +45,7 @@ ai-office board show --json
 | `completed` | See "The result" below. |
 | `failed`, `cancelled` | It has ended. Say so, with what the inbox and `ai-office message list` tell about why. |
 
-It takes minutes to hours. Don't wait in a loop: look when the user asks, or every few minutes if they want you to keep an eye on it. `ai-office office watch --json` prints what happens as it happens, but runs until it is stopped, so only run it in the background. If the user wants to be told themselves, `ai-office inbox --watch --notify` does that in a terminal of theirs.
+It takes minutes to hours. Look when the user asks, or every few minutes if they want that. `ai-office office watch --json` prints what happens until it is stopped, so run it in the background. To be told themselves, the user can run `ai-office inbox --watch --notify`.
 
 ## Questions for the user
 
@@ -56,7 +56,9 @@ ai-office inbox reply <id> "<their answer>"
 ai-office project answer <number> "<their answer>"
 ```
 
-Don't answer from what you know of the project without asking them, and don't dismiss an item unless they say so.
+At a checkpoint the work waits for the user: show `ai-office checkpoint show`, then run `ai-office checkpoint approve` or `ai-office checkpoint change "<their words>"`. `ai-office checkpoint add design` adds one.
+
+Don't answer without asking them, and don't dismiss an item unless they say so.
 
 ## The result
 

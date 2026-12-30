@@ -199,6 +199,30 @@ describe('completing a project with checks', () => {
     ]);
   });
 
+  it('waits for you at a checkpoint for the result, once the checks pass', async () => {
+    await board.checkpoints.add('p1', { kind: 'result' });
+    await unchecked();
+    run.mockResolvedValueOnce(fails);
+    await expect(complete()).rejects.toThrow('not complete');
+    expect(await board.checkpoints.waiting('p1')).toBeUndefined();
+
+    expect(await complete()).toContain('not completed yet');
+    expect(status()).toBe('executing');
+    expect(await board.checkpoints.list('p1')).toMatchObject([
+      { id: 'C1', status: 'waiting' },
+    ]);
+    expect(await oversight.awaitsCompletion(lead)).toBe(false);
+    // Asked again, it doesn't run the checks for nothing
+    const runs = run.mock.calls.length;
+    expect(await complete()).toContain('C1');
+    expect(run).toHaveBeenCalledTimes(runs);
+
+    await board.checkpoints.approve('p1', 'C1');
+    expect(await oversight.awaitsCompletion(lead)).toBe(true);
+    expect(await complete()).toBeUndefined();
+    expect(status()).toBe('completed');
+  });
+
   it('is not got around by cancelling the task that fails', async () => {
     run.mockResolvedValue(fails);
     await unchecked('Read the brief');

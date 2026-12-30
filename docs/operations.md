@@ -198,6 +198,50 @@ The new folder has to be one a new project could have ([project folders](../SCHE
 
 In the API it is `PATCH /api/v1/projects/<id>` with `{"rootDirectory": "/new/folder"}`. For a folder with such files it answers `confirmation_required` and lists them; send `"acceptOfficeFiles": true` as well once you have looked. A token limited to projects can't move one.
 
+## Checkpoints
+
+A checkpoint is a moment where you want to look at the work before it goes on. There are none by default. Add them when you create a project, or later:
+
+```bash
+ai-office project create "A web shop for my pottery" --checkpoint design --checkpoint result
+```
+
+```bash
+ai-office checkpoint add "before the web pages are built"
+```
+
+| When | It comes |
+|------|----------|
+| `design` | when the design is ready |
+| `milestones` | at each milestone, and again after your answer |
+| `result` | when the project manager completes the project and the required checks passed |
+| `cost=5` | when its models cost that many dollars; this needs models with a [price](../SCHEMAS.md) |
+| your own words | when you say |
+
+With `--notify`, `checkpoint add` makes one that only tells you, while the work goes on.
+
+**The office holds the work, not the model.** Once the tasks are on the board, the project manager says which of them must be finished for the checkpoint. Until then no task is handed out. After that all others wait for you, those made later too, except the ones that the manager says can go on meanwhile. `ai-office checkpoint list` and `show` have which. If the manager is wrong, say it yourself:
+
+```bash
+ai-office checkpoint edit C1 --after T1,T2 --meanwhile T5
+```
+
+A task that is in progress when you add a checkpoint goes on.
+
+When it is reached, it is in your inbox. Look at what changed since the checkpoint before it, or since the start:
+
+```bash
+ai-office checkpoint show
+```
+
+- `ai-office checkpoint approve` has the work go on.
+- `ai-office checkpoint change "<what to change>"` puts your words on the board as a task. The checkpoint comes again once that is done; one for an amount doesn't.
+- `ai-office checkpoint stop` pauses the project. The checkpoint still waits for you when you resume it.
+
+A project isn't completed while a checkpoint waits for you, and asks about those it never reached at its end. You can change and drop each one until you answered it. Agents can't. When you go back to a [save point](#save-points), a checkpoint whose tasks are open again comes again.
+
+A checkpoint costs time: the team waits for you.
+
 ## Accept a result, or ask for a change
 
 A project is complete when its project manager says so and the required checks pass. Look at the result, then accept it, or have something changed:

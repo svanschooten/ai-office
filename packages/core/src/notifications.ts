@@ -37,6 +37,12 @@ export const NOTIFICATION_KINDS = {
     description: 'A project that is completed',
     example: 'Website is completed',
   },
+  checkpoints: {
+    standard: true,
+    description:
+      'A checkpoint that you only want to be told of; one that waits for you is an approval',
+    example: 'Website reached a checkpoint',
+  },
   gitignore: {
     standard: false,
     description:
