@@ -152,11 +152,9 @@ describe('CreditReader', () => {
     const slow = await reader.credit('venice');
     expect(slow).toMatchObject({ amounts: [{ amount: 12.5 }], next_seconds: 2 }); // prettier-ignore
     answer();
-    await vi.waitFor(async () =>
-      expect(await reader.credit('venice')).toMatchObject({
-        amounts: [{ amount: 7 }],
-      })
-    );
+    expect(await reader.credit('venice')).toMatchObject({
+      amounts: [{ amount: 7 }],
+    });
     expect(asked).toHaveLength(2);
   });
 
