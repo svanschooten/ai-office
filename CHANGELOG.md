@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.7.1 (2026-12-30)
+
+Two fixes that keep projects and your git safer. Update if you have 0.7.0.
+
+Stop the office, run `npm install -g @svanschooten/ai-office@latest`, and start it again. The database stays as it is, so 0.7.0 can still open it.
+
+### Fixed
+
 ## 0.7.0 (2026-12-30)
 
 Let your workers use GitHub, your mail and your calendar, tell the office once what holds for all your work, and get the result in your own git.
