@@ -3,6 +3,7 @@
  * Every dependency is created here and passed in; nothing is looked up
  * globally.
  */
+import * as path from 'path';
 import { BenchmarkRunner } from './runtime/benchmark-runner';
 import { SharedBenchmarks } from './runtime/shared-benchmarks';
 import {
@@ -328,6 +329,26 @@ export function createOffice(
     search: webSearch,
     scheduler,
     deniedRoots,
+    savePointsDir: path.join(paths.home, 'save-points'),
+  });
+
+  // A project's files are saved where its manager agrees with them. Not when
+  // a task is done again because the user went back: nothing was made then
+  events.subscribe(event => {
+    const { projectId } = event;
+    if (projectId === undefined) return;
+    if (event.type === 'project.completed') {
+      return ceo.savePoints?.save(projectId, { reason: 'completed' });
+    }
+    if (
+      event.type === 'task.updated' &&
+      event.data.to === 'done' &&
+      event.actor.startsWith('worker:')
+    ) {
+      const { taskId } = event.data;
+      return ceo.savePoints?.save(projectId, { reason: 'task', taskId });
+    }
+    return;
   });
 
   // A worker that gave up on a task: its manager must hear of it, whatever

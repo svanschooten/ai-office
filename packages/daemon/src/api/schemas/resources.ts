@@ -22,6 +22,10 @@ import { CHECK_STATUSES } from '@svanschooten/ai-office-core/diagnosis';
 import { EVENT_TYPES } from '@svanschooten/ai-office-core/events';
 import { TEAM_STATES } from '@svanschooten/ai-office-core/lifecycle';
 import { POSITION_ROLES } from '@svanschooten/ai-office-core/roles';
+import {
+  LEFT_OUT_REASONS,
+  SAVE_POINT_REASONS,
+} from '@svanschooten/ai-office-core/save-points';
 import { TASK_STATUSES } from '@svanschooten/ai-office-core/tasks';
 
 const PROJECT_STATES = [
@@ -182,6 +186,90 @@ export const TaskResource = z
     updatedAt: z.string(),
   })
   .meta({ id: 'Task' });
+
+export const SavePointResource = z
+  .object({
+    /** `S1`, `S2`, … within its project. */
+    id: z.string(),
+    projectId: z.string(),
+    createdAt: z.string(),
+    reason: z.enum(SAVE_POINT_REASONS),
+    /** The accepted task, for the reason `task`. */
+    taskId: z.string().optional(),
+    /** The save point gone back to, for the reason `before_restore`. */
+    restored: z.string().optional(),
+    files: z.number().int(),
+    /** What it doesn't have, next to what a `.gitignore` names. */
+    leftOut: z.array(
+      z.object({ path: z.string(), why: z.enum(LEFT_OUT_REASONS) })
+    ),
+    /** `leftOut` has the first ones only. */
+    leftOutCount: z.number().int(),
+    /** Why it could not be made: it can't be used. */
+    error: z.string().optional(),
+  })
+  .meta({ id: 'SavePoint' });
+
+export const FileChangesResource = z
+  .object({
+    from: z.string(),
+    /** Unset for the files as they are now. */
+    to: z.string().optional(),
+    files: z.array(
+      z.object({
+        path: z.string(),
+        change: z.enum(['added', 'changed', 'removed']),
+        /** Lines; both unset for a file that isn't text. */
+        added: z.number().int().optional(),
+        removed: z.number().int().optional(),
+      })
+    ),
+    /** `files` has the first ones only. */
+    count: z.number().int(),
+    /** Lines, over all files. */
+    added: z.number().int(),
+    removed: z.number().int(),
+    /** The changes as text, when asked for: what workers wrote. */
+    patch: z.string().optional(),
+    /** The text was asked for, and is too long to give. */
+    patchTooLarge: z.literal(true).optional(),
+  })
+  .meta({ id: 'FileChanges' });
+
+const TaskReturnResource = z.object({
+  id: z.string(),
+  title: z.string(),
+  from: z.enum(TASK_STATUSES),
+  to: z.enum(TASK_STATUSES),
+});
+
+export const RestorePreviewResource = z
+  .object({
+    savePoint: SavePointResource,
+    /** From how the files are now to how they were. */
+    changes: FileChangesResource,
+    /** Tasks whose status changes. */
+    tasks: z.array(TaskReturnResource),
+    /** Left out of the save point, so they stay as they are: the first ones. */
+    stays: z.array(z.string()),
+    staysCount: z.number().int(),
+    /** Files that aren't saved, in the way of those that come back. */
+    blocked: z.array(z.string()),
+    /** Give it to go back: refused when something changed since. */
+    version: z.string(),
+  })
+  .meta({ id: 'RestorePreview' });
+
+export const RestoredResource = z
+  .object({
+    savePoint: SavePointResource,
+    /** Made beforehand; going back to it undoes this. */
+    before: SavePointResource,
+    /** How many files changed. */
+    files: z.number().int(),
+    tasks: z.array(TaskReturnResource),
+  })
+  .meta({ id: 'Restored' });
 
 export const PlanResource = z
   .object({

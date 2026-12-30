@@ -1691,9 +1691,16 @@ name programs for git to run, in its hooks, filters, diff drivers and
 - It changes only files that are in one of the two save points. A file that isn't
   saved, such as an ignored one, and is in the way of one that comes back makes
   the office refuse, by name. It never writes through a link.
-- A file that comes back has the permissions it had, from before its content is
-  written, so that a private one is at no time open to others. Empty folders
-  don't come back.
+- A file that isn't in the save point because it was left out of it stays: one
+  that its `.gitignore` left out, that was too large, or in a repository of its
+  own. It was there, so taking it away would be no going back. The office names
+  these files first.
+- A folder that the office can't write in makes it refuse, before it changes
+  anything. When going back fails halfway all the same, it names the save point
+  it made first.
+- Git writes a file that comes back for its owner only, and the office then
+  gives it the permissions it had, so that a private one is at no time open to
+  others. Empty folders don't come back.
 - The files come first, then the board. If the daemon stops in between, the
   next start finishes it.
 

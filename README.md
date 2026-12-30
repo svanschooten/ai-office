@@ -306,6 +306,7 @@ tools:
 - **Sandboxed Execution**: code and commands run in a disposable container that only sees the project folder
 - **One Database**: projects, workers, messages and history in `office.db`
 - **Checks on Hand-In**: your own commands, such as the tests, run before a task is reviewed, and a failure goes straight back to the worker
+- **Save Points**: see what changed in a project's files, and go back, with or without git
 - **Playbooks and Lessons**: how a kind of work is done, and advice from work that was sent back, which no worker gets until you approve it
 - **Audit Log**: every change as an event in a hash-chained log
 - **API and Live Events**: REST, server-sent events and WebSocket, for scripts and frontends

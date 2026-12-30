@@ -20,6 +20,7 @@ import { registerPlaybookCommands } from './commands/playbook';
 import { registerPositionCommands } from './commands/position';
 import { registerSessionCommands } from './commands/session';
 import { registerProjectCommands } from './commands/project';
+import { registerSavePointCommands } from './commands/save-point';
 import { registerTaskCommands } from './commands/task';
 import { registerTokenCommands } from './commands/token';
 import { registerWorkerCommands } from './commands/worker';
@@ -95,6 +96,7 @@ export function buildCli(
     registerNotificationCommands,
     registerBoardCommands,
     registerTaskCommands,
+    registerSavePointCommands,
     registerPositionCommands,
     registerPlaybookCommands,
     registerLessonCommands,

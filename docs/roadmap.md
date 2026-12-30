@@ -1359,7 +1359,7 @@ Goal: see what was made, and go on from there.
 
 - [x] An ADR for save points and for opening files on the desktop: what is saved, how
       git runs, and what may be started ([ADR-029](../DESIGN.md)).
-- [ ] **Save points,** with `list`, `diff` and going back in the CLI, the tasks on the
+- [x] **Save points,** with `list`, `diff` and going back in the CLI, the tasks on the
       board included.
 - [ ] **Changes to `.gitignore`** since the start of the project, reported with the files
       they hide; a setting to be notified of them, off by default, in the CLI, the web UI

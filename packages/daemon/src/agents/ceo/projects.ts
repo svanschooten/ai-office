@@ -11,6 +11,7 @@ import {
   ConflictError,
   LimitExceededError,
   NotFoundError,
+  UnavailableError,
   ValidationError,
   errorMessage,
 } from '@svanschooten/ai-office-core/errors';
@@ -33,6 +34,7 @@ import {
   tickedIn,
 } from '@svanschooten/ai-office-core/project-questions';
 import { isProjectManager } from '@svanschooten/ai-office-core/roles';
+import type { Restored } from '@svanschooten/ai-office-core/save-points';
 import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import {
   PATCHABLE_TEAM_FIELDS,
@@ -184,9 +186,13 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     // The budget comes with the approval: set only if the plan is approved
     await this.manager.approveProjectPlan(
       projectId,
-      budget === undefined
-        ? undefined
-        : project => this.setProjectBudget(project.id, budget).then(() => {}),
+      async project => {
+        if (budget !== undefined) {
+          await this.setProjectBudget(project.id, budget);
+        }
+        // Before anyone starts: what the team makes is compared with it
+        await this.ctx.savePoints?.save(project.id, { reason: 'start' });
+      },
       plan
     );
     // Tasks planned beforehand go out now
@@ -341,11 +347,55 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     );
   }
 
-  /** A folder changes only while no worker runs a turn in the old one. */
-  private requireAtRest({ id, status }: Project): void {
+  /**
+   * Bring a paused project's files and tasks back to a save point. `version`
+   * is of what the user was shown that it does.
+   */
+  async restoreProject(
+    id: ProjectId,
+    savePoint: string,
+    version: string
+  ): Promise<Restored> {
+    this.ctx.requireRunning();
+    const { office, savePoints } = this.ctx;
+    if (savePoints === undefined) {
+      throw new UnavailableError('This office makes no save points');
+    }
+    return this.ctx.serialize(async () => {
+      const project = office.getProject(id);
+      if (!project) throw new NotFoundError('Project', id);
+      this.ctx.requireAwayFromOffice(project);
+      this.requireAtRest(project, 'before it goes back');
+      if (project.status !== 'paused') {
+        throw new ConflictError(
+          `Project ${id} is ${project.status}: only a paused project can go back`
+        );
+      }
+      this.ctx.restoring.add(id);
+      try {
+        return await savePoints.restore(id, savePoint, version);
+      } finally {
+        this.ctx.restoring.delete(id);
+      }
+    });
+  }
+
+  /** Refuse while the files of a project are going back. */
+  private requireNotRestoring(id: ProjectId): void {
+    if (!this.ctx.restoring.has(id)) return;
+    throw new ConflictError(
+      `Project ${id} is going back to a save point. Try again in a moment.`
+    );
+  }
+
+  /** The files are left alone only while no worker runs a turn in them. */
+  private requireAtRest(
+    { id, status }: Project,
+    before = 'before you move its folder'
+  ): void {
     if ((ACTIVE_PROJECT_STATES as readonly string[]).includes(status)) {
       throw new ConflictError(
-        `Pause the project before you move its folder: ai-office project pause ${id}`
+        `Pause the project ${before}: ai-office project pause ${id}`
       );
     }
     const busy = Array.from(this.ctx.office.getActiveWorkers().values()).some(
@@ -715,6 +765,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
    * Delete a project
    */
   async deleteProject(id: ProjectId): Promise<void> {
+    this.requireNotRestoring(id);
     const root = this.ctx.office.getProject(id)?.rootDirectory;
     if (root !== undefined) {
       this.ctx.positions.release?.(root);
@@ -727,6 +778,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       // Also removes the project's analysis and team proposals
       await this.ctx.office.deleteProject(id);
       await this.resolveOfficeNotice(id);
+      await this.ctx.savePoints?.forget(id);
     } finally {
       this.ctx.leaving.delete(id);
     }
@@ -777,6 +829,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     if (!project) {
       throw new NotFoundError('Project', projectId);
     }
+    this.requireNotRestoring(projectId);
 
     if (!ENDED_PROJECT_STATES.includes(project.status)) {
       this.ctx.requireAwayFromOffice(project);

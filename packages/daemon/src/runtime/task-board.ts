@@ -37,7 +37,9 @@ import {
   noteForModel,
   renderBoard,
 } from '@svanschooten/ai-office-core/tasks';
+import type { TaskReturn } from '@svanschooten/ai-office-core/save-points';
 import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
+import type { SavePointRecord } from '../store/repositories/save-points';
 import { TaskRecord, TaskRepository } from '../store/repositories/tasks';
 import type { OfficeDatabase } from '../store/office-database';
 import { emitSafely } from './event-bus';
@@ -61,6 +63,7 @@ import {
   required,
   stillFailed,
 } from './tasks/rules';
+import { againNote, returning, takenBack } from './tasks/take-back';
 import { TaskTeam } from './tasks/team';
 
 export interface TaskBoardDeps {
@@ -339,6 +342,63 @@ export class TaskBoardService implements TaskBoard {
     });
     this.queue = run.catch(() => undefined);
     return run;
+  }
+
+  /**
+   * The files of a project went back to a save point: its tasks go along, and
+   * its manager and their owners hear of it. Doing it again changes nothing.
+   */
+  takeBack(
+    projectId: ProjectId,
+    point: Pick<SavePointRecord, 'id' | 'createdAt' | 'board'>
+  ): Promise<TaskReturn[]> {
+    const then = new Map(point.board.map(task => [task.id, task]));
+    return this.change(projectId, async tasks => {
+      const changes = returning(tasks, point.board);
+      const team = await this.team.members(projectId);
+      const back = new Map(changes.map(({ id, to }) => [id, to]));
+      const unowned: string[] = [];
+      const reviews: TaskRecord[] = [];
+      for (const task of tasks) {
+        const { id, status: from } = task;
+        // One that was handed out already is told of again, too
+        const told = from === 'ready' && task.messageId !== undefined;
+        const waits = from === 'review' && !back.has(id);
+        if (!back.has(id) && !told && !waits) continue;
+        const to = back.get(id) ?? (told ? 'todo' : from);
+        await this.messages.withdraw(task);
+        await this.messages.withdrawNews(task);
+        this.counts.forget(task);
+        // What was written and run for it is gone, too
+        this.written.delete(`${projectId}/${id}`);
+        this.runs.delete(`${projectId}/${id}`);
+        const was = to === 'todo' ? undefined : then.get(id);
+        task.status = to;
+        task.checkRun = was?.checkRun;
+        task.note =
+          to === 'todo' ? againNote(point.id, point.createdAt) : was?.note;
+        task.noteBy = was?.noteBy;
+        // Who made it may have left since it was accepted
+        if (to !== 'done' && !team.some(w => w.id === task.owner)) {
+          task.owner = undefined;
+          unowned.push(id);
+        }
+        if (to === 'review') reviews.push(task);
+        await this.touch('user', task, from);
+      }
+      await this.messages.tellManager(projectId, 'user', {
+        subject: `The project went back to save point ${point.id}`,
+        markdown: takenBack(
+          point.id,
+          point.createdAt,
+          changes,
+          unowned,
+          reviews
+        ),
+        metadata: { savePoint: point.id },
+      });
+      return changes;
+    });
   }
 
   /** The checks tasks can be judged by, for the manager that plans them. */

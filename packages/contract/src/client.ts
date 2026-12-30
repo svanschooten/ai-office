@@ -310,6 +310,8 @@ export type ApiEvent = {
     | 'project.plan_rejected'
     | 'project.checks'
     | 'project.completed'
+    | 'project.saved'
+    | 'project.restored'
     | 'project.cancelled'
     | 'project.archived'
     | 'project.status_reported'
@@ -370,6 +372,22 @@ export type ExecutionStatus = {
   available: boolean;
   version?: string | undefined;
   reason?: string | undefined;
+};
+
+export type FileChanges = {
+  from: string;
+  to?: string | undefined;
+  files: Array<{
+    path: string;
+    change: 'added' | 'changed' | 'removed';
+    added?: number | undefined;
+    removed?: number | undefined;
+  }>;
+  count: number;
+  added: number;
+  removed: number;
+  patch?: string | undefined;
+  patchTooLarge?: true | undefined;
 };
 
 export type Folder = {
@@ -479,6 +497,8 @@ export type LogEntry = {
     | 'project.plan_rejected'
     | 'project.checks'
     | 'project.completed'
+    | 'project.saved'
+    | 'project.restored'
     | 'project.cancelled'
     | 'project.archived'
     | 'project.status_reported'
@@ -1012,6 +1032,77 @@ export type Report = {
   fields?: Record<string, unknown> | undefined;
   markdown: string;
   createdAt: string;
+};
+
+export type Restored = {
+  savePoint: SavePoint;
+  before: SavePoint;
+  files: number;
+  tasks: Array<{
+    id: string;
+    title: string;
+    from:
+      | 'todo'
+      | 'ready'
+      | 'in_progress'
+      | 'blocked'
+      | 'review'
+      | 'done'
+      | 'cancelled';
+    to:
+      | 'todo'
+      | 'ready'
+      | 'in_progress'
+      | 'blocked'
+      | 'review'
+      | 'done'
+      | 'cancelled';
+  }>;
+};
+
+export type RestorePreview = {
+  savePoint: SavePoint;
+  changes: FileChanges;
+  tasks: Array<{
+    id: string;
+    title: string;
+    from:
+      | 'todo'
+      | 'ready'
+      | 'in_progress'
+      | 'blocked'
+      | 'review'
+      | 'done'
+      | 'cancelled';
+    to:
+      | 'todo'
+      | 'ready'
+      | 'in_progress'
+      | 'blocked'
+      | 'review'
+      | 'done'
+      | 'cancelled';
+  }>;
+  stays: Array<string>;
+  staysCount: number;
+  blocked: Array<string>;
+  version: string;
+};
+
+export type SavePoint = {
+  id: string;
+  projectId: string;
+  createdAt: string;
+  reason: 'start' | 'task' | 'completed' | 'before_restore';
+  taskId?: string | undefined;
+  restored?: string | undefined;
+  files: number;
+  leftOut: Array<{
+    path: string;
+    why: 'large' | 'secret' | 'repository' | 'unreadable';
+  }>;
+  leftOutCount: number;
+  error?: string | undefined;
 };
 
 export type Settings = {
@@ -1816,6 +1907,34 @@ export type GetStaffRequestsByIdResponse = StaffRequest;
 export type PostStaffRequestsByIdApproveResponse = Success;
 
 export type PostStaffRequestsByIdRejectResponse = Success;
+
+export type GetProjectsByIdSavePointsQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetProjectsByIdSavePointsResponse = {
+  items: Array<SavePoint>;
+  nextCursor?: string | undefined;
+};
+
+export type GetProjectsByIdChangesQuery = {
+  from?: string | undefined;
+  to?: string | undefined;
+  file?: string | undefined;
+  patch?: 'true' | 'false' | undefined;
+};
+
+export type GetProjectsByIdChangesResponse = FileChanges;
+
+export type GetProjectsByIdSavePointsBySavePointPreviewResponse =
+  RestorePreview;
+
+export type PostProjectsByIdSavePointsBySavePointRestoreBody = {
+  version: string;
+};
+
+export type PostProjectsByIdSavePointsBySavePointRestoreResponse = Restored;
 
 export type GetFoldersQuery = {
   path?: string | undefined;
@@ -3251,6 +3370,63 @@ export abstract class ApiClient extends ApiTransport {
       'POST',
       `/staff-requests/${encodeURIComponent(id)}/reject`,
       { ...options, route: '/staff-requests/{id}/reject' }
+    );
+  }
+
+  /** A project's save points, oldest first */
+  getProjectsByIdSavePoints(
+    id: string,
+    query: GetProjectsByIdSavePointsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdSavePointsResponse> {
+    return this.request(
+      'GET',
+      `/projects/${encodeURIComponent(id)}/save-points`,
+      { query, ...options, route: '/projects/{id}/save-points' }
+    );
+  }
+
+  /** What changed in the files between save points, or since one */
+  getProjectsByIdChanges(
+    id: string,
+    query: GetProjectsByIdChangesQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdChangesResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(id)}/changes`, {
+      query,
+      ...options,
+      route: '/projects/{id}/changes',
+    });
+  }
+
+  /** What going back to a save point would change */
+  getProjectsByIdSavePointsBySavePointPreview(
+    id: string,
+    savePoint: string,
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdSavePointsBySavePointPreviewResponse> {
+    return this.request(
+      'GET',
+      `/projects/${encodeURIComponent(id)}/save-points/${encodeURIComponent(savePoint)}/preview`,
+      { ...options, route: '/projects/{id}/save-points/{savePoint}/preview' }
+    );
+  }
+
+  /** Bring a paused project's files and tasks back to a save point, after making one of how it is now */
+  postProjectsByIdSavePointsBySavePointRestore(
+    id: string,
+    savePoint: string,
+    body: PostProjectsByIdSavePointsBySavePointRestoreBody,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdSavePointsBySavePointRestoreResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/save-points/${encodeURIComponent(savePoint)}/restore`,
+      {
+        body,
+        ...options,
+        route: '/projects/{id}/save-points/{savePoint}/restore',
+      }
     );
   }
 

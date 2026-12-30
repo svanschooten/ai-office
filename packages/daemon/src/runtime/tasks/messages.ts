@@ -136,6 +136,16 @@ export class TaskMessages {
     task.messageId = undefined;
   }
 
+  /** Take back all that is still to be read about a task: it no longer holds. */
+  async withdrawNews({ projectId, id }: TaskRecord): Promise<void> {
+    const { messages } = this.deps.database;
+    for (const message of await messages.forProject(projectId)) {
+      if (message.status !== 'pending' || message.to === 'user') continue;
+      if (message.metadata?.['taskId'] !== id) continue;
+      await messages.setStatus(message.id, 'cancelled', ['pending']);
+    }
+  }
+
   /** Take back news a manager has not started on, as newer news replaces it. */
   async replace(id: string | undefined): Promise<void> {
     if (id === undefined) return;

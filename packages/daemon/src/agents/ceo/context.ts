@@ -37,6 +37,7 @@ import type {
 import type { z } from 'zod';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Scheduler } from '../../runtime/scheduler';
+import type { SavePoints } from '../../runtime/save-points/service';
 import type { TaskBoardService } from '../../runtime/task-board';
 import type { Office, PendingTeam } from '../office';
 import type { WorkerSpawner } from '../worker/spawner';
@@ -112,6 +113,7 @@ export interface CeoContextDeps {
   /** The office's own folders, which no project may reach. */
   deniedRoots: readonly string[];
   board: TaskBoardService;
+  savePoints: SavePoints | undefined;
   oversight: Oversight;
   spawner: WorkerSpawner;
   nameAllocator: NameAllocator;
@@ -128,6 +130,8 @@ export interface CeoContextDeps {
 export class CeoContext {
   /** Projects being deleted or cancelled: losing their workers calls for nothing. */
   readonly leaving = new Set<ProjectId>();
+  /** Projects whose files are going back: nobody may start work in them. */
+  readonly restoring = new Set<ProjectId>();
   readonly office: Office;
   readonly config: CEOConfig;
   readonly globalConfig: GlobalConfig;
@@ -141,6 +145,7 @@ export class CeoContext {
   readonly scheduler: Scheduler;
   private readonly deniedRoots: readonly string[];
   readonly board: TaskBoardService;
+  readonly savePoints: SavePoints | undefined;
   readonly oversight: Oversight;
   readonly spawner: WorkerSpawner;
   readonly nameAllocator: NameAllocator;
@@ -178,6 +183,7 @@ export class CeoContext {
     this.scheduler = deps.scheduler;
     this.deniedRoots = deps.deniedRoots;
     this.board = deps.board;
+    this.savePoints = deps.savePoints;
     this.oversight = deps.oversight;
     this.spawner = deps.spawner;
     this.nameAllocator = deps.nameAllocator;

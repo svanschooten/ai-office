@@ -374,6 +374,23 @@ describe('the CLI against a remote office', () => {
     // A terminated worker's history is still there
     await cli('worker', 'export', writer.name);
     await cli('project', 'pause', done);
+    // S1 is of the approved plan; the files are the daemon's
+    expect(await cli('save-point', 'list', '--project', done)).toMatchObject([
+      { id: 'S1', reason: 'start' },
+    ]);
+    fs.writeFileSync(path.join(office.work, 'done', 'later.txt'), 'later\n');
+    expect(await cli('save-point', 'diff', '--project', done)).toMatchObject({
+      from: 'S1',
+      files: expect.arrayContaining([
+        expect.objectContaining({ path: 'later.txt', change: 'added' }),
+      ]),
+    });
+    expect(
+      await cli('save-point', 'restore', 'S1', '--project', done, '--yes')
+    ).toMatchObject({ before: { id: 'S2' } });
+    expect(fs.existsSync(path.join(office.work, 'done', 'later.txt'))).toBe(
+      false
+    );
     // The daemon's folders: the path goes as it is
     const elsewhere = path.join(office.work, 'elsewhere');
     fs.cpSync(path.join(office.work, 'done'), elsewhere, { recursive: true });

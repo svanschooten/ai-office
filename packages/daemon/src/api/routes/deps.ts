@@ -13,6 +13,7 @@ import type {
   ProjectService,
 } from '@svanschooten/ai-office-core/services';
 import type { Task, TaskBoard } from '@svanschooten/ai-office-core/tasks';
+import type { SavePointService } from '@svanschooten/ai-office-core/save-points';
 import type { ProposalService } from '@svanschooten/ai-office-core/team-proposal';
 import type { AgentMessage } from '@svanschooten/ai-office-core/types';
 import type { CEOState } from '../../agents/ceo/agent';
@@ -44,6 +45,8 @@ export interface CeoApi {
   notifications: Pick<OfficeNotifications, 'read'>;
   hiring: HiringService;
   proposals: ProposalService;
+  /** Behind `/projects/:id/save-points`. */
+  savePoints: SavePointService | undefined;
   getStatus(): { ceo: CEOState };
   getExecutionStatus(): Promise<ExecutionStatus>;
   getMessageQueue(): Promise<AgentMessage[]>;

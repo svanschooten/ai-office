@@ -17,6 +17,7 @@ import { officeRoutes } from './office';
 import { playbookRoutes } from './playbooks';
 import { positionRoutes } from './positions';
 import { projectRoutes } from './projects';
+import { savePointRoutes } from './save-points';
 import { settingsRoutes } from './settings';
 import { webSearchRoutes } from './web-search';
 import { workerRoutes } from './workers';
@@ -33,6 +34,7 @@ export function apiRoutes(
     ...authRoutes(deps),
     ...eventRoutes(deps),
     ...projectRoutes(deps),
+    ...savePointRoutes(deps),
     ...folderRoutes(deps),
     ...noteRoutes(deps),
     ...ceoRoutes(deps),

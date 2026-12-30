@@ -86,6 +86,8 @@ A token limited to projects receives only their events; `project=` with another 
 | `project.plan_rejected` | You sent the plan back to be revised | `reason` |
 | `project.checks` | The required [checks](../SCHEMAS.md#checks) ran on the result, before the project is completed | `passed` (whether none failed), `results` (each with `id`, `outcome`, `required`, `exitCode?`, `durationMs?`) |
 | `project.completed` | The lead declared the project done | none |
+| `project.saved` | A [save point](operations.md#save-points) was made | `savePoint`, `reason` |
+| `project.restored` | The files and tasks went back to a save point | `savePoint`, `before` (made beforehand), `tasks` (those whose status changed) |
 | `project.cancelled` | You called a project off | none |
 | `project.archived` | A project was archived | none |
 | `project.status_reported` | A project manager reported | `status`, `done`, `next`, `blockers`, `risks` |
