@@ -2,7 +2,6 @@
 
 ## Unreleased
 
-- **The menu on a phone** closes when you tap beside it.
 - **Results of finished projects:** `ai-office project results` compares them by time, time at work, cost, tokens and models.
 - **What stands still:** `ai-office office doctor` names the projects that are paused or wait for you, since when, why, and the command that gets each going again.
 - **Starting with a missing backend:** `ai-office start` now says that the backend of your CEO isn't set up, which file to change and how. For other settings that name one that isn't there, the log and `ai-office office doctor` say which.

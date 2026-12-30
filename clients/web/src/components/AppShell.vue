@@ -16,7 +16,7 @@ import {
   ShieldCheck,
   WifiOff,
 } from '@lucide/vue';
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { may, session, signOut } from '@/api/client';
 import { live } from '@/api/live';
@@ -79,6 +79,14 @@ watch(
   () => (shell.menu = false)
 );
 
+const menuButton = ref<HTMLButtonElement>();
+/** Without choosing a page: back to where it was opened. */
+function closeMenu() {
+  if (!shell.menu) return;
+  shell.menu = false;
+  menuButton.value?.focus();
+}
+
 async function leave() {
   await signOut();
   await router.push('/sign-in');
@@ -86,9 +94,9 @@ async function leave() {
 </script>
 
 <template>
-  <div class="shell" :class="[room, { 'menu-open': shell.menu }]" @keydown.esc="shell.menu = false">
+  <div class="shell" :class="[room, { 'menu-open': shell.menu }]" @keydown.esc="closeMenu">
     <!-- On a phone the menu lies over its own button -->
-    <div v-if="shell.menu" class="behind-menu" @click="shell.menu = false" />
+    <div v-if="shell.menu" class="behind-menu" @click="closeMenu" />
     <div class="rail">
     <nav class="nav" aria-label="Main">
       <div class="brand display">AI.Office</div>
@@ -112,6 +120,7 @@ async function leave() {
     <div class="main">
       <header class="topbar">
         <button
+          ref="menuButton"
           class="button ghost small menu-button"
           type="button"
           aria-label="Menu"
