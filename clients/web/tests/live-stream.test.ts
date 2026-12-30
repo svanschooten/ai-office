@@ -96,7 +96,10 @@ describe('the live office', () => {
     await settle();
     expect(refreshed).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(250);
-    expect(refreshed.mock.calls).toEqual([[{ queryKey: keys.tasks('p'), exact: true }]]);
+    expect(refreshed.mock.calls).toEqual([
+      [{ queryKey: keys.tasks('p'), exact: true }],
+      [{ queryKey: keys.checkpoints('p'), exact: true }],
+    ]);
   });
 
   it('tells listeners what happens now, not what they missed', async () => {

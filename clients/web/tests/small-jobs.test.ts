@@ -22,6 +22,7 @@ vi.mock('@/api/queries', () => ({
   usePositions: (enabled: unknown) => ({ data: toValue(enabled as boolean) ? positions : ref(undefined), error: ref(null) }),
   useProject: () => ({ data: ref({ project: projects.value[0], etag: '"1"' }), error: ref(null) }),
   useSnapshot: none,
+  useUsage: none,
   useThreads: none,
   useThread: none,
   useFolder: none,
@@ -33,6 +34,7 @@ vi.mock('@/api/settings', () => ({
 
 const { default: NewJobForm } = await import('@/components/NewJobForm.vue');
 const { default: JobHelp } = await import('@/components/project/JobHelp.vue');
+const { default: ProjectOverview } = await import('@/components/project/ProjectOverview.vue');
 const { default: ProjectResult } = await import('@/components/project/ProjectResult.vue');
 const { default: ProjectMessages } = await import('@/components/project/ProjectMessages.vue');
 const { default: InboxList } = await import('@/components/InboxList.vue');
@@ -208,6 +210,18 @@ describe('a small job elsewhere', () => {
     const view = mount(ProjectResult, { props: { project: { ...JOB, status: 'completed' } }, global });
     expect(view.text()).toContain('Now in Dutch');
     expect(view.text()).not.toContain('The first one');
+  });
+
+  it('offers no plan, questions or checkpoints on its page', () => {
+    const parts = ['PlanPanel', 'ProjectQuestions', 'ProjectCheckpoints'];
+    const page = (kind?: 'job') =>
+      mount(ProjectOverview, {
+        props: { project: { ...JOB, kind }, etag: undefined, team: [] },
+        global: { ...global, stubs: { ...global.stubs, BudgetForm: true, ...Object.fromEntries(parts.map(p => [p, true])) } },
+      });
+    const shown = (view: View) => parts.filter(name => view.findComponent({ name }).exists());
+    expect(shown(page())).toEqual(parts);
+    expect(shown(page('job'))).toEqual([]);
   });
 
   it('has no manager to write to, but its worker', () => {

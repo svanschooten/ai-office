@@ -33,18 +33,19 @@ export function jobTools(tools: readonly string[]): string[] | undefined {
 /**
  * The tools a project manager is offered in its project's phase: all of
  * `tools` but the ones the phase has no use for. Undefined when it keeps all
- * of them. Few projects have a checkpoint, so the tool for it comes along only
- * with one.
+ * of them. The tools for checkpoints come along only with one to place, or
+ * where the plan may propose some.
  */
 export function phaseTools(
   tools: readonly string[],
   status: ProjectStatus | undefined,
-  /** Whether it has a checkpoint to place. */
-  toPlace = false
+  /** Which of the tools for checkpoints it has a use for now. */
+  checkpoints: { propose?: boolean; place?: boolean } = {}
 ): string[] | undefined {
   const unused = [
     ...(status === undefined ? [] : (UNUSED_IN[status] ?? [])),
-    ...(toPlace ? [] : ['checkpoint_place']),
+    ...(checkpoints.propose === true ? [] : ['checkpoint_propose']),
+    ...(checkpoints.place === true ? [] : ['checkpoint_place']),
   ];
   const kept = tools.filter(tool => !unused.includes(tool));
   return kept.length === tools.length ? undefined : kept;

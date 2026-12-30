@@ -3,6 +3,7 @@
  * approved, paused, resumed, cancelled, archived or deleted, and its team brought back
  * after a restart.
  */
+import { checkpointOf } from '@svanschooten/ai-office-core/checkpoints';
 import { BoardCheckpoints } from '../../runtime/tasks/checkpoints';
 import { statSync } from 'fs';
 import * as path from 'path';
@@ -87,7 +88,10 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     params: SubmitProjectParams
   ): Promise<{ projectId: ProjectId; projectUrl: string }> {
     this.ctx.requireRunning();
-    BoardCheckpoints.check(params.checkpoints ?? []);
+    const checkpoints =
+      params.checkpoints ??
+      this.ctx.globalConfig.checkpoints.default.map(checkpointOf);
+    BoardCheckpoints.check(checkpoints);
     this.requireNotNested(params.rootDirectory);
     this.requireNobodyAtWork(params.rootDirectory, undefined);
     if (params.acceptOfficeFiles !== true) {
@@ -103,12 +107,13 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       description: params.description,
       rootDirectory: params.rootDirectory,
       status: 'analyzing',
+      maxCheckpoints: params.maxCheckpoints,
       createdAt: now,
       updatedAt: now,
     };
 
     await this.addProject(project);
-    for (const checkpoint of params.checkpoints ?? []) {
+    for (const checkpoint of checkpoints) {
       await this.ctx.board.checkpoints.add(projectId, checkpoint);
     }
     const projectUrl = await writeInitialProjectDocument(project);
@@ -207,6 +212,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
         }
         // Before anyone starts: what the team makes is compared with it
         await this.ctx.savePoints?.save(project.id, { reason: 'start' });
+        await this.ctx.board.checkpoints.planApproved(project.id);
       },
       plan
     );
@@ -440,6 +446,13 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       this.ctx.leaving.delete(id);
     }
     await writeInitialProjectDocument(project, note);
+    // As a new project has them
+    const defaults = this.ctx.globalConfig.checkpoints.default;
+    if ((await this.ctx.board.checkpoints.list(id)).length === 0) {
+      for (const checkpoint of defaults.map(checkpointOf)) {
+        await this.ctx.board.checkpoints.add(id, checkpoint);
+      }
+    }
     await this.reEvaluateProject(id);
     this.ctx.updateSubscriptions();
   }

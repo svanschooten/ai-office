@@ -3,6 +3,7 @@
  * before the work goes on. The office holds the tasks behind one; no model
  * has to remember to wait.
  */
+import { ValidationError } from './errors';
 import type { ProjectId } from './types';
 
 /** What there is to pick from, next to one in the user's own words. */
@@ -19,6 +20,8 @@ export const CHECKPOINT_KINDS = [
 export type CheckpointKind = (typeof CHECKPOINT_KINDS)[number];
 
 export const CHECKPOINT_STATUSES = [
+  /** By the plan: it counts from when the user approves that. */
+  'proposed',
   /** Nobody said yet which tasks it is for. */
   'open',
   /** Its tasks are known, and not all finished. */
@@ -51,6 +54,8 @@ export interface Checkpoint {
   amount?: number | undefined;
   /** Whether the work waits for the user; if not, it only notifies. */
   approval: boolean;
+  /** Why the project manager proposed it, in its words. */
+  reason?: string | undefined;
   status: CheckpointStatus;
   /** The tasks that must be finished for it. */
   after: string[];
@@ -134,8 +139,43 @@ export interface CheckpointService {
   ): Promise<CheckpointView>;
 }
 
+export interface ProposedCheckpoint {
+  /** As `checkpointOf` reads it. */
+  when: string;
+  reason: string;
+}
+
+/**
+ * What somebody wrote for when one comes: `design`, `milestones`, `result`,
+ * `cost=5`, or else it is in their own words.
+ */
+export function checkpointOf(when: string): NewCheckpoint {
+  const said = when.replace(/\s+/g, ' ').trim();
+  const word = said.toLowerCase();
+  if (word === 'design' || word === 'milestones' || word === 'result') {
+    return { kind: word };
+  }
+  const cost = /^cost\s*=\s*\$?(.*)$/.exec(word);
+  if (cost !== null) {
+    const amount = Number(cost[1]);
+    if (!(amount > 0) || !Number.isFinite(amount)) {
+      throw new ValidationError('when', 'must say how many dollars: cost=5');
+    }
+    return { kind: 'cost', amount };
+  }
+  if (said === '') throw new ValidationError('when', 'must say when it comes');
+  return { kind: 'own', text: said };
+}
+
 /** What a manager, and the office around it, needs of them. */
 export interface CheckpointPlacer {
+  /** How many the plan may propose; 0 for a project that has its plan. */
+  mayPropose(projectId: ProjectId): number;
+  /** Propose them with the plan, in place of those it proposed before. */
+  propose(
+    actor: { workerId: string; projectId: ProjectId },
+    proposed: readonly ProposedCheckpoint[]
+  ): Promise<CheckpointView[]>;
   /**
    * Say which tasks one is for, and which may go on meanwhile; or that it
    * comes after another, for one that was added while the work ran.

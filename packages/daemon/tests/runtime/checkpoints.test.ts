@@ -218,6 +218,7 @@ describe('checkpoints on the board', () => {
         },
       },
       project: id => (id === 'p1' ? project : undefined),
+      maxProposed: () => 2,
     });
   });
 
@@ -669,6 +670,75 @@ describe('checkpoints on the board', () => {
     await expect(checkpoints.add('design', { amount: 1 })).rejects.toThrow(
       'amount of money'
     );
+  });
+
+  describe('proposed with the plan', () => {
+    const propose = (...when: string[]) =>
+      board.checkpoints.propose(
+        lead,
+        when.map(w => ({ when: w, reason: `why ${w}` }))
+      );
+
+    it('counts once you approved the plan', async () => {
+      project.status = 'planning';
+      await create('design');
+      expect(await propose('design', 'the outline is ready')).toMatchObject([
+        { id: 'C1', kind: 'design', status: 'proposed', reason: 'why design' },
+        { id: 'C2', kind: 'own', text: 'the outline is ready', holds: [] },
+      ]);
+      expect(await board.checkpoints.toPlace('p1')).toBe(false);
+      await expect(checkpoints.place('C1', ['T1'])).rejects.toThrow(
+        'approved the plan'
+      );
+      // You drop one, and approve the plan with the other
+      await board.checkpoints.drop('p1', 'C2');
+      await board.checkpoints.planApproved('p1');
+      project.status = 'executing';
+      expect(await board.checkpoints.list('p1')).toMatchObject([
+        { id: 'C1', status: 'open', holds: ['T1'] },
+      ]);
+      expect(await board.checkpoints.brief('p1')).toContain('C1');
+    });
+
+    it('replaces what it proposed before, and leaves yours alone', async () => {
+      project.status = 'planning';
+      await checkpoints.add('result');
+      await propose('design', 'milestones');
+      // Changed by you, so it is yours
+      await board.checkpoints.edit('p1', 'C3', { approval: false });
+      await propose('the outline is ready');
+      expect(await board.checkpoints.list('p1')).toMatchObject([
+        { id: 'C1', kind: 'result', status: 'open' },
+        { id: 'C3', kind: 'milestones', status: 'open', approval: false },
+        { id: 'C4', kind: 'own', status: 'proposed' },
+      ]);
+      await expect(propose('result')).rejects.toThrow('C1 is that');
+      // Refused as a whole: what was there stays
+      expect(await board.checkpoints.list('p1')).toHaveLength(3);
+      expect(await propose()).toEqual([]);
+      expect(await board.checkpoints.list('p1')).toHaveLength(2);
+    });
+
+    it('is limited by the setting, and by the project before it', async () => {
+      project.status = 'planning';
+      expect(board.checkpoints.proposeBrief('p1')).toContain('up to 2');
+      await expect(propose('a', 'b', 'c')).rejects.toThrow('2 at most');
+      project.maxCheckpoints = 3;
+      expect(await propose('a', 'b', 'c')).toHaveLength(3);
+      project.maxCheckpoints = 0;
+      expect(board.checkpoints.mayPropose('p1')).toBe(0);
+      expect(board.checkpoints.proposeBrief('p1')).toBe('');
+      await expect(propose('a')).rejects.toThrow('no checkpoints');
+    });
+
+    it('is for the lead, and only while it plans', async () => {
+      await expect(propose('design')).rejects.toThrow('with the plan');
+      expect(board.checkpoints.mayPropose('p1')).toBe(0);
+      project.status = 'planning';
+      await expect(
+        board.checkpoints.propose(ada, [{ when: 'design', reason: 'x' }])
+      ).rejects.toThrow('project manager');
+    });
   });
 
   it('is no stall while it waits for you, and is named when nobody placed it', async () => {

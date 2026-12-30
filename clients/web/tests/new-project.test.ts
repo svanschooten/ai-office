@@ -50,3 +50,28 @@ it('does not take the files of another folder than the one shown', async () => {
   await send(view);
   expect(api.postProjects).toHaveBeenLastCalledWith({ description: 'A site', rootDirectory: '/sites/b' });
 });
+
+it('starts with the checkpoints chosen here, or leaves them to the settings', async () => {
+  const view = await filled();
+  const select = view.get('details select');
+  await select.setValue('own');
+  const kind = view.findAll('details select')[1]!;
+  await view.get('details [role=group] button').trigger('click');
+  // The next kind comes up, and the same one again is refused before it is sent
+  expect((kind.element as HTMLSelectElement).value).toBe('milestones');
+  await kind.setValue('design');
+  expect(view.get('details [role=group] button').attributes('disabled')).toBeDefined();
+  await kind.setValue('result');
+  await view.get('details [role=group] button').trigger('click');
+  await view.get('details li button').trigger('click');
+  await send(view);
+  expect(api.postProjects).toHaveBeenLastCalledWith({
+    description: 'A site',
+    rootDirectory: '/sites/a',
+    checkpoints: [{ kind: 'result', approval: true }],
+  });
+  const again = await filled();
+  await again.get('details select').setValue('own');
+  await send(again);
+  expect(api.postProjects).toHaveBeenLastCalledWith({ description: 'A site', rootDirectory: '/sites/a', checkpoints: [] });
+});

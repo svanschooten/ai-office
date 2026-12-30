@@ -1,4 +1,4 @@
-import type { ApiEvent, Backend, InboxItem, LessonProposal, Message, Notes, OfficeStatus, Position, Snapshot, StaffRequest, Task, Thread, Usage, WebSearch } from '@svanschooten/ai-office-contract';
+import type { ApiEvent, Backend, Checkpoint, InboxItem, LessonProposal, Message, Notes, OfficeStatus, Position, Snapshot, StaffRequest, Task, Thread, Usage, WebSearch } from '@svanschooten/ai-office-contract';
 import { ApiRequestError } from '@svanschooten/ai-office-contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -43,6 +43,7 @@ const tasks = ref<Task[] | undefined>([]);
 const unread = ref<string | undefined>();
 const threads = ref<Thread[] | undefined>([]);
 const inbox = ref<InboxItem[]>([]);
+const checkpoints = ref<Checkpoint[]>([]);
 const chat = ref<Sources>({ sent: [], received: [], toCeo: [], fromCeo: [] });
 const api = vi.hoisted(() => ({
   postMessages: vi.fn(),
@@ -54,6 +55,7 @@ const api = vi.hoisted(() => ({
   getEvents: vi.fn(),
   postProjects: vi.fn(),
   postProjectsByIdPause: vi.fn(),
+  postProjectsByIdCheckpointsByCheckpointApprove: vi.fn().mockResolvedValue({}),
   postProjectsByIdAccept: vi.fn(),
   postProjectsByIdCancel: vi.fn(),
   postProjectsByIdResume: vi.fn(),
@@ -109,6 +111,7 @@ vi.mock('@/api/queries', () => ({
     error: ref(null),
     isFetching: ref(false),
   }),
+  useCheckpoints: () => ({ data: checkpoints, error: ref(null) }),
   useDesktop: () => ({ data: ref({ available: true, here: true, editor: 'zed', editors: [{ id: 'zed', name: 'Zed' }] }), error: ref(null) }),
   useSavePoints: () => ({ data: ref([]), error: ref(null) }),
   useFiles: () => ({ data: ref({ folder: '', entries: [{ path: 'shop.js', type: 'file', size: 5 }], count: 1, leftOut: [] }), error: ref(null), isLoading: ref(false) }),
@@ -1920,6 +1923,28 @@ describe('OfficeView', () => {
       await flushPromises();
       expect(router.currentRoute.value.query['floor']).toBe('project-p1');
       expect(view.get('.opened').text()).toContain('First the port.');
+      view.unmount();
+    });
+
+    it('has a checkpoint in the tray, and at the meeting table of its project', async () => {
+      const text = "Project 'Site' reached checkpoint C1. Run 'ai-office checkpoint approve C1'.";
+      inbox.value = [{ id: 'checkpoint-p1-C1', senderId: 'ceo', senderName: 'CEO', text, projectId: 'p1', createdAt: '2026-01-01' }];
+      checkpoints.value = [{ id: 'C1', projectId: 'p1', kind: 'design', text: 'The design is ready', approval: true, status: 'waiting', after: ['T1'], meanwhile: [], holds: ['T2'], needs: [], reachedAt: '2026-01-02', cancelled: [], rounds: 1, createdAt: '2026-01-01' }];
+      const { view, router } = await open('/office?floor=penthouse');
+      running()[0]!.options.onOpen('tray');
+      await flushPromises();
+      // Answered here, and not by a command or with Dismiss
+      expect(view.get('.opened .checkpoint').text()).toContain('T2 waits for your answer');
+      expect(view.get('.opened').text()).not.toContain('ai-office');
+      expect(view.get('.opened').text()).not.toContain('Dismiss');
+      const line = view.findAll('.item.target').find(b => b.text().includes('checkpoint C1 to look at'))!;
+      await line.trigger('click');
+      await flushPromises();
+      expect(router.currentRoute.value.query['floor']).toBe('project-p1');
+      expect(view.get('.opened').attributes('aria-label')).toBe('Meeting table');
+      await view.findAll('.opened .checkpoint button').find(b => b.text() === 'Approve')!.trigger('click');
+      expect(api.postProjectsByIdCheckpointsByCheckpointApprove).toHaveBeenCalledWith('p1', 'C1', { reachedAt: '2026-01-02' });
+      checkpoints.value = [];
       view.unmount();
     });
 

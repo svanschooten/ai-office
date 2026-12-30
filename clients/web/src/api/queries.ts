@@ -396,11 +396,20 @@ export function useBenchmarkRuns() {
   });
 }
 
+/** Where the user wants to look before the work goes on, in the order they were made. */
+export function useCheckpoints(id: () => string) {
+  return useQuery({
+    queryKey: computed(() => keys.checkpoints(id())),
+    queryFn: ({ signal }) => capped(query => api.getProjectsByIdCheckpoints(id(), query, { signal })),
+  });
+}
+
 /** A project's save points, oldest first. */
-export function useSavePoints(id: () => string) {
+export function useSavePoints(id: () => string, enabled: MaybeRefOrGetter<boolean> = true) {
   return useQuery({
     queryKey: computed(() => [...keys.files(id()), 'points']),
     queryFn: ({ signal }) => capped(query => api.getProjectsByIdSavePoints(id(), query, { signal })),
+    enabled: () => toValue(enabled),
   });
 }
 

@@ -10,6 +10,7 @@ import StaffRequestCard from '@/components/StaffRequestCard.vue';
 import BudgetForm from '@/components/project/BudgetForm.vue';
 import JobHelp from '@/components/project/JobHelp.vue';
 import PlanPanel from '@/components/project/PlanPanel.vue';
+import ProjectCheckpoints from '@/components/project/ProjectCheckpoints.vue';
 import ProjectResult from '@/components/project/ProjectResult.vue';
 import ProjectQuestions from '@/components/project/ProjectQuestions.vue';
 import TeamProposalPanel from '@/components/project/TeamProposalPanel.vue';
@@ -38,12 +39,15 @@ const nameOf = (worker: string) => props.team.find(w => w.id === worker)?.name;
       <JobHelp v-if="project.kind === 'job'" class="panel" :project="project" stopped />
       <TeamProposalPanel v-if="project.status === 'proposed'" :project-id="project.id" />
       <StaffRequestCard v-for="request in staff.data.value ?? []" :key="request.id" :request="request" />
+      <ProjectCheckpoints v-if="project.kind !== 'job' && project.status !== 'awaiting_plan_approval'" :project="project" />
       <PlanPanel
         v-if="project.kind !== 'job' && PLANNED.includes(project.status)"
         :project-id="project.id"
         :awaiting="project.status === 'awaiting_plan_approval'"
         :etag="etag"
-      />
+      >
+        <ProjectCheckpoints v-if="project.status === 'awaiting_plan_approval'" inside :project="project" />
+      </PlanPanel>
       <section class="panel stack">
         <h2>{{ project.kind === 'job' ? 'What to do' : 'Brief' }}</h2>
         <MarkdownText :source="project.description" />

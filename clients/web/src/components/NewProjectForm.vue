@@ -7,6 +7,7 @@ import { forgetNewProject, newProject as form } from '@/lib/drafts';
 import { useOfficeFiles } from '@/lib/office-files';
 import ErrorNote from './ErrorNote.vue';
 import FolderField from './FolderField.vue';
+import NewProjectCheckpoints from './NewProjectCheckpoints.vue';
 import OfficeFilesNote from './OfficeFilesNote.vue';
 
 const emit = defineEmits<{ created: [id: string] }>();
@@ -22,6 +23,7 @@ async function create() {
       description: form.description.trim(),
       rootDirectory: form.rootDirectory.trim(),
       ...(form.name.trim() === '' ? {} : { name: form.name.trim() }),
+      ...(form.checkpoints === undefined ? {} : { checkpoints: form.checkpoints }),
       ...accepted,
     });
     id = created.projectId;
@@ -43,6 +45,7 @@ async function create() {
       <textarea v-model="form.description" class="textarea" rows="5" required placeholder="Build a static site that…" />
     </label>
     <FolderField v-model="form.rootDirectory" label="Folder" />
+    <NewProjectCheckpoints />
     <OfficeFilesNote v-if="held.length > 0" :files="held" />
     <ErrorNote v-else :error="error" />
     <div class="actions">

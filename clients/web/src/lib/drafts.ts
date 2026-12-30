@@ -4,6 +4,7 @@
  * changes, until the page is left or the user signs out.
  */
 import { reactive, ref } from 'vue';
+import type { NewCheckpoint } from './checkpoints';
 
 export interface Draft {
   subject: string;
@@ -66,8 +67,16 @@ export function letterTo(workerId: string): Letter {
 }
 
 /** The project being described, in the office as on the projects page. */
-export const newProject = reactive({ name: '', description: '', rootDirectory: '' });
-export const forgetNewProject = () => Object.assign(newProject, { name: '', description: '', rootDirectory: '' });
+interface NewProject {
+  name: string;
+  description: string;
+  rootDirectory: string;
+  /** Unset for those of the office's settings. */
+  checkpoints: NewCheckpoint[] | undefined;
+}
+const nothing = (): NewProject => ({ name: '', description: '', rootDirectory: '', checkpoints: undefined });
+export const newProject = reactive<NewProject>(nothing());
+export const forgetNewProject = () => Object.assign(newProject, nothing());
 
 /** The small job being described, the same way. */
 const NO_JOB = { name: '', description: '', rootDirectory: '', position: '', backend: '', model: '' };

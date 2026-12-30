@@ -685,11 +685,13 @@ export class WorkerInstance extends BaseAgent {
       const project = await this.project?.(projectId);
       if (project?.kind === 'job') return jobTools(this.toolNames);
       if (!isProjectManager(this.config)) return undefined;
-      return phaseTools(
-        this.toolNames,
-        project?.status,
-        (await this.board?.checkpoints?.toPlace(projectId)) === true
-      );
+      const checkpoints = this.board?.checkpoints;
+      return phaseTools(this.toolNames, project?.status, {
+        propose:
+          this.config.lead !== false &&
+          (checkpoints?.mayPropose(projectId) ?? 0) > 0,
+        place: (await checkpoints?.toPlace(projectId)) === true,
+      });
     } catch (error) {
       // Offering every tool is safe; a lookup failure shouldn't stop the turn
       Logger.warn(`Worker ${this.config.name}: kept all tools`, {
