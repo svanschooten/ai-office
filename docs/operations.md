@@ -358,6 +358,8 @@ ai-office connection answer <id> no
 - **The office never answers for you,** and the words are the service's own, not the office's. Give no password there. When it asks for something to fill in, `connection call` names it: answer with `--set <name>=<value>`.
 - **You have 10 minutes.** After that the office says no, and the worker is told. It also says no when the project ends or the office stops.
 - **To be asked once** for such a tool, set it to *Allowed*: then only the service asks you. Do that only when you know that it asks each time.
+- **A choice such as *Always allow* in the service's own question** is kept by the service, not by the office. With the tool set to *Allowed* here as well, nobody asks you any more. To be asked again, set the tool to ask first in the office.
+- **A choice such as *Deny* in it** goes to the service when you answer yes, as part of your answer. To refuse, answer no.
 - **A yes in the terminal** shows the question first and asks if you are sure. `--question <id>`, as `connection call` prints it, answers only that one.
 - A question that sends you to another page, or asks for a password, key or code, is not passed on: the call then fails.
 

@@ -12,7 +12,7 @@
     "dist/",
     "!dist/scripts/"
   ],
-  "version": "0.6.1",
+  "version": "0.7.0",
   "license": "MIT",
   "author": "AI.Office Team",
   "engines": {
@@ -33,7 +33,7 @@
     "ws": "^8.23.0",
     "yaml": "^2.5.0",
     "zod": "^4.6.6",
-    "@svanschooten/ai-office-core": "0.6.1"
+    "@svanschooten/ai-office-core": "0.7.0"
   },
   "repository": {
     "type": "git",
