@@ -16,12 +16,19 @@ import { policyFromWorkspace } from '@svanschooten/ai-office-core/fs-guard';
 import { ToolId } from '@svanschooten/ai-office-core/tool-catalog';
 import {
   EXECUTION_TOOL_IDS,
+  WEB_TOOL_IDS,
   ExecutionContext,
   ToolContext,
   WorkerTool,
   buildTools,
   validatePositionTools,
 } from '../../tools/registry';
+import { createConnectionTool } from '../../tools/connection-tools';
+import type {
+  ConnectionAccess,
+  ConnectionUser,
+  OutsideAccess,
+} from '../../runtime/connections';
 import type { WebPolicy } from '../../tools/web-guard';
 import type { WebSearcher } from '../../tools/web-search';
 import type { ExecutionService } from '../../runtime/execution/service';
@@ -53,7 +60,10 @@ import {
   DEFAULT_MAX_SUMMARY_CHARS,
   type ContextMessage,
 } from '../../runtime/conversation-context';
-import { type EventSink } from '@svanschooten/ai-office-core/events';
+import {
+  canonicalJson,
+  type EventSink,
+} from '@svanschooten/ai-office-core/events';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
 import { Logger } from '@svanschooten/ai-office-core/logger';
@@ -151,6 +161,8 @@ export interface WorkerDeps {
   web?: WebPolicy | undefined;
   /** What `web_search` asks; follows the settings by itself. */
   search?: WebSearcher | undefined;
+  /** Tools of the connections its project has, and whether it has the web. */
+  connections?: ConnectionAccess | undefined;
   /** Gives workers their turns; a worker without one schedules itself. */
   scheduler?: Scheduler | undefined;
   /** Called when the worker has terminated. */
@@ -221,6 +233,9 @@ export class WorkerInstance extends BaseAgent {
   private askedQuestions: Set<string> = new Set();
   private execution: ExecutionService | undefined;
   private readonly search: WebSearcher | undefined;
+  private readonly connections: ConnectionAccess | undefined;
+  /** The connection of each tool it was built with that is of one. */
+  private connectionTools = new Map<string, string>();
   private embeddings: Embedder;
   private docs: DocSearch;
   private turnOptions: Partial<TurnOptions> | undefined;
@@ -286,10 +301,12 @@ export class WorkerInstance extends BaseAgent {
     this.messageBus = deps.messageBus;
     this.execution = deps.execution;
     this.search = deps.search;
+    this.connections = deps.connections;
     this.embeddings = deps.embeddings;
     this.docs = deps.docs;
     this.changes = new WorkerChanges(this.now, {
       terminated: () => this.terminated,
+      outside: async () => canonicalJson(await this.outside()),
       buildAgent: toolIds => this.buildAgent(toolIds),
       renewContext: async () => {
         await this.context?.idle();
@@ -309,12 +326,20 @@ export class WorkerInstance extends BaseAgent {
       board: () => this.board,
       oversight: () => this.oversight,
       db: this.db,
+      waitingCalls: async () =>
+        (await this.connections?.waitingCalls(this.config.id)) ?? [],
     });
     this.summarizer = new Summarizer({
       config: () => this.config,
       settings: () => this.now.contextSettings,
       models: (backend, model) => this.models(backend, model),
       callModel: (call, options) => this.callModel(call, options),
+      mayUse: (backend, model) =>
+        this.scheduler.textRules.mayUse(
+          this.config.current_project,
+          backend,
+          model
+        ),
       beforeStep: this.beforeStep,
       maxTokensPerCall: backend =>
         this.scheduler.backends.for(backend).maxTokensPerCall,
@@ -487,6 +512,23 @@ export class WorkerInstance extends BaseAgent {
         );
         for (const id of toolIds) this.currentTurn?.lost.add(id);
       },
+      connectionOf: toolId => this.connectionTools.get(toolId),
+      goesOut: async (toolId, args) => {
+        const { url, query } = (args ?? {}) as Record<string, unknown>;
+        if (toolId === 'web_browse') {
+          await this.connections?.web(
+            this.connectionUser(),
+            'browse',
+            String(url)
+          );
+        } else if (toolId === 'web_search') {
+          await this.connections?.web(
+            this.connectionUser(),
+            'search',
+            String(query)
+          );
+        }
+      },
       recordCall: data =>
         this.record({ type: 'tool.call', ...this.eventScope(), data }),
     };
@@ -568,14 +610,21 @@ export class WorkerInstance extends BaseAgent {
     // Only the tools this position is allowed to use (plus the always-granted
     // communication tools) are built and shown to the model.
     // Execution tools are dropped when there is no sandbox runner.
-    const execution = await this.resolveExecution(toolIds);
+    const { tools: offered, web } = await this.outside();
+    const sandbox = await this.resolveExecution(toolIds);
+    const execution =
+      sandbox === undefined || web
+        ? sandbox
+        : { ...sandbox, network: 'none' as const };
     const granted: readonly ToolId[] =
       this.now.playbooks.length > 0 && !toolIds.includes('read_playbook')
         ? [...toolIds, 'read_playbook']
         : toolIds;
-    const builtIds = execution
-      ? granted
-      : granted.filter(id => !EXECUTION_TOOL_IDS.includes(id));
+    const builtIds = granted.filter(
+      id =>
+        (execution !== undefined || !EXECUTION_TOOL_IDS.includes(id)) &&
+        (web || !WEB_TOOL_IDS.includes(id))
+    );
     const toolContext: ToolContext = {
       workerId: this.config.id,
       rootDirectory: this.config.root_directory,
@@ -612,6 +661,8 @@ export class WorkerInstance extends BaseAgent {
           own: this.position.messages,
           hasRead: file => this.turnLedger().hasRead(file),
           sentBack: () => this.turnLedger().allowRewrites(),
+          waitingCalls: async () =>
+            (await this.connections?.waitingCalls(this.config.id)) ?? [],
         }),
       },
     };
@@ -628,7 +679,29 @@ export class WorkerInstance extends BaseAgent {
         : undefined;
 
     // Wrap tools with logging
-    const wrappedTools = wrapTools(rawTools, this.toolWrapperContext());
+    this.connectionTools = new Map(offered.map(t => [t.id, t.connection]));
+    const wrappedTools = wrapTools(
+      {
+        ...rawTools,
+        ...Object.fromEntries(
+          offered.map(tool => [
+            tool.id,
+            createConnectionTool(tool, async (args, signal) =>
+              this.connections!.call(
+                {
+                  ...this.connectionUser(),
+                  taskId: await this.unfinished.currentTask(),
+                },
+                tool.id,
+                args,
+                signal
+              )
+            ),
+          ])
+        ),
+      },
+      this.toolWrapperContext()
+    );
 
     this.setupMastraAgent({
       id: this.config.id,
@@ -649,6 +722,25 @@ export class WorkerInstance extends BaseAgent {
       tools: wrappedTools,
     });
     this.toolNames = Object.keys(wrappedTools);
+  }
+
+  private connectionUser(): ConnectionUser {
+    return {
+      workerId: this.config.id,
+      projectId: this.config.current_project,
+      position: this.config.position,
+      manager: isProjectManager(this.config),
+    };
+  }
+
+  /** What it has from connections, and whether it may use the web. */
+  private async outside(): Promise<OutsideAccess> {
+    return (
+      (await this.connections?.access(this.connectionUser())) ?? {
+        tools: [],
+        web: true,
+      }
+    );
   }
 
   /** Whether it does a small job, without a team or a manager. */
@@ -725,6 +817,13 @@ export class WorkerInstance extends BaseAgent {
    */
   async moveTo(backend: string, model: string): Promise<void> {
     this.checkModel({ backend, id: model });
+    const { textRules } = this.scheduler;
+    textRules.check(
+      textRules.ruleOf(this.config.current_project),
+      backend,
+      model,
+      'this'
+    );
     const config = { ...this.config, backend, model };
     await this.db.updateState(this.config.id, {}, config);
     this.now.config = config;
@@ -780,6 +879,11 @@ export class WorkerInstance extends BaseAgent {
 
   get label(): string {
     return `Worker ${this.config.name}`;
+  }
+
+  /** It can't go on, so its project waits for the user. */
+  protected override textRefused(projectId: string): Promise<void> {
+    return this.scheduler.textRules.hold(projectId);
   }
 
   eventScope(): EventScope {
@@ -1229,6 +1333,9 @@ export class WorkerInstance extends BaseAgent {
   /** Let a worker go, or rest, that has had nothing to do for too long. */
   async retire(): Promise<void> {
     if (this.terminated || (await this.db.status()) !== 'idle') return;
+    // The outcome of its call has to find it
+    const calls = await this.connections?.waitingCalls(this.config.id);
+    if (calls !== undefined && calls.length > 0) return;
     const choice = this.whenIdle?.(this.config) ?? 'leave';
     if (choice === 'stay') return;
     if (choice === 'rest') {

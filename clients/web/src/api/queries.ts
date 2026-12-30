@@ -6,6 +6,7 @@ import { allPages, ApiRequestError, type Position, type PostProjectsByIdCommitsP
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/vue-query';
 import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import { api, may } from './client';
+import { withPast } from '@/lib/team';
 import { keys } from './keys';
 
 /**
@@ -80,6 +81,22 @@ export function useInbox() {
     queryKey: keys.inbox,
     queryFn: ({ signal }) => capped(query => api.getInbox(query, { signal })),
   });
+}
+
+/**
+ * Everyone who worked on a project, also who left. Those at work are as the
+ * snapshot has them; an office before 0.7.0 knows of no others.
+ */
+export function useTeam(id: () => string) {
+  const snapshot = useSnapshot();
+  const whole = useQuery({
+    queryKey: computed(() => keys.team(id())),
+    queryFn: ({ signal }) => capped(query => api.getProjectsByIdWorkers(id(), query, { signal })),
+    retry: false,
+  });
+  return computed(() =>
+    withPast(snapshot.data.value?.workers.filter(w => w.projectId === id()) ?? [], whole.data.value ?? [])
+  );
 }
 
 /** What to tell of, and how; an office before 0.5.0 has none. */
@@ -400,6 +417,59 @@ export function useMemoryProposals(enabled: MaybeRefOrGetter<boolean> = true) {
     queryKey: keys.memoryProposals,
     queryFn: ({ signal }) => api.getMemoryProposals({ signal }),
     enabled: () => toValue(enabled),
+  });
+}
+
+/** The connections, with their tools as the user agreed to them. */
+export function useConnections(enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: keys.connections,
+    queryFn: ({ signal }) => capped(query => api.getConnections(query, { signal })),
+    enabled: () => toValue(enabled),
+  });
+}
+
+/** The services the office knows the address of; the admin's to see. */
+export function useConnectionServices(enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: keys.connectionServices,
+    queryFn: async ({ signal }) => (await api.getConnectionServices({ signal })).services,
+    enabled: () => toValue(enabled),
+  });
+}
+
+/** The calls of tools that wait for you, or are on their way; a daemon before 0.7.0 has none. */
+export function useConnectionCalls() {
+  return useQuery({
+    queryKey: keys.connectionCalls,
+    queryFn: ({ signal }) => capped(query => api.getConnectionCalls(query, { signal })),
+    retry: false,
+  });
+}
+
+/** One call, also once it is settled. */
+export function useConnectionCall(id: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => keys.connectionCall(toValue(id))),
+    queryFn: ({ signal }) => api.getConnectionCallsById(toValue(id), { signal }),
+  });
+}
+
+/** What a project has from outside: its connections, and whether its workers may use the web. */
+export function useOutside(project: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => keys.outside(toValue(project))),
+    queryFn: ({ signal }) => api.getProjectsByIdConnections(toValue(project), { signal }),
+  });
+}
+
+/** The latest its workers sent there; only once asked for. */
+export function useOutgoing(project: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean>) {
+  return useQuery({
+    queryKey: computed(() => keys.outgoing(toValue(project))),
+    queryFn: async ({ signal }) => (await api.getProjectsByIdOutgoing(toValue(project), { limit: 100 }, { signal })).items,
+    enabled: () => toValue(enabled),
+    staleTime: 0,
   });
 }
 

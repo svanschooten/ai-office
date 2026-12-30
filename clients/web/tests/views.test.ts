@@ -24,6 +24,7 @@ const query = <T>(value: { value: T }) => ({ data: value, error: ref(null) });
 vi.mock('@/api/queries', async importOriginal => ({
   ...(await importOriginal<typeof import('@/api/queries')>()),
   LIST_CAP: 3,
+  useConnectionCalls: () => ({ data: ref([]), isPending: ref(false), error: ref(null) }),
   useInbox: () => query(data.inbox),
   useProjects: () => query(data.projects),
   usePendingStaff: () => query(data.staff),

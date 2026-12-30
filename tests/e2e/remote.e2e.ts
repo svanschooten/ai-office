@@ -11,6 +11,7 @@ import { buildCli } from '@svanschooten/ai-office-cli/program';
 import { readEndpoint } from '@svanschooten/ai-office-core/endpoint';
 import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-database';
 import { TestOffice } from './harness';
+import { fakeMcp } from '../helpers/fake-mcp';
 
 /** Every command that can be run, as the CLI declares them. */
 function allCommands(): string[] {
@@ -153,6 +154,7 @@ describe('the CLI against a remote office', () => {
     await cli('backend', 'update', 'spare', '--url', 'http://127.0.0.1:9');
     await cli('backend', 'limits', 'spare', '--max-concurrent', '2');
     await cli('backend', 'vision', 'spare', 'some-vl');
+    await cli('backend', 'private', 'spare', 'some-vl');
     await cli('backend', 'resume', 'spare');
     await cli('backend', 'remove', 'spare');
     // A pasted key goes to secrets.yaml alone, even when the test fails;
@@ -539,6 +541,11 @@ describe('the CLI against a remote office', () => {
     expect(job.withoutMemory).toBe(true);
     const told = await cli('project', 'memory', 'on', job.id);
     expect(told.withoutMemory).toBeFalsy();
+    const ruled = await cli('project', 'text', 'private', job.id);
+    expect(ruled.textRule).toBe('private');
+    expect(await cli('project', 'text', 'anywhere', '--new')).toEqual({
+      textRule: 'anywhere',
+    });
     await cli('project', 'cancel', job.id);
     await cli('memory', 'remove', id);
     expect((await cli('memory', 'list')).items).toEqual([]);
@@ -589,6 +596,112 @@ describe('the CLI against a remote office', () => {
       runs: [{ number: 1, projectId }],
     });
     await cli('routine', 'remove', id);
+  });
+
+  it('reads from a service through a connection', async () => {
+    const mcp = await fakeMcp();
+    const folder = path.join(office.work, 'issues');
+    fs.mkdirSync(folder);
+    try {
+      mcp.key = 'first';
+      mcp.tools = [
+        { name: 'look', annotations: { readOnlyHint: true } },
+        { name: 'send' },
+      ];
+      await cli(
+        ...['connection', 'add', 'desk', '--url', mcp.url],
+        ...['--local', '--api-key', 'first']
+      );
+      const on = async () => {
+        const { tools } = await cli('connection', 'show', 'desk');
+        return tools
+          .filter((t: { state: string }) => t.state === 'on')
+          .map((t: { name: string }) => t.name);
+      };
+      await cli('connection', 'allow', 'desk', '--reading', '--yes');
+      expect(await on()).toEqual(['look']);
+      await cli('connection', 'off', 'desk', 'look');
+      expect(await on()).toEqual([]);
+      mcp.key = 'second';
+      await cli('connection', 'key', 'desk', '--api-key', 'second');
+      await cli('connection', 'check', 'desk');
+      const { id } = await cli('job', 'start', 'Look', '--dir', folder);
+      await cli('connection', 'give', id, 'desk', '--position', 'assistant');
+      expect(await cli('connection', 'list')).toMatchObject([
+        { id: 'desk', projects: [id] },
+      ]);
+      await cli('connection', 'web', id, 'off');
+      expect(await cli('connection', 'project', id)).toMatchObject({
+        connections: [{ connection: 'desk', positions: ['assistant'] }],
+        web: false,
+      });
+      expect(await cli('connection', 'log', id)).toEqual([]);
+      await cli('connection', 'take', id, 'desk');
+      await cli('project', 'cancel', id);
+
+      // What sends waits for the user, and only what is allowed goes out
+      await cli('connection', 'allow', 'desk', 'send', '--yes');
+      const greeting = path.join(office.work, 'greeting');
+      fs.mkdirSync(greeting);
+      const job = await cli(
+        ...['job', 'start', 'Greet the team', '--dir', greeting],
+        ...['--connection', 'desk']
+      );
+      const waiting = await vi.waitFor(
+        async () => {
+          const all = await cli('connection', 'calls');
+          expect(all).toHaveLength(2);
+          return all as { id: string; arguments: { text: string } }[];
+        },
+        { timeout: 60_000, interval: 1000 }
+      );
+      expect(mcp.calls).toEqual([]);
+      const saying = (text: string) =>
+        waiting.find(c => c.arguments.text === text)!.id;
+      await cli(
+        'connection',
+        'refuse',
+        saying('Goodbye'),
+        'Too early',
+        '--yes'
+      );
+      await cli('connection', 'approve', saying('Hello'), '--yes');
+      expect(await cli('connection', 'call', saying('Hello'))).toMatchObject({
+        state: 'sent',
+      });
+      expect(mcp.calls).toEqual([
+        { name: 'send', arguments: { text: 'Hello' } },
+      ]);
+      expect(await cli('project', 'workers', job.id)).toMatchObject([
+        { position: 'assistant' },
+      ]);
+      await cli('project', 'cancel', job.id);
+      await cli('connection', 'remove', 'desk', '--yes');
+      expect(await cli('connection', 'list')).toEqual([]);
+    } finally {
+      await mcp.close();
+    }
+  });
+
+  it('starts signing in with Google, and tells it nothing', async () => {
+    const { address } = await cli(
+      ...['connection', 'add', 'gmail', '--no-wait'],
+      ...['--client-id', 'e2e.apps.googleusercontent.com'],
+      ...['--client-secret', 'e2e-client-secret']
+    );
+    expect(address).toContain('https://accounts.google.com/');
+    expect(address).not.toContain('e2e-client-secret');
+    // Refused by its state, so Google is never asked
+    const other = 'http://127.0.0.1:9/google-sign-in?state=other&code=x';
+    const finish = ['connection', 'sign-in', 'gmail', '--address', other];
+    note(finish);
+    const refused = await office.runCli(finish, laptop, remote);
+    expect(refused.code).not.toBe(0);
+    expect(refused.err).toContain('from another sign-in');
+    const secrets = path.join(office.home, 'config', 'secrets.yaml');
+    expect(fs.readFileSync(secrets, 'utf8')).toContain('e2e-client-secret');
+    await cli('connection', 'forget-google', '--yes');
+    expect(fs.readFileSync(secrets, 'utf8')).not.toContain('e2e-client-secret');
   });
 
   it('manages tokens and the audit log', async () => {

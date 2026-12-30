@@ -18,6 +18,11 @@ export interface DraftingDeps {
     call: (feedback: string | undefined, meter: CallMeter) => Promise<T>,
     options: ModelCallOptions<T>
   ) => Promise<T>;
+  /** Whether a model may get the text of a project. */
+  mayUse: (
+    projectId: ProjectId,
+    model: { backend: string; model: string }
+  ) => boolean;
   beforeStep: (step: { stepNumber: number }) => Promise<undefined>;
   maxTokensPerCall: (backend: string) => number | undefined;
 }

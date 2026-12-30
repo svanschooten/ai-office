@@ -16,6 +16,12 @@ import { UsageError } from '../errors';
 import { excerpt, printable, table } from '../format';
 import { withOfficeFiles } from '../office-files';
 import { onDaemon } from './folder';
+import {
+  describeOutside,
+  outsideOf,
+  withOutside,
+  type OutsideOptions,
+} from './outside';
 
 /** Runs shown with a routine; `--json` has them all. */
 const SHOWN = 10;
@@ -100,7 +106,7 @@ const may = ({ budget, kind }: Routine) => {
       : 'no limit';
 };
 
-interface Options {
+interface Options extends OutsideOptions {
   name?: string;
   every?: string;
   at?: string;
@@ -133,6 +139,7 @@ async function add(
     position,
     backend,
     model,
+    ...outsideOf(rest),
   };
   const data = await withOfficeFiles(context, rootDirectory, accepted =>
     context.client.postRoutines({ ...body, ...accepted })
@@ -212,6 +219,7 @@ async function show(context: CommandContext, id: string): Promise<Outcome> {
       `Folder: ${printable(routine.rootDirectory)}`,
       `As: ${routine.kind === 'job' ? `a small job by ${position ?? 'the assistant'}` : 'a project with a team'}${backend === undefined && model === undefined ? '' : ` (${[backend, model].filter(Boolean).join('/')})`}`,
       `Each run may use: ${may(routine)}`,
+      ...describeOutside(routine),
       '',
       ...(runs.length === 0
         ? ['It has not run yet.']
@@ -249,6 +257,7 @@ async function edit(
     position,
     backend,
     model,
+    ...outsideOf(options),
   };
   if (Object.values(changes).every(value => value === undefined)) {
     throw new UsageError('Say what to change: see --help');
@@ -343,26 +352,28 @@ export function registerRoutineCommands(program: Command, run: Runner) {
       );
 
   limits(
-    routine
-      .command('add')
-      .description(
-        'Add a routine, by default in this folder. This approves each of its runs'
-      )
-      .argument('<what>', 'What to do, or - to read it from stdin')
-      .requiredOption('--every <days>', EVERY)
-      .requiredOption(
-        '--at <times>',
-        "One or more times, by the clock of the office's computer: 08:00,13:30"
-      )
-      .option('-n, --name <name>', 'Name of the routine')
-      .option(
-        '-d, --dir <folder>',
-        "The folder to work in, on the daemon's machine (default: this one)"
-      )
-      .option(
-        '--team',
-        'Make each run a project with a team, and not a small job; needs --tokens or --cost'
-      ),
+    withOutside(
+      routine
+        .command('add')
+        .description(
+          'Add a routine, by default in this folder. This approves each of its runs'
+        )
+        .argument('<what>', 'What to do, or - to read it from stdin')
+        .requiredOption('--every <days>', EVERY)
+        .requiredOption(
+          '--at <times>',
+          "One or more times, by the clock of the office's computer: 08:00,13:30"
+        )
+        .option('-n, --name <name>', 'Name of the routine')
+        .option(
+          '-d, --dir <folder>',
+          "The folder to work in, on the daemon's machine (default: this one)"
+        )
+        .option(
+          '--team',
+          'Make each run a project with a team, and not a small job; needs --tokens or --cost'
+        )
+    ),
     ' (default for a small job: budgets.job of the settings)'
   ).action(run.action(add));
 
@@ -378,15 +389,17 @@ export function registerRoutineCommands(program: Command, run: Runner) {
     .action(run.action(show));
 
   limits(
-    routine
-      .command('edit')
-      .description('Change a routine, from its next run on')
-      .argument('<id>', ID)
-      .option('--what <text>', 'What to do, or - to read it from stdin')
-      .option('--every <days>', EVERY)
-      .option('--at <times>', 'One or more times, such as 08:00,13:30')
-      .option('-n, --name <name>', 'Name of the routine')
-      .option('-d, --dir <folder>', 'The folder to work in'),
+    withOutside(
+      routine
+        .command('edit')
+        .description('Change a routine, from its next run on')
+        .argument('<id>', ID)
+        .option('--what <text>', 'What to do, or - to read it from stdin')
+        .option('--every <days>', EVERY)
+        .option('--at <times>', 'One or more times, such as 08:00,13:30')
+        .option('-n, --name <name>', 'Name of the routine')
+        .option('-d, --dir <folder>', 'The folder to work in')
+    ),
     ''
   )
     .option('--no-own-budget', 'Back to budgets.job of the settings')

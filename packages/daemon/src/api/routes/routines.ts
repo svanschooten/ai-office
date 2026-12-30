@@ -3,6 +3,7 @@
  * is a project like any other, at `/projects/:id`.
  */
 import { z } from 'zod';
+import { TEXT_RULES } from '@svanschooten/ai-office-core/text-rule';
 import { ROUTINE_KINDS } from '@svanschooten/ai-office-core/routines';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { route, type Route } from '../route';
@@ -14,6 +15,7 @@ import {
 } from '../schemas/resources';
 import { done, safeRoot } from './common';
 import type { ApiDeps } from './deps';
+import { Grants, outside } from './grants';
 
 const tag = 'Routines';
 
@@ -55,6 +57,7 @@ const NewBody = z.strictObject({
   position: Id.optional(),
   backend: Id.optional(),
   model: Id.optional(),
+  ...outside,
   acceptOfficeFiles,
 });
 
@@ -76,6 +79,11 @@ const EditBody = z
     position: Id.nullable().optional(),
     backend: Id.nullable().optional(),
     model: Id.nullable().optional(),
+    /** In place of those it has; null for none. */
+    connections: Grants.nullable().optional(),
+    web: z.boolean().optional(),
+    /** Null follows `privacy.text_rule`. */
+    textRule: z.enum(TEXT_RULES).nullable().optional(),
     acceptOfficeFiles,
   })
   .refine(body => Object.keys(body).length > 0, 'names no change');

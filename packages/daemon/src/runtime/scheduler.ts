@@ -18,6 +18,7 @@ import { BackendLimiters, Permit } from './backend-limiter';
 import { BackendFault, BackendFaults } from './backend-faults';
 import type { RetryPolicy } from './model-call';
 import type { BudgetService } from './budget-service';
+import { TextRules } from './text-rules';
 import { TurnInterrupted } from './interrupts';
 import type { TurnAgent, TurnRunner } from './turn-runner';
 import { turnSlot, type TurnSlot } from './turn-slot';
@@ -68,6 +69,8 @@ export interface SchedulerOptions {
   faults?: BackendFaults | undefined;
   /** Meters model calls and holds them to budgets. */
   budgets?: BudgetService | undefined;
+  /** Which models may get a project's text; any without it. */
+  textRules?: TextRules | undefined;
   /** How model calls are retried. */
   retry?: Partial<RetryPolicy> | undefined;
   /** Without it, every project may run. */
@@ -75,6 +78,11 @@ export interface SchedulerOptions {
   /** Retire agents that did nothing for this long. */
   idleTimeoutMs?: number | undefined;
 }
+
+const NO_RULES = new TextRules({
+  project: () => ({}),
+  backend: () => undefined,
+});
 
 /** Events after which something may have become runnable. */
 const WAKING_EVENTS: ReadonlySet<EventType> = new Set([
@@ -170,6 +178,11 @@ export class Scheduler {
   /** The limiter every model call goes through. */
   get backends(): BackendLimiters {
     return this.limiters;
+  }
+
+  /** Which models may get a project's text. */
+  get textRules(): TextRules {
+    return this.options.textRules ?? NO_RULES;
   }
 
   /** Where model calls are metered, if anywhere. */

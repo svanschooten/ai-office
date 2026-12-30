@@ -4,6 +4,7 @@ import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, reactive, ref, toValue } from 'vue';
+import { withPast } from '@/lib/team';
 import { createMemoryHistory, createRouter } from 'vue-router';
 import type { Sources } from '@/lib/chat';
 import type { Reaction } from '@/office/behaviour';
@@ -100,7 +101,12 @@ vi.mock('@/api/queries', () => ({
   useExecution: () => ({ data: ref(undefined), error: ref(null), isFetching: ref(false), refetch: vi.fn() }),
   LIST_CAP: 1000,
   THREAD_CAP: 500,
+  useOutside: () => ({ data: ref({ connections: [], web: true, backends: [] }), error: ref(null) }),
+  useConnections: () => ({ data: ref([]), error: ref(null) }),
+  useOutgoing: () => ({ data: ref([]), error: ref(null) }),
+  useConnectionCalls: () => ({ data: ref([]), isPending: ref(false), error: ref(null) }),
   useSnapshot: () => ({ data: office, error: ref(null) }),
+  useTeam: (id: () => string) => computed(() => withPast(office.value?.workers.filter(w => w.projectId === id()) ?? [], [])),
   CHAT_CAP: 100,
   HISTORY_CAP: 500,
   useInbox: () => ({ data: inbox, error: ref(null) }),

@@ -4,8 +4,10 @@
 
 ## 0.7.0 (2026-12-30)
 
-Tell the office once what holds for all your work, and get the result in your own git.
+Let your workers use GitHub, your mail and your calendar, tell the office once what holds for all your work, and get the result in your own git.
 
+- **Connections:** GitHub, GitLab, Gmail, Google Calendar or another service, for the projects you choose. What sends something asks you first, unless you let that tool go ahead.
+- **Where the text may go:** for each project, to any model, to local and private ones, or to local ones only.
 - **Memory:** short facts about you that every worker knows, written or approved by you.
 - **Your own git:** a project's work on a branch in your repository, and pushed, once you agreed.
 
@@ -15,10 +17,19 @@ Stop the office, copy `~/.ai-office` to be able to go back, run `npm install -g 
 
 ### Added
 
+- **Connections:** workers can use GitHub, GitLab or another service through MCP. `ai-office connection add github --api-key -` adds it with a key of your own, `connection allow` turns on the tools you want, and `connection give` gives them to a project. `--connection` gives one from the start to a small job, a project or a routine, and `--no-web` keeps its workers off the web. Everything is off at first, a tool that changes goes off, and `connection log` shows what workers sent, with the web pages and searches. In the web UI and the building you do the same under **Settings, Tools**, on a project's page and floor sign, and in the forms for new projects, small jobs and routines. A tool that doesn't say it only reads asks first: you see all that it will send, and nothing goes out until you allow that call, on its card in the inbox or with `connection approve`, or refuse it. You can have your answer remembered for the tool, and you can add GitHub with its tools that send. See [Connections](docs/operations.md#connections).
+- **Gmail and Google Calendar:** sign in with Google in place of giving a key. `ai-office connection add gmail`, or *Add a connection* in the web UI and the building, walks you through making your own Google client and signing in. It can only read unless you say otherwise. See [Gmail and Google Calendar](docs/operations.md#gmail-and-google-calendar).
 - **What the office remembers of you:** `ai-office memory add "I write British English"` tells every worker of all your projects, once. At most 20 short facts, which you can list, change and remove; the event log never has their text. Leave a project out with `--no-memory` or `ai-office project memory off`. Benchmarks never get them. See [what the office remembers](docs/operations.md#what-the-office-remembers-of-you).
 - **Facts the office suggests:** `ai-office memory suggest on` lets it draft facts to remember from what you type for a project: answers, reasons and changes, never what a worker, a file or a website says. It is off at first, and no worker gets one before you approve it with `ai-office memory approve`.
 - **The memory in the web UI and the building:** a **Memory** page, and a notebook in the penthouse, to add, change and remove facts, to approve what the office suggests beside your own words, and to turn suggestions on. A project's page, its floor sign and the forms for new projects and small jobs can leave the project out.
+- **Where a project's text may go:** `--text local` on a new project, small job or routine, or `ai-office project text local`, keeps its text on the models on your computer or network. `private` also allows the models you marked private; `ai-office backend private venice --from-provider` marks those that Venice says are. The office checks it before each request to a model, and pauses a project whose worker's model isn't allowed. `ai-office project text local --new` is for what you start from then on. In the web UI and the building it is on a project's page and floor sign, and in the forms for something new. See [where the text may go](docs/operations.md#where-the-text-of-a-project-may-go).
 - **Your own git:** `ai-office git commit` puts a project's work on a branch of its own in your repository, once you have seen the files, the branch and the message. Your own branch, files and staged changes stay as they are. `ai-office git push` pushes that branch after you agreed to the address, never with force. A sign-off below the message says which models and workers made it; change it with `git.sign_off_template`, or switch it off for a project or the office. No hooks run. In the web UI it is in the *Files* tab of a project, and in the building in the *Finished work* of its floor. See [your own git](docs/operations.md#your-own-git).
+
+### Changed and fixed
+
+- **The whole team of a project:** its **Team** tab also shows who left, also after the project is archived, and who came back is there once. Their names stay in its messages and budget. `ai-office project workers` lists them.
+- **The doctor says when the database is damaged:** `ai-office office doctor` now runs SQLite's own check on it and says what to do if it fails. The doctor no longer writes to the database or its log.
+- **After the CEO moved to another model,** new workers without one of their own get that model at once, not after a restart.
 
 ## 0.6.1 (2026-12-30)
 

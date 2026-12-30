@@ -53,11 +53,13 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'project create': [
     'ai-office project create "A blog with markdown support"',
     'ai-office project create "A shop" --name shop --dir ~/code/shop',
+    'ai-office project create "Answer the open questions" --connection github=researcher',
   ],
   job: ['ai-office job start "Summarize the PDF files in this folder"'],
   'job start': [
     'ai-office job start "Summarize the PDF files in this folder"',
     'ai-office job start "Fix the broken links in the docs" --dir ~/code/shop --position coder --cost 0.50',
+    'ai-office job start "Sum up the issues of this week" --connection github --no-web',
   ],
   'job list': ['ai-office job list'],
   'job continue': [
@@ -79,6 +81,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'routine edit': [
     'ai-office routine edit R1 --every weekday --at 09:00',
     'ai-office routine edit R1 --cost 0.50',
+    'ai-office routine edit R1 --connection github',
   ],
   'routine pause': ['ai-office routine pause R1'],
   'routine resume': ['ai-office routine resume R1'],
@@ -105,6 +108,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   ],
   'project archive': ['ai-office project archive <id>'],
   'project delete': ['ai-office project delete <id> --yes'],
+  'project workers': ['ai-office project workers'],
   'project team': ['ai-office project team'],
   'project plan': [
     'ai-office project plan',
@@ -121,6 +125,11 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office project checkpoints default',
   ],
   'project lessons': ['ai-office project lessons on'],
+  'project text': [
+    'ai-office project text local <id>',
+    'ai-office project text anywhere <id>',
+    'ai-office project text private --new',
+  ],
   'project memory': ['ai-office project memory off <id>'],
   'project budget': ['ai-office project budget --tokens 2000000 --cost 5'],
   approve: ['ai-office approve team', 'ai-office approve plan'],
@@ -318,6 +327,46 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office web-search connect brave --api-key-env BRAVE_API_KEY',
   ],
   'web-search disconnect': ['ai-office web-search disconnect'],
+  connection: ['ai-office connection add github --api-key -'],
+  'connection add': [
+    'ai-office connection add github --api-key -',
+    'ai-office connection add github --sending --api-key -',
+    'ai-office connection add gitlab --api-key-env GITLAB_TOKEN',
+    'ai-office connection add notes --url http://192.168.1.20:8080/mcp --local',
+    'ai-office connection add gmail',
+    'ai-office connection add google-calendar --sending',
+  ],
+  'connection list': ['ai-office connection list'],
+  'connection show': [
+    'ai-office connection show github',
+    'ai-office connection show github issue_read',
+  ],
+  'connection allow': [
+    'ai-office connection allow github issue_read list_issues',
+    'ai-office connection allow notes --reading',
+    'ai-office connection allow github add_issue_comment --ask',
+  ],
+  'connection calls': ['ai-office connection calls'],
+  'connection call': ['ai-office connection call <id>'],
+  'connection approve': [
+    'ai-office connection approve <id>',
+    'ai-office connection approve <id> --remember',
+  ],
+  'connection refuse': ['ai-office connection refuse <id> "not this week"'],
+  'connection off': ['ai-office connection off github issue_read'],
+  'connection key': ['ai-office connection key github --api-key -'],
+  'connection check': ['ai-office connection check github'],
+  'connection remove': ['ai-office connection remove github'],
+  'connection project': ['ai-office connection project <id>'],
+  'connection give': [
+    'ai-office connection give <id> github',
+    'ai-office connection give <id> github --position researcher',
+  ],
+  'connection take': ['ai-office connection take <id> github'],
+  'connection web': ['ai-office connection web <id> off'],
+  'connection log': ['ai-office connection log <id>'],
+  'connection sign-in': ['ai-office connection sign-in gmail'],
+  'connection forget-google': ['ai-office connection forget-google'],
   backend: ['ai-office backend list'],
   'backend list': ['ai-office backend list'],
   'backend connect': [
@@ -334,6 +383,11 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'backend limits': [
     'ai-office backend limits lmstudio',
     'ai-office backend limits lmstudio --max-concurrent 2',
+  ],
+  'backend private': [
+    'ai-office backend private venice --from-provider',
+    'ai-office backend private venice',
+    'ai-office backend private venice --none',
   ],
   'backend vision': [
     'ai-office backend vision lmstudio',

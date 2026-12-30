@@ -2,9 +2,15 @@ import { ApiRequestError } from '@svanschooten/ai-office-contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { ref } from 'vue';
 
 const api = vi.hoisted(() => ({ postProjects: vi.fn() }));
-vi.mock('@/api/client', () => ({ describeError: String, api }));
+vi.mock('@/api/client', () => ({ describeError: String, api, may: () => true }));
+vi.mock('@/api/queries', async original => ({
+  ...(await original<object>()),
+  useConnections: () => ({ data: ref([{ id: 'github', tools: [] }]), error: ref(null) }),
+  usePositions: () => ({ data: ref(new Map([['coder', { id: 'coder', name: 'Coder', role: 'worker' }], ['pm', { id: 'pm', name: 'Manager', role: 'project_manager' }]])), error: ref(null) }),
+}));
 
 const { default: NewProjectForm } = await import('@/components/NewProjectForm.vue');
 const { forgetNewProject } = await import('@/lib/drafts');
@@ -74,4 +80,21 @@ it('starts with the checkpoints chosen here, or leaves them to the settings', as
   await again.get('details select').setValue('own');
   await send(again);
   expect(api.postProjects).toHaveBeenLastCalledWith({ description: 'A site', rootDirectory: '/sites/a', checkpoints: [] });
+});
+
+it('gives it connections, for all workers or the positions chosen', async () => {
+  const view = await filled();
+  const box = (label: string) => view.findAll('label').find(l => l.text().startsWith(label))!.get('input');
+  expect(view.text()).toContain('No tool is on yet');
+  await box('github').setValue(true);
+  await box('Chosen positions').setValue();
+  expect(view.get('button[type=submit]').attributes('disabled')).toBeDefined();
+  expect(view.text()).not.toContain('Manager');
+  await box('Coder').setValue(true);
+  await send(view);
+  expect(api.postProjects).toHaveBeenLastCalledWith({
+    description: 'A site',
+    rootDirectory: '/sites/a',
+    connections: [{ connection: 'github', positions: ['coder'] }],
+  });
 });

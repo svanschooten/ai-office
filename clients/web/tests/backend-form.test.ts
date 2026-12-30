@@ -5,8 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const patch = vi.fn();
 const post = vi.fn();
+const models = vi.fn();
 vi.mock('@/api/client', () => ({
-  api: { patchBackendsById: patch, postBackends: post },
+  api: { patchBackendsById: patch, postBackends: post, getBackendsByIdModels: models },
   describeError: (error: unknown) => String(error),
 }));
 
@@ -17,6 +18,7 @@ const own: Backend = {
   type: 'openai-compatible',
   url: 'https://models.example/v1',
   timeout: 30000,
+  local: false,
   has_api_key: true,
   api_key_source: 'secret',
   literal_api_key_stored: false,
@@ -53,6 +55,28 @@ describe('BackendForm', () => {
       'own',
       { url: 'https://other.example/v1', api_key: null },
     ]);
+  });
+
+  it('marks the models that the provider lists as private', async () => {
+    models.mockResolvedValue({ items: [{ id: 'a', private: true }, { id: 'b', private: false }], next: null });
+    const view = form();
+    const ask = () => view.findAll('button').find(b => b.text().startsWith('Mark what'))!.trigger('click');
+    await ask();
+    await flushPromises();
+    expect(view.text()).toContain('1 of its 2 models');
+    expect(patch).not.toHaveBeenCalled();
+    await view.get('form').trigger('submit');
+    await flushPromises();
+    expect(patch.mock.lastCall![1]).toEqual({ private_models: ['a'] });
+
+    models.mockResolvedValue({ items: [{ id: 'a' }], next: null });
+    await ask();
+    await flushPromises();
+    expect(view.text()).toContain("doesn't say which");
+  });
+
+  it('asks nothing of that for a backend on this network', () => {
+    expect(form({ ...own, local: true }).find('select[name=private]').exists()).toBe(false);
   });
 
   it('says which models can see images, and leaves the default alone', async () => {

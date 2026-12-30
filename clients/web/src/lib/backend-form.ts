@@ -13,6 +13,9 @@ type LimitKey = (typeof LIMITS)[number][0];
 /** Which models can see images: `default` leaves it to the office. */
 export type Vision = 'default' | 'all' | 'some' | 'none';
 
+/** Which models are marked private. */
+export type Marked = 'none' | 'all' | 'some';
+
 export interface BackendFields {
   id: string;
   type: ProviderType;
@@ -26,6 +29,8 @@ export interface BackendFields {
   limits: Record<LimitKey, string | number>;
   vision: Vision;
   visionModels: string;
+  marked: Marked;
+  privateModels: string;
 }
 
 function visionOf(models: readonly string[] | undefined): Vision {
@@ -36,7 +41,7 @@ function visionOf(models: readonly string[] | undefined): Vision {
 
 /** What the form shows for a backend, or for a new one. A stored key is never shown. */
 export function fieldsOf(backend: Partial<Backend> = {}): BackendFields {
-  const { id = '', type = 'openai-compatible', url = '', api_key_env = '', timeout = '', priority = '', limits, vision_models } = backend;
+  const { id = '', type = 'openai-compatible', url = '', api_key_env = '', timeout = '', priority = '', limits, vision_models, private_models: marked = [] } = backend;
   const vision = visionOf(vision_models);
   return {
     id,
@@ -50,6 +55,8 @@ export function fieldsOf(backend: Partial<Backend> = {}): BackendFields {
     limits: Object.fromEntries(LIMITS.map(([key]) => [key, limits?.[key] ?? ''])) as BackendFields['limits'],
     vision,
     visionModels: vision === 'some' ? (vision_models ?? []).join(', ') : '',
+    marked: marked.length === 0 ? 'none' : marked.includes('*') ? 'all' : 'some',
+    privateModels: marked.includes('*') ? '' : marked.join(', '),
   };
 }
 
@@ -78,6 +85,12 @@ function visionModelsOf({ vision, visionModels }: BackendFields): string[] | und
   }
 }
 
+function privateModelsOf({ marked, privateModels }: BackendFields): string[] | undefined {
+  if (marked === 'all') return ['*'];
+  const models = marked === 'some' ? modelList(privateModels) : [];
+  return models.length === 0 ? undefined : models;
+}
+
 /** What is set by the form, apart from its key; undefined for what isn't. */
 const valuesOf = (fields: BackendFields) => ({
   url: fields.url.trim() || undefined,
@@ -86,6 +99,7 @@ const valuesOf = (fields: BackendFields) => ({
   priority: numberOf(fields.priority),
   limits: limitsOf(fields),
   vision_models: visionModelsOf(fields),
+  private_models: privateModelsOf(fields),
 });
 
 export const newBackend = (fields: BackendFields): PostBackendsBody => ({

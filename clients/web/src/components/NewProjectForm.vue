@@ -5,11 +5,14 @@ import { keys } from '@/api/keys';
 import { useAction } from '@/lib/action';
 import { forgetNewProject, newProject as form } from '@/lib/drafts';
 import { useOfficeFiles } from '@/lib/office-files';
+import { startOutside, unfinished } from '@/lib/outside';
 import ErrorNote from './ErrorNote.vue';
 import FolderField from './FolderField.vue';
 import NewProjectCheckpoints from './NewProjectCheckpoints.vue';
 import OfficeFilesNote from './OfficeFilesNote.vue';
 import WithoutMemory from './memory/WithoutMemory.vue';
+import OutsideFields from './outside/OutsideFields.vue';
+import TextRuleField from './outside/TextRuleField.vue';
 
 const emit = defineEmits<{ created: [id: string] }>();
 const { busy, error, run } = useAction();
@@ -26,6 +29,7 @@ async function create() {
       ...(form.name.trim() === '' ? {} : { name: form.name.trim() }),
       ...(form.checkpoints === undefined ? {} : { checkpoints: form.checkpoints }),
       ...(form.withoutMemory ? { withoutMemory: true } : {}),
+      ...startOutside(form),
       ...accepted,
     });
     id = created.projectId;
@@ -49,6 +53,8 @@ async function create() {
     <FolderField v-model="form.rootDirectory" label="Folder" />
     <NewProjectCheckpoints />
     <WithoutMemory v-model="form.withoutMemory" />
+    <TextRuleField v-model="form.textRule" />
+    <OutsideFields v-model="form" />
     <OfficeFilesNote v-if="held.length > 0" :files="held" />
     <ErrorNote v-else :error="error" />
     <div class="actions">
@@ -56,7 +62,7 @@ async function create() {
       <button
         class="button primary"
         type="submit"
-        :disabled="busy || !form.description.trim() || !form.rootDirectory.trim()"
+        :disabled="busy || !form.description.trim() || !form.rootDirectory.trim() || unfinished(form.connections)"
       >
         {{ held.length > 0 ? 'Use these files and create' : 'Create project' }}
       </button>

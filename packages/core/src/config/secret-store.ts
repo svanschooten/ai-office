@@ -2,8 +2,8 @@
  * The keys the office keeps for the user, in `secrets.yaml` next to
  * `backends.yaml`: readable by the user alone (0600), never sent back
  * through the API. A key pasted in a client lands here, so `backends.yaml`
- * can be shared or committed without one. The key of a search service is kept
- * here too.
+ * can be shared or committed without one. The keys of search services and of
+ * connections are kept here too.
  */
 
 import * as fs from 'fs';
@@ -19,28 +19,57 @@ const KeysSchema = z
   .optional()
   .default({});
 
+const ClientSchema = z.object({
+  client_id: z.string().min(1),
+  client_secret: z.string().min(1),
+});
+
 const SecretsSchema = z.object({
   backends: KeysSchema,
   /** By search service, for `web_search`. */
   search: KeysSchema,
+  /** By connection (ADR-033). */
+  connections: KeysSchema,
+  /** The user's own Google client, shared by the Google connections. */
+  google_client: ClientSchema.optional(),
+  /** By connection: a sign-in with Google, and the client that made it. */
+  sign_ins: z
+    .record(
+      z.string(),
+      ClientSchema.extend({
+        service: z.string(),
+        refresh_token: z.string().min(1),
+        scopes: z.array(z.string()),
+      })
+    )
+    .optional()
+    .default({}),
 });
 
-/** A part of the file: whose keys they are. */
-type Section = keyof z.output<typeof SecretsSchema>;
+export type GoogleClient = z.output<typeof ClientSchema>;
+export type GoogleSignInKeys = z.output<
+  typeof SecretsSchema
+>['sign_ins'][string];
 
-const HEADER = `Keys AI.Office keeps for you, by backend id and search service.
+/** A part of the file: whose keys they are. */
+type Section = 'backends' | 'search' | 'connections';
+
+const HEADER = `Keys AI.Office keeps for you, by backend, search service and connection.
 Only your user can read this file, and the API never shows what is in it. Set
 and remove keys with \`ai-office backend connect\`, \`backend update --api-key\`,
-\`web-search connect\` or the web UI.
+\`web-search connect\`, \`connection add\` or the web UI. The sign-ins with Google
+are here too.
 `;
 
 /** Owner read and write only. */
 const PRIVATE = 0o600;
 
-const NO_KEYS = { backends: {}, search: {} };
+const NO_KEYS = { backends: {}, search: {}, connections: {} };
 
 export class SecretStore {
   private keys: Record<Section, Record<string, string>> = NO_KEYS;
+  private google: GoogleClient | undefined;
+  private signIns: Record<string, GoogleSignInKeys> = {};
   /** When the file was read, to pick up a change made by hand. */
   private readAt: number | undefined;
 
@@ -76,6 +105,61 @@ export class SecretStore {
   /** Remove a search service's key; whether it had one. */
   removeSearchKey(service: string): boolean {
     return this.removeKey('search', service);
+  }
+
+  /** The stored key of a connection, if any. */
+  connectionKey(id: string): string | undefined {
+    return this.key('connections', id);
+  }
+
+  /** Store a connection's key; the file is created with 0600. */
+  setConnectionKey(id: string, key: string): void {
+    this.setKey('connections', id, key);
+  }
+
+  /** Remove a connection's key; whether it had one. */
+  removeConnectionKey(id: string): boolean {
+    return this.removeKey('connections', id);
+  }
+
+  /** The user's Google client, if they gave one. */
+  googleClient(): GoogleClient | undefined {
+    this.refresh();
+    return this.google;
+  }
+
+  setGoogleClient(client: GoogleClient): void {
+    this.write(doc => doc.setIn(['google_client'], doc.createNode(client)));
+  }
+
+  removeGoogleClient(): void {
+    if (this.googleClient() === undefined) return;
+    this.write(doc => {
+      doc.deleteIn(['google_client']);
+    });
+  }
+
+  /** The sign-in of a connection, if it has one. */
+  signIn(id: string): GoogleSignInKeys | undefined {
+    this.refresh();
+    return Object.hasOwn(this.signIns, id) ? this.signIns[id] : undefined;
+  }
+
+  /** The connections that are signed in. */
+  signedIn(): string[] {
+    this.refresh();
+    return Object.keys(this.signIns);
+  }
+
+  setSignIn(id: string, keys: GoogleSignInKeys): void {
+    this.write(doc => doc.setIn(['sign_ins', id], doc.createNode(keys)));
+  }
+
+  removeSignIn(id: string): void {
+    if (this.signIn(id) === undefined) return;
+    this.write(doc => {
+      doc.deleteIn(['sign_ins', id]);
+    });
   }
 
   private key(section: Section, id: string): string | undefined {
@@ -136,6 +220,8 @@ export class SecretStore {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       this.keys = NO_KEYS;
+      this.google = undefined;
+      this.signIns = {};
       this.readAt = undefined;
       return;
     }
@@ -168,6 +254,12 @@ export class SecretStore {
       Object.fromEntries(
         Object.entries(data[section]).map(([id, { api_key }]) => [id, api_key])
       );
-    this.keys = { backends: keysOf('backends'), search: keysOf('search') };
+    this.google = data.google_client;
+    this.signIns = data.sign_ins;
+    this.keys = {
+      backends: keysOf('backends'),
+      search: keysOf('search'),
+      connections: keysOf('connections'),
+    };
   }
 }

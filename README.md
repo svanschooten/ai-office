@@ -112,11 +112,12 @@ The office runs agents that read and write your files, so it assumes a model may
 | Files | Only inside the project folder: no `..`, no symlinks or hard links out, no `.git`, `.env*` or the project document |
 | Code and commands | A disposable container that sees only the project folder, without network by default. No sandbox, no execution. `config.yaml`, or a [position](docs/positions.md#the-sandbox) (its file or an `admin` client), can open the network |
 | Web | Public addresses only, checked again at every redirect |
+| Connections | None until you add one, turn on its tools and give it to a project; a tool that doesn't say it only reads asks you first, unless you let it go ahead |
 | API | Loopback only by default; a token with scopes on every request; remote use only with TLS |
 | Secrets | API keys are never returned or logged; keep them in environment variables |
 | Audit | Every change is in a hash-chained event log (`ai-office events verify`) |
 
-Not covered: a single user, who is trusted; whoever can use your account, or the Docker socket, controls the office; what you let workers read goes to the model backend you chose; text from the web or a project can steer a model within the limits above; on a case-insensitive drive, such as `/mnt/c` in WSL, code that agents run can [read and change protected files](docs/operations.md#a-project-on-a-case-insensitive-drive). Tool results from files, the wiki, the web and the sandbox reach a model inside `<external>` tags, which it is told to read as material and never as instructions; this makes steering harder, but it is not a boundary.
+Not covered: a single user, who is trusted; whoever can use your account, or the Docker socket, controls the office; what you let workers read goes to the model backend you chose ([a rule per project](docs/operations.md#where-the-text-of-a-project-may-go) can keep it on local or private models); text from the web or a project can steer a model within the limits above; on a case-insensitive drive, such as `/mnt/c` in WSL, code that agents run can [read and change protected files](docs/operations.md#a-project-on-a-case-insensitive-drive). Tool results from files, the wiki, the web and the sandbox reach a model inside `<external>` tags, which it is told to read as material and never as instructions; this makes steering harder, but it is not a boundary.
 
 ## Remote Setup
 
@@ -157,6 +158,8 @@ The other groups:
 | `task`, `position` | Look at tasks; manage position templates |
 | `benchmark` | See how good a model is at the work of an office |
 | `backend`, `model` | Add and test model backends; token usage |
+| `connection`, `web-search` | Let workers use GitHub, your mail or calendar, and search the web |
+| `memory`, `lesson` | What every worker knows of you, and what earlier work taught |
 | `folder` | See and make the folders a project can have |
 | `token`, `session`, `context`, `tls` | Access from browsers and other machines |
 | `events` | Export and verify the audit log |
@@ -264,7 +267,7 @@ AI.Office keeps its configuration in `~/.ai-office/` (`AI_OFFICE_HOME` moves it)
 |---|---|
 | `config/config.yaml` | Office settings: limits, budgets, server, sandbox |
 | `config/backends.yaml` | The model providers |
-| `config/secrets.yaml` | API keys of providers and the search service, given through the CLI or the web UI; readable by you only, never shown |
+| `config/secrets.yaml` | API keys of providers, the search service and connections, given through the CLI or the web UI; readable by you only, never shown |
 | `config/names.txt` | Worker names, one per line |
 | `positions/*.yaml` | Your own [position templates](#positions--workers) |
 | `templates/messages/*.md` | Your own versions of the office's messages |
@@ -316,6 +319,8 @@ tools:
 - **Checks on Hand-In**: your own commands, such as the tests, run before a task is reviewed, and a failure goes straight back to the worker
 - **Save Points**: see what changed in a project's files, and go back, with or without git
 - **Playbooks and Lessons**: how a kind of work is done, and advice from work that was sent back, which no worker gets until you approve it
+- **Connections**: GitHub, GitLab, Gmail, Google Calendar and other services through MCP, for the projects you choose
+- **Where the Text May Go**: any model, local and private ones, or local ones only, for each project
 - **Memory**: what holds for all your projects, told once
 - **Your Own Git**: a project's work on a branch in your repository, and pushed, once you agreed
 - **Audit Log**: every change as an event in a hash-chained log

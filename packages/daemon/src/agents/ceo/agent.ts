@@ -84,6 +84,10 @@ import {
 import { ProjectLifecycle } from './projects';
 import { SmallJobs } from './jobs';
 import { Routines } from './routines';
+import type {
+  ConnectionAccess,
+  ConnectionGiver,
+} from '../../runtime/connections';
 import { OfficeMemory } from '../../runtime/memory';
 import { TeamHiring } from './hiring';
 import { TeamProposals } from './team-proposals';
@@ -116,6 +120,8 @@ export interface CEODeps {
   execution?: ExecutionService | undefined;
   /** What the workers' `web_search` asks. */
   search?: WebSearcher | undefined;
+  /** What workers have from outside (ADR-033). */
+  connections?: (ConnectionAccess & ConnectionGiver) | undefined;
   /** Gives the CEO and its workers their turns; its own when omitted. */
   scheduler?: Scheduler | undefined;
   /** Where the save points of projects are kept; none are made without. */
@@ -240,6 +246,8 @@ export class CEOWorker extends BaseAgent {
     const drafting: DraftingDeps = {
       models: deps.models,
       callModel: (call, options) => this.callModel(call, options),
+      mayUse: (projectId, { backend, model }) =>
+        scheduler.textRules.mayUse(projectId, backend, model),
       beforeStep: this.beforeStep,
       maxTokensPerCall: backend =>
         scheduler.backends.for(backend).maxTokensPerCall,
@@ -272,6 +280,7 @@ export class CEOWorker extends BaseAgent {
       embeddings: deps.embeddings,
       execution: deps.execution,
       search: deps.search,
+      connections: deps.connections,
       store: deps.office.getDatabase(),
       playbooks: deps.playbooks,
       events: deps.events,
@@ -297,6 +306,7 @@ export class CEOWorker extends BaseAgent {
       events: deps.events,
       messageTemplates,
       scheduler,
+      connections: deps.connections,
       deniedRoots: deps.deniedRoots ?? [],
       board: this.board,
       savePoints: this.savePoints,
@@ -352,6 +362,7 @@ export class CEOWorker extends BaseAgent {
       agent: () => this.mastraAgent,
       backendType: () => this.backendType,
       callModel: (call, options) => this.callModel(call, options),
+      mayAnswer: id => this.context.ceoMayRead(id),
       beforeStep: this.beforeStep,
     });
     this.context.projects = this.projects;
@@ -787,6 +798,7 @@ export class CEOWorker extends BaseAgent {
   moveTo(backend: string, model: string): void {
     this.moveModel({ backend, id: model });
     this.config = { ...this.config, backend, model };
+    this.context.config = this.config;
   }
 
   /**

@@ -68,6 +68,7 @@ describe('the command set', () => {
         'delete',
         'change',
         'move',
+        'workers',
         'team',
         'plan',
         'questions',
@@ -76,6 +77,7 @@ describe('the command set', () => {
         'checkpoints',
         'lessons',
         'memory',
+        'text',
         'budget',
       ],
       job: ['start', 'list', 'continue', 'to-project', 'from-project'],
@@ -145,6 +147,27 @@ describe('the command set', () => {
       ],
       position: ['list', 'show', 'new', 'validate'],
       'web-search': ['show', 'connect', 'disconnect'],
+      connection: [
+        'add',
+        'list',
+        'show',
+        'allow',
+        'calls',
+        'call',
+        'approve',
+        'refuse',
+        'off',
+        'key',
+        'check',
+        'remove',
+        'project',
+        'give',
+        'take',
+        'web',
+        'log',
+        'sign-in',
+        'forget-google',
+      ],
       backend: [
         'connect',
         'list',
@@ -153,6 +176,7 @@ describe('the command set', () => {
         'remove',
         'limits',
         'vision',
+        'private',
         'usage',
         'add',
         'update',
@@ -1061,6 +1085,21 @@ describe('working with a project', () => {
       rpm: 30,
     });
     expect(await json('backend', 'limits', id, '--clear')).toEqual({});
+  });
+
+  it('says which models of a backend are marked private', async () => {
+    await json('backend', 'add', 'far', '--type', 'openai-compatible', '--url', 'https://far.example/v1'); // prettier-ignore
+    const marked = (...args: string[]) =>
+      json('backend', 'private', 'far', ...args);
+    expect(await marked()).toEqual({ local: false, private_models: [] });
+    expect(await marked('a', 'b')).toEqual({
+      local: false,
+      private_models: ['a', 'b'],
+    });
+    expect(await marked('--all')).toMatchObject({ private_models: ['*'] });
+    expect(await marked('--none')).toMatchObject({ private_models: [] });
+    expect((await cli('backend', 'private', 'far', 'a', '--all')).code).not.toBe(0); // prettier-ignore
+    await json('backend', 'remove', 'far');
   });
 
   it('says which models of a backend can see images', async () => {

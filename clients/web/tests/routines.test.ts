@@ -1,4 +1,4 @@
-import { ApiRequestError, type Position, type Routine, type RoutineRun } from '@svanschooten/ai-office-contract';
+import { ApiRequestError, type McpConnection, type Position, type Routine, type RoutineRun } from '@svanschooten/ai-office-contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { enableAutoUnmount, flushPromises, mount, type DOMWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,11 +16,13 @@ const scopes = new Set<string>();
 const routines = ref<Routine[]>([]);
 const runs = ref<RoutineRun[]>([]);
 const positions = ref(new Map<string, Position>());
+const connections = ref<McpConnection[]>([]);
 vi.mock('@/api/client', () => ({ api, may: (scope: string) => scopes.has(scope), describeError: String }));
 vi.mock('@/api/queries', () => ({
   useRoutines: () => ({ data: routines, error: ref(null) }),
   useRoutineRuns: () => ({ data: runs, error: ref(null) }),
   usePositions: (enabled: unknown) => ({ data: toValue(enabled as boolean) ? positions : ref(undefined), error: ref(null) }),
+  useConnections: () => ({ data: connections, error: ref(null) }),
   useFolder: () => ({ data: ref(undefined), error: ref(null), isLoading: ref(false) }),
 }));
 vi.mock('@/api/settings', () => ({
@@ -60,6 +62,7 @@ beforeEach(() => {
   ['read', 'interact', 'approve'].forEach(s => scopes.add(s));
   routines.value = [WEEKLY];
   runs.value = [];
+  connections.value = [{ id: 'github', tools: [{ state: 'on' }] } as McpConnection];
   positions.value = new Map([['writer', { id: 'writer', name: 'Writer', role: 'worker' } as Position]]);
 });
 
@@ -176,6 +179,45 @@ describe('the form', () => {
     await view.get('[aria-label="Time"]').setValue('09:00');
     await save(view);
     expect(api.patchRoutinesById).toHaveBeenCalledWith('R1', { schedule: { at: ['09:00'], weekdays: ['monday'] } });
+  });
+});
+
+describe('what a routine has from outside', () => {
+  const given: Routine = { ...WEEKLY, connections: [{ connection: 'github', positions: ['writer', 'assistant'] }, { connection: 'gitlab' }], web: false };
+
+  it('is sent only when chosen', async () => {
+    const view = mount(RoutineForm, { global });
+    await view.get('textarea').setValue('Sum it up');
+    await view.get('input[placeholder^="/home"]').setValue('/work/notes');
+    const box = (label: string) => view.findAll('label').find(l => l.text().startsWith(label))!.get('input');
+    await box('github').setValue(true);
+    await box('Workers may use the web').setValue(false);
+    await save(view);
+    expect(api.postRoutines).toHaveBeenCalledWith(expect.objectContaining({ connections: [{ connection: 'github' }], web: false }));
+  });
+
+  it('is compared without caring for order', () => {
+    const after = (change: object) => {
+      const plan = planOf({ ...typedOf(given), ...change });
+      return 'plan' in plan ? changesOf(given, plan.plan) : plan;
+    };
+    expect(after({})).toEqual({});
+    expect(after({ connections: [{ connection: 'gitlab' }, { connection: 'github', positions: ['assistant', 'writer'] }] })).toEqual({});
+    expect(after({ connections: [], web: true })).toEqual({ connections: null, web: true });
+    expect(after({ textRule: 'local' })).toEqual({ textRule: 'local' });
+    expect(after({ connections: [{ connection: 'github', positions: [] }] })).toEqual({ problem: 'Choose at least one position, or give it to all workers.' });
+  });
+
+  it('is cleared with the form, and shows on the card', async () => {
+    const view = mount(RoutineForm, { global, props: { routine: given } });
+    for (const name of ['github', 'gitlab']) await view.findAll('label').find(l => l.text().startsWith(name))!.get('input').setValue(false);
+    await view.findAll('label').find(l => l.text() === 'Workers may use the web')!.get('input').setValue(true);
+    await save(view);
+    expect(api.patchRoutinesById).toHaveBeenCalledWith('R1', { connections: null, web: true });
+    routines.value = [given];
+    const book = mount(RoutineBook, { global });
+    expect(book.text()).toContain('github (writer, assistant); gitlab (all workers)');
+    expect(book.text()).toContain('No web');
   });
 });
 
