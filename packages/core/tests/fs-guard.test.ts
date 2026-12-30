@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -519,6 +519,53 @@ describe('fs-guard', () => {
         createWriteFileTool(root).execute({ path: 'hard.txt', content: 'x' })
       ).rejects.toThrow('hard-linked');
       expect(fs.readFileSync(target, 'utf8')).toBe('OUTSIDE');
+    });
+
+    it.each([
+      ['.env', 'config/settings'],
+      ['.ai-office/office.db', 'data/office'],
+    ])('keeps away from what a link named %s leads to', async (link, real) => {
+      const file = path.join(root, real);
+      fs.mkdirSync(path.dirname(file));
+      fs.mkdirSync(path.join(root, '.ai-office'));
+      fs.writeFileSync(file, 'SECRET');
+      fs.writeFileSync(path.join(path.dirname(file), 'other'), 'fine');
+      fs.symlinkSync(file, path.join(root, link));
+      for (const name of [link, real]) {
+        await expect(
+          createReadFileTool(root).execute({ path: name })
+        ).rejects.toThrow('forbidden');
+        await expect(
+          createWriteFileTool(root).execute({ path: name, content: 'x' })
+        ).rejects.toThrow('forbidden');
+      }
+      expect(fs.readFileSync(file, 'utf8')).toBe('SECRET');
+      const other = path.join(path.dirname(real), 'other');
+      await expect(
+        createReadFileTool(root).execute({ path: other })
+      ).resolves.toEqual({ content: '1| fine' });
+    });
+
+    it('names the file in an error, not how it was opened', async () => {
+      fs.mkdirSync(path.join(root, 'dir'));
+      await expect(
+        createWriteFileTool(root).execute({ path: 'dir', content: 'x' })
+      ).rejects.toThrow(`open '${path.join(fs.realpathSync(root), 'dir')}'`);
+    });
+
+    it('looks for such links once in ten seconds', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+      try {
+        fs.writeFileSync(path.join(root, 'a.txt'), 'a');
+        const read = () => createReadFileTool(root).execute({ path: 'a.txt' });
+        await read();
+        fs.symlinkSync('a.txt', path.join(root, '.env'));
+        await expect(read()).resolves.toMatchObject({ content: 'a' });
+        vi.advanceTimersByTime(10_000);
+        await expect(read()).rejects.toThrow('.env leads to it');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('the size limit ignores .git, node_modules and .ai-office', async () => {
