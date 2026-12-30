@@ -21,6 +21,8 @@ interface StartOptions extends Limits, OutsideOptions {
   position?: string;
   backend?: string;
   model?: string;
+  /** False to leave out what the office remembers. */
+  memory: boolean;
 }
 
 const limited = (command: Command, what: string) =>
@@ -39,6 +41,7 @@ async function start(
     position,
     backend,
     model,
+    memory,
     connection,
     web,
     ...limits
@@ -53,6 +56,7 @@ async function start(
     position,
     backend,
     model,
+    ...(memory ? {} : { withoutMemory: true }),
     budget: budgetOf({ ...limits }),
     ...outsideOf({ connection, web }),
   };
@@ -112,6 +116,7 @@ export function registerJobCommands(program: Command, run: Runner) {
           '--model <model>',
           "Model, instead of the position's own; with --backend"
         )
+        .option('--no-memory', 'Leave out what the office remembers of you')
     ),
     ' (default: budgets.job of the settings)'
   ).action(run.action(start));

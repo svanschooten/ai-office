@@ -179,6 +179,8 @@ export interface WorkerDeps {
   board?: TaskBoard | undefined;
   /** A project by id: a worker's prompt carries its objective. */
   project?: ((id: string) => Promise<Project | undefined>) | undefined;
+  /** What the office remembers of the user, for the agents of a project. */
+  memory?: ((projectId: string) => Promise<string>) | undefined;
   /** Keeps the template versions workers are pinned to. */
   templates?:
     | { save(version: string, config: PositionConfig): Promise<void> }
@@ -285,6 +287,7 @@ export class WorkerInstance extends BaseAgent {
       web: deps.web,
       variableDefaults: deps.variableDefaults,
       contextSettings: deps.context ?? {},
+      memory: '',
     };
     this.onTerminated = deps.onTerminated;
     this.whenIdle = deps.whenIdle;
@@ -314,6 +317,7 @@ export class WorkerInstance extends BaseAgent {
       post: fields => this.post(fields),
       templates: deps.templates,
       playbookStore: deps.playbooks,
+      memory: deps.memory,
       messageTemplates: () => this.messageTemplates,
     });
     this.unfinished = new UnfinishedWork({
@@ -695,7 +699,8 @@ export class WorkerInstance extends BaseAgent {
         this.now.variableDefaults,
         this.now.playbooks,
         await this.objective(),
-        await this.worksAlone()
+        await this.worksAlone(),
+        this.now.memory
       ),
       model: {
         backend: this.config.backend,

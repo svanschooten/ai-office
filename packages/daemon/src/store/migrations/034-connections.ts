@@ -1,8 +1,8 @@
 import type { Migration } from './index';
 
 /** Connections, what was agreed to, and what went out (ADR-033). */
-export const migration033: Migration = {
-  version: 33,
+export const migration034: Migration = {
+  version: 34,
   name: 'connections',
   statements: [
     `CREATE TABLE connections (

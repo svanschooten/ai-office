@@ -88,6 +88,12 @@ export interface EventDataMap {
   /** The checks of a task ran, when it was handed in. */
   'task.checks': TaskChecksEventData;
 
+  /** What the office remembers of the user changed; the text is not told. */
+  'memory.changed': {
+    action: 'added' | 'edited' | 'removed';
+    factId: string;
+  };
+
   /** A lesson was drafted from a project's reviews: it waits for the user. */
   'lesson.proposed': {
     proposalId: string;
@@ -387,6 +393,7 @@ export const EVENT_TYPES = [
   'task.created',
   'task.updated',
   'task.checks',
+  'memory.changed',
   'lesson.proposed',
   'lesson.dropped',
   'lesson.approved',

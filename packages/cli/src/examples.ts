@@ -124,6 +124,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office project checkpoints default',
   ],
   'project lessons': ['ai-office project lessons on'],
+  'project memory': ['ai-office project memory off <id>'],
   'project budget': ['ai-office project budget --tokens 2000000 --cost 5'],
   approve: ['ai-office approve team', 'ai-office approve plan'],
   'approve team': [
@@ -273,6 +274,14 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office playbook validate ./release-notes.md',
   ],
   lesson: ['ai-office lesson list'],
+  memory: ['ai-office memory add "I write British English"'],
+  'memory list': ['ai-office memory list'],
+  'memory add': [
+    'ai-office memory add "I write British English"',
+    'ai-office memory add "I prefer small tools without extra packages"',
+  ],
+  'memory edit': ['ai-office memory edit M1 "I write American English"'],
+  'memory remove': ['ai-office memory remove M1'],
   'lesson list': ['ai-office lesson list --position coder'],
   'lesson proposals': ['ai-office lesson proposals --project <id>'],
   'lesson approve': [

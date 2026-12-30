@@ -48,6 +48,8 @@ const SubmitBody = z.strictObject({
   checkpoints: z.array(NewCheckpointBody).max(20).optional(),
   maxCheckpoints: MaxCheckpoints.optional(),
   ...outside,
+  /** Leave out what the office remembers of you. */
+  withoutMemory: z.boolean().optional(),
 });
 
 const ProjectPatchBody = z.strictObject({
@@ -57,6 +59,8 @@ const ProjectPatchBody = z.strictObject({
   acceptOfficeFiles: AcceptOfficeFiles,
   /** Draft lessons from its reviews; null follows `lessons.enabled`. */
   draftLessons: z.boolean().nullable().optional(),
+  /** Leave out what the office remembers of you, from the next turn on. */
+  withoutMemory: z.boolean().optional(),
   /** For its plan; null follows `checkpoints.max_proposed`. */
   maxCheckpoints: MaxCheckpoints.nullable().optional(),
 });
@@ -201,6 +205,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
           maxCheckpoints: body.maxCheckpoints,
           connections: body.connections,
           web: body.web,
+          withoutMemory: body.withoutMemory,
         }),
     }),
     route({
@@ -219,7 +224,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       method: 'patch',
       path: '/projects/:id',
       summary:
-        "Change a project's name, description or folder (not while it is under way: pause it first), or whether lessons are drafted from it",
+        "Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, or whether it gets what the office remembers of you",
       tag,
       access: 'approve',
       forProjects: ({ params }) => params.id,

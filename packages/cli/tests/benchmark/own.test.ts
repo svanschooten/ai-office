@@ -95,6 +95,7 @@ describe('your own office in the benchmark', () => {
     copyOffice(withAssignment(own, change), copy, env);
 
     expect(env).toEqual({ BENCHMARK_TEST_KEY: 'from-env' });
+    // Not office.db, which has what the office remembers of you (ADR-034)
     expect(fs.readdirSync(copy).sort()).toEqual([
       'config',
       'playbooks',

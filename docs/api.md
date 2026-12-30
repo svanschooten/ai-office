@@ -60,9 +60,9 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /projects` | List projects | `read` | `?cursor?` `?limit?` |
-| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` `checkpoints?` `maxCheckpoints?` `connections?` `web?` |
+| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` `checkpoints?` `maxCheckpoints?` `connections?` `web?` `withoutMemory?` |
 | `GET /projects/{id}` | A project | `read` |  |
-| `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), or whether lessons are drafted from it | `approve` | `name?` `description?` `rootDirectory?` `acceptOfficeFiles?` `draftLessons?` `maxCheckpoints?` |
+| `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, or whether it gets what the office remembers of you | `approve` | `name?` `description?` `rootDirectory?` `acceptOfficeFiles?` `draftLessons?` `withoutMemory?` `maxCheckpoints?` |
 | `DELETE /projects/{id}` | Delete a project | `approve` |  |
 | `PUT /projects/{id}/budget` | Change what a project may spend | `approve` | `tokens?` `cost?` `workerTokens?` |
 | `POST /projects/{id}/pause` | Pause a project | `approve` |  |
@@ -114,7 +114,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 
 | Route | What | Scope | Takes |
 |---|---|---|---|
-| `POST /jobs` | Start a small job: one worker does it, without a team or plan | `approve` | `description` `name?` `rootDirectory` `position?` `backend?` `model?` `budget?` `connections?` `web?` `acceptOfficeFiles?` |
+| `POST /jobs` | Start a small job: one worker does it, without a team or plan | `approve` | `description` `name?` `rootDirectory` `position?` `backend?` `model?` `budget?` `connections?` `web?` `acceptOfficeFiles?` `withoutMemory?` |
 | `POST /jobs/{id}/continue` | Have a small job that stopped go on, with an answer or budget | `approve` | `note?` `more?` |
 | `POST /jobs/{id}/to-project` | Make a small job that is too large a project with a team | `approve` |  |
 | `POST /projects/{id}/to-job` | Do a project as a small job, instead of with the proposed team | `approve` |  |
@@ -232,6 +232,15 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /lessons/proposals/{id}/reject` | Turn a drafted lesson down; one much like it is not proposed | `approve` |  |
 | `PATCH /lessons/{id}` | Change the text of a lesson, which gives it another id | `approve` | `?project?` `text` |
 | `DELETE /lessons/{id}` | Remove a lesson | `approve` | `?project?` |
+
+## Memory
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `GET /memory` | The facts the office remembers of you, oldest first | `read` |  |
+| `POST /memory` | Have the office remember a fact; agents get it from their next turn on | `approve` | `text` |
+| `PATCH /memory/{id}` | Change a fact | `approve` | `text` |
+| `DELETE /memory/{id}` | Remove a fact, and erase its text | `approve` |  |
 
 ## benchmarks
 

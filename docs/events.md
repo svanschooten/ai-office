@@ -112,6 +112,12 @@ A token limited to projects receives only their events; `project=` with another 
 
 A call through a connection is a `tool.call`, with the tool as `github__issue_read`. What was sent isn't in the events: see `ai-office connection log`.
 
+### Memory
+
+| Type | When | `data` |
+|---|---|---|
+| `memory.changed` | You changed [what the office remembers of you](operations.md#what-the-office-remembers-of-you); its text is not told | `action` (`added`, `edited` or `removed`), `factId` |
+
 ### Tasks
 
 | Type | When | `data` |

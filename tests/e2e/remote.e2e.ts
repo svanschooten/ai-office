@@ -505,6 +505,23 @@ describe('the CLI against a remote office', () => {
     await cli('project', 'cancel', id);
   });
 
+  it('remembers what the user tells it', async () => {
+    const { id } = await cli('memory', 'add', 'I write British English');
+    await cli('memory', 'edit', id, 'I write American English');
+    expect((await cli('memory', 'list')).items).toMatchObject([
+      { id, text: 'I write American English' },
+    ]);
+    const quiet = path.join(office.work, 'quiet');
+    fs.mkdirSync(quiet);
+    const job = await cli('job', 'start', 'Sum', '--dir', quiet, '--no-memory');
+    expect(job.withoutMemory).toBe(true);
+    const told = await cli('project', 'memory', 'on', job.id);
+    expect(told.withoutMemory).toBeFalsy();
+    await cli('project', 'cancel', job.id);
+    await cli('memory', 'remove', id);
+    expect((await cli('memory', 'list')).items).toEqual([]);
+  });
+
   it('has a small job done at set times', async () => {
     const folder = path.join(office.work, 'weekly');
     fs.mkdirSync(folder);

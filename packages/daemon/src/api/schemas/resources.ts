@@ -98,6 +98,8 @@ export const ProjectResource = z
     budget: Budget.optional(),
     /** Whether lessons are drafted from it; the office's setting if unset. */
     draftLessons: z.boolean().optional(),
+    /** Its agents don't get what the office remembers of you. */
+    withoutMemory: z.boolean().optional(),
     /** The most checkpoints its plan may propose; the office's if unset. */
     maxCheckpoints: z.number().int().optional(),
     /** When you accepted the result of a completed project. */
@@ -1089,6 +1091,15 @@ export const BenchmarkPreviewResource = z
     notes: z.array(z.string()),
   })
   .meta({ id: 'BenchmarkPreview' });
+
+export const MemoryFactResource = z
+  .object({
+    id: z.string(),
+    text: z.string(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .meta({ id: 'MemoryFact' });
 
 export const LessonResource = z
   .object({

@@ -15,6 +15,7 @@ import type {
 } from '@svanschooten/ai-office-core/services';
 import type { Task, TaskBoard } from '@svanschooten/ai-office-core/tasks';
 import type { ConnectionService } from '@svanschooten/ai-office-core/connections';
+import type { MemoryService } from '@svanschooten/ai-office-core/memory';
 import type { RoutineService } from '@svanschooten/ai-office-core/routines';
 import type { CheckpointService } from '@svanschooten/ai-office-core/checkpoints';
 import type { SavePointService } from '@svanschooten/ai-office-core/save-points';
@@ -51,6 +52,8 @@ export interface CeoApi {
   jobs: JobService;
   /** Behind `/routines`. */
   routines: RoutineService;
+  /** Behind `/memory`. */
+  memory: MemoryService;
   inbox: InboxService;
   notifications: Pick<OfficeNotifications, 'read'>;
   hiring: HiringService;

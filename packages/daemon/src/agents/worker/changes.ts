@@ -44,6 +44,8 @@ export interface WorkerSetup {
   web: WebPolicy | undefined;
   variableDefaults: WorkerDeps['variableDefaults'];
   contextSettings: ContextSettings;
+  /** What the office remembers of the user, as the agent was built with. */
+  memory: string;
 }
 
 /** What the changes ask of their worker. */
@@ -66,6 +68,7 @@ export interface ChangesHost {
   }) => Promise<string>;
   templates: WorkerDeps['templates'];
   playbookStore: WorkerDeps['playbooks'];
+  memory: WorkerDeps['memory'];
   messageTemplates: () => MessageRenderer;
 }
 
@@ -105,16 +108,46 @@ export class WorkerChanges {
     await this.applyNextSettings();
     await this.applyMessageTemplates();
     await this.applyOutside();
+    await this.applyMemory();
   }
 
   /** Build the model agent with these tools, and remember with what. */
   async build(toolIds: readonly ToolId[]): Promise<void> {
+    const { built } = this;
+    const { memory } = this.now;
+    // First: when this fails, nothing has changed yet
+    const outside = await this.host.outside();
+    this.now.memory = await this.memory();
     this.built = {
       toolIds,
       messageRevision: this.host.messageTemplates().revision,
-      outside: await this.host.outside(),
+      outside,
     };
-    await this.host.buildAgent(toolIds);
+    try {
+      await this.host.buildAgent(toolIds);
+    } catch (error) {
+      // The agent is still the one of before, so what differs is seen again
+      this.built = built;
+      this.now.memory = memory;
+      throw error;
+    }
+  }
+
+  private async memory(): Promise<string> {
+    const { current_project } = this.now.config;
+    if (current_project === undefined) return '';
+    return (await this.host.memory?.(current_project)) ?? '';
+  }
+
+  /**
+   * What the office remembers changed. No fallback: a fact that the user
+   * removed goes to no model again, so without a new agent there is no turn.
+   * Last, for the agent that the other changes left.
+   */
+  private async applyMemory(): Promise<void> {
+    if (this.built === undefined) return;
+    if ((await this.memory()) === this.now.memory) return;
+    await this.build(this.built.toolIds);
   }
 
   /** Another model from the next turn on. */
@@ -307,7 +340,6 @@ export class WorkerChanges {
       this.settingsRebuild = false;
     } catch (error) {
       // The tools stay as they were; the next turn tries again
-      this.built = { ...built };
       Logger.warn(`Worker ${this.now.config.name} kept its tools and prompt`, {
         workerId: this.now.config.id,
         error: errorMessage(error),
@@ -343,7 +375,6 @@ export class WorkerChanges {
       await this.build(built.toolIds);
     } catch (error) {
       // The tools stay as they were; the next turn tries again
-      this.built = { ...built };
       Logger.warn(`Worker ${this.now.config.name} kept its message tools`, {
         workerId: this.now.config.id,
         error: errorMessage(error),

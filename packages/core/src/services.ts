@@ -23,6 +23,8 @@ export interface SubmitProjectParams extends OutsideChoice {
   checkpoints?: readonly NewCheckpoint[] | undefined;
   /** The most its plan may propose; the office's setting when unset. */
   maxCheckpoints?: number | undefined;
+  /** Its agents don't get what the office remembers of the user. */
+  withoutMemory?: boolean | undefined;
 }
 
 export interface StartJobParams extends SubmitProjectParams {

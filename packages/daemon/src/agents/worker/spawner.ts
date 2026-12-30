@@ -103,6 +103,7 @@ export class WorkerSpawner {
       playbooks: deps.store.playbookVersions,
       whenIdle: deps.whenIdle,
       onResting: deps.onResting,
+      memory: deps.memory,
       ...liveSettingsOf(globalConfig),
     };
   }
