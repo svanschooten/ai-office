@@ -98,7 +98,6 @@ export function useProjects() {
   });
 }
 
-/** A project and its version, to answer it with `ifMatch`. */
 /** The small jobs and projects at set times. */
 export function useRoutines(enabled: MaybeRefOrGetter<boolean> = true) {
   return useQuery({
@@ -116,6 +115,7 @@ export function useRoutineRuns(id: MaybeRefOrGetter<string>) {
   });
 }
 
+/** A project and its version, to answer it with `ifMatch`. */
 export function useProject(id: MaybeRefOrGetter<string>) {
   return useQuery({
     queryKey: computed(() => keys.project(toValue(id))),

@@ -222,6 +222,8 @@ export const TeamProposalResource = z
     project_managers: z.number(),
     slots: z.array(TeamSlot),
     budget: Budget.optional(),
+    /** The CEO thinks one worker can do it, as a small job. */
+    smallJob: z.literal(true).optional(),
   })
   .meta({ id: 'TeamProposal' });
 

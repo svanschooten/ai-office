@@ -1560,7 +1560,7 @@ Goal: involved where you want to be, and nowhere else.
       ([ADR-031](../DESIGN.md)).
 - [x] A job that is too large offers to become a project.
 - [x] Both in the web UI and at the reception of the building.
-- [ ] The CEO may propose the short road for a new project; you choose it.
+- [x] The CEO may propose the short road for a new project; you choose it.
 
 ## Phase 24: Routines, and release 0.6.0
 

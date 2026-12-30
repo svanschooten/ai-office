@@ -52,14 +52,16 @@ export function proposalLines(proposal: TeamProposal): string[] {
     `Team ${proposal.teamId} (${proposal.project_managers} project manager${proposal.project_managers === 1 ? '' : 's'})`,
     ...proposal.slots.map(s => `  ${describeSlot(s)}`),
     ...(budget === '' ? [] : [`  Budget: ${budget}`]),
+    ...(proposal.smallJob === true
+      ? [
+          `The CEO thinks one worker can do this as a small job: quicker and cheaper, without a plan to approve, and nobody checks the work but you. To have it done that way: ai-office job from-project ${proposal.projectId}`,
+        ]
+      : []),
   ];
 }
 
 /** What differs between two versions of a proposal. */
-function changeLines(
-  before: TeamProposal,
-  after: TeamProposal
-): string[] {
+function changeLines(before: TeamProposal, after: TeamProposal): string[] {
   const old = new Map(before.slots.map(s => [s.slot_id, describeSlot(s)]));
   const lines: string[] = [];
   for (const slot of after.slots) {

@@ -295,6 +295,15 @@ describe('the project of a folder', () => {
     await eventually(() =>
       expect(app.office.getProject(job.id)!.status).toBe('proposed')
     );
+    // And back again, before the team is hired
+    const back = await run(at('notes'), [
+      'job',
+      'from-project',
+      job.id,
+      '--yes',
+    ]);
+    expect(back.out).toContain('One worker is on it now');
+    expect(app.office.getProject(job.id)!.kind).toBe('job');
     const wrong = await run(at('site'), ['job', 'to-project', site]);
     expect(wrong.code).toBe(EXIT.conflict);
   });
