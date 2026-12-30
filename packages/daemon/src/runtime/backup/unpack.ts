@@ -1,4 +1,5 @@
 /** Unpack a backup, and stop before it fills the disk: a small file can hold a large one. */
+import { createHash } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Transform } from 'stream';
@@ -14,18 +15,23 @@ function freeAt(folder: string): number {
   return bavail * bsize;
 }
 
-/** `copies`: how many of it have to fit there. */
+/**
+ * Gives the checksum of what was unpacked. `copies`: how many of it have to fit
+ * there.
+ */
 export async function unpackBackup(
   file: string,
   to: string,
   { copies = 1, free = freeAt } = {}
-): Promise<void> {
+): Promise<string> {
   const folder = path.dirname(to);
   const most = (free(folder) - SPARE_BYTES) / copies;
+  const hash = createHash('sha256');
   let bytes = 0;
   const counted = new Transform({
     transform(chunk: Buffer, _encoding, done) {
       bytes += chunk.length;
+      hash.update(chunk);
       if (bytes <= most) return done(null, chunk);
       done(
         new UnprocessableError(
@@ -40,4 +46,5 @@ export async function unpackBackup(
     counted,
     fs.createWriteStream(to, { mode: 0o600 })
   );
+  return hash.digest('hex');
 }

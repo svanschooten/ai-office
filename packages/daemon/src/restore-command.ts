@@ -9,6 +9,7 @@ import { GlobalConfigSchema } from '@svanschooten/ai-office-core/config/schemas'
 import {
   ConflictError,
   errorMessage,
+  ValidationError,
 } from '@svanschooten/ai-office-core/errors';
 import { resolvePath } from '@svanschooten/ai-office-core/paths';
 import * as yaml from 'yaml';
@@ -88,9 +89,15 @@ export async function restoreCommand(
     if (action === '--undo-restore') return undoRestore(home);
     const given = args[args.indexOf(action) + 1] ?? '';
     const file = fileOf(given, home, paths.configFile);
-    return action === '--restore'
-      ? await restoreBackup(file, deps)
-      : await planRestore(file, deps);
+    if (action === '--restore-plan') return await planRestore(file, deps);
+    const shown = args[args.indexOf(action) + 2];
+    if (shown === undefined) {
+      throw new ValidationError(
+        'checksum',
+        'is missing: ask for the plan first, and give the one in it'
+      );
+    }
+    return await restoreBackup(file, deps, shown);
   } finally {
     lock.release();
   }

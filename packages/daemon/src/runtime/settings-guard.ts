@@ -193,7 +193,8 @@ export function backupRisks(
   ];
 }
 
-function checkLogFolder(
+/** Refuse a folder that the log can't go to. */
+export function checkLogFolder(
   setting: string,
   home: string,
   projects: readonly string[]

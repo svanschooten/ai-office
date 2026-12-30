@@ -73,7 +73,8 @@ project was large enough for the index to be used, so the office no longer has o
 - A key that is still there goes only to the server it was given for. When the backup has
   another address for a backend or a connection, its key or Google sign-in is not used until
   you give it again.
-- **Before the yes it names what comes along:** settings that open more than those of now, model
+- **Before the yes it names what comes along:** settings that open, send or spend more
+  than those of now, such as another service for web searches; model
   backends that are new or at another address, models marked private that aren't now, and the
   folders of projects. On a new computer there is nothing to compare with, so it names them all.
 - Folders of projects are checked as for a new project. In one that fails, a project that was
@@ -82,6 +83,9 @@ project was large enough for the index to be used, so the office no longer has o
 - The folder for backups of now stays, with how many are kept. If there is none, that of the
   backup is used, with the warning and checks of `ai-office backup folder`, under the same yes.
   One that fails the checks is left out.
+- The folder of the log, the file of names and the path of the socket stay those of now too. On a
+  new computer the folder of the log comes from the backup, if a client could choose it.
+- What is restored is what was shown: when the file changed after that, nothing is.
 - Unpacking stops before the disk is full.
 - **Nothing goes on by itself.** Every project that isn't at rest and all routines are paused:
   folders may be newer than the database, and a routine would make up for what it missed.

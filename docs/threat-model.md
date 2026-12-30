@@ -99,6 +99,7 @@ Others may reach the folder it was in.
 |---|---|---|
 | No project or routine goes on by itself after a restore, and a yes to your own network doesn't come along | `store/backup-restore.ts`, [ADR-037](decisions/037-backup-and-restore.md) | `runtime/backup/restore.test.ts` |
 | Before your yes you see other addresses of models, models newly marked private, project folders, wider settings, and a new folder for backups | `runtime/backup/restore.ts` | `runtime/backup/restore.test.ts` |
+| What is restored is what you were shown | A checksum of what was unpacked: `runtime/backup/unpack.ts` | `runtime/backup/restore.test.ts` |
 | A key goes only to the server it was given for | `runtime/backup/restore.ts` | `runtime/backup/restore.test.ts` |
 
 ## A provider that can't be trusted

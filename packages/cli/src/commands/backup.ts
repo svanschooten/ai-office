@@ -175,7 +175,8 @@ interface RestorePlan {
   folders: PlannedFolder[];
   backends: { id: string; address: string; now?: string }[];
   privateModels: string[];
-  refusedBackupFolder?: string;
+  refused: string[];
+  checksum: string;
 }
 
 interface PlannedFolder {
@@ -232,14 +233,7 @@ const refusedIn = (folders: PlannedFolder[]) =>
     refused === undefined ? [] : [`${name}: ${folder}. ${refused}`]
   );
 
-const noBackups = (why: string | undefined) =>
-  why === undefined
-    ? []
-    : [
-        chalk.yellow(
-          `The office will have no folder for backups: ${printable(why)}. Choose one after it with: ai-office backup folder <folder>`
-        ),
-      ];
+const REFUSED = "Folders of the backup that can't be used:";
 
 /** What to know before saying yes. */
 function planned(plan: RestorePlan): string[] {
@@ -249,8 +243,8 @@ function planned(plan: RestorePlan): string[] {
   return [
     ...warn(
       fresh
-        ? 'Its settings open more than those of a new office:'
-        : 'Its settings open the office further than now:',
+        ? "What its settings do that those of a new office don't:"
+        : "What its settings do that those of now don't:",
       risks
     ),
     ...warn(
@@ -276,7 +270,7 @@ function planned(plan: RestorePlan): string[] {
         .filter(({ refused }) => refused === undefined)
         .map(({ name, folder }) => `${name}: ${folder}`)
     ),
-    ...noBackups(plan.refusedBackupFolder),
+    ...warn(REFUSED, plan.refused),
   ];
 }
 
@@ -315,7 +309,7 @@ const toLookAt = (restored: Restored): string[] => [
           `It listened on ${printable(restored.host)}, where other devices could reach it. Now only this computer can. To open it again: ai-office token create --name <device> --scopes read,interact,approve, then set server.host.`
         ),
       ]),
-  ...noBackups(restored.refusedBackupFolder),
+  ...listed(REFUSED, restored.refused),
   'A position that may reach your own network asks you for that again.',
   'Tools of connections ask you first again, and everyone has to sign in again.',
   `The office of before is in ${printable(restored.aside)}. It holds your keys: delete it once all is well.`,
@@ -370,7 +364,12 @@ async function restore(
   );
   for (const line of planned(plan)) context.info(line);
   return context.ifConfirmed('restore this backup', async () => {
-    const data = await byDaemon<Restored>(context, '--restore', given);
+    const data = await byDaemon<Restored>(
+      context,
+      '--restore',
+      given,
+      plan.checksum
+    );
     try {
       await startThisDaemon(context);
     } catch (error) {

@@ -44,10 +44,16 @@ import { Database } from '../../store/database';
 import { flush, flushFolder } from '../../store/flush';
 import { MIGRATIONS } from '../../store/migrations';
 import { OfficeDatabase } from '../../store/office-database';
-import { backupRisks, checkBackupFolder, type Risk } from '../settings-guard';
+import {
+  backupRisks,
+  checkBackupFolder,
+  checkLogFolder,
+  type Risk,
+} from '../settings-guard';
 import { notifyUser } from '../user-notices';
 import { About } from './backups';
 import { isOfficeFile } from './files';
+import { restoredRisks } from './settings-risks';
 import { unpackBackup } from './unpack';
 
 /** What a restore puts in place, in the office's folder. */
@@ -138,8 +144,10 @@ export interface RestorePlan {
   backends: { id: string; address: string; now?: string | undefined }[];
   /** Models it marks private that aren't marked so now. */
   privateModels: string[];
-  /** Its folder for backups, when there is none now and it can't be used. */
-  refusedBackupFolder?: string | undefined;
+  /** Its folders for backups and the log that can't be used, and what is instead. */
+  refused: string[];
+  /** Of what is in it: `restoreBackup` wants the same. */
+  checksum: string;
 }
 
 export interface PlannedFolder {
@@ -188,15 +196,19 @@ export async function planRestore(
   });
 }
 
-/** Restore the backup `file`. The office may not run, and the caller has its lock. */
+/**
+ * Restore the backup `file`, only if it is the one of the checksum `shown`. The
+ * office may not run, and the caller has its lock.
+ */
 export async function restoreBackup(
   file: string,
-  deps: RestoreDeps
+  deps: RestoreDeps,
+  shown?: string
 ): Promise<Restored> {
   const { paths } = deps;
   refuseHalfRestored(paths.home);
   return inStaging(paths.home, async staging => {
-    const unpacked = await unpack(file, staging, deps);
+    const unpacked = await unpack(file, staging, deps, shown);
     const { copy, about, schema, files } = unpacked;
     const { settings, plan, held } = await prepare(file, unpacked, deps);
 
@@ -310,14 +322,27 @@ interface Settings {
   host?: string | undefined;
 }
 
-async function unpack(file: string, staging: string, { free }: RestoreDeps) {
+async function unpack(
+  file: string,
+  staging: string,
+  { free }: RestoreDeps,
+  shown?: string
+) {
   if (fs.statSync(file, { throwIfNoEntry: false })?.isFile() !== true) {
     throw new NotFoundError('Backup', file);
   }
   const copy = path.join(staging, 'copy.db');
   try {
     // Beside the copy comes the new database with its rows
-    await unpackBackup(file, copy, { copies: 2, ...(free && { free }) });
+    const checksum = await unpackBackup(file, copy, {
+      copies: 2,
+      ...(free && { free }),
+    });
+    if (shown !== undefined && shown !== checksum) {
+      throw new Error(
+        'the file was changed after you were shown what is in it. Restore it again to see what it holds now'
+      );
+    }
     const read = await readBackupCopy(copy);
     const about = About.parse(read.about);
     if (read.schema > MIGRATIONS.at(-1)!.version) {
@@ -328,6 +353,7 @@ async function unpack(file: string, staging: string, { free }: RestoreDeps) {
     return {
       copy,
       about,
+      checksum,
       schema: read.schema,
       files: await filesInBackup(copy),
     };
@@ -390,7 +416,7 @@ function current<T extends z.ZodType>(
 /** What the restore will use of the backup, and the plan that says so. */
 async function prepare(
   file: string,
-  { copy, about, files }: Awaited<ReturnType<typeof unpack>>,
+  { copy, about, checksum, files }: Awaited<ReturnType<typeof unpack>>,
   deps: RestoreDeps
 ): Promise<{
   settings: Settings;
@@ -402,9 +428,11 @@ async function prepare(
   const now = current(paths.configFile, GlobalConfigSchema);
   const was = now ?? GlobalConfigSchema.parse({});
   const { projects, routines } = await foldersInBackup(copy);
-  const { settings, refused: refusedBackupFolder } = keepBackups(
+  const fresh = !fs.existsSync(paths.officeDb);
+  const { settings, refused } = keepFolders(
     listenHere(settingsIn(files), deps),
     was,
+    fresh,
     paths.home,
     projects.map(({ folder }) => folder)
   );
@@ -423,7 +451,7 @@ async function prepare(
   const restricted = projects.flatMap(({ name, textRule: rule }) =>
     rule === undefined || rule === 'anywhere' ? [] : [{ name, rule }]
   );
-  const fresh = !fs.existsSync(paths.officeDb);
+  const logElsewhere = global.log_directory !== was.log_directory;
   return {
     settings,
     held: ofProjects.filter(p => p.refused !== undefined).map(({ id }) => id),
@@ -433,7 +461,15 @@ async function prepare(
       office: about.office,
       risks: [
         ...deps.risks(was, global),
+        ...restoredRisks(was, global),
         ...backupRisks(was, global, restricted),
+        ...(logElsewhere
+          ? [
+              {
+                message: `The office writes its log in ${global.log_directory}.`,
+              },
+            ]
+          : []),
       ].map(({ message }) => message),
       host,
       fresh,
@@ -444,38 +480,68 @@ async function prepare(
           .map(({ name, folder }) => planned(`routine ${name}`, folder)),
       ],
       ...otherModels(parsed, (fresh ? undefined : backendsNow(paths)) ?? {}),
-      refusedBackupFolder,
+      refused,
+      checksum,
     },
   };
 }
 
 /**
- * Where backups go now stays, with how many are kept. Without one, that of the
- * backup is used, if the user could have chosen it.
+ * Folders of now stay: where backups go, with how many are kept, where the log
+ * goes, and the file with names, whose text is in the backup. What isn't set
+ * now is as in the backup, if the user could have chosen it.
  */
-function keepBackups(
+function keepFolders(
   settings: Settings,
   was: GlobalConfig,
+  fresh: boolean,
   home: string,
   projects: readonly string[]
-): { settings: Settings; refused?: string } {
-  const { config } = settings;
-  const { folder } = settings.global.backups;
-  let refused: string | undefined;
+): { settings: Settings; refused: string[] } {
+  const { config, global } = settings;
+  const refused: string[] = [];
+  const passes = (check: () => void, instead: string) => {
+    try {
+      check();
+      return true;
+    } catch (error) {
+      refused.push(`${errorMessage(error)}. ${instead}`);
+      return false;
+    }
+  };
+  config['names_file'] = was.names_file;
+  const { folder } = global.backups;
   if (was.backups.folder !== undefined) {
     config['backups'] = was.backups;
-  } else if (folder !== undefined) {
-    try {
-      checkBackupFolder(folder, home, projects);
-      return { settings };
-    } catch (error) {
-      refused = errorMessage(error);
-      delete (config['backups'] as { folder?: string }).folder;
-    }
+  } else if (
+    folder !== undefined &&
+    !passes(
+      () => checkBackupFolder(folder, home, projects),
+      'So the office will have no folder for backups: choose one with `ai-office backup folder <folder>`'
+    )
+  ) {
+    delete (config['backups'] as { folder?: string }).folder;
+  }
+  const log = global.log_directory;
+  if (
+    log !== was.log_directory &&
+    (!fresh ||
+      !passes(
+        () => checkLogFolder(log, home, projects),
+        `So the log goes to ${was.log_directory}`
+      ))
+  ) {
+    config['log_directory'] = was.log_directory;
+  }
+  // A file may be there that listening would remove
+  const { socket } = global.server;
+  if (typeof socket === 'string' && socket !== was.server.socket) {
+    (config['server'] as { socket?: unknown }).socket =
+      was.server.socket ?? false;
   }
   return {
     settings: { ...settings, global: GlobalConfigSchema.parse(config) },
-    ...(refused !== undefined && { refused }),
+    refused,
   };
 }
 
@@ -671,12 +737,7 @@ export function toLookAt(restored: Restored): string[] {
           `The office listened on ${restored.host}, and other devices could reach it. Now only this computer can. Make a token with \`ai-office token create --name <device> --scopes read,interact,approve\`, then set \`server.host\` again.`,
           '',
         ]),
-    ...(restored.refusedBackupFolder === undefined
-      ? []
-      : [
-          `The office has no folder for backups now: ${restored.refusedBackupFolder}. Choose one with \`ai-office backup folder <folder>\`.`,
-          '',
-        ]),
+    ...list("Folders of the backup that can't be used:", restored.refused),
     'A position that may reach your own network asks you for that again.',
     'Every tool of a connection asks you first again, and everyone has to sign in again.',
     'Text rules, the connections of projects and what the office remembers of you are those of the day of the backup, also what you changed or erased since.',

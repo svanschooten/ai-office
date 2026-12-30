@@ -19,6 +19,7 @@ import {
   type RestoreDeps,
   type Restored,
 } from '../../../src/runtime/backup/restore';
+import { GlobalConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
 import { PROJECT_MACHINE } from '@svanschooten/ai-office-core/lifecycle';
 import { Database } from '../../../src/store/database';
 import { MIGRATIONS } from '../../../src/store/migrations';
@@ -337,9 +338,138 @@ describe('restoring a backup', () => {
     fs.mkdirSync(path.join(work, 'busy'));
     const bad = await restoreBackup(await withFolder(`${work}/busy`), deps);
     expect(bad.risks).toEqual([]);
-    expect(bad.refusedBackupFolder).toContain('project folder');
+    expect(bad.refused).toEqual([expect.stringContaining('project folder')]);
     expect(fs.readFileSync(config.paths.configFile, 'utf8')).not.toContain(
       'busy'
+    );
+  });
+
+  it('restores only what was shown', async () => {
+    const { checksum } = await planRestore(backup, deps);
+    const other = await tampered(setFile('positions/late.yaml', 'id: late'));
+    fs.renameSync(other, backup);
+    const before = fs.readdirSync(config.paths.home).sort();
+
+    await expect(restoreBackup(backup, deps, checksum)).rejects.toThrow(
+      /was changed after you were shown.*Nothing was changed/
+    );
+    expect(fs.readdirSync(config.paths.home).sort()).toEqual(before);
+    const again = await planRestore(backup, deps);
+    await restoreBackup(backup, deps, again.checksum);
+    expect(fs.existsSync(inHome('positions', 'late.yaml'))).toBe(true);
+  });
+
+  it('keeps the folders of now for the log, the names and the socket', async () => {
+    const file = await tampered(
+      setFile(
+        'config/config.yaml',
+        `log_directory: ${work}/log\nnames_file: ${work}/x\nserver: { socket: ${work}/s }`
+      )
+    );
+    const { risks, refused } = await restoreBackup(file, deps);
+    expect({ risks, refused }).toEqual({ risks: [], refused: [] });
+    expect(fs.readFileSync(config.paths.configFile, 'utf8')).not.toContain(
+      work
+    );
+  });
+
+  it('takes a folder for the log over on a new computer only when it can', async () => {
+    const plan = async (folder: string) =>
+      planRestore(
+        await tampered(
+          setFile('config/config.yaml', `log_directory: ${folder}`)
+        ),
+        {
+          ...deps,
+          paths: loadOfficeConfig({ home: path.join(work, 'new'), env: {} })
+            .paths,
+        }
+      );
+    expect(await plan(`${work}/log`)).toMatchObject({
+      risks: [expect.stringContaining(`${work}/log`)],
+      refused: [],
+    });
+    // Has other files in it
+    expect(await plan(`${work}/backups`)).toMatchObject({
+      risks: [],
+      refused: [expect.stringMatching(/other files.*log goes to/)],
+    });
+  });
+
+  it('names what else its settings do that those of now do not', async () => {
+    fs.writeFileSync(
+      config.paths.configFile,
+      `web: { search: { service: tavily }, denylist: [bad.example], allowlist: [a.example] }
+privacy: { text_rule: local }
+budgets: { daily: { cost: 5 } }`
+    );
+    const { risks } = await planRestore(
+      await tampered(
+        setFile(
+          'config/config.yaml',
+          `web: { search: { service: brave } }
+execution: { quad9: false }
+embedding_model: some/model`
+        )
+      ),
+      deps
+    );
+    for (const part of [
+      'Brave Search',
+      'bad.example',
+      'any website',
+      'name server of this computer',
+      'some/model',
+      'may go to any model',
+      'limits for: daily',
+    ]) {
+      expect(risks.join('\n')).toContain(part);
+    }
+    expect(risks).toHaveLength(7);
+  });
+
+  it('has a decision about every setting it takes over', () => {
+    const decided = {
+      kept: ['names_file', 'log_directory', 'backups'],
+      // In part: what opens or sends more than now; and of the server, a
+      // socket at another path is kept
+      named: [
+        'execution',
+        'web',
+        'server',
+        'workspace_roots',
+        'embedding_model',
+        'privacy',
+        'budgets',
+      ],
+      // No folder, address or program, and no more reach for workers. Backends
+      // they choose from are named themselves
+      harmless: [
+        'name_collision_strategy',
+        'default_backend',
+        'default_position_variables',
+        'max_concurrent_teams',
+        'max_workers_per_team',
+        'max_total_workers',
+        'turns',
+        'scheduler',
+        'shutdown',
+        'stall',
+        'checkpoints',
+        'lessons',
+        'memory',
+        'git',
+        'notifications',
+        'desktop',
+        'benchmarks',
+        'model_calls',
+        'context',
+        'features',
+        'logging',
+      ],
+    };
+    expect(Object.values(decided).flat().sort()).toEqual(
+      Object.keys(GlobalConfigSchema.shape).sort()
     );
   });
 
@@ -637,7 +767,11 @@ describe('the command of the daemon program', () => {
       host: '0.0.0.0',
     };
     expect(await run('--restore-plan')).toMatchObject(wanted);
-    expect(await run('--restore')).toMatchObject(wanted);
+    await expect(run('--restore')).rejects.toThrow('checksum');
+    const { checksum } = (await run('--restore-plan')) as { checksum: string };
+    expect(
+      await restoreCommand(['--restore', name, checksum], config.paths.home)
+    ).toMatchObject(wanted);
     // Without a token for others it would not start there
     expect(fs.readFileSync(config.paths.configFile, 'utf8')).not.toContain(
       '0.0.0.0'

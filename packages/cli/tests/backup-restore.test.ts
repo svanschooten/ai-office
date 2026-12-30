@@ -30,7 +30,8 @@ const PLAN = {
     { id: 'mine', address: 'https://b.example', now: 'https://a.example' },
   ],
   privateModels: ['mine: big'],
-  refusedBackupFolder: 'backups.folder: /gone is not a folder',
+  refused: ['backups.folder: /gone is not a folder'],
+  checksum: 'abc123',
 };
 const RESTORED = {
   ...PLAN,
@@ -65,7 +66,8 @@ afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
 function daemon(answers: Record<string, object>): void {
   fs.writeFileSync(
     entry,
-    `const [action] = process.argv.slice(2);
+    `const [action, , sum] = process.argv.slice(2);
+     if (action === '--restore' && sum !== 'abc123') throw new Error('no checksum');
      require('fs').appendFileSync(${JSON.stringify(path.join(home, 'asked'))}, action + '\\n');
      const answer = ${JSON.stringify(answers)}[action];
      if (answer) console.log(JSON.stringify(answer));
@@ -114,7 +116,7 @@ describe('backup restore', () => {
       'mine: big',
       'Shop: /w/shop',
       'Far: /far. It is outside.',
-      'no folder for backups: backups.folder: /gone',
+      'backups.folder: /gone',
     ]) {
       expect(out).toContain(part);
     }
