@@ -44,6 +44,11 @@ const ENTRIES_PER_TURN = 500;
 const MAX_MOUNTS = 2000;
 const MAX_MOUNTED_PATH_BYTES = 500_000;
 
+/** Git's own files that name a folder hold one path. */
+const MAX_GIT_FILE_BYTES = 64 * 1024;
+const MAX_LINKS = 40;
+const SEPARATOR = path.sep === '/' ? '/' : /[\\/]/;
+
 /** Patterns whose matches stay readable (but not writable) in the sandbox. */
 const READ_ONLY_PATTERNS = new Set([
   '.git',
@@ -96,6 +101,87 @@ function ensureOfficeFolder(workspace: string): void {
   }
 }
 
+function readSmallFile(file: string): string | undefined {
+  try {
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile() || stat.size > MAX_GIT_FILE_BYTES) return undefined;
+    return fs.readFileSync(file, 'utf8');
+  } catch {
+    // Not there, or out of reach: git can't follow it either
+    return undefined;
+  }
+}
+
+function inside(folder: string, target: string): boolean {
+  return target === folder || target.startsWith(`${folder}${path.sep}`);
+}
+
+/**
+ * Where `target` leads, link by link, as only a path without links in the
+ * project stays what it is during a run.
+ */
+function followPath(workspace: string, from: string, target: string): string {
+  let at = path.isAbsolute(target) ? path.parse(target).root : from;
+  const parts = target.split(SEPARATOR);
+  for (let links = 0; parts.length > 0;) {
+    const part = parts.shift()!;
+    if (part === '' || part === '.') continue;
+    if (part === '..') {
+      at = path.dirname(at);
+      continue;
+    }
+    const next = path.join(at, part);
+    let link: string | undefined;
+    try {
+      link = fs.readlinkSync(next);
+    } catch {
+      // Not a link, or not there
+    }
+    if (link === undefined) {
+      at = next;
+      continue;
+    }
+    if (inside(workspace, next)) {
+      throw new UnprotectablePathError(
+        `Nothing runs in the sandbox: a .git file leads through ${path.relative(workspace, next)}, which is a link and can't be protected. Give the path without the link in the .git file.`
+      );
+    }
+    if (++links > MAX_LINKS) return next;
+    if (path.isAbsolute(link)) at = path.parse(link).root;
+    parts.unshift(...link.split(SEPARATOR));
+  }
+  return at;
+}
+
+/**
+ * The folders that git uses for the `.git` at `git`, besides that itself: a
+ * file there names one, as for a worktree or a submodule, and `commondir` in
+ * a git folder names the one with the hooks and settings.
+ */
+function gitFolders(workspace: string, git: string): string[] {
+  const folders: string[] = [];
+  let folder = git;
+  const named = /^gitdir: ([^\r\n]+)/.exec(readSmallFile(git) ?? '')?.[1];
+  if (named !== undefined) {
+    folder = followPath(workspace, path.dirname(git), named);
+    folders.push(folder);
+  }
+  const common = readSmallFile(path.join(folder, 'commondir'))?.trimEnd();
+  if (common !== undefined && common !== '')
+    folders.push(followPath(workspace, folder, common));
+  return folders;
+}
+
+function refuseLink(rel: string): never {
+  const instead =
+    path.posix.basename(rel).toLowerCase() === '.git'
+      ? 'Put a file named .git in its place, with the line `gitdir: ` and the path of the link; git takes that the same way.'
+      : 'Put the file or folder itself in its place, or rename the link.';
+  throw new UnprotectablePathError(
+    `Nothing runs in the sandbox: ${rel} is a link, and the sandbox can't protect a link with that name. ${instead}`
+  );
+}
+
 /**
  * Find the existing paths in `workspace` that match the fs-guard forbidden
  * patterns (the defaults plus `extraPatterns`). The sandbox mounts these
@@ -103,8 +189,10 @@ function ensureOfficeFolder(workspace: string): void {
  * plant git hooks that later run on the host, read `.env` secrets or
  * corrupt the worker databases.
  *
- * Symbolic links are skipped: inside the sandbox they resolve against the
- * sandbox filesystem, which only contains the workspace.
+ * No engine can mount over a link itself, only over what it leads to, so a
+ * link with a protected name is refused. Other links are skipped: inside the
+ * sandbox they resolve against the sandbox filesystem, which only contains the
+ * workspace.
  */
 export async function findProtectedPaths(
   workspace: string,
@@ -113,9 +201,10 @@ export async function findProtectedPaths(
 ): Promise<ProtectedPath[]> {
   ensureOfficeFolder(workspace);
   const patterns = [...DEFAULT_FORBIDDEN_PATHS, ...extraPatterns];
-  const found: ProtectedPath[] = [];
+  let found: ProtectedPath[] = [];
   let seen = 0;
   const locked = new Set<string>();
+  const gits: Array<{ rel: string; mode: ProtectedPath['mode'] }> = [];
   let pathBytes = 0;
 
   const add = (
@@ -159,6 +248,46 @@ export async function findProtectedPaths(
     add(rel, isDirectory, mode);
   };
 
+  /** Protect a path outside the order of the walk. */
+  const mountLate = (rel: string, mode: ProtectedPath['mode']) => {
+    const covered = found.some(
+      p => p.mode !== 'locked' && (rel === p.rel || rel.startsWith(`${p.rel}/`))
+    );
+    // One that isn't there is as a project without `.git`
+    const stat = fs.lstatSync(path.join(workspace, rel), {
+      throwIfNoEntry: false,
+    });
+    if (covered || stat === undefined) return;
+    const above = found.find(p => p.rel === rel);
+    if (above === undefined) {
+      mount(rel, stat.isDirectory(), mode);
+      return;
+    }
+    above.mode = mode;
+    // A folder mounted onto itself in there would be writable again
+    found = found.filter(
+      p =>
+        !p.rel.startsWith(`${rel}/`) ||
+        (mode === 'readonly' && p.mode !== 'locked')
+    );
+  };
+
+  /** A link with a protected name; true for one that needs nothing. */
+  const linkIsSafe = (rel: string, inOffice: boolean): boolean => {
+    const hit = patterns.filter(p => matchesForbidden(rel, p));
+    // Its name is safe in the office folder, and the office follows no link
+    // to what it trusts. What should be hidden must not be in the project
+    if (inOffice) {
+      if (hit.every(isReadOnlyPattern)) return true;
+      try {
+        return !inside(workspace, fs.realpathSync(path.join(workspace, rel)));
+      } catch {
+        return false;
+      }
+    }
+    return hit.length === 0 && !isOfficeFolder(path.posix.basename(rel));
+  };
+
   /**
    * Hide a folder that can't be looked through: code could take the right to
    * read it away, and open the files in it by name in its next run.
@@ -193,16 +322,17 @@ export async function findProtectedPaths(
         await nextTurn();
         signal?.throwIfAborted();
       }
+      const rel = relDir === '' ? entry.name : `${relDir}/${entry.name}`;
+      // Without case, as the patterns: a drive may not tell the names apart
+      const inOffice = relDir.split('/').some(isOfficeFolder);
       if (entry.isSymbolicLink()) {
+        if (!linkIsSafe(rel, inOffice)) refuseLink(rel);
         continue;
       }
-      const rel = relDir === '' ? entry.name : `${relDir}/${entry.name}`;
       const isDirectory = entry.isDirectory();
       const hit = patterns.filter(p => matchesForbidden(rel, p));
       // Hidden wins when a path matches both kinds of pattern.
       const hidden = hit.some(p => !isReadOnlyPattern(p));
-      // Without case, as the patterns: a drive may not tell the names apart
-      const inOffice = relDir.split('/').some(isOfficeFolder);
       // Also in a subfolder, which may become a project of its own
       const officeItself =
         isDirectory && !inOffice && isOfficeFolder(entry.name);
@@ -211,7 +341,9 @@ export async function findProtectedPaths(
         !hidden && (officeItself || (hit.length > 0 && !inOffice));
       if (hidden || readonly) {
         // Before what is in it, so that those mounts go over this one
-        mount(rel, isDirectory, hidden ? 'hidden' : 'readonly');
+        const mode = hidden ? 'hidden' : 'readonly';
+        mount(rel, isDirectory, mode);
+        if (entry.name.toLowerCase() === '.git') gits.push({ rel, mode });
         // Everything below is covered by this mount, but the office folder
         // has files to hide
         if (hidden || !officeItself) continue;
@@ -223,5 +355,18 @@ export async function findProtectedPaths(
   };
 
   await walk(workspace, '');
+  for (const { rel, mode } of gits) {
+    const git = path.join(workspace, rel);
+    for (const folder of gitFolders(workspace, git)) {
+      if (!inside(workspace, folder)) continue;
+      const inProject = path.relative(workspace, folder);
+      if (inside(folder, git)) {
+        throw new UnprotectablePathError(
+          `Nothing runs in the sandbox: the git folder that ${rel} uses is ${inProject === '' ? 'the project folder' : inProject}, with the work itself in it, so it can't be made read-only. Move what is git's to a folder beside the work, such as .bare, and run \`git worktree repair\` there with the path of each worktree.`
+        );
+      }
+      mountLate(inProject.split(path.sep).join('/'), mode);
+    }
+  }
   return found;
 }

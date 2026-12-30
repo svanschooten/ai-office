@@ -20,6 +20,7 @@ import {
 } from '../../../src/runtime/execution/bwrap-sandbox';
 import {
   bwrapWorks,
+  changeLinkedGit,
   engineCalls,
   execConfig,
   fakeEngine,
@@ -270,6 +271,21 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
       expect(
         fs.readFileSync(path.join(project, 'packages/api/.env'), 'utf8')
       ).toBe('secret-env');
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps the git folder of a .git file, and refuses a link', async () => {
+    const project = tempDir('bwrap-linked-git');
+    try {
+      const { file, link } = await changeLinkedGit(runner, project);
+
+      expect(file.stdout).toBe('read-only\nstays\nstays\n');
+      expect(fs.readdirSync(path.join(project, '.bare/hooks'))).toEqual([]);
+      expect(link).toMatchObject({ exitCode: null, unprotectable: true });
+      expect(link.stderr).toMatch(/\.git is a link/);
+      expect(fs.existsSync(path.join(project, 'ran'))).toBe(false);
     } finally {
       fs.rmSync(project, { recursive: true, force: true });
     }
