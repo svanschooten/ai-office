@@ -41,6 +41,8 @@ import {
 } from './completion';
 
 export interface OversightDeps {
+  /** The user approved the result of a completed project before. */
+  accept?: ((projectId: ProjectId) => Promise<unknown>) | undefined;
   /** Told of a completed project. */
   completed?: ((projectId: ProjectId) => Promise<void>) | undefined;
   office: Office;
@@ -67,6 +69,9 @@ export interface OversightDeps {
       ): Promise<string | undefined>;
       /** It is completed: nothing of it waits any more. */
       forgetCompletion(projectId: ProjectId): Promise<void>;
+      /** What the user saw of it is not what it will be. */
+      resultChanged(projectId: ProjectId): Promise<void>;
+      resultApproved(projectId: ProjectId): Promise<boolean>;
     };
   };
 }
@@ -200,6 +205,14 @@ export class Oversight implements ProjectOversight {
       projectId: project.id,
       metadata: { projectId: project.id, completed: project.id },
     });
+    // They looked at the result already: don't ask for the same again
+    if (await board.checkpoints.resultApproved(project.id)) {
+      await this.deps.accept?.(project.id).catch((error: unknown) => {
+        Logger.warn(`Could not accept the result of ${project.id}`, {
+          error: errorMessage(error),
+        });
+      });
+    }
     Logger.info(`Project ${project.id} completed`, { by: record.id });
     // The project is completed whether or not something is learned from it
     await this.deps.completed?.(project.id).catch((error: unknown) => {
@@ -279,6 +292,8 @@ export class Oversight implements ProjectOversight {
         });
         await state.set(told, '1');
       }
+      // Repairing it changes what the user may have looked at
+      await this.deps.board.checkpoints.resultChanged(project.id);
       throw new AIOfficeError(notComplete(failed));
     } finally {
       this.completing.delete(project.id);

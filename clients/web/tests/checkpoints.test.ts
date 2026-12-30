@@ -31,7 +31,7 @@ const { checkpointIn, checkpointLook, readCheckpoint, tasksIn, wordsOf } = await
 
 const checkpoint = (id: string, more: Partial<Checkpoint> = {}): Checkpoint => ({
   id, projectId: 'p1', kind: 'own', text: `Look at ${id}`, approval: true, status: 'open',
-  after: [], meanwhile: [], holds: [], cancelled: [], rounds: 0, createdAt: '2026-01-01', ...more,
+  after: [], meanwhile: [], holds: [], needs: [], cancelled: [], rounds: 0, createdAt: '2026-01-01', ...more,
 });
 const PROJECT = { id: 'p1', status: 'executing' } as Project;
 const open = (project: Partial<Project> = {}) => {
@@ -70,19 +70,20 @@ beforeEach(() => {
 
 describe('one that waits for you', () => {
   beforeEach(() => {
-    list.value = [checkpoint('C1', { status: 'waiting', reason: 'It decides the rest', after: ['T1'], holds: ['T2', 'T3'], since: 'S1', savePoint: 'S3' })];
+    list.value = [checkpoint('C1', { status: 'waiting', reason: 'It decides the rest', after: ['T1'], needs: ['T5'], holds: ['T2', 'T3'], reachedAt: '2026-01-02', since: 'S1', savePoint: 'S3' })];
   });
 
   it('says what waits, shows what changed for it, and is approved', async () => {
     const { view, button } = open();
     expect(view.text()).toContain('T2, T3 wait for your answer');
+    expect(view.text()).toContain('T5 came along');
     expect(view.text()).toContain('It decides the rest');
     expect(ranges).toEqual([]);
     await button('See what changed')!.trigger('click');
     expect(ranges).toEqual([{ from: 'S1', to: 'S3' }]);
     await button('Approve')!.trigger('click');
     await flushPromises();
-    expect(api.postProjectsByIdCheckpointsByCheckpointApprove).toHaveBeenCalledWith('p1', 'C1');
+    expect(api.postProjectsByIdCheckpointsByCheckpointApprove).toHaveBeenCalledWith('p1', 'C1', { reachedAt: '2026-01-02' });
   });
 
   it('takes a change, and keeps the words when that fails', async () => {
@@ -97,7 +98,7 @@ describe('one that waits for you', () => {
     expect(view.get('textarea').element.value).toBe(' Greener ');
     await view.get('form').trigger('submit');
     await flushPromises();
-    expect(api.postProjectsByIdCheckpointsByCheckpointChange).toHaveBeenLastCalledWith('p1', 'C1', { change: 'Greener' });
+    expect(api.postProjectsByIdCheckpointsByCheckpointChange).toHaveBeenLastCalledWith('p1', 'C1', { change: 'Greener', reachedAt: '2026-01-02' });
     expect(view.find('textarea').exists()).toBe(false);
     expect(answers).toEqual({});
   });
@@ -115,7 +116,7 @@ describe('one that waits for you', () => {
   it('can pause the project, and is only shown to a token that may read', async () => {
     const first = open();
     await first.button('Pause the project')!.trigger('click');
-    expect(api.postProjectsByIdCheckpointsByCheckpointStop).toHaveBeenCalledWith('p1', 'C1');
+    expect(api.postProjectsByIdCheckpointsByCheckpointStop).toHaveBeenCalledWith('p1', 'C1', { reachedAt: '2026-01-02' });
     first.view.unmount();
     scopes.clear();
     expect(open().view.findAll('button').map(b => b.text())).toEqual(['See what changed']);

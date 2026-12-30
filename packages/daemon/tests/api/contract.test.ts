@@ -100,6 +100,7 @@ describe('API contract', () => {
       'unrestricted get /openapi.json',
       'unrestricted post /auth/sign-in-link',
       'unrestricted post /auth/stream-ticket',
+      'unrestricted post /desktop/proof',
     ]);
   });
 

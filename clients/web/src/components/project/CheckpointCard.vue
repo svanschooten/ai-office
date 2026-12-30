@@ -31,14 +31,16 @@ const asking = ref(false);
 const draft = computed(() => `checkpoint-${props.projectId}-${props.id}`);
 const { busy, error, run } = useAction();
 const stale = computed(() => [keys.project(props.projectId), keys.projects, keys.snapshot, keys.inbox]);
-const approve = () => run(() => api.postProjectsByIdCheckpointsByCheckpointApprove(props.projectId, props.id), stale.value);
-const stop = () => run(() => api.postProjectsByIdCheckpointsByCheckpointStop(props.projectId, props.id), stale.value);
+/** An answer is for what is shown here: the office refuses it when that was reached again. */
+const seen = () => ({ reachedAt: checkpoint.value?.reachedAt });
+const approve = () => run(() => api.postProjectsByIdCheckpointsByCheckpointApprove(props.projectId, props.id, seen()), stale.value);
+const stop = () => run(() => api.postProjectsByIdCheckpointsByCheckpointStop(props.projectId, props.id, seen()), stale.value);
 async function ask() {
   const { projectId, id } = props;
   const key = draft.value;
   const change = (answers[key] ?? '').trim();
   if (busy.value || change === '') return;
-  if (await run(() => api.postProjectsByIdCheckpointsByCheckpointChange(projectId, id, { change }), stale.value)) {
+  if (await run(() => api.postProjectsByIdCheckpointsByCheckpointChange(projectId, id, { change, ...seen() }), stale.value)) {
     delete answers[key];
     asking.value = false;
   }
@@ -62,6 +64,7 @@ async function ask() {
         <p v-if="checkpoint.reason" class="muted">Why here: {{ checkpoint.reason }}</p>
         <p>
           The work is ready to look at<template v-if="checkpoint.after.length"> ({{ checkpoint.after.join(', ') }})</template>.
+          <template v-if="checkpoint.needs.length">{{ checkpoint.needs.join(', ') }} came along, as that builds on {{ checkpoint.needs.length === 1 ? 'it' : 'them' }}.</template>
           <template v-if="checkpoint.holds.length">{{ checkpoint.holds.join(', ') }} {{ checkpoint.holds.length === 1 ? 'waits' : 'wait' }} for your answer.</template>
         </p>
         <div>

@@ -21,6 +21,8 @@ export interface StallMonitorDeps {
    * waits for a team slot.
    */
   isBusy: (projectId: string) => boolean;
+  /** Whether nothing can go on before the user answers at a checkpoint. */
+  waitsAtCheckpoint?: ((projectId: string) => Promise<boolean>) | undefined;
   /** What the project manager has to say of a checkpoint before work goes on. */
   unplaced?: ((projectId: string) => Promise<string | undefined>) | undefined;
   /** Minutes without progress that make a stall; undefined turns it off. */
@@ -109,8 +111,7 @@ export class StallMonitor {
         : project.updatedAt;
     if (now - Date.parse(since) < limit) return;
     // A question or a checkpoint that waits for the user is not a stall
-    const checkpoints = await database.checkpoints.list(project.id);
-    if (checkpoints.some(c => c.status === 'waiting')) return;
+    if ((await this.deps.waitsAtCheckpoint?.(project.id)) === true) return;
     const unplaced = await this.deps.unplaced?.(project.id);
     const waiting = (await database.getInbox()).some(
       m =>

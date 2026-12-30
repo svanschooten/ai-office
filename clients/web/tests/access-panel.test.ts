@@ -11,6 +11,8 @@ const api = {
   getAuthSessions: vi.fn(),
   deleteAuthSessionsById: vi.fn(),
   getProjects: vi.fn(),
+  getDesktop: vi.fn(),
+  patchAuthSession: vi.fn(),
 };
 vi.mock('@/api/client', () => ({
   api,
@@ -42,6 +44,7 @@ beforeEach(() => {
     ],
   });
   api.getAuthSessions.mockResolvedValue({ items: [browser('here', { current: true }), browser('there', { remembered: true })] });
+  api.getDesktop.mockResolvedValue({ available: true, editors: [], here: true });
   api.getProjects.mockResolvedValue({ items: [{ id: 'p1', name: 'Blog' }, { id: 'p2', name: 'Shop' }] });
 });
 afterEach(() => page.unmount());
@@ -147,4 +150,16 @@ it("is in the engine room's control panel, too", async () => {
   expect(page.find('access-panel-stub').exists()).toBe(false);
   await page.findAll('button').find(b => b.text() === 'Access')!.trigger('click');
   expect(page.find('access-panel-stub').exists()).toBe(true);
+});
+
+it('says which browser opens files on the computer of the office, and stops it here', async () => {
+  api.getAuthSessions.mockResolvedValue({ items: [browser('here', { current: true, onComputer: true }), browser('there')] });
+  await open();
+  expect(row('Browser here')!.text()).toContain('opens files');
+  expect(row('Browser there')!.text()).not.toContain('opens files');
+  await page.findAll('button').find(b => b.text() === 'Stop opening files here')!.trigger('click');
+  await flushPromises();
+  [...document.querySelectorAll<HTMLElement>('.dialog button')].find(b => b.textContent.trim() === 'Stop')!.click();
+  await flushPromises();
+  expect(api.patchAuthSession).toHaveBeenCalledWith({ onComputer: false });
 });

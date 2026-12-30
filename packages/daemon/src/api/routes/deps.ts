@@ -26,6 +26,7 @@ import type { BudgetService } from '../../runtime/budget-service';
 import type { ConfigReloader } from '../../runtime/config-reload';
 import type { ExecutionStatus } from '../../runtime/execution/service';
 import type { WebSearcher } from '../../tools/web-search';
+import type { Desktop } from '../../runtime/desktop/service';
 import type { Scheduler } from '../../runtime/scheduler';
 import type { EventRepository } from '../../store/repositories/events';
 import type { MessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
@@ -35,6 +36,7 @@ import type { OfficeNotifications } from '../../agents/ceo/notifications';
 import type { MessageRepository } from '../../store/repositories/messages';
 import type { WorkerRepository } from '../../store/repositories/workers';
 import type { Authenticator } from '../auth/authenticator';
+import type { DesktopProofs } from '../auth/desktop-proof';
 import type { DaemonInterface } from '../types';
 import type { WorkspaceRoots } from '../guards';
 import type { EventStreams } from '../stream/hub';
@@ -89,6 +91,10 @@ export interface ApiDeps {
   messageTemplates: MessageTemplates;
   /** Behind `/settings`. */
   settings: Pick<ConfigReloader, 'settings' | 'update' | 'names' | 'setNames'>;
+  /** Opens files on the office's own computer. */
+  desktop: Pick<Desktop, 'state' | 'show' | 'edit' | 'editText'>;
+  /** Shows that a caller is on that computer. */
+  desktopProofs: Pick<DesktopProofs, 'issue' | 'require'>;
   /** Behind `/web-search`: tests a key. */
   webSearch: WebSearcher;
   /** Keeps the keys given to `/web-search`. */

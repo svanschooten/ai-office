@@ -112,6 +112,7 @@ vi.mock('@/api/queries', () => ({
     isFetching: ref(false),
   }),
   useCheckpoints: () => ({ data: checkpoints, error: ref(null) }),
+  useDesktop: () => ({ data: ref({ available: true, here: true, editor: 'zed', editors: [{ id: 'zed', name: 'Zed' }] }), error: ref(null) }),
   useSavePoints: () => ({ data: ref([]), error: ref(null) }),
   useFiles: () => ({ data: ref({ folder: '', entries: [{ path: 'shop.js', type: 'file', size: 5 }], count: 1, leftOut: [] }), error: ref(null), isLoading: ref(false) }),
   useFileText: () => ({ data: ref(undefined), error: ref(null), isLoading: ref(false) }),
@@ -392,6 +393,7 @@ describe('OfficeView', () => {
     await view.findAll('.opened [role="tab"]').find(t => t.text() === 'Files')!.trigger('mousedown', { button: 0 });
     await flushPromises();
     expect(view.get('.opened').text()).toContain('shop.js');
+    expect(view.get('.opened').text()).toContain('Open the folder');
     view.unmount();
   });
 
@@ -1927,7 +1929,7 @@ describe('OfficeView', () => {
     it('has a checkpoint in the tray, and at the meeting table of its project', async () => {
       const text = "Project 'Site' reached checkpoint C1. Run 'ai-office checkpoint approve C1'.";
       inbox.value = [{ id: 'checkpoint-p1-C1', senderId: 'ceo', senderName: 'CEO', text, projectId: 'p1', createdAt: '2026-01-01' }];
-      checkpoints.value = [{ id: 'C1', projectId: 'p1', kind: 'design', text: 'The design is ready', approval: true, status: 'waiting', after: ['T1'], meanwhile: [], holds: ['T2'], cancelled: [], rounds: 1, createdAt: '2026-01-01' }];
+      checkpoints.value = [{ id: 'C1', projectId: 'p1', kind: 'design', text: 'The design is ready', approval: true, status: 'waiting', after: ['T1'], meanwhile: [], holds: ['T2'], needs: [], reachedAt: '2026-01-02', cancelled: [], rounds: 1, createdAt: '2026-01-01' }];
       const { view, router } = await open('/office?floor=penthouse');
       running()[0]!.options.onOpen('tray');
       await flushPromises();
@@ -1941,7 +1943,7 @@ describe('OfficeView', () => {
       expect(router.currentRoute.value.query['floor']).toBe('project-p1');
       expect(view.get('.opened').attributes('aria-label')).toBe('Meeting table');
       await view.findAll('.opened .checkpoint button').find(b => b.text() === 'Approve')!.trigger('click');
-      expect(api.postProjectsByIdCheckpointsByCheckpointApprove).toHaveBeenCalledWith('p1', 'C1');
+      expect(api.postProjectsByIdCheckpointsByCheckpointApprove).toHaveBeenCalledWith('p1', 'C1', { reachedAt: '2026-01-02' });
       checkpoints.value = [];
       view.unmount();
     });

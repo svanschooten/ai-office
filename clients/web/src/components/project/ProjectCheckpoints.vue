@@ -117,6 +117,7 @@ const limit = (event: Event) => {
           <span class="badge" :class="`tone-${checkpointLook(c).tone}`">{{ checkpointLook(c).label }}</span>
           <span v-if="!c.approval" class="muted"> only tells you</span>
           <p v-if="c.reason && c.status !== 'waiting'" class="muted">{{ c.reason }}</p>
+          <p v-if="c.needs.length && c.status !== 'waiting'" class="muted">Comes with {{ c.needs.join(', ') }}, which that builds on</p>
           <p v-if="c.holds.length && c.status !== 'waiting'" class="muted">Holds {{ c.holds.join(', ') }}</p>
         </div>
         <div v-if="mayChange && !['waiting', 'passed'].includes(c.status)" class="row">

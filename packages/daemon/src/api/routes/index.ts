@@ -7,6 +7,7 @@ import { providerRoutes } from './providers';
 import { ceoRoutes } from './ceo';
 import { checkpointRoutes } from './checkpoints';
 import type { ApiDeps } from './deps';
+import { desktopRoutes } from './desktop';
 import { eventRoutes } from './events';
 import { folderRoutes } from './folders';
 import { lessonRoutes } from './lessons';
@@ -37,6 +38,7 @@ export function apiRoutes(
     ...projectRoutes(deps),
     ...savePointRoutes(deps),
     ...checkpointRoutes(deps),
+    ...desktopRoutes(deps),
     ...folderRoutes(deps),
     ...noteRoutes(deps),
     ...ceoRoutes(deps),

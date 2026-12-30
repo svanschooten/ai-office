@@ -53,9 +53,13 @@ export class ProjectCheckpoints implements CheckpointService {
     await this.complete(projectId);
   }
 
-  async approve(projectId: ProjectId, id: string): Promise<CheckpointView> {
+  async approve(
+    projectId: ProjectId,
+    id: string,
+    reachedAt?: string
+  ): Promise<CheckpointView> {
     this.ctx.requireRunning();
-    const approved = await this.board.approve(projectId, id);
+    const approved = await this.board.approve(projectId, id, reachedAt);
     await this.complete(projectId);
     return approved;
   }
@@ -92,15 +96,20 @@ export class ProjectCheckpoints implements CheckpointService {
   askForChange(
     projectId: ProjectId,
     id: string,
-    change: string
+    change: string,
+    reachedAt?: string
   ): Promise<{ checkpoint: CheckpointView; taskId: string }> {
     this.ctx.requireRunning();
-    return this.board.askForChange(projectId, id, change);
+    return this.board.askForChange(projectId, id, change, reachedAt);
   }
 
-  async stop(projectId: ProjectId, id: string): Promise<CheckpointView> {
+  async stop(
+    projectId: ProjectId,
+    id: string,
+    reachedAt?: string
+  ): Promise<CheckpointView> {
     this.ctx.requireRunning();
-    const found = await this.board.waitingAt(projectId, id);
+    const found = await this.board.waitingAt(projectId, id, reachedAt);
     if (this.ctx.office.getProject(projectId)?.status === 'paused') {
       throw new ConflictError(`Project ${projectId} is paused already`);
     }

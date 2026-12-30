@@ -33,6 +33,13 @@ const EditBody = z
   })
   .refine(body => Object.keys(body).length > 0, 'names no change');
 
+/**
+ * The `reachedAt` of what you looked at. When it was reached again since then,
+ * the answer is refused.
+ */
+const ReachedAt = z.string().max(40).optional();
+const AnswerBody = z.strictObject({ reachedAt: ReachedAt });
+
 const Params = IdParams.extend({
   checkpoint: z.string().regex(/^C\d+$/i, 'is not a checkpoint'),
 });
@@ -115,9 +122,14 @@ export function checkpointRoutes(deps: ApiDeps): Route[] {
       forProjects: ({ params }) => params.id,
       params: Params,
       response: CheckpointResource,
-      handler: ({ params }) => {
+      body: AnswerBody,
+      handler: ({ params, body }) => {
         requireProject(deps, params.id);
-        return checkpoints.approve(params.id, params.checkpoint);
+        return checkpoints.approve(
+          params.id,
+          params.checkpoint,
+          body.reachedAt
+        );
       },
     }),
     route({
@@ -131,6 +143,7 @@ export function checkpointRoutes(deps: ApiDeps): Route[] {
       body: z.strictObject({
         /** What to change, in your own words. */
         change: z.string().min(1).max(20_000),
+        reachedAt: ReachedAt,
       }),
       response: z.object({
         checkpoint: CheckpointResource,
@@ -142,7 +155,8 @@ export function checkpointRoutes(deps: ApiDeps): Route[] {
         return checkpoints.askForChange(
           params.id,
           params.checkpoint,
-          body.change
+          body.change,
+          body.reachedAt
         );
       },
     }),
@@ -155,9 +169,10 @@ export function checkpointRoutes(deps: ApiDeps): Route[] {
       forProjects: ({ params }) => params.id,
       params: Params,
       response: CheckpointResource,
-      handler: ({ params }) => {
+      body: AnswerBody,
+      handler: ({ params, body }) => {
         requireProject(deps, params.id);
-        return checkpoints.stop(params.id, params.checkpoint);
+        return checkpoints.stop(params.id, params.checkpoint, body.reachedAt);
       },
     }),
   ];

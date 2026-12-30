@@ -2,6 +2,7 @@
  * What the API shows of each resource. A field that isn't named here never
  * leaves the office, whatever the internal object holds.
  */
+import { EDITOR_IDS } from '@svanschooten/ai-office-core/desktop';
 import {
   CHECKPOINT_KINDS,
   CHECKPOINT_STATUSES,
@@ -260,6 +261,8 @@ export const CheckpointResource = z
     after: z.array(z.string()),
     /** Tasks that may go on while it isn't answered. */
     meanwhile: z.array(z.string()),
+    /** The tasks that came along, as those it is for build on them. */
+    needs: z.array(z.string()),
     /** The unfinished tasks that can't start because of it. */
     holds: z.array(z.string()),
     /** Those it is for that were cancelled. */
@@ -355,6 +358,20 @@ export const FileDownloadResource = z
     content: z.string(),
   })
   .meta({ id: 'FileDownload' });
+
+export const DesktopResource = z
+  .object({
+    available: z.boolean(),
+    /** Why nothing can be opened. */
+    why: z.string().optional(),
+    /** The editors that were found. */
+    editors: z.array(z.object({ id: z.enum(EDITOR_IDS), name: z.string() })),
+    /** The one used unless another is asked for. */
+    editor: z.enum(EDITOR_IDS).optional(),
+    /** Whether the browser that asks is on that computer, and so may. */
+    here: z.boolean(),
+  })
+  .meta({ id: 'Desktop' });
 
 const TaskReturnResource = z.object({
   id: z.string(),
@@ -1310,6 +1327,8 @@ export const BrowserSessionResource = z
     token: z.string(),
     tokenId: z.string(),
     remembered: z.boolean(),
+    /** Whether it is on the office's own computer, and may open files there. */
+    onComputer: z.boolean(),
     /** Whether it is the one that asks. */
     current: z.boolean(),
     createdAt: z.string(),

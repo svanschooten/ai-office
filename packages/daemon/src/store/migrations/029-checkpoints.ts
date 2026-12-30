@@ -1,8 +1,8 @@
 import type { Migration } from '.';
 
 /** Moments the user wants to look at before the work goes on (ADR-030). */
-export const migration028: Migration = {
-  version: 28,
+export const migration029: Migration = {
+  version: 29,
   name: 'checkpoints',
   statements: [
     `CREATE TABLE checkpoints (

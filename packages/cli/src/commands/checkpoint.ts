@@ -40,7 +40,7 @@ function state({ status, after, kind }: Checkpoint): string {
     case 'open':
       return kind === 'cost' || kind === 'result'
         ? 'not reached'
-        : 'waits for its tasks to be named';
+        : 'its tasks are not named yet';
     case 'placed':
       return `after ${after.join(', ')}`;
     case 'waiting':
@@ -143,7 +143,7 @@ async function changesAt(
 }
 
 async function describe(context: CommandContext, checkpoint: Checkpoint) {
-  const { id, text, after, meanwhile, holds, cancelled, reachedAt } =
+  const { id, text, after, needs, meanwhile, holds, cancelled, reachedAt } =
     checkpoint;
   const changes =
     reachedAt === undefined
@@ -161,6 +161,9 @@ async function describe(context: CommandContext, checkpoint: Checkpoint) {
       ? []
       : [`Proposed because: ${printable(checkpoint.reason)}`]),
     ...(after.length === 0 ? [] : [`Tasks for it: ${after.join(', ')}`]),
+    ...(needs.length === 0
+      ? []
+      : [`Tasks that come along, as those build on them: ${needs.join(', ')}`]),
     ...(cancelled.length === 0
       ? []
       : [chalk.yellow(`Cancelled of those: ${cancelled.join(', ')}`)]),
@@ -195,6 +198,9 @@ async function show(
     ],
   };
 }
+
+/** So that an answer is only taken for what was shown. */
+const seen = ({ reachedAt }: Checkpoint) => ({ reachedAt });
 
 const answers = (id: string) => [
   `Go on:            ai-office checkpoint approve ${id}`,
@@ -289,7 +295,8 @@ async function approve(
     async () => ({
       data: await context.client.postProjectsByIdCheckpointsByCheckpointApprove(
         projectId,
-        found.id
+        found.id,
+        seen(found)
       ),
       text: chalk.green(`Approved ${found.id}. The work goes on.`),
     })
@@ -311,7 +318,7 @@ async function change(
     await context.client.postProjectsByIdCheckpointsByCheckpointChange(
       projectId,
       found.id,
-      { change: said }
+      { change: said, ...seen(found) }
     );
   return {
     data,
@@ -330,7 +337,8 @@ async function stop(
   return {
     data: await context.client.postProjectsByIdCheckpointsByCheckpointStop(
       projectId,
-      found.id
+      found.id,
+      seen(found)
     ),
     text: chalk.green(
       `The project is paused, and ${found.id} still waits for you. Go on with: ai-office project resume ${projectId}`

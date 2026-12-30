@@ -473,6 +473,29 @@
         }
       }
     },
+    "desktop": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "editor": {
+          "description": "The editor that files are opened in, on the office's own computer. The first one found there when unset; `ai-office file editors` lists them.",
+          "type": "string",
+          "enum": [
+            "vscode",
+            "cursor",
+            "vscodium",
+            "zed",
+            "sublime",
+            "notepadplusplus",
+            "kate",
+            "gnome_text_editor",
+            "gedit",
+            "textedit",
+            "notepad"
+          ]
+        }
+      }
+    },
     "benchmarks": {
       "default": {},
       "type": "object",

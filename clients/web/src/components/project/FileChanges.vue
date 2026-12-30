@@ -6,6 +6,7 @@ import { computed, ref, watch } from 'vue';
 import { api } from '@/api/client';
 import { useChanges, useFileChange } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
+import OpenHere from '@/components/project/OpenHere.vue';
 import { useAction } from '@/lib/action';
 import { count, diffLines, pointName, saveFile, visible } from '@/lib/files';
 
@@ -84,6 +85,7 @@ const saveOne = () =>
         </p>
         <button type="button" class="button small" :disabled="changes.isFetching.value" @click="changes.refetch()"><RefreshCw aria-hidden="true" />Look again</button>
         <button v-if="changes.data.value.count > 0" type="button" class="button small" :disabled="busy" @click="savePatch"><Download aria-hidden="true" />Download all as a patch</button>
+        <OpenHere v-if="changes.data.value.count > 0" :project-id="projectId" :changes="range" />
       </div>
 
       <div v-if="changes.data.value.ignored" class="note tone-warn">
@@ -115,8 +117,9 @@ const saveOne = () =>
             <!-- eslint-disable-next-line vuejs-accessibility/no-noninteractive-tabindex -- to scroll it with the keys -->
             <pre v-else-if="lines" class="diff" tabindex="0" :aria-label="`Changes in ${visible(file.path)}`"><span v-for="(line, i) in lines" :key="i" :class="line.kind">{{ line.text }}
 </span></pre>
-            <div>
+            <div class="row">
               <button type="button" class="button small" :disabled="busy" @click="saveOne"><Download aria-hidden="true" />Download {{ file.change === 'removed' ? 'it as it was' : 'the file' }}</button>
+              <OpenHere v-if="to === '' && file.change !== 'removed'" :project-id="projectId" :path="file.path" is-file />
             </div>
           </div>
         </li>
