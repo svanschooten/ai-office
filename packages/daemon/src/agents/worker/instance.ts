@@ -685,7 +685,11 @@ export class WorkerInstance extends BaseAgent {
       const project = await this.project?.(projectId);
       if (project?.kind === 'job') return jobTools(this.toolNames);
       if (!isProjectManager(this.config)) return undefined;
-      return phaseTools(this.toolNames, project?.status);
+      return phaseTools(
+        this.toolNames,
+        project?.status,
+        (await this.board?.checkpoints?.toPlace(projectId)) === true
+      );
     } catch (error) {
       // Offering every tool is safe; a lookup failure shouldn't stop the turn
       Logger.warn(`Worker ${this.config.name}: kept all tools`, {
@@ -988,6 +992,7 @@ export class WorkerInstance extends BaseAgent {
     let toldToComplete = false;
     // And for a lead that plans the project and doesn't submit the plan
     let toldToSubmitPlan = false;
+    let toldToPlace = false;
     // An answer that claims a call that didn't run, or a call that was lost
     // inside another, is asked for once
     let nudged = false;
@@ -1094,6 +1099,13 @@ export class WorkerInstance extends BaseAgent {
         toldToSubmitPlan = true;
         note = REMIND_TO_SUBMIT_PLAN;
         urgent.push(note);
+      }
+      if (note === undefined && !toldToPlace) {
+        note = await this.unfinished.leftToPlace(state);
+        if (note !== undefined) {
+          toldToPlace = true;
+          urgent.push(note);
+        }
       }
       if (note === undefined) return { response: answer, urgent };
       input = [

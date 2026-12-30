@@ -89,6 +89,29 @@ describe('notifications', { timeout: 20_000 }, () => {
     );
   });
 
+  it('tells of a checkpoint each time it waits, also when paused', async () => {
+    const project = app.office.getProject(projectId)!;
+    project.status = 'executing';
+    const { board, checkpoints, inbox } = app.ceo;
+    await checkpoints.add(projectId, { kind: 'result' });
+    await board.checkpoints.atTheEnd(projectId);
+    const told1 = 'approvals: Site reached a checkpoint, and waits for you';
+    expect(await told()).toContain(told1);
+    const item = `checkpoint-${projectId}-C1`;
+    expect((await inbox.listInbox()).map(i => i.id)).toContain(item);
+    await expect(inbox.respondToInbox(item, 'ok')).rejects.toThrow(
+      'checkpoint approve C1'
+    );
+    await expect(inbox.dismissInboxItem(item)).rejects.toThrow('checkpoint');
+    project.status = 'paused';
+    expect(await told()).toContain(told1);
+    project.status = 'cancelled';
+    expect(await told()).not.toContain(told1);
+    project.status = 'executing';
+    await checkpoints.approve(projectId, 'C1');
+    expect(await told()).not.toContain(told1);
+  });
+
   it('tells of a question once, and not what it asks', async () => {
     await app.ceo.handleIncomingMessage({
       id: 'q1',

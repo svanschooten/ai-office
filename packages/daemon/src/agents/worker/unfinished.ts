@@ -1,7 +1,8 @@
 /**
  * What a turn leaves undone: news a manager didn't decide on, tasks nobody
- * handed in, a plan nobody submitted, a project nobody completed. A small model ends its turn on them
- * without a word, and nothing would wake it again.
+ * handed in, a plan nobody submitted, a checkpoint nobody placed, a project
+ * nobody completed. A small model ends its turn on them without a word, and
+ * nothing would wake it again.
  */
 import type { z } from 'zod';
 import type { WorkerSchema } from '@svanschooten/ai-office-core/config/schemas';
@@ -151,6 +152,30 @@ export class UnfinishedWork {
   }
 
   /**
+   * What to tell this lead when tasks wait for a checkpoint that it didn't
+   * place. Nothing else would hand them out.
+   */
+  async leftToPlace(state: TurnState): Promise<string | undefined> {
+    const { lead, name, current_project } = this.deps.config();
+    if (
+      current_project === undefined ||
+      lead !== true ||
+      state.asked.length > 0
+    ) {
+      return undefined;
+    }
+    try {
+      return await this.deps.board()?.checkpoints?.overdue(current_project);
+    } catch (error) {
+      // The turn is worth more than the reminder
+      Logger.warn(`Worker ${name}: could not see its checkpoints`, {
+        error: errorMessage(error),
+      });
+      return undefined;
+    }
+  }
+
+  /**
    * What to tell the model before the last step of its turn, once a turn:
    * its open tasks, the news it hasn't decided on, a plan to submit and a
    * project to complete.
@@ -164,7 +189,8 @@ export class UnfinishedWork {
         await this.undecided([...state.mail]),
         await this.openTasks(state.boardTask),
         await this.leftToComplete(state),
-        await this.leftToSubmitPlan(state)
+        await this.leftToSubmitPlan(state),
+        await this.leftToPlace(state)
       );
     } catch (error) {
       // The turn is worth more than the note

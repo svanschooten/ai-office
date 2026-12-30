@@ -112,14 +112,24 @@ export function lastStepNote(
   waiting: ReadonlyMap<string, Decision>,
   open: readonly string[],
   toComplete: boolean,
-  toSubmitPlan = false
+  toSubmitPlan = false,
+  /** What to say of a checkpoint to place. */
+  toPlace?: string
 ): string | undefined {
-  if (waiting.size === 0 && open.length === 0 && !toComplete && !toSubmitPlan)
+  if (
+    waiting.size === 0 &&
+    open.length === 0 &&
+    !toComplete &&
+    !toSubmitPlan &&
+    toPlace === undefined
+  ) {
     return undefined;
+  }
   const lines = ['This turn has reached its limit: this is its last step.'];
   if (waiting.size > 0) lines.push(howToDecideAll(waiting));
   if (toComplete) lines.push(REMIND_TO_COMPLETE);
   if (toSubmitPlan) lines.push(REMIND_TO_SUBMIT_PLAN);
+  if (toPlace !== undefined) lines.push(toPlace);
   if (open.length > 0) {
     lines.push(
       `Your open tasks: ${open.join(', ')}. For one that meets its definition of done, call task_submit now. For one you can't go on with, call task_block. If neither is so, call no tool: write in two or three sentences what is done and what is left, and you go on from there in your next turn.`

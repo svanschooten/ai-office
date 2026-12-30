@@ -267,6 +267,15 @@ describe('a small job', { timeout: 30_000 }, () => {
     expect(await notices('Your job needs your help')).toEqual([]);
   });
 
+  it('takes no checkpoint, as nobody would sort its work around one', async () => {
+    script = [START, block('Which year?')];
+    const job = await start();
+    await stoppedNotice();
+    expect(() => app.ceo.checkpoints.add(job.id, { kind: 'result' })).toThrow(
+      /is a small job/
+    );
+  });
+
   it('starts again from a save point', async () => {
     script = [START, WRITE, block('Which year?')];
     const job = await start();

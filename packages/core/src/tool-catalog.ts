@@ -227,6 +227,15 @@ export const TOOL_CATALOG = [
     role: 'project_manager',
   },
   {
+    id: 'checkpoint_place',
+    description: 'Say which tasks a checkpoint of yours is for',
+    category: 'project',
+    risk: 'low',
+    source: 'office',
+    alwaysGranted: false,
+    role: 'project_manager',
+  },
+  {
     id: 'task_create',
     description: 'Put a task on the board',
     category: 'project',

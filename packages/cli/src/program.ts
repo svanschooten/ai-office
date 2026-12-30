@@ -23,6 +23,7 @@ import { registerJobCommands } from './commands/job';
 import { registerRoutineCommands } from './commands/routine';
 import { registerProjectCommands } from './commands/project';
 import { registerFileCommands } from './commands/file';
+import { registerCheckpointCommands } from './commands/checkpoint';
 import { registerSavePointCommands } from './commands/save-point';
 import { registerTaskCommands } from './commands/task';
 import { registerTokenCommands } from './commands/token';
@@ -103,6 +104,7 @@ export function buildCli(
     registerTaskCommands,
     registerFileCommands,
     registerSavePointCommands,
+    registerCheckpointCommands,
     registerPositionCommands,
     registerPlaybookCommands,
     registerLessonCommands,

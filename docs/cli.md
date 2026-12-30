@@ -79,6 +79,8 @@ Commands:
                       (--project, or this folder's)
   save-point          See what changed in a project's files, and go back (--project, or
                       this folder's)
+  checkpoint          Say where you want to look before the work goes on, and answer
+                      (--project, or this folder's)
   position            Work with position templates
   playbook            Work with playbooks, the know-how workers read when needed
   lesson              Work with lessons, what earlier reviews taught a position
@@ -371,12 +373,15 @@ Usage: ai-office project create [options] <description>
 Submit a new project, by default in the current folder
 
 Arguments:
-  description         Project description
+  description          Project description
 
 Options:
-  -n, --name <name>   Project name
-  -d, --dir <folder>  The project's folder, on the daemon's machine (default: this one)
-  -h, --help          display help for command
+  -n, --name <name>    Project name
+  -d, --dir <folder>   The project's folder, on the daemon's machine (default: this one)
+  --checkpoint <when>  Where you want to look before the work goes on, more than once for
+                       more: design, milestones, result, cost=<dollars>, or when it comes
+                       in your own words
+  -h, --help           display help for command
 
 Examples:
   $ ai-office project create "A blog with markdown support"
@@ -1648,7 +1653,7 @@ Switch kinds of notifications, or ways to tell them, on
 
 Arguments:
   names       Any of approvals, questions, answers, budgets, problems, finished,
-              gitignore, other, popup, sound, title
+              checkpoints, gitignore, other, popup, sound, title
 
 Options:
   -h, --help  display help for command
@@ -1666,7 +1671,7 @@ Switch kinds of notifications, or ways to tell them, off
 
 Arguments:
   names       Any of approvals, questions, answers, budgets, problems, finished,
-              gitignore, other, popup, sound, title
+              checkpoints, gitignore, other, popup, sound, title
 
 Options:
   -h, --help  display help for command
@@ -1687,8 +1692,8 @@ Arguments:
 
 Options:
   --kind <kind>  Show an example of this kind (choices: "approvals", "questions",
-                 "answers", "budgets", "problems", "finished", "gitignore", "other",
-                 default: "approvals")
+                 "answers", "budgets", "problems", "finished", "checkpoints", "gitignore",
+                 "other", default: "approvals")
   -h, --help     display help for command
 
 Examples:
@@ -2025,6 +2030,180 @@ Options:
 Examples:
   $ ai-office save-point restore S3 --dry-run
   $ ai-office project pause && ai-office save-point restore S3
+```
+
+## ai-office checkpoint
+
+```text
+Usage: ai-office checkpoint [options] [command]
+
+Say where you want to look before the work goes on, and answer (--project, or this
+folder's)
+
+Options:
+  -h, --help            display help for command
+
+Commands:
+  list                  List the checkpoints of a project
+  show [id]             Show a checkpoint, with what changed since the one before it
+  add [options] <when>  Add a checkpoint: the work behind it waits until you approve
+  edit [options] <id>   Change a checkpoint, or say yourself which tasks it is for
+  drop <id>             Drop a checkpoint, so that nothing waits for it
+  approve [id]          Approve the work at a checkpoint, so that it goes on
+  change <change> [id]  Ask for a change at a checkpoint, and look again after it
+  stop [id]             Pause the project at a checkpoint, and answer it later
+
+Examples:
+  $ ai-office checkpoint add design
+  $ ai-office checkpoint show
+  $ ai-office checkpoint approve
+```
+
+## ai-office checkpoint list
+
+```text
+Usage: ai-office checkpoint list [options]
+
+List the checkpoints of a project
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office checkpoint list --project <id>
+```
+
+## ai-office checkpoint show
+
+```text
+Usage: ai-office checkpoint show [options] [id]
+
+Show a checkpoint, with what changed since the one before it
+
+Arguments:
+  id          The checkpoint (default: the one that waits for you)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office checkpoint show
+  $ ai-office checkpoint show C2
+```
+
+## ai-office checkpoint add
+
+```text
+Usage: ai-office checkpoint add [options] <when>
+
+Add a checkpoint: the work behind it waits until you approve
+
+Arguments:
+  when        design, milestones, result, cost=<dollars>, or when it comes in your own
+              words
+
+Options:
+  --notify    Only tell you, and let the work go on
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office checkpoint add design
+  $ ai-office checkpoint add "before the web pages are built"
+  $ ai-office checkpoint add milestones --notify
+  $ ai-office checkpoint add cost=5
+```
+
+## ai-office checkpoint edit
+
+```text
+Usage: ai-office checkpoint edit [options] <id>
+
+Change a checkpoint, or say yourself which tasks it is for
+
+Arguments:
+  id                   The checkpoint
+
+Options:
+  --text <text>        When it comes, for one in your own words
+  --cost <dollars>     The amount, for one of those
+  --notify             Only tell you, and let the work go on
+  --approval           Have the work wait for you
+  --after <tasks>      The tasks that must be finished for it, such as T1,T2
+  --meanwhile <tasks>  Tasks that may go on without your answer; "" for none
+  -h, --help           display help for command
+
+Examples:
+  $ ai-office checkpoint edit C1 --after T1,T2
+  $ ai-office checkpoint edit C1 --notify
+```
+
+## ai-office checkpoint drop
+
+```text
+Usage: ai-office checkpoint drop [options] <id>
+
+Drop a checkpoint, so that nothing waits for it
+
+Arguments:
+  id          The checkpoint
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office checkpoint drop C1
+```
+
+## ai-office checkpoint approve
+
+```text
+Usage: ai-office checkpoint approve [options] [id]
+
+Approve the work at a checkpoint, so that it goes on
+
+Arguments:
+  id          The checkpoint (default: the one that waits for you)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office checkpoint approve
+```
+
+## ai-office checkpoint change
+
+```text
+Usage: ai-office checkpoint change [options] <change> [id]
+
+Ask for a change at a checkpoint, and look again after it
+
+Arguments:
+  change      What to change, or - to read it from stdin
+  id          The checkpoint (default: the one that waits for you)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office checkpoint change "Use less text on the first page"
+```
+
+## ai-office checkpoint stop
+
+```text
+Usage: ai-office checkpoint stop [options] [id]
+
+Pause the project at a checkpoint, and answer it later
+
+Arguments:
+  id          The checkpoint (default: the one that waits for you)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office checkpoint stop
 ```
 
 ## ai-office position

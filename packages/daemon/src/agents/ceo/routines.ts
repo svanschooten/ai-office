@@ -495,6 +495,7 @@ export class Routines implements RoutineService {
 
   private async waitsForUser({ id, status }: Project): Promise<boolean> {
     if (status === 'paused' || this.left.get(id) === status) return true;
+    if (await this.ctx.board.checkpoints.onlyWaits(id)) return true;
     const inbox = await this.ctx.office.getDatabase().getInbox();
     return inbox.some(
       m =>

@@ -33,6 +33,23 @@ export interface EventDataMap {
   'project.accepted': Record<string, never>;
   /** You asked for a change, which is on the board as `taskId`. */
   'project.change_requested': { taskId: string };
+  /** One of its checkpoints changed; `reached` and `reopened` are by the office. */
+  'project.checkpoint': {
+    checkpoint: string;
+    what:
+      | 'added'
+      | 'changed'
+      | 'dropped'
+      | 'reached'
+      | 'approved'
+      | 'change_requested'
+      /** There is work for it again after it was reached. */
+      | 'reopened';
+    /** What it is after that. */
+    status: string;
+    /** The change asked for, on the board. */
+    taskId?: string | undefined;
+  };
   /** Its files were saved, to compare with and to go back to. */
   'project.saved': { savePoint: string; reason: string };
   /** Its files went back to a save point; `tasks` are open again or not. */
@@ -346,6 +363,7 @@ export const EVENT_TYPES = [
   'project.completed',
   'project.accepted',
   'project.change_requested',
+  'project.checkpoint',
   'project.saved',
   'project.restored',
   'project.cancelled',
