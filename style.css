@@ -163,6 +163,8 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 #pin-directory { --px: 414; --py: 272; }
 #pin-mail { --px: 118; --py: 388; }
 #pin-reception { --px: 385; --py: 432; }
+#pin-calendar { --px: 178; --py: 330; }
+#pin-parcel { --px: 433; --py: 512; }
 #pin-sofa { --px: 350; --py: 446; }
 #pin-arcade { --px: 394; --py: 294; }
 #pin-mug { --px: 510; --py: 386; }
@@ -201,6 +203,8 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 .board-shot { --iw: 1192; --x: 0; --y: 0; --w: 1192; --h: 230; }
 .workers-shot { --iw: 912; --x: 0; --y: 0; --w: 457; --h: 420; }
 .notifications-shot { --iw: 756; --x: 0; --y: 0; --w: 756; --h: 618; }
+.checkpoint-shot { --iw: 776; --x: 0; --y: 0; --w: 776; --h: 723; }
+.routines-shot { --iw: 792; --x: 0; --y: 0; --w: 792; --h: 492; }
 .usage-shot { --iw: 1192; --x: 0; --y: 0; --w: 1192; --h: 324; }
 
 #pin-in-team { --px: 140; --py: 247; }
@@ -225,6 +229,13 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 #pin-n-what { --px: 152; --py: 53; }
 #pin-n-how { --px: 152; --py: 467; }
 #pin-n-test { --px: 712; --py: 53; }
+#pin-c-files { --px: 200; --py: 292; }
+#pin-c-lines { --px: 212; --py: 528; }
+#pin-c-yes { --px: 73; --py: 690; }
+#pin-c-ask { --px: 200; --py: 690; }
+#pin-r-when { --px: 90; --py: 334; }
+#pin-r-limit { --px: 197; --py: 402; }
+#pin-r-days { --px: 612; --py: 30; }
 #pin-u-cost { --px: 70; --py: 28; }
 #pin-u-tokens { --px: 256; --py: 28; }
 #pin-u-project { --px: 78; --py: 288; }
