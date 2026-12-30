@@ -58,6 +58,16 @@ A rule without `after_tool` never answers the step that follows a tool result.
 
 `tests/docs/commands.test.ts` checks that every `ai-office` command in the documents exists with the options shown, and `tests/e2e/tutorial.e2e.ts` runs the [tutorial](tutorial.md) as written. `npm run check:docs` fails when the generated references are out of date (`npm run generate:docs`).
 
+`tests/docs/roadmap.test.ts` fails on a link, in any Markdown file, to a file or heading that isn't in the repository.
+
+A pull request that changes only documents runs a short job in CI, `docs`, and not the full tests. A test that reads a document belongs in it: add it to `npm run test:docs`.
+
+### When a document gets long
+
+On a pull request, CI warns when a change makes a document longer than its number of words in `scripts/docs-size.json`. It never fails. The same on your computer, compared with `origin/master`: `npm run check:docs-size`.
+
+First see whether the text can be shorter, or whether a part is a document of its own. If everything in it is of use to its reader and belongs together, as in a tutorial or a design, raise its number in the same pull request, with some room (about 15%), and say why there. A document that isn't in the file has the default; give it a line of its own rather than raise the default. After you shorten or split a document, lower its number.
+
 ## Security tests
 
 Every security finding of the November 2026 audit, and the tickets' fixes, have regression tests. Undoing one of those fixes makes a test fail.
