@@ -14,6 +14,7 @@ import { saveDownload } from './file';
 
 /** The most files shown before going back; `diff` shows more. */
 const MAX_FILES = 40;
+const MAX_STAYS = 10;
 
 const plural = (count: number, one: string, more = `${one}s`) =>
   `${count} ${count === 1 ? one : more}`;
@@ -188,6 +189,8 @@ function previewLines({
   savePoint,
   changes,
   tasks,
+  stays,
+  staysCount,
   blocked,
 }: RestorePreview): string[] {
   return [
@@ -200,6 +203,16 @@ function previewLines({
     ...(changes.count > MAX_FILES
       ? [`See them all with: ai-office save-point diff ${savePoint.id}`]
       : []),
+    ...(staysCount === 0
+      ? []
+      : [
+          '',
+          `Left out of ${savePoint.id}, so they stay as they are now:`,
+          ...stays.slice(0, MAX_STAYS).map(file => `  ${printable(file)}`),
+          ...(staysCount > MAX_STAYS
+            ? [`  and ${staysCount - MAX_STAYS} more`]
+            : []),
+        ]),
     ...(tasks.length === 0
       ? []
       : [
