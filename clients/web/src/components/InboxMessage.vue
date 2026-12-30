@@ -85,6 +85,8 @@ async function dismiss() {
 
 <style scoped>
 .sender { color: var(--text); font-size: 14px; }
+/* A long line of code scrolls in its own box, and doesn't make the page wider. */
+.item { grid-template-columns: minmax(0, 1fr); }
 .item header { flex-wrap: wrap; }
 .clip { display: none; }
 [data-style='retro'] .clip { display: block; position: absolute; top: -12px; right: 24px; color: var(--text-muted); transform: rotate(8deg); }
