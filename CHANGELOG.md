@@ -3,17 +3,36 @@
 ## Unreleased
 
 - **What the office remembers of you:** `ai-office memory add "I write British English"` tells every worker of all your projects, once. At most 20 short facts, which you can list, change and remove; the event log never has their text. Leave a project out with `--no-memory` or `ai-office project memory off`. Benchmarks never get them. See [what the office remembers](docs/operations.md#what-the-office-remembers-of-you). Not in the web UI and the building yet.
+
+## 0.6.0 (2026-12-30)
+
+Have small and regular work done without setting up a project, look in where you want to, and see and keep what was made.
+
+- **Small jobs:** one worker does something at once, without a team or a plan.
+- **Routines:** a small job or a project at set times, approved once, with a limit for each run.
+- **Checkpoints:** the work waits for you where you want to look, and nowhere else.
+- **Results:** see what changed, open it on your computer, go back to a save point, accept a result or ask for a change.
+- **Benchmarks:** start them from the web UI, compare by test or by model, and share yours.
+
+### Upgrading from 0.5.0
+
+Stop the office, copy `~/.ai-office` to be able to go back, run `npm install -g @svanschooten/ai-office@latest`, and start it again with `ai-office start --web`. If it runs as a service, restart that instead. The first start brings the database up to date, and 0.5.0 can't open it after that ([how](docs/operations.md#upgrading)). Three things are on at first:
+
+- A plan may propose up to two checkpoints, for you to keep or drop when you approve it. The setting `checkpoints.max_proposed: 0` turns that off.
+- Save points, where git is installed on the office's computer. They are in the office's own folder, and leave a repository of yours alone.
+- Benchmark results that others shared are fetched when you open the benchmarks. `ai-office benchmark shared off` stops that.
+
+### Added
+
 - **Routines:** `ai-office routine add "Sum up what changed in this folder in weekly.md" --every monday --at 08:00` has a small job, or with `--team` a project, done at set times. You approve it once, with a budget per run. What was missed while the office was off is done once, one run goes at a time, and after three that went wrong in a row it stops. `ai-office routine show` has each run with its result and cost. See [Routines](docs/operations.md#routines). In the web UI they are on *Routines*, with what comes up in the next two weeks, and in the building on the calendar in the lobby. A single limit of a routine can be taken away through the API: `null` for it.
 - **Small jobs:** `ai-office job start "Summarize the PDF files in this folder"` has one worker do something, without a team or a plan to approve. The result comes in your inbox, to accept or have changed. If the worker is stuck it asks you, and `ai-office job to-project` makes a job that is too large a project. The setting `budgets.job` limits what each may use, at first 500,000 tokens. The CEO says so when one worker can do a new project: approve the team, or choose `ai-office job from-project`. In the web UI it is *Small job* on the projects page, and in the building it is at the reception. See [Small jobs](docs/operations.md#small-jobs).
-- **What only waits for you makes room:** with `max_concurrent_teams` projects at work, a project that waits at a checkpoint or a small job that is stuck gives its place to the next one, as a plan that waits for approval did already.
-- **Checkpoints you choose:** say where you want to look before the work goes on: the design, every milestone, the final result, an amount of money, or in your own words. `ai-office project create --checkpoint design` or `ai-office checkpoint add` adds one. The office holds the tasks behind it until you approve, ask for a change or stop, and shows what changed since the one before. With `--notify` it only tells you. In the web UI and the building this comes later. See [Checkpoints](docs/operations.md#checkpoints).
+- **Checkpoints you choose:** say where you want to look before the work goes on: the design, every milestone, the final result, an amount of money, or in your own words. `ai-office project create --checkpoint design` or `ai-office checkpoint add` adds one. The office holds the tasks behind it until you approve, ask for a change or stop, and shows what changed since the one before. With `--notify` it only tells you. See [Checkpoints](docs/operations.md#checkpoints).
 - **Checkpoints in the web UI and the building:** see what changed, and approve it or ask for a change, from the inbox, the project or its meeting table; add, change and drop them there, and with a new project.
 - **Checkpoints in the plan:** the project manager can propose up to two, each with a reason, for you to keep, change or drop when you approve the plan. `checkpoints.max_proposed` sets how many, `ai-office project checkpoints <number>` for one project, and `checkpoints.default` what every new project starts with.
 - **See a project's files:** `ai-office file list`, `file show` and `file download`, also for an office on another machine and as they were at a save point. `ai-office save-point diff --output` saves the changes as a patch. The web UI shows files and changes in the *Files* tab of a project, the building in *Finished work*.
 - **Open a project's files on your computer:** `ai-office file reveal` shows one in the file browser, `ai-office file open` opens it in your editor, and `ai-office save-point diff --open` the changes. From WSL that is in Windows' own programs. In the web UI and the building there are buttons for it beside a project's files and changes. It only works at the computer the office runs on: in a browser that `ai-office open` opened there, or one that you say is there.
 - **Save points:** the office saves a project's files when you approve its plan, at each accepted task and at the end, with or without git in the project. `ai-office save-point diff` shows what changed, and `ai-office save-point restore <id>` takes the files and the tasks of a paused project back. See [Save points](docs/operations.md#save-points). It needs git on the office's computer; the Docker image has it now.
 - **Accept a result, or ask for a change:** a completed project can go on. `ai-office project change "<what to change>"` shows what the project spent, asks you to agree, and brings its team back with what it remembers; `--cost` and `--tokens` limit what the change may use. `ai-office project accept` notes that you are content. In the web UI it is on the project's page. In the building the lobby has a delivery table, with a parcel for each completed project you didn't accept yet. See [Accept a result, or ask for a change](docs/operations.md#accept-a-result-or-ask-for-a-change).
-- **Workers of a completed project rest:** with `auto_terminate_idle_workers` on, they were let go for good.
 - **Changes to `.gitignore` are reported:** `ai-office save-point list` and `diff` name each `.gitignore` that a team changed since the start, and the files that hides from you. A notification for it is off at first: `ai-office notifications on gitignore`, or in the settings of the web UI and the building.
 - **Compare benchmarks by test or by model:** the Benchmarks page and the board in the building compare all results in one test, or up to four models beside each other in every test. Where the rounds of a test differ, each has a mark, so you see how much a single round says. By model it also shows what another model did in one position. You can filter by where a model ran, and add swaps, the offices of others and earlier results. The page's address keeps what you chose, to link to it.
 - **Run the benchmark from the web UI:** the Benchmarks page and the building's board start a run, once they said how long it takes and what it can cost, show how far it is, and stop it. In a terminal the same with `ai-office benchmark run --background`, `benchmark status` and `benchmark stop`, also for an office on another machine. `--backend` tests a model of one of your backends, and `--dry-run` only says what a run would take.
@@ -24,8 +43,16 @@
 - **Shared benchmark results:** your office shows the results that others shared, also those from after your version. It fetches them from the website of AI.Office when someone opens the benchmarks, at most once a day, and sends nothing about you or your office. This is on at first; switch it off under *Benchmarks*, or with `ai-office benchmark shared off`.
 - **Benchmarks on the website:** [the same comparison](https://svanschooten.github.io/ai-office/benchmarks/), without an office of your own.
 - **Share a benchmark with a pull request:** one file in [benchmarks](benchmarks/README.md) is enough, without the source or Node.js. It is checked by itself, and shows on the website once it is merged. [A guide](docs/testing.md#read-the-results) tells how to read the results.
-- **A typo in a settings file no longer goes unnoticed:** `ai-office start`, `office doctor`, *Settings > Health* and the log name the fields the office doesn't know, such as `base_url` for `url`.
 - **The rounds of a benchmark:** `ai-office benchmark show <id> <test>` lists each round, and the API has them as `perRound`.
+
+### Changed
+
+- **What only waits for you makes room:** with `max_concurrent_teams` projects at work, a project that waits at a checkpoint or a small job that is stuck gives its place to the next one, as a plan that waits for approval did already.
+
+### Fixed
+
+- **Workers of a completed project rest:** with `auto_terminate_idle_workers` on, they were let go for good.
+- **A typo in a settings file no longer goes unnoticed:** `ai-office start`, `office doctor`, *Settings > Health* and the log name the fields the office doesn't know, such as `base_url` for `url`.
 - **A swap in a base run:** started in a folder with a `positions` folder of its own, such as that of your office, it said that templates had changed since the base run when they hadn't.
 - **Stopping the office during an analysis no longer fails the project:** the CEO analyses it again after the next start.
 - **The inbox on a phone:** a message with a long line of code made the page wider than the screen. That line now scrolls by itself.

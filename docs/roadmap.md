@@ -1118,8 +1118,7 @@ adds a question has to say why the office can't decide it.
 
 ### Notifications
 
-First from the CLI, then from the web UI and the building; a phone last, and only if it
-turns out easy.
+First from the CLI, then from the web UI and the building; a phone last.
 
 - **What for:** by default only what waits for you (an approval, a question, a
   checkpoint, a budget that ran out, a backend that is gone) and a project that ended.
@@ -1140,9 +1139,30 @@ turns out easy.
   [has it](https://github.com/microsoft/terminal/pull/20012) in its preview, not yet in
   the normal version.
 - **A phone** needs more: most mobile browsers
-  [refuse the simple way](https://developer.mozilla.org/en-US/docs/Web/API/Notification/Notification),
-  and it goes through a service of someone else, such as [ntfy](https://docs.ntfy.sh/publish/).
-  That message would not name the project.
+  [refuse the simple way](https://developer.mozilla.org/en-US/docs/Web/API/Notification/Notification).
+  See [the web UI on your phone](#the-web-ui-on-your-phone).
+
+### The web UI on your phone
+
+The web UI becomes an app that you add to your home screen (a progressive web app), with
+the notifications of the phone. No app store, and no service of someone else to set up
+(2026-12-30).
+
+- **One web UI.** Its pages fit a phone already. A separate version comes only if trying
+  it shows that it needs one: at most a first page there with what waits for you.
+- **Notifications with the app closed** go by
+  [Web Push](https://developer.mozilla.org/en-US/docs/Web/API/Push_API): the office sends
+  them to the push service of the phone's browser, such as Google's or Apple's. It only
+  sends, so nothing at home has to be opened. That service can't read what it says, but
+  does see that something was sent, and when. Off until you turn it on, on the phone itself.
+- **It says the same** as [in the browser](#notifications), with the same kinds to choose.
+  A tap opens the right page, and approving is done there.
+- **It needs an HTTPS address** that the phone reaches, as
+  [Tailscale Serve](deployment.md#over-tailscale-serve) gives. On an iPhone, notifications
+  come only after it was added to the home screen.
+- **Nothing of a project stays on the phone:** without the office it says that it can't
+  reach it. A lost phone is signed out under *Settings > Access*, which ends its
+  notifications too.
 
 ### Results and changes
 
@@ -1635,7 +1655,7 @@ Goal: whatever a model tries, it stays in its project.
 
 ## Phase 29: The PC it runs on, and release 0.8.0
 
-Goal: it doesn't get in the way of your PC, and you see what is wrong.
+Goal: it doesn't get in the way of your PC, and you see what is wrong, also on your phone.
 
 - [ ] **Limits for the PC:** how many sandboxes run at once, and how much memory stays free.
       Work waits for room, and says so: that looks different from work that can't start
@@ -1645,6 +1665,10 @@ Goal: it doesn't get in the way of your PC, and you see what is wrong.
 - [ ] **Health in the web UI and the building,** from the same checks.
 - [ ] **What happens when** WSL or Windows stops, the PC sleeps, a model server goes away or
       the power fails: tried, fixed where needed, and written down.
+- [ ] **The web UI on your phone:** to add to the home screen, with notifications while it
+      is closed ([design](#the-web-ui-on-your-phone)). First `ai-office notifications`
+      lists the phones, tests and removes them; then the switch in the web UI. Tried on
+      Android, and on an iPhone if there is one.
 - [ ] Release 0.8.0, with phases 27 to 29: documentation, tutorial, website, versions,
       changelog, npm.
 
@@ -1692,8 +1716,6 @@ Not planned; picked up only when there is a wish for it.
   well, and whether an analyst with a specialty does as well on questions of engineering
   and economics as the positions of today. Only then merge the
   [six that calculate](#are-there-positions-too-many) (2026-12-29).
-- **Notifications on a phone,** if it is easy to set up, with a simple page there of
-  what waits for you: see the [design](#notifications).
 - **Opening files on a laptop** while the office runs on another PC, by a
   [link](https://code.visualstudio.com/docs/configure/command-line) that has VS Code
   connect over SSH.
