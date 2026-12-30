@@ -245,6 +245,22 @@ describe('workers and a failing backend', () => {
       expect(sent.slice(1).join()).not.toContain('old-key');
     });
 
+    it('uses the new one for a summary that waited for its turn', async () => {
+      backend.reply = ({ key: sent }) =>
+        sent === 'Bearer new-key' ? { text: 'short' } : { status: 401 };
+      const alice = await hire('alice', withKey);
+      const limiter = scheduler.backends.for('fake');
+      const acquire = limiter.acquire.bind(limiter);
+      vi.spyOn(limiter, 'acquire').mockImplementationOnce(async signal => {
+        change('new-key');
+        return acquire(signal);
+      });
+      const { summarizer } = alice as any;
+      expect(await summarizer.summarize(undefined, [])).toBe('short');
+      expect(backend.requests.map(r => r.key)).toEqual(['Bearer new-key']);
+      expect(scheduler.faults.list()).toEqual([]);
+    });
+
     it('pauses nobody when the old one is refused after the change', async () => {
       backend.reply = ({ key: sent }) => {
         if (sent !== 'Bearer old-key') return { text: 'done' };

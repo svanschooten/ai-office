@@ -93,6 +93,7 @@ export class Summarizer {
           maxSteps: 1,
           onStepFinish: meter.onStepFinish,
           abortSignal: meter.signal,
+          prepareStep: this.deps.beforeStep,
           ...(maxOutputTokens === undefined
             ? {}
             : { modelSettings: { maxOutputTokens } }),

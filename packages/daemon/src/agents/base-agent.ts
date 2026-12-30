@@ -270,16 +270,16 @@ export abstract class BaseAgent implements ScheduledAgent {
 
   /**
    * Pass to an agent loop as `prepareStep`: every step after the first is
-   * another request, so it waits for the backend's rate limits too. It goes
+   * another request, so it waits for the backend's rate limits too. Each goes
    * out with the backend's key as it is then, not as the call began.
    */
   protected readonly beforeStep: BeforeStep = async ({ stepNumber }) => {
-    if (stepNumber === 0) return undefined;
-    await this.callPermit.getStore()?.nextRequest();
+    if (stepNumber > 0) await this.callPermit.getStore()?.nextRequest();
     const call = this.runningCall.getStore();
     if (call === undefined) return undefined;
-    // Last: the rule or the backend may have changed, also in that wait
-    await call.check();
+    // Last: the rule or the backend may have changed, also in that wait. The
+    // first was checked just now, but its key may be from before the wait
+    if (stepNumber > 0) await call.check();
     const { backend, id } = call.model;
     const changes = this.scheduler.changesOf(backend);
     if (changes !== call.changes) {
@@ -371,6 +371,8 @@ export abstract class BaseAgent implements ScheduledAgent {
     };
     const signal = options.background === true ? undefined : this.turnSignal;
     const check = () => this.checkTextRule(context);
+    // The agent may be set up already, and then wait for a slot
+    const changes = this.scheduler.changesOf(model.backend);
     let running: RunningCall | undefined;
     const attempt = async (feedback: string | undefined): Promise<T> => {
       await check();
@@ -402,7 +404,7 @@ export abstract class BaseAgent implements ScheduledAgent {
                 const own: RunningCall = {
                   check,
                   model,
-                  changes: this.scheduler.changesOf(model.backend),
+                  changes,
                   changed: undefined,
                 };
                 running = own;

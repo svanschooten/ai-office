@@ -369,6 +369,7 @@ ${
           const result = await mastraAgent.generate(request, {
             abortSignal: meter.signal,
             onStepFinish: meter.onStepFinish,
+            prepareStep: this.beforeStep,
             // Nothing to look up
             activeTools: [],
             structuredOutput: {
