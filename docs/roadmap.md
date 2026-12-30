@@ -5,8 +5,10 @@ As of 2026-12-30. Phases 0 to 16 are done, and so is phase 20, but for trying
 rest of the [benchmarks](#shared-benchmarks-research-and-design) is built, phases 17 to 19.
 After that come phases 21 to 24: [seeing and changing results, checkpoints you choose,
 small jobs and routines](#after-done-research-and-design), released together as 0.6.0.
-Phases 25 and 26, connections, memory and your own git, are for 0.7.0. What may still
-follow is under
+Phases 25 and 26, connections, memory and your own git, are for 0.7.0. Then
+[two releases lead to 1.0.0](#towards-100-review-and-design): 0.8.0 is about safety,
+backups and the PC it runs on (phases 27 to 29), and 0.9.0 about knowing how well it works
+(phase 30). 1.0.0 itself brings nothing new (phase 31). What may still follow is under
 [Optional, for later](#optional-for-later). Every item below ships as its own
 pull request.
 
@@ -43,6 +45,12 @@ flowchart LR
   Y --> Z(("24 · Routines,<br/>0.6.0 release"))
   Z --> AA["25 · Connections<br/>and memory"]
   AA --> AB(("26 · Your own git,<br/>0.7.0 release"))
+  AB --> AC["27 · Backup<br/>and restore"]
+  AB --> AD["28 · Boundaries<br/>and the audit"]
+  AC --> AE(("29 · The PC it runs on,<br/>0.8.0 release"))
+  AD --> AE
+  AE --> AF(("30 · How well it works,<br/>0.9.0 release"))
+  AF --> AG(("31 · 1.0.0 release"))
 ```
 
 What is in each floor of the office building is in
@@ -59,9 +67,10 @@ What is in each floor of the office building is in
   is for local development. The office is for one user, and features are made in
   the CLI first (2026-12-28). On Windows the office runs in WSL2; Windows itself
   is not supported for now ([why](#what-breaks-on-windows-itself), 2026-12-29).
-- **Still large:** `agents/worker/instance.ts` (1,509 lines),
-  `ceo/projects.ts` (1,107) and `runtime/turn-runner.ts` (926), as of
-  2026-12-29. Phase 7 split the first, and `ceo/agent.ts` (now 781).
+- **Still large, and growing:** `agents/worker/instance.ts` (1,628 lines),
+  `ceo/projects.ts` (1,479) and `runtime/turn-runner.ts` (950), as of
+  2026-12-30. Phase 7 split the first, and `ceo/agent.ts` (now 882). There is no phase
+  for it: whoever changes one of these takes out the part that they work on.
 
 ## Ideas taken from ECC
 
@@ -1321,6 +1330,84 @@ away.
 More users, a marketplace, dozens of chat apps, and companies that run themselves. Others
 do those, and they don't suit an office for one person who stays in charge.
 
+## Towards 1.0.0: review and design
+
+The project was reviewed from the outside on 2026-12-30, from its documents and published
+results; the reviewer didn't run it. The advice was to keep the architecture, and to work
+on safety, recovery and measuring before more features. Each point was then compared with
+the code.
+
+### What was there already
+
+- The doctor checks the backends, the sandbox, disk space, permissions and the database's
+  migrations.
+- Tests for `..`, symlinks, hard links and drives that ignore case. A file is checked again
+  once it is open, in case it was swapped in between.
+- Sessions with the time they were last used, a hash-chained event log, and no network in
+  the sandbox unless you open it.
+- As many rounds of a benchmark as you like, with time, cost, tokens and tasks sent back in
+  each result.
+- Most of the rules for connections, in [ADR-033](../DESIGN.md).
+
+### What was missing
+
+| | Today | Phase |
+|---|---|---|
+| Backup | Copy the folder while the office is stopped, says the guide for upgrading. No restore was ever tested | 27 |
+| Network for agents' code | `none`, or `egress`, which also opens your home network | 28 |
+| A worker that attacks | Tests per part, none against a whole office | 28 |
+| Load on the PC | A limit per container, none on how many run at once | 29 |
+| Health | A command only; it doesn't check whether the database is damaged, how old a backup is, or what can be resumed | 29 |
+| Whether the work is good | Checks find what is missing or wrong, nothing more | 30 |
+
+### What we do otherwise
+
+- **No model judges the quality of work.** You compare two results yourself.
+- **Advice on models is advice.** The office never changes a model by itself.
+- **No phase to split large files.** That goes along with other work.
+- **The building on a tablet** is [optional](#optional-for-later).
+- No Kubernetes, separate services or other database: the review advises against them too.
+
+### Backup and restore
+
+- **The office makes one while it runs,** with SQLite's own way to copy a database in use:
+  the database, the configuration, positions, templates and playbooks, and your own benchmark
+  results. Each copy is checked right after it is made.
+- **When:** once a day and before a new version changes the database, with a number of
+  copies to keep. All of it is a setting, on by default.
+- **Keys and tokens** are left out unless you ask for them, as a backup may go to another
+  disk or a cloud drive. A restore says which ones to enter again.
+- **Project folders are yours,** and not in it: the backup lists where they are. Save points
+  are not a backup, as they are on the same disk.
+- **A restore** checks the copy, sets aside what is there now, and pauses the projects that
+  were at work, since their folders may be newer than the database.
+
+### Network for agents' code
+
+One step is added between `none` and everything: **the internet without your own network**.
+Your router, other computers and this one are then out of reach, whatever a model tries.
+It becomes the meaning of an open network, and reaching your own network is a separate
+choice that asks for your yes. A list of addresses that are allowed may come on top. An ADR
+settles how this is enforced, for containers and for bubblewrap, and what happens to an
+office that has `egress` now.
+
+### The audit
+
+Done by someone who didn't write the code: at least a fresh session with that one task, and
+preferably also a person. It covers the file guard, the sandbox, the checks on each API
+route, the office's keys, connections, and git. What it finds gets a test that fails
+without the fix, as with the [faults of phase 7](#faults-to-fix-first).
+
+### What 1.0.0 means
+
+A promise, not a feature. It is released when all of this is true:
+
+- No serious finding of the audit is open.
+- A backup was restored on another computer, and an office of 0.6.0 was upgraded.
+- Somebody else installed it and finished a project with only the documentation.
+- What stays the same is written down: the API, the commands with their `--json`, the
+  settings and the files. From then on only a 2.0.0 may break them.
+
 ## Phase 15: Measure per position (done)
 
 Goal: a result that says who used what, and what it may be compared with.
@@ -1369,7 +1456,7 @@ need none: they start with the results that are there.
 
 - [x] **Base runs** of the full set, three rounds each: Claude Haiku 5.5, GPT-6 Luna,
       DeepSeek V4.1 Flash, GLM 5.3 Flash, and Qwen3.5 4B on a GTX 1070 (2026-12-30).
-- [ ] **Swaps** between the 4B model and a cloud model, one position at a time.
+- **Swaps** between the 4B model and a cloud model went to phase 30.
 - [x] **By test and by model** in the web UI, with the filters, and the same on the
       building's benchmark board. Your own runs are shown from the start, with a badge;
       swaps, offices of others and earlier results are added by a filter (2026-12-29).
@@ -1386,9 +1473,7 @@ need none: they start with the results that are there.
 - [x] **CI for shared results:** only new files in the right format, within a limit on
       size, and no two the same. They are in `benchmarks/`, apart from the project's own.
 - [x] A guide for sharing, and for how to read the results.
-- [ ] **Advice per position,** once there are enough swaps: beside the model of a
-      position, what did well there and on how many runs that rests. It never changes
-      a model by itself.
+- **Advice per position** went to phase 30, as it needs those swaps.
 
 ## Phase 20: Notifications, and release 0.5.0
 
@@ -1401,7 +1486,7 @@ Goal: you hear of what waits for you without looking.
 - [x] **In the CLI:** `ai-office inbox --watch --notify`, and a test of each way. Tried in
       WSL, with a popup of Windows.
 - [x] Tried over a real SSH connection (2026-12-29).
-- [ ] Try it on a Linux desktop and on a Mac.
+- Trying it on a Linux desktop and on a Mac went to phase 30.
 - [x] **In the web UI and the building:** desktop notifications, allowed with a click,
       once for all open tabs, a sound, and the number in the title of the tab, with a test
       of each. Where the address doesn't permit them, it says why.
@@ -1427,7 +1512,7 @@ Goal: see what was made, and go on from there.
 - [x] **Open on the desktop, in the web UI and the building,** for a browser that
       `ai-office open` opened on this computer, or that you said is. Off for a browser
       elsewhere, also through a tunnel.
-- [ ] Try opening on a Linux desktop and on a Mac.
+- Trying to open on a Linux desktop and on a Mac went to phase 30.
 - [x] **Accept, or ask for a change, in the CLI:** a completed project goes on at once,
       with its own team and a budget for the change. No new plan to approve.
 - [x] **The same in the web UI and the building,** with the delivery table in the lobby.
@@ -1485,6 +1570,8 @@ Goal: involved where you want to be, and nowhere else.
 - [ ] **Memory:** facts to approve, change and delete, in the CLI and the clients.
 - [ ] **A rule per project** for where its text may go, with Venice tried as a backend.
 - [ ] A test that a benchmark run gets no connections and no memory.
+- [ ] **Tests with orders planted in what a connection brings in:** a worker that follows
+      them still can't send, reach another project, or turn a tool on.
 
 ## Phase 26: Your own git, and release 0.7.0
 
@@ -1500,6 +1587,74 @@ Goal: involved where you want to be, and nowhere else.
 - [ ] Release 0.7.0, with phases 25 and 26: documentation, tutorial, website, versions,
       changelog, npm.
 
+## Phase 27: Backup and restore
+
+Goal: a broken disk or a bad upgrade costs you a day at most. [Design](#backup-and-restore).
+
+- [ ] An ADR first: what is in a backup, what isn't, and what a restore does with projects
+      that were at work.
+- [ ] **Make, list and check a backup** in the CLI, while the office runs.
+- [ ] **By itself,** each day and before an upgrade of the database, with how many to keep.
+- [ ] **Restore,** tested into an empty office and over an existing one.
+- [ ] The same in the web UI and the building.
+- [ ] A guide, also for a copy on another disk.
+
+## Phase 28: Boundaries, and the audit
+
+Goal: whatever a model tries, it stays in its project.
+[Design](#network-for-agents-code).
+
+- [ ] **Internet without your own network,** for agents' code, with an ADR.
+- [ ] **A hostile worker:** a suite in which a scripted model attacks a whole office, through
+      files, links, races, the network, keys, the API and planted orders. It runs in CI.
+- [ ] **[The audit](#the-audit),** and a pull request for each finding.
+- [ ] Changing or withdrawing a key or token: tested for each kind, and documented.
+
+## Phase 29: The PC it runs on, and release 0.8.0
+
+Goal: it doesn't get in the way of your PC, and you see what is wrong.
+
+- [ ] **Limits for the PC:** how many sandboxes run at once, and how much memory stays free.
+      Work waits for room and says so.
+- [ ] **More in the doctor:** whether the database is whole, the age of the last backup, and
+      what can be resumed.
+- [ ] **Health in the web UI and the building,** from the same checks.
+- [ ] **What happens when** WSL or Windows stops, the PC sleeps, a model server goes away or
+      the power fails: tried, fixed where needed, and written down.
+- [ ] Release 0.8.0, with phases 27 to 29: documentation, tutorial, website, versions,
+      changelog, npm.
+
+## Phase 30: How well it works, and release 0.9.0
+
+Goal: you can choose models and see progress on facts.
+
+- [ ] **Swaps** between the 4B model and a cloud model, one position at a time (from
+      phase 18). They cost money and many hours, so you say when.
+- [ ] **Advice per position,** once there are enough swaps: beside the model of a
+      position, what did well there and on how many runs that rests. It never changes
+      a model by itself (from phase 19).
+- [ ] **Comparing results yourself:** a page with what two models made of the same test side
+      by side, where you say which is better.
+- [ ] **Cost and time per completed project,** and results across versions of the office,
+      with the version of each test shown so that different ones aren't compared.
+- [ ] **Reproduced results:** marked when someone else got the same with the same setup.
+- [ ] **A light building:** measured beside a local model, with a setting that draws less.
+- [ ] Notifications, and opening files, tried on a Linux desktop and on a Mac (from phases
+      20 and 21).
+- [ ] Release 0.9.0: documentation, tutorial, website, versions, changelog, npm.
+
+## Phase 31: Release 1.0.0
+
+Goal: a version you can rely on. Nothing new. [What it means](#what-100-means).
+
+- [ ] **What stays the same** from now on, written down, with a test in CI that a change to
+      the API doesn't break it.
+- [ ] Settings without effect, and old ways of doing things, removed before the promise.
+- [ ] An upgrade from 0.6.0, and a restore on another computer.
+- [ ] Somebody else installs it with only the documentation.
+- [ ] All documentation read once from start to end.
+- [ ] Release 1.0.0.
+
 ## Optional, for later
 
 Not planned; picked up only when there is a wish for it.
@@ -1507,9 +1662,6 @@ Not planned; picked up only when there is a wish for it.
 - [x] **Moving a project from the clients:** `ai-office project move`, and *Change
       folder* in the web UI and the building, while the project is paused
       ([how](operations.md#moving-a-projects-folder), 2026-12-29).
-- **Comparing results yourself:** a page with what two models made of the same test side
-  by side, where you say which is better. The checks find what is missing or wrong, not
-  whether a text is clear or a solution simple. No model judges it (2026-12-29).
 - **Specialties chosen by the CEO, and fewer positions:** let the CEO give each worker it
   proposes a specialty, such as "bridge loads" for one analyst and "building costs" for
   another, or "React" for a coder. To find out: whether a small model fills these in
@@ -1521,5 +1673,6 @@ Not planned; picked up only when there is a wish for it.
 - **Opening files on a laptop** while the office runs on another PC, by a
   [link](https://code.visualstudio.com/docs/configure/command-line) that has VS Code
   connect over SSH.
+- **The building on a tablet,** as a simpler view of who is at work and what waits for you.
 - **A password or passkey,** for a browser without SSH at hand, and **a desktop
   app**: see the [research](#easier-to-start-and-reach-research).
