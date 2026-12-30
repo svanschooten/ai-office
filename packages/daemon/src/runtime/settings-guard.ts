@@ -169,7 +169,7 @@ export function backupRisks(
     {
       path: 'backups.folder',
       message: [
-        `Backups in ${folder} hold your conversations and the text of all projects, readable by who can open that folder. They hold no keys.`,
+        `Backups in ${folder} hold your conversations and the text of all projects, readable by who can open that folder. The keys that the office keeps for you are not in them.`,
         ...(names.length === 0
           ? []
           : [
