@@ -106,6 +106,15 @@ export class RoutineRepository {
     });
   }
 
+  /** Whether an existing routine records this project as one of its runs. */
+  async hasRun(projectId: string): Promise<boolean> {
+    const result = await this.db.execute({
+      sql: 'SELECT 1 FROM routine_runs WHERE project_id = ? LIMIT 1',
+      args: [projectId],
+    });
+    return result.rows.length > 0;
+  }
+
   /** The runs of a routine, the newest first. */
   async runs(id: string, limit = -1): Promise<RoutineRun[]> {
     const result = await this.db.execute({

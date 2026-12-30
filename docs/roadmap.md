@@ -60,11 +60,11 @@ Goal: it doesn't get in the way of your PC, and you see what is wrong, also on y
 
 - [ ] [Limits for the PC](tickets/29-pc-limits.md)
 - [ ] [More in the doctor](tickets/29-doctor.md)
-- [ ] [Health in the web UI and the building](tickets/29-health.md)
+- [x] [Health in the web UI and the building](tickets/29-health.md)
 - [ ] [What credit is left, per backend](tickets/29-credit-left.md)
 - [ ] [What happens when the PC, WSL or a model stops](tickets/29-when-things-stop.md)
 - [ ] [The web UI on your phone](tickets/29-phone-app.md)
-- [ ] [Research: as easy as Claude Code on a phone](tickets/29-phone-research.md)
+- [x] [Research: as easy as Claude Code on a phone](tickets/29-phone-research.md)
 - [ ] [Release 0.8.0](tickets/29-release-0.8.0.md)
 
 ## Phase 30: How well it works, and release 0.9.0
@@ -78,6 +78,7 @@ Goal: you can choose models and see progress on facts.
 - [ ] [Reproduced results](tickets/30-reproduced-results.md)
 - [ ] [A light building](tickets/30-light-building.md)
 - [ ] [Notifications and opening files on Linux and Mac](tickets/30-linux-and-mac.md)
+- [ ] [Photos and files with what you type: trials and a design first](tickets/30-photos-and-files.md)
 - [ ] [Release 0.9.0](tickets/30-release-0.9.0.md)
 
 ## Phase 31: Release 1.0.0
