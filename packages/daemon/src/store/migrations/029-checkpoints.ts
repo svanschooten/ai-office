@@ -15,6 +15,8 @@ export const migration029: Migration = {
       status TEXT NOT NULL,
       after_tasks TEXT NOT NULL DEFAULT '[]',
       meanwhile TEXT NOT NULL DEFAULT '[]',
+      early INTEGER NOT NULL DEFAULT 0,
+      comes_after TEXT,
       rounds INTEGER NOT NULL DEFAULT 0,
       save_point TEXT,
       since TEXT,

@@ -41,15 +41,24 @@ export const isReached = (
   tasks.filter(t => after.includes(t.id)).every(isClosed);
 
 /**
+ * Whose turn comes first, not looking at the tasks: one that the user added
+ * while the work ran, the newest before the others, and then by number.
+ */
+const byTurn = (checkpoints: readonly Checkpoint[]): Checkpoint[] => [
+  ...checkpoints.filter(c => c.early === true).reverse(),
+  ...checkpoints.filter(c => c.early !== true),
+];
+
+/**
  * The checkpoints in the order they come: one whose tasks are all needed for
- * another is before that one, and else the lowest number is first. So the
+ * another is before that one, and else the one whose turn is first. So the
  * first of them never waits for another, and two can't wait for each other.
  */
 function inOrder(
   checkpoints: readonly Checkpoint[],
   tasks: readonly Known[]
 ): { checkpoint: Checkpoint; needed: Set<string> }[] {
-  let left = checkpoints.map(checkpoint => ({
+  let left = byTurn(checkpoints).map(checkpoint => ({
     checkpoint,
     needed: neededFor(checkpoint.after, tasks),
   }));
@@ -76,13 +85,29 @@ const isActive = ({ approval, status }: Checkpoint) =>
  * known yet. Every milestone never ends, so one answer is enough there.
  */
 export function toPlaceNow(checkpoints: readonly Checkpoint[]): Checkpoint[] {
-  const inTurn = checkpoints.filter(c => isActive(c) && isPlaced(c.kind));
+  const inTurn = byTurn(checkpoints).filter(
+    c => isActive(c) && isPlaced(c.kind)
+  );
   return inTurn.filter(
     (checkpoint, i) =>
       checkpoint.status === 'open' &&
       inTurn
         .slice(0, i)
         .every(({ kind, rounds }) => kind === 'milestones' && rounds > 0)
+  );
+}
+
+/** The ones that this one could come after, once the manager says so. */
+export function couldFollow(
+  { id }: Checkpoint,
+  checkpoints: readonly Checkpoint[]
+): Checkpoint[] {
+  const all = byTurn(
+    checkpoints.map(c => (c.id === id ? { ...c, early: false } : c))
+  ).filter(c => isActive(c) && isPlaced(c.kind));
+  return all.slice(
+    0,
+    all.findIndex(c => c.id === id)
   );
 }
 

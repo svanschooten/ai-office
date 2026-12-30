@@ -14005,6 +14005,9 @@
               "type": "string"
             }
           },
+          "comesAfter": {
+            "type": "string"
+          },
           "rounds": {
             "type": "integer",
             "minimum": -9007199254740991,

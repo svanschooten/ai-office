@@ -61,6 +61,13 @@ export interface Checkpoint {
   after: string[];
   /** Tasks that may go on while it isn't answered. */
   meanwhile: string[];
+  /**
+   * The user added it while the work ran, so it goes before the others until
+   * the manager says that it comes after one of them.
+   */
+  early?: boolean | undefined;
+  /** The one that the manager says it comes after. */
+  comesAfter?: string | undefined;
   /** How often it was reached and answered; for `milestones`. */
   rounds: number;
   /** The save point made when it was reached. */
@@ -73,7 +80,7 @@ export interface Checkpoint {
 }
 
 /** As the clients see it, with what it means for the board just now. */
-export interface CheckpointView extends Checkpoint {
+export interface CheckpointView extends Omit<Checkpoint, 'early'> {
   /** The tasks that came along, as those it is for build on them. */
   needs: string[];
   /** The unfinished tasks that can't start because of it. */
@@ -169,12 +176,16 @@ export interface CheckpointPlacer {
     actor: { workerId: string; projectId: ProjectId },
     proposed: readonly ProposedCheckpoint[]
   ): Promise<CheckpointView[]>;
-  /** Say which tasks one is for, and which may go on meanwhile. */
+  /**
+   * Say which tasks one is for, and which may go on meanwhile; or that it
+   * comes after another, for one that was added while the work ran.
+   */
   place(
     actor: { workerId: string; projectId: ProjectId },
     id: string,
     after: readonly string[],
-    meanwhile: readonly string[]
+    meanwhile: readonly string[],
+    comesAfter?: string
   ): Promise<CheckpointView>;
   /** Whether there is one to place. */
   toPlace(projectId: ProjectId): Promise<boolean>;

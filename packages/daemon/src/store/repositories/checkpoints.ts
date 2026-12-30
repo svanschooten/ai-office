@@ -25,8 +25,9 @@ export class CheckpointRepository {
     await this.db.execute({
       sql: `INSERT INTO checkpoints (project_id, number, kind, text, amount,
               approval, status, after_tasks, meanwhile, rounds, save_point,
-              since, created_at, reached_at, answered_at, reason)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              since, created_at, reached_at, answered_at, early,
+              comes_after, reason)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(project_id, number) DO UPDATE SET
               text = excluded.text,
               amount = excluded.amount,
@@ -38,7 +39,9 @@ export class CheckpointRepository {
               save_point = excluded.save_point,
               since = excluded.since,
               reached_at = excluded.reached_at,
-              answered_at = excluded.answered_at`,
+              answered_at = excluded.answered_at,
+              early = excluded.early,
+              comes_after = excluded.comes_after`,
       args: [
         checkpoint.projectId,
         numberOf(checkpoint.id),
@@ -55,6 +58,8 @@ export class CheckpointRepository {
         checkpoint.createdAt,
         checkpoint.reachedAt ?? null,
         checkpoint.answeredAt ?? null,
+        checkpoint.early === true ? 1 : 0,
+        checkpoint.comesAfter ?? null,
         checkpoint.reason ?? null,
       ],
     });
@@ -111,6 +116,8 @@ function toCheckpoint(row: Row): Checkpoint {
     status: str(row, 'status') as CheckpointStatus,
     after: json<string[]>(row, 'after_tasks') ?? [],
     meanwhile: json<string[]>(row, 'meanwhile') ?? [],
+    early: Number(row['early']) === 1,
+    comesAfter: optStr(row, 'comes_after'),
     rounds: Number(row['rounds']),
     savePoint: optStr(row, 'save_point'),
     since: optStr(row, 'since'),

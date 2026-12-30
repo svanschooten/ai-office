@@ -255,6 +255,14 @@ describe('checkpoints on the board', () => {
       board.checkpoints.add('p1', { kind, ...extra } as never),
     place: (id: string, after: string[], meanwhile: string[] = []) =>
       board.checkpoints.place(lead, id, after, meanwhile),
+    follow: (id: string, other: string, after: string[] = []) =>
+      board.checkpoints.place(lead, id, after, [], other),
+    /** With the project, before the work began. */
+    atStart: async (...all: [kind: string, extra?: object][]) => {
+      project.status = 'planning';
+      for (const [kind, extra] of all) await checkpoints.add(kind, extra);
+      project.status = 'executing';
+    },
   };
 
   it('hands nothing out before the manager placed it, and holds the rest', async () => {
@@ -309,11 +317,10 @@ describe('checkpoints on the board', () => {
   });
 
   it('lets the work for the first start, and asks for the second after it', async () => {
-    await checkpoints.add('design');
-    await checkpoints.add('own', { text: 'the outline' });
+    await checkpoints.atStart(['design'], ['own', { text: 'the outline' }]);
     const brief = await board.checkpoints.brief('p1');
     expect(brief).toContain('Say for C1 which tasks');
-    expect(brief).toContain('The tasks for C2 can wait');
+    expect(brief).toContain('If C2 comes earlier in the work');
     await create('design');
     await create('outline');
     await checkpoints.place('C1', ['T1']);
@@ -330,9 +337,95 @@ describe('checkpoints on the board', () => {
     expect((await statuses())['T2']).toBe('ready');
   });
 
+  describe('one that you add while the work runs', () => {
+    beforeEach(async () => {
+      await checkpoints.atStart(['own', { text: 'before the release' }]);
+      await create('design');
+      await create('pages');
+      await create('release notes');
+      await checkpoints.place('C1', ['T2', 'T3']);
+      await checkpoints.add('own', { text: 'before the pages are built' });
+    });
+
+    it('holds the work until the manager says where it is', async () => {
+      const waits = { T1: 'todo', T2: 'todo', T3: 'todo' };
+      expect(await statuses()).toEqual(waits);
+      const told = (await toLead()).markdown;
+      expect(told).toContain('Say for C2 which tasks');
+      expect(told).toContain('If C2 only comes after C1');
+      expect(await board.checkpoints.overdue('p1')).toContain('comes_after');
+      // It goes first, though its number is higher and T2 doesn't need T1
+      await checkpoints.place('C2', ['T1']);
+      expect(await statuses()).toEqual({ ...waits, T1: 'ready' });
+      expect(await get('C2')).toMatchObject({ holds: ['T2', 'T3'] });
+      await finish('T1');
+      expect((await statuses())['T2']).toBe('todo');
+      await board.checkpoints.approve('p1', 'C2');
+      expect(await statuses()).toMatchObject({ T2: 'ready', T3: 'ready' });
+    });
+
+    it('lets the work go on when it comes later, and is asked for then', async () => {
+      await expect(checkpoints.follow('C2', 'C2')).rejects.toThrow('after C1');
+      await expect(checkpoints.follow('C1', 'C2')).rejects.toThrow(
+        'named already'
+      );
+      expect(await checkpoints.follow('C2', 'c1')).toMatchObject({
+        status: 'open',
+        comesAfter: 'C1',
+        holds: [],
+      });
+      expect(await statuses()).toMatchObject({ T2: 'ready', T3: 'ready' });
+      expect(await board.checkpoints.overdue('p1')).toBeUndefined();
+      await finish('T2');
+      await finish('T3');
+      await board.checkpoints.approve('p1', 'C1');
+      expect((await toLead()).markdown).toContain('The next one is C2');
+      expect((await get('C2')).comesAfter).toBeUndefined();
+      expect(await get('C2')).toMatchObject({ holds: ['T1'] });
+      // There is none left to come after
+      await expect(checkpoints.follow('C2', 'C1')).rejects.toThrow(
+        "name its tasks in 'after'"
+      );
+    });
+
+    it('can name its tasks at the same time', async () => {
+      await create('publish');
+      expect(await checkpoints.follow('C2', 'C1', ['T4'])).toMatchObject({
+        status: 'placed',
+        comesAfter: 'C1',
+      });
+      expect(await statuses()).toMatchObject({ T2: 'ready', T4: 'todo' });
+    });
+
+    it('goes first again when you say where it is, or when it comes', async () => {
+      await checkpoints.follow('C2', 'C1');
+      await board.checkpoints.edit('p1', 'C2', { text: 'before the texts' });
+      expect(await statuses()).toMatchObject({ T2: 'todo', T3: 'todo' });
+      expect((await toLead()).subject).toContain('C2 is next');
+      await checkpoints.follow('C2', 'C1');
+      const placed = await board.checkpoints.edit('p1', 'C2', {
+        after: ['T1'],
+      });
+      expect(placed.comesAfter).toBeUndefined();
+      expect(await statuses()).toMatchObject({ T1: 'ready', T2: 'todo' });
+    });
+
+    it('holds from when it asks for your approval', async () => {
+      await board.checkpoints.edit('p1', 'C2', { approval: false });
+      expect((await statuses())['T2']).toBe('ready');
+      await board.checkpoints.edit('p1', 'C2', { approval: true });
+      expect((await statuses())['T2']).toBe('todo');
+      // The newest goes first
+      await checkpoints.add('design');
+      await checkpoints.follow('C3', 'C2');
+      await checkpoints.place('C2', ['T1']);
+      expect((await statuses())['T1']).toBe('ready');
+      expect((await statuses())['T2']).toBe('todo');
+    });
+  });
+
   it('asks for the second when you drop the first', async () => {
-    await checkpoints.add('design');
-    await checkpoints.add('own', { text: 'the outline' });
+    await checkpoints.atStart(['design'], ['own', { text: 'the outline' }]);
     await create('one');
     await checkpoints.place('C1', ['T1']);
     await board.checkpoints.drop('p1', 'C1');

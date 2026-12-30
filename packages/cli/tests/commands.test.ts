@@ -584,6 +584,14 @@ describe('working with a project', () => {
     expect(
       await json('checkpoint', 'edit', 'c1', '--after', 'T1')
     ).toMatchObject({ status: 'placed', holds: ['T2'] });
+    // One added now holds it all, until the manager says that it comes later
+    const later = await json('checkpoint', 'add', 'before the release');
+    expect(later).toMatchObject({ holds: ['T1', 'T2'] });
+    await board.checkpoints.place(lead, later.id, [], [], 'C1');
+    expect((await cli('checkpoint', 'show', later.id)).out).toContain(
+      'it comes after C1'
+    );
+    await cli('checkpoint', 'drop', later.id);
 
     fs.writeFileSync(path.join(root, 'design.md'), 'A page\n');
     await finish('T1');
