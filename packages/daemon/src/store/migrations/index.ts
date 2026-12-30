@@ -32,6 +32,7 @@ import { migration031 } from './031-small-jobs';
 import { migration032 } from './032-routines';
 import { migration033 } from './033-memory';
 import { migration034 } from './034-memory-proposals';
+import { migration035 } from './035-own-git';
 
 /** A numbered schema change. Never edit one that has shipped; add a new one. */
 export interface Migration {
@@ -76,4 +77,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration032,
   migration033,
   migration034,
+  migration035,
 ];

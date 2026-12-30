@@ -1652,13 +1652,13 @@ Goal: involved where you want to be, and nowhere else.
 
 [Design](#your-own-git).
 
-- [ ] An ADR first: which git runs with whose settings and hooks, what is asked and when,
-      and what the message says by default.
-- [ ] **Commit a project's work** to a branch of your repository: in the CLI, then in the
+- [x] An ADR first: which git runs with whose settings and hooks, what is asked and when,
+      and what the message says by default ([ADR-035](../DESIGN.md)).
+- [x] **Commit a project's work** to a branch of your repository: in the CLI, then in the
       web UI and the building, with the files, the message and the branch to look at first.
-- [ ] **The sign-off:** a template with variables, on by default, with a switch for the
+- [x] **The sign-off:** a template with variables, on by default, with a switch for the
       office and for a project.
-- [ ] **Push the branch** once you agreed. A pull request goes through a connection.
+- [x] **Push the branch** once you agreed. A pull request goes through a connection.
 - [ ] Release 0.7.0, with phases 25 and 26: documentation, tutorial, website, versions,
       changelog, npm.
 

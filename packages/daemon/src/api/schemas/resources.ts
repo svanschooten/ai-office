@@ -96,6 +96,8 @@ export const ProjectResource = z
     draftLessons: z.boolean().optional(),
     /** Its agents don't get what the office remembers of you. */
     withoutMemory: z.boolean().optional(),
+    /** Commits of its work have no sign-off. */
+    withoutSignOff: z.boolean().optional(),
     /** The most checkpoints its plan may propose; the office's if unset. */
     maxCheckpoints: z.number().int().optional(),
     /** When you accepted the result of a completed project. */
@@ -400,6 +402,72 @@ const LeftOutResource = z.object({
   path: z.string(),
   why: z.enum(LEFT_OUT_REASONS),
 });
+
+export const CommitPreviewResource = z
+  .object({
+    branch: z.string(),
+    /** The branch isn't there yet. */
+    isNew: z.boolean(),
+    /** The commit it goes on; unset for the first of a repository. */
+    onto: z.string().optional(),
+    author: z.string(),
+    /** With the sign-off, if there is one; you can send another text. */
+    message: z.string(),
+    /** From the project's folder; the first ones only. */
+    files: z.array(
+      z.object({
+        path: z.string(),
+        change: z.enum(['added', 'changed', 'removed']),
+        /** Holds work of your own too, from before the project. */
+        yours: z.literal(true).optional(),
+      })
+    ),
+    count: z.number().int(),
+    leftOut: z.array(LeftOutResource),
+    /** The repository has hooks, which don't run. */
+    hooks: z.boolean(),
+    /** Its workers may still be changing files. */
+    working: z.boolean(),
+    /** To send along with what you agree to. */
+    version: z.string(),
+  })
+  .meta({ id: 'CommitPreview' });
+
+export const ProjectCommitResource = z
+  .object({
+    /** `C1`, `C2`, … within its project. */
+    id: z.string(),
+    projectId: z.string(),
+    /** What git calls it. */
+    commit: z.string(),
+    branch: z.string(),
+    title: z.string(),
+    files: z.number().int(),
+    createdAt: z.string(),
+    /** The address it was pushed to last. */
+    pushedTo: z.string().optional(),
+    pushedAt: z.string().optional(),
+  })
+  .meta({ id: 'ProjectCommit' });
+
+export const PushPreviewResource = z
+  .object({
+    commit: ProjectCommitResource,
+    /** Those with one address: git pushes to all that a remote has. */
+    remotes: z.array(
+      z.object({
+        name: z.string(),
+        url: z.string(),
+        /** Commits of your own that go along, as they aren't there yet. */
+        along: z.object({
+          count: z.number().int(),
+          /** Newest first; the first ones only. */
+          commits: z.array(z.object({ commit: z.string(), title: z.string() })),
+        }),
+      })
+    ),
+  })
+  .meta({ id: 'PushPreview' });
 
 export const FolderListingResource = z
   .object({

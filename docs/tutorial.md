@@ -190,6 +190,8 @@ To have something changed, say what: the team goes on with it.
 ai-office project change "Make the title larger"
 ```
 
+If the folder is in a git repository of yours, `ai-office git commit` puts the work on a branch there. You see the files and the message first ([more](operations.md#your-own-git)).
+
 If it is as you want it, accept and archive it:
 
 ```bash
@@ -200,7 +202,7 @@ ai-office project accept
 ai-office project archive
 ```
 
-**In the browser:** its page has *Accept*, *Ask for a change* and *Archive*, and *Files* shows what changed. **Audit** verifies the event log.
+**In the browser:** its page has *Accept*, *Ask for a change* and *Archive*, and *Files* shows what changed, and puts it in your own git. **Audit** verifies the event log.
 
 ## Something smaller, or every week
 

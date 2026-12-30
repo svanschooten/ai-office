@@ -445,6 +445,15 @@ memory:                           # what it remembers of you is not here, but in
   # backend: lmstudio             # what drafts them; default: the CEO's
   # model: qwen3.5-4b
 
+git:                              # commits of a project's work in your own git
+  sign_off: true                  # say below the message how the office made it
+  signed_off_by: false            # add Signed-off-by in your name: often a legal statement by a person
+  sign_off_template: |            # a line whose variables are all empty is left out
+    Assisted-by: AI.Office {{office.version}} ({{models}})
+    Office-Project: {{project.name}}
+    Office-Tasks: {{tasks}}
+    Office-Workers: {{workers}}
+
 notifications:                    # what you are told of while you look elsewhere, and how
   kinds:
     approvals: true

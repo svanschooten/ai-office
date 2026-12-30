@@ -14,6 +14,7 @@ import { jobRoutes } from './jobs';
 import { routineRoutes } from './routines';
 import { lessonRoutes } from './lessons';
 import { memoryRoutes } from './memory';
+import { gitRoutes } from './git';
 import { messageRoutes } from './messages';
 import { messageTemplateRoutes } from './message-templates';
 import { noteRoutes } from './notes';
@@ -54,6 +55,7 @@ export function apiRoutes(
     ...playbookRoutes(deps),
     ...lessonRoutes(deps),
     ...memoryRoutes(deps),
+    ...gitRoutes(deps),
     ...benchmarkRoutes(deps),
     ...benchmarkRunRoutes(deps),
     ...messageTemplateRoutes(deps),
