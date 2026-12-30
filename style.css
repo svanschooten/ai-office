@@ -203,6 +203,8 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 .board-shot { --iw: 1192; --x: 0; --y: 0; --w: 1192; --h: 230; }
 .workers-shot { --iw: 912; --x: 0; --y: 0; --w: 457; --h: 420; }
 .notifications-shot { --iw: 756; --x: 0; --y: 0; --w: 756; --h: 618; }
+.phone-shot { --iw: 390; --x: 0; --y: 0; --w: 390; --h: 720; max-width: 21rem; margin-inline: auto; }
+.ui-shot.phone-shot .clip { border-radius: 1.75rem; }
 .checkpoint-shot { --iw: 776; --x: 0; --y: 0; --w: 776; --h: 723; }
 .routines-shot { --iw: 792; --x: 0; --y: 0; --w: 792; --h: 492; }
 .usage-shot { --iw: 1192; --x: 0; --y: 0; --w: 1192; --h: 324; }
@@ -238,6 +240,8 @@ a { color: var(--accent); text-underline-offset: 0.2em; }
 #pin-r-days { --px: 612; --py: 30; }
 #pin-u-cost { --px: 70; --py: 28; }
 #pin-u-tokens { --px: 256; --py: 28; }
+#pin-p-look { --px: 33; --py: 376; }
+#pin-p-yes { --px: 33; --py: 421; }
 #pin-u-project { --px: 78; --py: 288; }
 
 .tour { padding: clamp(3.5rem, 8vw, 6.5rem) 0; scroll-margin-top: 3rem; }
