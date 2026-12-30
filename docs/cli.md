@@ -85,6 +85,8 @@ Commands:
   playbook            Work with playbooks, the know-how workers read when needed
   lesson              Work with lessons, what earlier reviews taught a position
   memory              What the office remembers of you, for all your projects
+  git                 Put a project's work in your own git, on a branch of its own
+                      (--project, or this folder's)
   backend             Manage backends
   model               Look at the models the backends offer
   benchmark           Test your office or a model, and see how others did
@@ -2776,6 +2778,95 @@ Options:
 
 Examples:
   $ ai-office memory reject P1
+```
+
+## ai-office git
+
+```text
+Usage: ai-office git [options] [command]
+
+Put a project's work in your own git, on a branch of its own (--project, or this folder's)
+
+Options:
+  -h, --help               display help for command
+
+Commands:
+  commit [options]         Commit what the project changed, after you have seen it
+  list                     List the commits the office made of a project
+  push [options] [commit]  Push the branch of a commit, after you agreed
+  sign-off <choice>        Say whether commits of a project say below the text how the
+                           office made it
+
+Examples:
+  $ ai-office git commit --dry-run
+  $ ai-office git commit
+```
+
+## ai-office git commit
+
+```text
+Usage: ai-office git commit [options]
+
+Commit what the project changed, after you have seen it
+
+Options:
+  --branch <name>   The branch (default: one named after it)
+  --file <path...>  Only these files, from the project folder
+  --message <text>  Your text for it, or - to read it from stdin
+  --dry-run         Only show what the commit would be
+  -h, --help        display help for command
+
+Examples:
+  $ ai-office git commit --dry-run
+  $ ai-office git commit --branch order-form --file src/form.js
+  $ ai-office git commit --message "Add the order form"
+```
+
+## ai-office git list
+
+```text
+Usage: ai-office git list [options]
+
+List the commits the office made of a project
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office git list
+```
+
+## ai-office git push
+
+```text
+Usage: ai-office git push [options] [commit]
+
+Push the branch of a commit, after you agreed
+
+Arguments:
+  commit           Such as C1 (default: the last one)
+
+Options:
+  --remote <name>  Where to (default: origin)
+  -h, --help       display help for command
+
+Examples:
+  $ ai-office git push
+  $ ai-office git push C2 --remote origin
+```
+
+## ai-office git sign-off
+
+```text
+Usage: ai-office git sign-off [options] <choice>
+
+Say whether commits of a project say below the text how the office made it
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office git sign-off off
 ```
 
 ## ai-office backend

@@ -274,6 +274,15 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office playbook validate ./release-notes.md',
   ],
   lesson: ['ai-office lesson list'],
+  git: ['ai-office git commit --dry-run', 'ai-office git commit'],
+  'git commit': [
+    'ai-office git commit --dry-run',
+    'ai-office git commit --branch order-form --file src/form.js',
+    'ai-office git commit --message "Add the order form"',
+  ],
+  'git list': ['ai-office git list'],
+  'git push': ['ai-office git push', 'ai-office git push C2 --remote origin'],
+  'git sign-off': ['ai-office git sign-off off'],
   memory: ['ai-office memory add "I write British English"'],
   'memory list': ['ai-office memory list'],
   'memory add': [

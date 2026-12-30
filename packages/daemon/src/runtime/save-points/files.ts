@@ -574,6 +574,32 @@ export class SavedFolder {
     return this.git(['cat-file', 'blob', id]);
   }
 
+  /** Lay files of a tree out in a folder; those it doesn't have are left out. */
+  async layOut(
+    tree: string,
+    files: readonly string[],
+    to: string
+  ): Promise<void> {
+    const index = path.join(this.repository, 'lay-out-index');
+    const has = new Set(
+      names(await this.git(['ls-tree', '-r', '-z', '--name-only', tree]))
+    );
+    try {
+      await this.git(['read-tree', tree], { index });
+      await this.git(
+        ['checkout-index', '-z', '--stdin', '--force', `--prefix=${to}/`],
+        {
+          index,
+          input: listOf(files.filter(file => has.has(file))),
+          timeout: RESTORE_TIMEOUT_MS,
+          private: true,
+        }
+      );
+    } finally {
+      fs.rmSync(index, { force: true });
+    }
+  }
+
   private diff(
     options: string[],
     from: string,

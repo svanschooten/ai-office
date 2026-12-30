@@ -55,6 +55,15 @@ export interface EventDataMap {
   'project.saved': { savePoint: string; reason: string };
   /** Its files went back to a save point; `tasks` are open again or not. */
   'project.restored': { savePoint: string; before: string; tasks: string[] };
+  /** Its work was put on a branch of your own git (ADR-035). */
+  'project.committed': { id: string; commit: string; branch: string };
+  /** That branch was pushed; `remote` is its name in your git. */
+  'project.pushed': {
+    id: string;
+    commit: string;
+    branch: string;
+    remote: string;
+  };
   'project.cancelled': Record<string, never>;
   'project.archived': Record<string, never>;
   'project.status_reported': StatusReport;
@@ -386,6 +395,8 @@ export const EVENT_TYPES = [
   'project.checkpoint',
   'project.saved',
   'project.restored',
+  'project.committed',
+  'project.pushed',
   'project.cancelled',
   'project.archived',
   'project.status_reported',

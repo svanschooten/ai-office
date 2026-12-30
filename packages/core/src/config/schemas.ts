@@ -13,6 +13,11 @@ import { NO_CHECKS } from '../checks';
 import { TOOL_CATALOG, TOOL_IDS, type ToolMeta } from '../tool-catalog';
 import { POSITION_ROLES } from '../roles';
 import { SEARCH_SERVICE_IDS } from './web-search';
+import {
+  DEFAULT_SIGN_OFF,
+  SIGN_OFF_VARIABLES,
+  unknownVariables,
+} from '../sign-off';
 
 /** What a backend allows, enforced by the scheduler. A missing limit is no limit. */
 const BackendLimitsSchema = z.object({
@@ -313,6 +318,35 @@ const MemoryConfigSchema = z.object({
     .string()
     .optional()
     .meta(picksModel('backend', "The model on it; the CEO's when unset.")),
+});
+
+// Commits in your own git (ADR-035, see src/runtime/own-git/)
+export const GitConfigSchema = z.object({
+  sign_off: z
+    .boolean()
+    .optional()
+    .default(true)
+    .describe('Say below the message of a commit how the office made it'),
+  sign_off_template: z
+    .string()
+    .max(4000)
+    .optional()
+    .default(DEFAULT_SIGN_OFF)
+    .refine(template => unknownVariables(template).length === 0, {
+      error: issue =>
+        `has no ${unknownVariables(String(issue.input)).join(', ')}; it can have ${Object.keys(SIGN_OFF_VARIABLES).join(', ')}`,
+    })
+    .meta({
+      description: `The lines of it, with variables such as {{project.name}}. A line whose variables are all empty is left out. There are: ${Object.keys(SIGN_OFF_VARIABLES).join(', ')}.`,
+      'x-multiline': true,
+    }),
+  signed_off_by: z
+    .boolean()
+    .optional()
+    .default(false)
+    .describe(
+      'Add `Signed-off-by` in your name. In many projects that is a legal statement, by a person: that you may give this code away.'
+    ),
 });
 
 // Which agent runs a turn next (see src/runtime/scheduler.ts)
@@ -851,6 +885,7 @@ export const GlobalConfigSchema = z.object({
   checkpoints: CheckpointsConfigSchema.prefault({}),
   lessons: LessonsConfigSchema.prefault({}),
   memory: MemoryConfigSchema.prefault({}),
+  git: GitConfigSchema.prefault({}),
   notifications: NotificationsConfigSchema.prefault({}),
   desktop: DesktopConfigSchema.prefault({}),
   benchmarks: BenchmarksConfigSchema.prefault({}),

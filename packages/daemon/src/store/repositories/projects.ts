@@ -14,8 +14,8 @@ export class ProjectRepository {
     await this.db.execute({
       sql: `INSERT INTO projects (id, name, description, status, root_directory,
               team_id, details, questions, ambiguities, dismissed, answers, analysis, paused_from, budget,
-              pause_reason, draft_lessons, named_by_user, accepted_at, max_checkpoints, kind, without_memory, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              pause_reason, draft_lessons, named_by_user, accepted_at, max_checkpoints, kind, without_memory, without_sign_off, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
               name = excluded.name,
               description = excluded.description,
@@ -37,6 +37,7 @@ export class ProjectRepository {
               max_checkpoints = excluded.max_checkpoints,
               kind = excluded.kind,
               without_memory = excluded.without_memory,
+              without_sign_off = excluded.without_sign_off,
               updated_at = excluded.updated_at`,
       args: [
         project.id,
@@ -64,6 +65,7 @@ export class ProjectRepository {
         project.maxCheckpoints ?? null,
         project.kind ?? null,
         project.withoutMemory === true ? 1 : 0,
+        project.withoutSignOff === true ? 1 : 0,
         createdAt,
         updatedAt,
       ],
@@ -155,6 +157,7 @@ function toProject(row: Row): Project {
         ? undefined
         : Number(row['max_checkpoints']),
     withoutMemory: Number(row['without_memory']) === 1 ? true : undefined,
+    withoutSignOff: Number(row['without_sign_off']) === 1 ? true : undefined,
     createdAt: str(row, 'created_at'),
     updatedAt: str(row, 'updated_at'),
   };

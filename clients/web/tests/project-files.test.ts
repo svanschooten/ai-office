@@ -1,4 +1,4 @@
-import type { FileText, FolderListing, SavePoint } from '@svanschooten/ai-office-contract';
+import { ApiRequestError, type FileText, type FolderListing, type SavePoint } from '@svanschooten/ai-office-contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,13 @@ const api = vi.hoisted(() => ({
   getProjectsByIdFilesText: vi.fn(),
   getProjectsByIdFilesDownload: vi.fn(),
   getDesktop: vi.fn(),
+  getProjectsById: vi.fn(),
+  patchProjectsById: vi.fn(),
+  getProjectsByIdCommits: vi.fn(),
+  getProjectsByIdCommitsPush: vi.fn(),
+  postProjectsByIdCommitsPreview: vi.fn(),
+  postProjectsByIdCommits: vi.fn(),
+  postProjectsByIdCommitsByCommitPush: vi.fn(),
   patchAuthSession: vi.fn(),
   postProjectsByIdFilesShow: vi.fn(),
   postProjectsByIdFilesEdit: vi.fn(),
@@ -55,7 +62,7 @@ vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this
 });
 
 async function open() {
-  const view = mount(ProjectFiles, { props: { projectId: 'p1' }, global: { plugins: [VueQueryPlugin] } });
+  const view = mount(ProjectFiles, { props: { projectId: 'p1' }, global: { plugins: [[VueQueryPlugin, { queryClientConfig: { defaultOptions: { queries: { retry: false } } } }]] } });
   await flushPromises();
   const press = async (text: string) => {
     await view.findAll('button').find(b => b.text().includes(text))!.trigger('click');
@@ -75,6 +82,103 @@ beforeEach(() => {
   );
   api.getProjectsByIdFiles.mockResolvedValue(LISTING);
   api.getDesktop.mockResolvedValue({ available: false, editors: [], here: false });
+});
+
+const PREVIEW = {
+  branch: 'ai-office/site',
+  isNew: true,
+  onto: '1234567890abcdef',
+  author: 'Ada <ada@example.com>',
+  message: 'Site\n\nOffice-Project: Site',
+  files: [
+    { path: 'app.js', change: 'changed' },
+    { path: 'mine.txt', change: 'changed', yours: true },
+  ],
+  count: 2,
+  leftOut: [{ path: '.env', why: 'secret' }],
+  hooks: true,
+  working: false,
+  version: 'v-all',
+};
+const COMMIT = { id: 'C1', projectId: 'p1', commit: 'abcdef1234567890', branch: 'ai-office/site', title: 'Site', files: 1, createdAt: '2026-01-01T10:00:00Z' };
+
+describe("putting it in the user's own git", () => {
+  const conflict = (message: string) => new ApiRequestError(message, 409, 'conflict');
+  beforeEach(() => {
+    api.getProjectsById.mockResolvedValue({ id: 'p1', status: 'completed' });
+    api.getProjectsByIdCommits.mockResolvedValue({ items: [] });
+    api.postProjectsByIdCommitsPreview.mockImplementation((_id: string, { files }: { files?: string[] }) =>
+      Promise.resolve(files === undefined ? PREVIEW : { ...PREVIEW, files: [], count: files.length, version: `v-${files.join()}` })
+    );
+  });
+
+  it('shows what a commit would be, and makes the one that is on the screen', async () => {
+    const { view, press } = await open();
+    await press('Your own git');
+    const text = view.text();
+    for (const says of ['a new branch ai-office/site', 'has work of yours', 'mine.txt', '.env (can hold keys)', 'runs none of them', 'Ada <ada@example.com>']) {
+      expect(text).toContain(says);
+    }
+    expect(view.find('textarea').element.value).toBe(PREVIEW.message);
+
+    await view.findAll('.line input')[1]!.setValue(false);
+    await flushPromises();
+    expect(view.text()).toContain('Commit 1 file');
+    await view.find('textarea').setValue('My words');
+    await view.find('form').trigger('submit');
+    await flushPromises();
+    expect(api.postProjectsByIdCommits).toHaveBeenCalledWith('p1', {
+      branch: 'ai-office/site',
+      version: 'v-app.js',
+      message: 'My words',
+      files: ['app.js'],
+    });
+  });
+
+  it('says why there is nothing to commit, and turns the sign-off off', async () => {
+    const { view, press } = await open();
+    await press('Your own git');
+    await view.find('form input[type=checkbox]').setValue(false);
+    await flushPromises();
+    expect(api.patchProjectsById).toHaveBeenCalledWith('p1', { withoutSignOff: true });
+    api.postProjectsByIdCommitsPreview.mockRejectedValue(conflict('There is nothing to commit'));
+    await press('Look again');
+    expect(view.find('.empty').text()).toBe('There is nothing to commit');
+    expect(view.find('form').exists()).toBe(false);
+  });
+
+  it('pushes the last commit of a branch, once the address was agreed to', async () => {
+    api.getProjectsByIdCommits.mockResolvedValue({ items: [COMMIT, { ...COMMIT, id: 'C2', title: 'More' }] });
+    api.getProjectsByIdCommitsPush.mockResolvedValue({ commit: COMMIT, remotes: [{ name: 'fork', url: 'fork-url', along: { count: 0, commits: [] } }, { name: 'origin', url: 'origin-url', along: { count: 3, commits: [{ commit: '99', title: 'My secret plan' }] } }] });
+    const { view, press } = await open();
+    await press('Your own git');
+    expect(view.findAll('button').filter(b => b.text() === 'Push')).toHaveLength(1);
+    await press('Push');
+    const dialog = document.querySelector('[role=dialog]')!;
+    expect(dialog.textContent).toContain('origin-url');
+    expect(dialog.textContent).toContain('can’t be taken back');
+    for (const says of ['3 commits of your own go along', 'My secret plan', 'and 2 more']) expect(dialog.textContent).toContain(says);
+    const where = dialog.querySelector('select')!;
+    where.value = 'fork';
+    where.dispatchEvent(new Event('change'));
+    await flushPromises();
+    expect(dialog.textContent).toContain('fork-url');
+    expect(dialog.textContent).not.toContain('go along');
+    where.value = 'origin';
+    where.dispatchEvent(new Event('change'));
+    await flushPromises();
+    expect(api.postProjectsByIdCommitsByCommitPush).not.toHaveBeenCalled();
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await flushPromises();
+    expect(api.postProjectsByIdCommitsByCommitPush).toHaveBeenCalledWith('p1', 'C2', { remote: 'origin', url: 'origin-url' });
+  });
+
+  it('only shows it to who may not commit', async () => {
+    admin = false;
+    const { view, press } = await open();
+    await press('Your own git');
+    expect(view.find('form button[type=submit]').attributes('disabled')).toBeDefined();
+  });
 });
 
 describe('what changed in a project', () => {

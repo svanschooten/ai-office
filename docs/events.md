@@ -91,6 +91,8 @@ A token limited to projects receives only their events; `project=` with another 
 | `project.checkpoint` | A [checkpoint](operations.md#checkpoints) was proposed, added, changed or dropped, was reached, or got your answer | `checkpoint`, `what` (`proposed`, `added`, `changed`, `dropped`, `reached`, `approved` or `change_requested`), `status` (after that), `taskId?` (the change on the board) |
 | `project.saved` | A [save point](operations.md#save-points) was made | `savePoint`, `reason` |
 | `project.restored` | The files and tasks went back to a save point | `savePoint`, `before` (made beforehand), `tasks` (those whose status changed) |
+| `project.committed` | The project's work was put on a branch of [your own git](operations.md#your-own-git) | `id` (`C1`), `commit`, `branch` |
+| `project.pushed` | That branch was pushed | `id`, `commit`, `branch`, `remote` (its name, not its address) |
 | `project.cancelled` | You called a project off | none |
 | `project.archived` | A project was archived | none |
 | `project.status_reported` | A project manager reported | `status`, `done`, `next`, `blockers`, `risks` |
