@@ -305,10 +305,13 @@ const toLookAt = (restored: Restored): string[] => [
     refusedIn(restored.folders)
   ),
   ...listed(
-    "Projects whose folder isn't there:",
+    "Projects whose folder isn't there. Put it back, or say where it is: ai-office project move <folder> <id>",
     restored.missing.map(({ name, folder }) => `${name}: ${folder}`)
   ),
-  ...listed('Paused projects, which were at work:', restored.projects),
+  ...listed(
+    'Paused projects, which were at work or waited for you:',
+    restored.projects
+  ),
   ...listed('Paused routines:', restored.routines),
   ...(restored.calls === 0
     ? []

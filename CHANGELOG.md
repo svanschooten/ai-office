@@ -49,6 +49,7 @@ Stop the office, run `npm install -g @svanschooten/ai-office@latest`, and start 
 
 ### Fixed
 
+- **One project folder that can't be written in** no longer keeps the whole office from starting, such as one of another user, or after a restore on a new computer.
 - **What a link named `.env` leads to stays hidden,** also when the link is gone. The office keeps a list in `.ai-office/hidden.json`; remove an entry there to show the file to workers again. See [the sandbox](SCHEMAS.md#execution-sandbox).
 - **Your git hooks and settings:** the sandbox and the file tools now also protect what git takes from elsewhere in a project: the folder that `core.hooksPath` names, `.husky`, included settings, what links in `.git` lead to, and bare repositories. The files beside a linked worker database are protected too. Workers can still run the scripts for your hooks, but no longer change them: do that yourself. In the few cases that can't be protected nothing runs, and the message says what to do. See [the sandbox](SCHEMAS.md#execution-sandbox).
 - **File tools check the file they really opened**, also for protected files, on Linux and in WSL. What a link named `.env` leads to in the project stays closed to them, as it is to code in the sandbox.
