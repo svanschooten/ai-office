@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **The web UI on your phone:** add it to your home screen, and turn on **Tell me on this phone** behind the bell to be told while it is closed, of the same things as in the browser. It needs an https address, such as the one of Tailscale Serve. The push service of the browser, such as Google's, passes a notification on and can't read it. `ai-office notifications phone` lists the phones, tests one and removes it, and signing a phone out ends its notifications. See [On your phone](docs/deployment.md#on-your-phone).
+
 ## 0.7.0 (2026-12-30)
 
 Let your workers use GitHub, your mail and your calendar, tell the office once what holds for all your work, and get the result in your own git.
