@@ -344,3 +344,7 @@ Short facts about you that every worker gets. [The guide](guides/memory.md).
 ## Where the text of a project may go
 
 To any model, to local and private ones, or to local ones only. [The guide](guides/text-rule.md).
+
+## Backups
+
+Put the office back after a broken disk, or on a new computer. [The guide](guides/backup.md).
