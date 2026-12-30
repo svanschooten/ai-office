@@ -59,6 +59,7 @@ m('010 git folder of another name writable in the sandbox', 'packages/daemon/src
 m('010 linked secrets readable', 'packages/daemon/src/runtime/execution/protected-paths.ts', "  for (const rel of toHide) mountLate(rel, 'hidden');\n", "")
 m('010 link named .git let through', 'packages/daemon/src/runtime/execution/protected-paths.ts', "      refuseLink(rel);\n", "")
 m('010 position forbidden paths', G, "    ...(policy.forbiddenPaths ?? []),\n", "")
+m('010 linked secrets open to file tools', G, "      if (hit === undefined) continue;", "      continue;")
 m('010 swapped folder followed', G, "O_PATH | NOFOLLOW | fs.constants.O_DIRECTORY", "O_PATH | fs.constants.O_DIRECTORY")
 m('010 open file outside', G, "    if (!isInside(realRoot, actual)) {", "    if (false) {")
 m('010 open file not judged by the policy', G, "      assertNotForbidden(rel, policy);\n      if (writes)", "      if (writes)")

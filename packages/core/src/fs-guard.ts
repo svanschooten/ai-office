@@ -255,6 +255,81 @@ function assertNotForbidden(rel: string, policy: FsPolicy): void {
   }
 }
 
+/** Patterns whose matches stay readable (but not writable) in the sandbox. */
+const READ_ONLY_PATTERNS = new Set([
+  '.git',
+  '.ai-office/project.md',
+  '.ai-office/project.json',
+  '.ai-office/positions',
+  '.ai-office/playbooks',
+  '.ai-office/notes',
+  '.ai-office/checks.yaml',
+]);
+
+export function isReadOnlyPattern(pattern: string): boolean {
+  return READ_ONLY_PATTERNS.has(
+    pattern
+      .replace(/\\/g, '/')
+      .replace(/^\*\*\/(?=\.ai-office\/)/, '')
+      .replace(/\/+$/, '')
+  );
+}
+
+/**
+ * Throws for a resolved path that a link with a hidden name leads to, such as
+ * one named `.env`: the sandbox hides that as well. It looks through the
+ * project, so ask once for each use of a tool.
+ */
+export function assertNotHiddenByLink(
+  root: string,
+  target: string,
+  policy: FsPolicy
+): void {
+  const realRoot = fs.realpathSync(root);
+  const patterns = [
+    ...DEFAULT_FORBIDDEN_PATHS,
+    ...(policy.forbiddenPaths ?? []),
+  ];
+  const look = (folder: string) => {
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(path.join(realRoot, folder), {
+        withFileTypes: true,
+      });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const rel = path.posix.join(folder, entry.name);
+      if (!entry.isSymbolicLink()) {
+        if (!entry.isDirectory() || entry.name === 'node_modules') continue;
+        if (!patterns.some(p => matchesForbidden(rel, p))) look(rel);
+        continue;
+      }
+      const hit = patterns.find(
+        p => !isReadOnlyPattern(p) && matchesForbidden(rel, p)
+      );
+      if (hit === undefined) continue;
+      const real = realpathOf(path.join(realRoot, rel));
+      if (real !== undefined && real !== realRoot && isInside(real, target)) {
+        throw new FsGuardError(
+          `Path is forbidden by workspace policy (${hit}): ${rel} leads to it`
+        );
+      }
+    }
+  };
+  look('');
+}
+
+/** Undefined for a link that leads nowhere. */
+function realpathOf(link: string): string | undefined {
+  try {
+    return fs.realpathSync(link);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Throws for a resolved path that only the office's own tools write. */
 export function assertNotOfficeWritten(root: string, real: string): void {
   const rel = path

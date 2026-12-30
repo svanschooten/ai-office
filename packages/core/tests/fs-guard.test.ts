@@ -475,6 +475,31 @@ describe('fs-guard', () => {
       expect(fs.readFileSync(target, 'utf8')).toBe('OUTSIDE');
     });
 
+    it.each([
+      ['.env', 'config/settings'],
+      ['.ai-office/office.db', 'data/office'],
+    ])('keeps away from what a link named %s leads to', async (link, real) => {
+      const file = path.join(root, real);
+      fs.mkdirSync(path.dirname(file));
+      fs.mkdirSync(path.join(root, '.ai-office'));
+      fs.writeFileSync(file, 'SECRET');
+      fs.writeFileSync(path.join(path.dirname(file), 'other'), 'fine');
+      fs.symlinkSync(file, path.join(root, link));
+      for (const name of [link, real]) {
+        await expect(
+          createReadFileTool(root).execute({ path: name })
+        ).rejects.toThrow('forbidden');
+        await expect(
+          createWriteFileTool(root).execute({ path: name, content: 'x' })
+        ).rejects.toThrow('forbidden');
+      }
+      expect(fs.readFileSync(file, 'utf8')).toBe('SECRET');
+      const other = path.join(path.dirname(real), 'other');
+      await expect(
+        createReadFileTool(root).execute({ path: other })
+      ).resolves.toEqual({ content: '1| fine' });
+    });
+
     it('the size limit ignores .git, node_modules and .ai-office', async () => {
       for (const dir of ['.git', 'node_modules/pkg', '.ai-office']) {
         fs.mkdirSync(path.join(root, dir), { recursive: true });

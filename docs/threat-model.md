@@ -41,7 +41,7 @@ These are one threat: the worker calls every tool it has, with the worst argumen
 |---|---|---|
 | It has only the tools of its position and its role | `tools/registry.ts` builds no others | `tools/registry.test.ts`, `tests/e2e/security.e2e.ts` |
 | Its file tools stay in the project, also through links | `packages/core/src/fs-guard.ts` | `packages/core/tests/fs-guard.test.ts` |
-| They don't touch `.git`, `.env*`, or what the office trusts in `.ai-office`, nor write in the git folder that a `.git` file or link leads to | The same, by pattern, with `packages/core/src/git-folders.ts` | The same |
+| They don't touch `.git`, `.env*` or what a link with such a hidden name leads to, or what the office trusts in `.ai-office`, nor write in the git folder that a `.git` file or link leads to | The same, by pattern, with `packages/core/src/git-folders.ts` | The same |
 | A folder swapped for a link between the check and the opening doesn't let it out, nor to a protected file | On Linux the guard goes from one open folder to the next, through no link, and checks where the open file really is ([elsewhere](#what-it-does-not-promise) only the path) | `packages/core/tests/fs-guard-swap.test.ts` |
 | Its code runs in a sandbox or not at all | `runtime/execution/service.ts`, [ADR-021](decisions/021-isolated-execution.md) | `runtime/execution/service.test.ts` |
 | That code sees no other files of yours, and none of the office's variables | `container-runner.ts` and `bwrap-runner.ts` in `runtime/execution/` | Their tests there, in a real sandbox |
