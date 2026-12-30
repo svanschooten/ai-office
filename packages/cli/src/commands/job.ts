@@ -92,8 +92,14 @@ export function registerJobCommands(program: Command, run: Runner) {
         "The folder to work in, on the daemon's machine (default: this one)"
       )
       .option('--position <id>', 'Who does it (default: assistant)')
-      .option('--backend <id>', "Backend, instead of the position's own")
-      .option('--model <model>', "Model, instead of the position's own"),
+      .option(
+        '--backend <id>',
+        "Backend, instead of the position's own; with --model"
+      )
+      .option(
+        '--model <model>',
+        "Model, instead of the position's own; with --backend"
+      ),
     ' (default: budgets.job of the settings)'
   ).action(run.action(start));
 

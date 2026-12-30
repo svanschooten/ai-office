@@ -782,8 +782,8 @@ Options:
   -n, --name <name>   Name of the job
   -d, --dir <folder>  The folder to work in, on the daemon's machine (default: this one)
   --position <id>     Who does it (default: assistant)
-  --backend <id>      Backend, instead of the position's own
-  --model <model>     Model, instead of the position's own
+  --backend <id>      Backend, instead of the position's own; with --model
+  --model <model>     Model, instead of the position's own; with --backend
   --tokens <number>   Tokens it may use (default: budgets.job of the settings)
   --cost <dollars>    What it may cost (default: budgets.job of the settings)
   -h, --help          display help for command

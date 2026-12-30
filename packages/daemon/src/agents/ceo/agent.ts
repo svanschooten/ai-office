@@ -179,6 +179,10 @@ export class CEOWorker extends BaseAgent {
       maxProposed: () => deps.globalConfig.checkpoints.max_proposed,
       lessons: (position, root) =>
         deps.lessons?.forPosition(position, root) ?? [],
+      waitsForUser: (id, waits) => {
+        // Its place among the teams at work may go to another, or come back
+        if (deps.office.setWaitingForUser(id, waits)) this.scheduler.wake();
+      },
       // Made below, as they need this board
       jobs: {
         done: id => this.jobs.done(id),
@@ -397,6 +401,7 @@ export class CEOWorker extends BaseAgent {
     await this.messageBus.deliverPending?.('ceo');
 
     await this.projects.restoreTeams();
+    await this.jobs.finishToProject();
 
     Logger.info('CEO agent started', {
       backend: this.config.backend,
