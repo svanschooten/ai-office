@@ -68,7 +68,7 @@ backends:
 | `limits` | `max_concurrent`, `rpm`, `tpm`, `max_tokens_per_call` (the longest answer, reasoning included); a missing limit is no limit |
 | `pricing` | Per model: `input_per_mtok`, `output_per_mtok`, for cost estimates and cost budgets. Optional: `cache_read_per_mtok` and `cache_write_per_mtok`, for input read from or written to the provider's cache. Without them an `anthropic` backend uses Anthropic's rates, and others the input price. Also optional: `long_prompt`, with the same prices for a request with more input than its `over_tokens`, cached input included; for Claude Haiku 5.5 an `anthropic` backend fills in Anthropic's: five times as much over 100,000 |
 | `vision_models` | The models that can see images, by id; `"*"` is all, `[]` none. By default all on Anthropic's and OpenAI's own servers, and none on another, as most local models can't. See [Images](#images) |
-| `private_models` | The models you mark private, by id; `"*"` is all. A project whose text may only go to [local and private models](docs/operations.md#where-the-text-of-a-project-may-go) can use them. The office takes the provider's word for it. Taken away when the backend moves to another server |
+| `private_models` | The models you mark private, by id; `"*"` is all. A project whose text may only go to [local and private models](docs/guides/text-rule.md) can use them. The office takes the provider's word for it. Taken away when the backend moves to another server |
 | `priority` | Accepted, no effect yet |
 
 A backend's `limits` hold calls back before they are made; `Retry-After` and rate-limit response headers hold further calls back too.
@@ -195,7 +195,7 @@ A position listing an unknown tool, or another role's, is invalid.
 
 ### Shipped positions
 
-`analyst`, `architect`, `assistant`, `civil-engineer`, `coder`, `designer`, `economist`, `hr`, `legal`, `manager`, `marketer`, `math`, `mechanical-engineer`, `physicist`, `project-manager`, `proofreader`, `researcher`, `tester`, `writer`. `ai-office position show <id>` prints one. The `assistant` does [small jobs](docs/operations.md#small-jobs), and the CEO doesn't propose it for a team.
+`analyst`, `architect`, `assistant`, `civil-engineer`, `coder`, `designer`, `economist`, `hr`, `legal`, `manager`, `marketer`, `math`, `mechanical-engineer`, `physicist`, `project-manager`, `proofreader`, `researcher`, `tester`, `writer`. `ai-office position show <id>` prints one. The `assistant` does [small jobs](docs/guides/small-jobs.md), and the CEO doesn't propose it for a team.
 
 ## Checks
 
