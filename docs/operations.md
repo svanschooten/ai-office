@@ -254,6 +254,8 @@ ai-office project accept
 ai-office project change "Make the header blue, and add a contact page" --cost 1
 ```
 
+In the web UI the project's *Overview* has both. In the building they are at the *Delivery table* in the lobby, and at the *Finished work* of the project's floor.
+
 You don't have to do either: a completed project stays complete, and can be archived. Accepting notes that you are content, and when.
 
 Asking for a change makes the project go on at once, without a new plan to approve:

@@ -5,6 +5,7 @@
 import type { WebSearch } from '@svanschooten/ai-office-contract';
 import { computed, type Ref } from 'vue';
 import { may } from '@/api/client';
+import { waits } from '@/lib/result';
 import { useLessonProposals, useNotesOf, usePositions, useSnapshot, useStatus, useTasksOf, useUsages } from '@/api/queries';
 import { useBackends, usePlaybooks, useWebSearch } from '@/api/settings';
 import { useBin } from './bin';
@@ -65,6 +66,9 @@ export function useFloorSigns(
   const inArchive = on('archive');
   const crates = computed(() => (inArchive.value ? cratesOf(archived.value) : []));
 
+  /** What the lobby's table has for the user to look at. */
+  const delivered = computed(() => (building.value?.floors ?? []).filter(f => f.project !== undefined && waits(f.project)).length);
+
   const signs = computed<Signs | undefined>(() => {
     if (building.value === undefined || floor.value === undefined || !aboutRoom(floor.value.kind).shows) return undefined;
     const { waiting, floors } = building.value;
@@ -74,6 +78,7 @@ export function useFloorSigns(
       note: unread.value,
       undeliverable: undeliverable.value,
       plaques: floors.filter(f => f.project?.status === 'completed').length,
+      delivered: delivered.value,
       meters: meters.value,
       ...(here.value === undefined ? {} : { sign: signOf(here.value, usages.value.get(here.value.id)) }),
       drawers: drawers.value,
@@ -91,5 +96,5 @@ export function useFloorSigns(
   const hung = computed(() =>
     [meters, drawers, crates, racks, benches, books, binders].flatMap(row => row.value.map(({ opens, name }) => ({ opens, name })))
   );
-  return { signs, hung, undeliverable, proposals, archived };
+  return { signs, hung, undeliverable, proposals, delivered, archived };
 }
