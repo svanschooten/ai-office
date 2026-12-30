@@ -22,7 +22,7 @@ describe('/api/v1/positions', () => {
     for (const done of cleanup.splice(0).reverse()) await done();
   });
 
-  const serve = async () => {
+  const serve = async (ownNetwork = new OwnNetwork()) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'positions-'));
     cleanup.push(() => fs.rmSync(dir, { recursive: true, force: true }));
     const folders = {
@@ -42,7 +42,7 @@ describe('/api/v1/positions', () => {
       testApiDeps({
         auth,
         templates,
-        ceo: { ownNetwork: new OwnNetwork() } as never,
+        ceo: { ownNetwork } as never,
         events: { emit: vi.fn().mockResolvedValue(undefined) } as never,
       })
     ).getApp();
@@ -119,6 +119,24 @@ describe('/api/v1/positions', () => {
     // The internet only needs none
     const internet = own.replace('own_network', 'egress');
     expect((await call('PUT', '/positions/writer', internet)).status).toBe(200);
+    expect((await call('PUT', '/positions/writer', own)).status).toBe(409);
+  });
+
+  it('takes a yes back, also for versions that workers still have', async () => {
+    const ownNetwork = new OwnNetwork();
+    const call = await serve(ownNetwork);
+    const own = template('execution: { network: own_network }\n');
+    const later = `${own}limits: { max_task_steps: 5 }\n`;
+    const at = '/positions/writer?confirm=execution.network';
+    const first = await call('PUT', at, own);
+    const second = await call('PUT', at, later);
+    const versions = [first.body.version, second.body.version];
+    expect(versions.map(v => ownNetwork.has(v))).toEqual([true, true]);
+
+    const answer = await call('DELETE', '/positions/writer/own-network');
+    expect(answer.body.ownNetworkWaits).toBe(true);
+    expect(versions.map(v => ownNetwork.has(v))).toEqual([false, false]);
+    // Saving it once more asks again
     expect((await call('PUT', '/positions/writer', own)).status).toBe(409);
   });
 

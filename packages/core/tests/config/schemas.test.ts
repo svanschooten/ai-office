@@ -230,6 +230,7 @@ describe('Configuration Schemas', () => {
       expect(config.execution).toEqual({
         runner: 'auto',
         network: 'none',
+        quad9: true,
         image: 'node:22-bookworm',
         browser_image: 'mcr.microsoft.com/playwright:v1.66.1-noble',
         memory_mb: 512,

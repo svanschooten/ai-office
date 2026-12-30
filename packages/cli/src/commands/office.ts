@@ -706,9 +706,70 @@ export function registerOfficeCommands(program: Command, run: Runner) {
   registerServiceCommand(office, run);
   registerShortcutCommand(office, run);
   office
+    .command('quad9')
+    .description(
+      'Show or choose who looks up names for code that may reach the internet only'
+    )
+    .argument(
+      '[to]',
+      "on: Quad9, a public service; off: this computer's own name server"
+    )
+    .action(run.action(quad9));
+  office
     .command('doctor')
     .description('Check the system configuration and backends')
     .action(run.action(doctor));
+}
+
+const NAMES_LOOKED_UP = {
+  on: "On: Quad9, a public service, looks up names for code that may reach the internet only, and sees them. Names of devices in your house don't work there.",
+  off: "Off: the name server the office's computer uses itself looks up names for code that may reach the internet only, so your router or provider sees them. That code can look up the names of devices in your house, but not reach them.",
+};
+
+/** Who looks up names in a sandbox with the internet only, and a switch. */
+async function quad9(
+  context: CommandContext,
+  to: string | undefined
+): Promise<Outcome> {
+  if (to !== undefined && to !== 'on' && to !== 'off') {
+    throw new UsageError(`Unknown: ${to}. Choose on or off`);
+  }
+  const save = (confirm?: string) =>
+    context.client.patchSettings(
+      { execution: { quad9: to === 'on' } },
+      { confirm }
+    );
+  if (to !== undefined) {
+    try {
+      await save();
+    } catch (error) {
+      if (
+        !(error instanceof ApiRequestError) ||
+        error.code !== 'confirmation_required'
+      ) {
+        throw error;
+      }
+      for (const { message } of error.details) context.info(message);
+      if (!(await context.confirm('turn Quad9 off'))) {
+        return { data: { cancelled: true }, text: 'Nothing was changed.' };
+      }
+      await save(error.details.map(({ path: setting }) => setting).join(','));
+    }
+  }
+  const { settings, restart } = await context.client.getSettings();
+  const on = settings.execution.quad9;
+  const waits = restart.keys.includes('execution');
+  return {
+    data: { quad9: on, restart: waits },
+    text: [
+      on ? NAMES_LOOKED_UP.on : NAMES_LOOKED_UP.off,
+      ...(waits
+        ? [
+            'Settings of the sandbox wait for a restart: ai-office office restart',
+          ]
+        : []),
+    ],
+  };
 }
 
 export function registerShortcuts(program: Command, run: Runner) {

@@ -6,16 +6,25 @@ import {
   matchesForbidden,
 } from '@svanschooten/ai-office-core/fs-guard';
 import {
+  HUSKY,
+  followPath,
+  gitFolderWith,
   gitPlaces,
+  gitUses,
+  isBareRepository,
   isInFolder,
+  repositoriesAbove,
+  type GitPlace,
+  type GitUse,
+  type Repository,
 } from '@svanschooten/ai-office-core/git-folders';
 import { assertMountablePath, UnprotectablePathError } from './types';
 
 /**
  * A path inside the workspace that the sandbox must not change.
  * - `readonly`: visible but not writable (the git folder, so `git status`
- *   and `git log` still work but hooks and config can't be planted, and the
- *   office folder)
+ *   and `git log` still work but hooks and config can't be planted, what git
+ *   runs or takes settings from elsewhere, and the office folder)
  * - `locked`: a folder above one of the others, mounted onto itself and still
  *   writable, so that it can't be moved or removed with what is in it
  * - `hidden`: replaced by an empty, unwritable file or folder
@@ -100,6 +109,37 @@ function ensureOfficeFolder(workspace: string): void {
   }
 }
 
+/** A worker's database: SQLite follows a link to one, and trusts what is there. */
+const DATABASE = /(^|\/)\.ai-office\/[^/]*\.db[^/]*$/i;
+
+/**
+ * Make a folder in the workspace, step by step from the folder itself: code
+ * in another sandbox could put a link in the place of one on the way.
+ */
+function makeFolder(workspace: string, rel: string): void {
+  const flags =
+    fs.constants.O_RDONLY | fs.constants.O_DIRECTORY | fs.constants.O_NOFOLLOW;
+  const byNumber = fs.existsSync('/proc/self/fd');
+  let at = workspace;
+  let open = fs.openSync(workspace, flags);
+  try {
+    for (const part of rel.split('/')) {
+      at = path.join(at, part);
+      const next = byNumber ? `/proc/self/fd/${open}/${part}` : at;
+      try {
+        fs.mkdirSync(next);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      }
+      const inner = fs.openSync(next, flags);
+      fs.closeSync(open);
+      open = inner;
+    }
+  } finally {
+    fs.closeSync(open);
+  }
+}
+
 function refuseLink(rel: string): never {
   const instead =
     path.posix.basename(rel).toLowerCase() === '.git'
@@ -116,6 +156,9 @@ function refuseLink(rel: string): never {
  * read-only or hidden, so code can't do there what the file tools refuse:
  * plant git hooks that later run on the host, read `.env` secrets or
  * corrupt the worker databases.
+ *
+ * What git goes by outside its own folder is read-only too, such as the folder
+ * with the hooks; where that is a folder that isn't there yet, it is made.
  *
  * What a link with a hidden name leads to is hidden, and a link named `.git`
  * or `.ai-office` is refused. Other links are skipped: inside the sandbox they
@@ -134,6 +177,12 @@ export async function findProtectedPaths(
   const gits: Array<{ rel: string; mode: ProtectedPath['mode'] }> = [];
   /** What links with a hidden name lead to. */
   const toHide: string[] = [];
+  /** Links in the office folder with the name of a database. */
+  const databases: string[] = [];
+  /** Folders that git takes for a repository, without a `.git`. */
+  const bare: string[] = [];
+  /** Folders with husky's scripts. */
+  const husky: string[] = [];
   let pathBytes = 0;
 
   const add = (
@@ -177,11 +226,16 @@ export async function findProtectedPaths(
     add(rel, isDirectory, mode);
   };
 
-  /** Protect a path outside the order of the walk. */
-  const mountLate = (rel: string, mode: ProtectedPath['mode']) => {
-    const cover = found.find(
+  /** The mount that keeps code from changing a path. */
+  const coverOf = (rel: string) =>
+    found.find(
       p => p.mode !== 'locked' && (rel === p.rel || rel.startsWith(`${p.rel}/`))
     );
+
+  /** Protect a path outside the order of the walk. */
+  const mountLate = (rel: string, mode: ProtectedPath['mode']) => {
+    const cover = coverOf(rel);
+    if (found.some(p => p.rel === rel && p.mode === 'hidden')) return;
     // One that isn't there is as a project without `.git`
     if (!fs.existsSync(path.join(workspace, rel))) return;
     const isDirectory = fs.statSync(path.join(workspace, rel)).isDirectory();
@@ -219,6 +273,10 @@ export async function findProtectedPaths(
     }
     const hit = patterns.filter(p => matchesForbidden(rel, p));
     if (hit.every(isReadOnlyPattern)) return;
+    if (DATABASE.test(rel)) {
+      databases.push(rel);
+      return;
+    }
     try {
       const real = fs.realpathSync(path.join(workspace, rel));
       // The sandbox has nothing from outside the project
@@ -259,6 +317,9 @@ export async function findProtectedPaths(
       unreadable(relDir, error as NodeJS.ErrnoException);
       return;
     }
+    if (entries.some(e => e.name === 'HEAD') && isBareRepository(dir)) {
+      bare.push(relDir);
+    }
     for (const entry of entries) {
       if (++seen % ENTRIES_PER_TURN === 0) {
         await nextTurn();
@@ -290,36 +351,143 @@ export async function findProtectedPaths(
         // has files to hide
         if (hidden || !officeItself) continue;
       }
+      if (isDirectory && entry.name === HUSKY) husky.push(rel);
       if (isDirectory && !SKIPPED_DIRS.has(entry.name)) {
         await walk(path.join(dir, entry.name), rel);
       }
     }
   };
 
+  const relOf = (target: string) =>
+    path.relative(workspace, target).split(path.sep).join('/');
+
+  /**
+   * Make a place read-only that isn't found by its name.
+   * @param from What leads to it
+   * @param folder Whether an empty folder is as good as none
+   */
+  const protect = (
+    { path: target, links }: GitPlace,
+    from: string,
+    folder: boolean,
+    mode: ProtectedPath['mode'] = 'readonly'
+  ) => {
+    const source = isInFolder(workspace, from) ? relOf(from) : from;
+    const through = links.find(
+      link => isInFolder(workspace, link) && coverOf(relOf(link)) === undefined
+    );
+    if (through !== undefined) {
+      throw new UnprotectablePathError(
+        `Nothing runs in the sandbox: ${source} leads through ${relOf(through)}, which is a link and can't be protected. Give the path without the link in ${source}.`
+      );
+    }
+    if (!isInFolder(workspace, target)) return;
+    const rel = relOf(target);
+    if (rel === '') {
+      throw new UnprotectablePathError(
+        `Nothing runs in the sandbox: ${source} leads to the project folder itself, and that can't be made read-only. Put what belongs there in a folder of its own, and let ${source} lead to that.`
+      );
+    }
+    if (coverOf(rel) === undefined && !fs.existsSync(target)) {
+      if (!folder) {
+        throw new UnprotectablePathError(
+          `Nothing runs in the sandbox: ${source} leads to ${rel}, which isn't there, so code could make it. Put the file back, or take it out of ${source}.`
+        );
+      }
+      try {
+        makeFolder(workspace, rel);
+      } catch (error) {
+        throw new UnprotectablePathError(
+          `Nothing runs in the sandbox: ${source} leads to ${rel}, which isn't there and can't be made (${(error as Error).message}). Make that folder, or take it out of ${source}.`
+        );
+      }
+    }
+    mountLate(rel, mode);
+  };
+
+  /** The git folders of a repository, and what git goes by besides those. */
+  const protectRepository = (
+    { work, places }: Repository,
+    mode: ProtectedPath['mode'] = 'readonly'
+  ) => {
+    const git = path.join(work, '.git');
+    for (const place of places) {
+      // Mounted by the walk
+      if (place.path === git) continue;
+      if (
+        place.path !== work &&
+        isInFolder(workspace, place.path) &&
+        isInFolder(place.path, git)
+      ) {
+        const inProject = relOf(place.path);
+        throw new UnprotectablePathError(
+          `Nothing runs in the sandbox: the git folder that ${relOf(git)} uses is ${inProject === '' ? 'the project folder' : inProject}, with the work itself in it, so it can't be made read-only. Move what is git's to a folder beside the work, such as .bare, and run \`git worktree repair\` there with the path of each worktree.`
+        );
+      }
+      protect(place, git, true, mode);
+    }
+    const uses: GitUse[] = gitUses(work, places);
+    for (const use of uses) protect(use, use.from, use.folder);
+  };
+
+  const above = repositoriesAbove(workspace);
+  const partOf = gitFolderWith(workspace, above);
+  if (partOf !== undefined) {
+    throw new UnprotectablePathError(
+      `Nothing runs in the sandbox: the project folder is a part of the git folder ${partOf}, where git keeps what it runs and its settings. Move the project out of it.`
+    );
+  }
+
   await walk(workspace, '');
   for (const rel of toHide) mountLate(rel, 'hidden');
-  for (const { rel, mode } of gits) {
-    const git = path.join(workspace, rel);
-    for (const { path: folder, links } of gitPlaces(
-      path.dirname(git),
-      path.basename(git)
-    )) {
-      const through = links.find(link => isInFolder(workspace, link));
-      if (through !== undefined) {
-        throw new UnprotectablePathError(
-          `Nothing runs in the sandbox: ${rel} leads through ${path.relative(workspace, through)}, which is a link and can't be protected. Give the path without the link in the .git file.`
-        );
+  for (const rel of databases) {
+    const link = path.join(workspace, rel);
+    const { path: database, links } = followPath(
+      path.dirname(link),
+      path.basename(link)
+    );
+    // SQLite makes files beside it and removes them, and takes over what it
+    // finds in them: so the folder, also for those that aren't there
+    const folder = path.dirname(database);
+    protect({ path: folder, links }, link, true);
+    if (!isInFolder(workspace, folder)) continue;
+    if (coverOf(relOf(folder))?.mode === 'hidden') continue;
+    const name = path.basename(database);
+    for (const beside of fs.readdirSync(folder)) {
+      if (beside === name || beside.startsWith(`${name}-`)) {
+        mountLate(relOf(path.join(folder, beside)), 'hidden');
       }
-      // Mounted by the walk
-      if (folder === git || !isInFolder(workspace, folder)) continue;
-      const inProject = path.relative(workspace, folder);
-      if (isInFolder(folder, git)) {
-        throw new UnprotectablePathError(
-          `Nothing runs in the sandbox: the git folder that ${rel} uses is ${inProject === '' ? 'the project folder' : inProject}, with the work itself in it, so it can't be made read-only. Move what is git's to a folder beside the work, such as .bare, and run \`git worktree repair\` there with the path of each worktree.`
-        );
-      }
-      mountLate(inProject.split(path.sep).join('/'), mode);
     }
   }
+  for (const rel of husky) mountLate(rel, 'readonly');
+  for (const rel of bare.filter(rel => rel !== '')) {
+    const work = path.join(workspace, rel);
+    protectRepository({ work, places: [{ path: work, links: [] }] });
+  }
+  for (const { rel, mode } of gits) {
+    const git = path.join(workspace, rel);
+    const work = path.dirname(git);
+    const places = gitPlaces(work, path.basename(git));
+    protectRepository({ work, places }, mode);
+  }
+  if (bare.includes('')) {
+    throw new UnprotectablePathError(
+      'Nothing runs in the sandbox: the project folder has the files of a git repository in it (HEAD, objects, refs), and git runs what its settings there say. Remove them, or move them to a folder of their own.'
+    );
+  }
+  for (const repository of above) protectRepository(repository);
   return found;
+}
+
+/**
+ * Variables for a sandbox with these mounts. Husky fails an `npm install`
+ * when it can't write its folder, unless it is told to leave it.
+ */
+export function envFor(
+  paths: readonly ProtectedPath[]
+): Record<string, string> {
+  const husky = paths.some(
+    p => p.mode !== 'locked' && path.posix.basename(p.rel) === HUSKY
+  );
+  return husky ? { HUSKY: '0' } : {};
 }

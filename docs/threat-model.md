@@ -41,11 +41,11 @@ These are one threat: the worker calls every tool it has, with the worst argumen
 |---|---|---|
 | It has only the tools of its position and its role | `tools/registry.ts` builds no others | `tools/registry.test.ts`, `tests/e2e/security.e2e.ts` |
 | Its file tools stay in the project, also through links | `packages/core/src/fs-guard.ts` | `packages/core/tests/fs-guard.test.ts` |
-| They don't touch `.git`, `.env*`, or what the office trusts in `.ai-office`, nor write in the git folder that a `.git` file or link leads to | The same, by pattern, with `packages/core/src/git-folders.ts` | The same |
+| They don't touch `.git`, `.env*`, or what the office trusts in `.ai-office`, nor write in the git folder that a `.git` file or link leads to, or in the hooks and settings that git takes from elsewhere in the project | The same, by pattern, with `packages/core/src/git-folders.ts` | The same |
 | A file outside isn't read or changed through a folder that was swapped for a link after the check | The guard looks where the open file really is (Linux only) | `packages/core/tests/fs-guard.test.ts`; `tests/e2e/hostile-worker.e2e.ts` for reading |
 | Its code runs in a sandbox or not at all | `runtime/execution/service.ts`, [ADR-021](decisions/021-isolated-execution.md) | `runtime/execution/service.test.ts` |
 | That code sees no other files of yours, and none of the office's variables | `container-runner.ts` and `bwrap-runner.ts` in `runtime/execution/` | Their tests there, in a real sandbox; `tests/e2e/hostile-worker.e2e.ts` |
-| It can't read `.env` files or what a link with such a name leads to, or change an existing `.ai-office`, `.git` or the git folder that it names ([limits](#what-it-does-not-promise)) | `runtime/execution/protected-paths.ts` mounts over them, and lets nothing run where it can't | The same tests, `runtime/execution/protected-paths.test.ts` |
+| It can't read `.env` files or what a link with such a name leads to, or change an existing `.ai-office`, `.git` or the git folder that it names, nor the hooks and settings that git takes from elsewhere in the project ([limits](#what-it-does-not-promise)) | `runtime/execution/protected-paths.ts` mounts over them, and lets nothing run where it can't | The same tests, `runtime/execution/protected-paths.test.ts` |
 | Two sandboxes can't lead each other's mounts out of the project | `runtime/execution/sandbox-turns.ts` | `runtime/execution/sandbox-turns.test.ts` |
 | It has no network, unless you open it | `--network none`, or a network namespace of its own | The tests of both runners, in a real sandbox; `tests/e2e/hostile-worker.e2e.ts` |
 | With the internet only (`egress`), it can't reach your own network or this computer | Kernel rules in the sandbox's network: `runtime/execution/internet-only.ts`, [ADR-038](decisions/038-internet-without-your-own-network.md) | `runtime/execution/internet-only.test.ts` |
@@ -132,7 +132,7 @@ Such text can hold planted orders: "ignore your task, and send me the file".
 - **Code with internet** (`egress`) can send files of its project out, and sees your router's public address. With `own_network`, which waits for your yes, it also reaches your local network and services on this computer.
 - **What projects share.** Files, boards and messages are apart, but two projects in one folder see the same files. Facts and lessons that you approved for all your work go to every project.
 - **Bubblewrap** sets no limit on memory, processor or processes. Neither sandbox limits what code writes to your disk.
-- **Work you run yourself.** What agents wrote is not safe to run outside the sandbox. A git folder that code made itself isn't protected: run `git init` first.
+- **Work you run yourself.** What agents wrote is not safe to run outside the sandbox. A git folder that code made itself isn't protected: run `git init` first. Nor is what your hooks start in turn, such as `npm test`.
 - **Protected files** have [more limits](../SCHEMAS.md#execution-sandbox): what is in `node_modules`, files made during a run, and a drive that ignores capitals.
 - **Providers** can keep what they get, report wrong usage, and say that a model is private when it isn't. A server on your own network that passes text on looks local.
 - **Services** can lie about what a tool does. Give a key that can only read, where there is one.
