@@ -1939,6 +1939,36 @@
                     "minimum": 0,
                     "maximum": 20
                   },
+                  "connections": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "connection": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,19}$"
+                        },
+                        "positions": {
+                          "minItems": 1,
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        }
+                      },
+                      "required": [
+                        "connection"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "web": {
+                    "type": "boolean"
+                  },
                   "withoutMemory": {
                     "type": "boolean"
                   }
@@ -4734,6 +4764,36 @@
                     },
                     "additionalProperties": false
                   },
+                  "connections": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "connection": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,19}$"
+                        },
+                        "positions": {
+                          "minItems": 1,
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        }
+                      },
+                      "required": [
+                        "connection"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "web": {
+                    "type": "boolean"
+                  },
                   "acceptOfficeFiles": {
                     "type": "boolean"
                   },
@@ -5128,6 +5188,36 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "connections": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "connection": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,19}$"
+                        },
+                        "positions": {
+                          "minItems": 1,
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        }
+                      },
+                      "required": [
+                        "connection"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "web": {
+                    "type": "boolean"
+                  },
                   "acceptOfficeFiles": {
                     "type": "boolean"
                   }
@@ -5344,6 +5434,43 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "connections": {
+                    "anyOf": [
+                      {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "connection": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9-]{0,19}$"
+                            },
+                            "positions": {
+                              "minItems": 1,
+                              "maxItems": 50,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            }
+                          },
+                          "required": [
+                            "connection"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "web": {
+                    "type": "boolean"
                   },
                   "acceptOfficeFiles": {
                     "type": "boolean"
@@ -5697,6 +5824,801 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RoutineRun"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connections": {
+      "get": {
+        "operationId": "getConnections",
+        "summary": "The connections, with their tools as you agreed to them",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/McpConnection"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postConnections",
+        "summary": "Add an MCP server and read its tools, which are all off at first",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9-]{0,19}$"
+                  },
+                  "service": {
+                    "type": "string",
+                    "enum": [
+                      "github",
+                      "gitlab"
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "maxLength": 2000,
+                    "format": "uri"
+                  },
+                  "local": {
+                    "type": "boolean"
+                  },
+                  "api_key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000
+                  },
+                  "api_key_env": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpConnection"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connection-services": {
+      "get": {
+        "operationId": "getConnectionServices",
+        "summary": "The services the office knows the address of",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ConnectionService"
+                      }
+                    }
+                  },
+                  "required": [
+                    "services"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connections/{id}": {
+      "get": {
+        "operationId": "getConnectionsById",
+        "summary": "A connection",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpConnection"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "patchConnectionsById",
+        "summary": "Give a connection another key, which is tried first",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "api_key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000
+                  },
+                  "api_key_env": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpConnection"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteConnectionsById",
+        "summary": "Remove a connection and its key; projects lose its tools",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connections/{id}/check": {
+      "post": {
+        "operationId": "postConnectionsByIdCheck",
+        "summary": "Read the tools of a connection again; one that changed is off",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,19}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpConnection"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connections/{id}/tools": {
+      "put": {
+        "operationId": "putConnectionsByIdTools",
+        "summary": "Turn tools that read on or off; the others stay as they are",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]{0,19}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "tools": {
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 500
+                        },
+                        "on": {
+                          "type": "boolean"
+                        },
+                        "version": {
+                          "type": "string",
+                          "maxLength": 100
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "on"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "tools"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpConnection"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/connections": {
+      "get": {
+        "operationId": "getProjectsByIdConnections",
+        "summary": "What a project has from outside",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectConnections"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putProjectsByIdConnections",
+        "summary": "Give a project these connections and no other, from the next turn of its workers on",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "connections": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "connection": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,19}$"
+                        },
+                        "positions": {
+                          "minItems": 1,
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        }
+                      },
+                      "required": [
+                        "connection"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "web": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "connections",
+                  "web"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectConnections"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/outgoing": {
+      "get": {
+        "operationId": "getProjectsByIdOutgoing",
+        "summary": "What workers sent to connections and the web since the project had a connection, the newest first",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Outgoing"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -16185,6 +17107,46 @@
         ],
         "additionalProperties": false
       },
+      "ConnectionService": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "github",
+              "gitlab"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "env": {
+            "type": "string"
+          },
+          "env_set": {
+            "type": "boolean"
+          },
+          "keys_url": {
+            "type": "string"
+          },
+          "key_advice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "env",
+          "env_set",
+          "keys_url",
+          "key_advice"
+        ],
+        "additionalProperties": false
+      },
       "Desktop": {
         "type": "object",
         "properties": {
@@ -16368,6 +17330,8 @@
               "project.manager_lost",
               "routine.changed",
               "routine.run",
+              "connection.changed",
+              "project.connections",
               "task.created",
               "task.updated",
               "task.checks",
@@ -17093,6 +18057,8 @@
               "project.manager_lost",
               "routine.changed",
               "routine.run",
+              "connection.changed",
+              "project.connections",
               "task.created",
               "task.updated",
               "task.checks",
@@ -17186,6 +18152,144 @@
         "required": [
           "lines",
           "cursor"
+        ],
+        "additionalProperties": false
+      },
+      "McpConnection": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "local": {
+            "type": "boolean"
+          },
+          "keySource": {
+            "type": "string",
+            "enum": [
+              "env",
+              "secret",
+              "none"
+            ]
+          },
+          "keyEnv": {
+            "type": "string"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "checkedAt": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/McpTool"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "local",
+          "keySource",
+          "checkedAt",
+          "createdAt",
+          "tools",
+          "projects"
+        ],
+        "additionalProperties": false
+      },
+      "McpTool": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "inputSchema": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "claim": {
+            "type": "string",
+            "enum": [
+              "reads",
+              "changes",
+              "none"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "new",
+              "on",
+              "off",
+              "changed",
+              "gone"
+            ]
+          },
+          "agreed": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "type": "string"
+              },
+              "inputSchema": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              "claim": {
+                "type": "string",
+                "enum": [
+                  "reads",
+                  "changes",
+                  "none"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "description",
+              "inputSchema",
+              "claim"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "inputSchema",
+          "claim",
+          "version",
+          "state"
         ],
         "additionalProperties": false
       },
@@ -17812,6 +18916,48 @@
           "isGenerating",
           "scheduler",
           "ceo"
+        ],
+        "additionalProperties": false
+      },
+      "Outgoing": {
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "at": {
+            "type": "string"
+          },
+          "workerId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "call",
+              "browse",
+              "search"
+            ]
+          },
+          "target": {
+            "type": "string"
+          },
+          "sent": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "number",
+          "at",
+          "workerId",
+          "kind",
+          "target"
         ],
         "additionalProperties": false
       },
@@ -18855,6 +20001,47 @@
         ],
         "additionalProperties": false
       },
+      "ProjectConnections": {
+        "type": "object",
+        "properties": {
+          "connections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "connection": {
+                  "type": "string"
+                },
+                "positions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "connection"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "web": {
+            "type": "boolean"
+          },
+          "backends": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "connections",
+          "web",
+          "backends"
+        ],
+        "additionalProperties": false
+      },
       "Provider": {
         "type": "object",
         "properties": {
@@ -19287,6 +20474,30 @@
           },
           "model": {
             "type": "string"
+          },
+          "connections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "connection": {
+                  "type": "string"
+                },
+                "positions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "connection"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "web": {
+            "type": "boolean"
           },
           "status": {
             "type": "string",

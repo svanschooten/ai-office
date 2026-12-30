@@ -264,7 +264,7 @@ AI.Office keeps its configuration in `~/.ai-office/` (`AI_OFFICE_HOME` moves it)
 |---|---|
 | `config/config.yaml` | Office settings: limits, budgets, server, sandbox |
 | `config/backends.yaml` | The model providers |
-| `config/secrets.yaml` | API keys of providers and the search service, given through the CLI or the web UI; readable by you only, never shown |
+| `config/secrets.yaml` | API keys of providers, the search service and connections, given through the CLI or the web UI; readable by you only, never shown |
 | `config/names.txt` | Worker names, one per line |
 | `positions/*.yaml` | Your own [position templates](#positions--workers) |
 | `templates/messages/*.md` | Your own versions of the office's messages |

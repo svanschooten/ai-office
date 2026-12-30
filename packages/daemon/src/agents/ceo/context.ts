@@ -37,6 +37,7 @@ import type {
 } from '@svanschooten/ai-office-core/types';
 import type { z } from 'zod';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
+import type { ConnectionGiver } from '../../runtime/connections';
 import type { Scheduler } from '../../runtime/scheduler';
 import type { SavePoints } from '../../runtime/save-points/service';
 import type { TaskBoardService } from '../../runtime/task-board';
@@ -137,6 +138,8 @@ export interface CeoContextDeps {
   events: EventSink;
   messageTemplates: MessageRenderer;
   scheduler: Scheduler;
+  /** What projects can have from outside (ADR-033). */
+  connections?: ConnectionGiver | undefined;
   /** The office's own folders, which no project may reach. */
   deniedRoots: readonly string[];
   board: TaskBoardService;
@@ -170,6 +173,7 @@ export class CeoContext {
   readonly events: EventSink;
   readonly messageTemplates: MessageRenderer;
   readonly scheduler: Scheduler;
+  readonly connections: ConnectionGiver | undefined;
   private readonly deniedRoots: readonly string[];
   readonly board: TaskBoardService;
   readonly savePoints: SavePoints | undefined;
@@ -210,6 +214,7 @@ export class CeoContext {
     this.events = deps.events;
     this.messageTemplates = deps.messageTemplates;
     this.scheduler = deps.scheduler;
+    this.connections = deps.connections;
     this.deniedRoots = deps.deniedRoots;
     this.board = deps.board;
     this.savePoints = deps.savePoints;

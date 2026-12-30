@@ -63,6 +63,7 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
       const root = params.rootDirectory;
       this.projects.requireJobFolder(root, params.acceptOfficeFiles);
       const hire = this.hireFor(params);
+      await this.projects.requireOutside(root, params);
       await this.ctx.hiring.requireRoom(1);
 
       const now = new Date().toISOString();
@@ -84,6 +85,7 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
       await state.set(hireKey(project.id), JSON.stringify(hire));
       try {
         await this.projects.addProject(project);
+        await this.projects.giveOutside(project.id, params);
         await this.begin(project);
       } catch (error) {
         // Nothing was done yet, so nothing of it stays

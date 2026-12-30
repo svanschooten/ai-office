@@ -53,6 +53,7 @@ const resourceOf: Record<string, string> = {
   'message-templates': 'messageTemplate',
   'staff-requests': 'staff',
   routines: 'routine',
+  connections: 'connection',
   memory: 'fact',
 };
 
@@ -216,10 +217,20 @@ beforeAll(async () => {
     rootDirectory: root,
     schedule: { at: ['08:00'] },
   });
+  const at = new Date().toISOString();
+  await app.office.getDatabase().connections.add({
+    id: 'notes',
+    // Nobody listens there
+    url: 'http://127.0.0.1:9/mcp',
+    local: true,
+    checkedAt: at,
+    createdAt: at,
+  });
   const fact = await json('post', '/memory', { text: 'I like tests' });
   ids = {
     fact: fact.id,
     routine: routine.id,
+    connection: 'notes',
     project: projectId,
     notes: path.basename(notes, '.md'),
     worker: await first('/workers'),
@@ -416,6 +427,10 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'patch /memory/:id': { text: 'x' },
   'post /memory/proposals/:id/approve': {},
   'post /routines/:id/resume': {},
+  'post /connections': { id: 'x', url: 'https://example.com/mcp' },
+  'patch /connections/:id': { api_key: 'x' },
+  'put /connections/:id/tools': { tools: [{ name: 'x', on: false }] },
+  'put /projects/:id/connections': { connections: [], web: true },
   'post /routines/:id/run': {},
   'post /projects': { description: 'x', rootDirectory: '/tmp/x' },
   'post /folders': { path: '/tmp/x' },

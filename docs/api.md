@@ -60,7 +60,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /projects` | List projects | `read` | `?cursor?` `?limit?` |
-| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` `checkpoints?` `maxCheckpoints?` `withoutMemory?` |
+| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` `checkpoints?` `maxCheckpoints?` `connections?` `web?` `withoutMemory?` |
 | `GET /projects/{id}` | A project | `read` |  |
 | `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, or whether commits of its work have a sign-off | `approve` | `name?` `description?` `rootDirectory?` `acceptOfficeFiles?` `draftLessons?` `withoutMemory?` `withoutSignOff?` `maxCheckpoints?` |
 | `DELETE /projects/{id}` | Delete a project | `approve` |  |
@@ -119,7 +119,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 
 | Route | What | Scope | Takes |
 |---|---|---|---|
-| `POST /jobs` | Start a small job: one worker does it, without a team or plan | `approve` | `description` `name?` `rootDirectory` `position?` `backend?` `model?` `budget?` `acceptOfficeFiles?` `withoutMemory?` |
+| `POST /jobs` | Start a small job: one worker does it, without a team or plan | `approve` | `description` `name?` `rootDirectory` `position?` `backend?` `model?` `budget?` `connections?` `web?` `acceptOfficeFiles?` `withoutMemory?` |
 | `POST /jobs/{id}/continue` | Have a small job that stopped go on, with an answer or budget | `approve` | `note?` `more?` |
 | `POST /jobs/{id}/to-project` | Make a small job that is too large a project with a team | `approve` |  |
 | `POST /projects/{id}/to-job` | Do a project as a small job, instead of with the proposed team | `approve` |  |
@@ -129,14 +129,30 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /routines` | The routines, each with its next time and last run | `read` | `?cursor?` `?limit?` |
-| `POST /routines` | Have a small job or a project done at set times | `approve` | `name` `kind?` `description` `rootDirectory` `schedule` `budget?` `position?` `backend?` `model?` `acceptOfficeFiles?` |
+| `POST /routines` | Have a small job or a project done at set times | `approve` | `name` `kind?` `description` `rootDirectory` `schedule` `budget?` `position?` `backend?` `model?` `connections?` `web?` `acceptOfficeFiles?` |
 | `GET /routines/{id}` | A routine | `read` |  |
-| `PATCH /routines/{id}` | Change a routine, from its next run on | `approve` | `name?` `description?` `rootDirectory?` `schedule?` `budget?` `position?` `backend?` `model?` `acceptOfficeFiles?` |
+| `PATCH /routines/{id}` | Change a routine, from its next run on | `approve` | `name?` `description?` `rootDirectory?` `schedule?` `budget?` `position?` `backend?` `model?` `connections?` `web?` `acceptOfficeFiles?` |
 | `DELETE /routines/{id}` | Remove a routine and its history; what its runs made stays | `approve` |  |
 | `GET /routines/{id}/runs` | The runs of a routine with what they used, the newest first | `read` | `?cursor?` `?limit?` |
 | `POST /routines/{id}/pause` | Pause a routine; a run that is at work goes on | `approve` |  |
 | `POST /routines/{id}/resume` | Have a routine go on from its next time | `approve` | `acceptOfficeFiles?` |
 | `POST /routines/{id}/run` | Start a run now, also of a routine that is paused | `approve` | `acceptOfficeFiles?` |
+
+## connections
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `GET /connections` | The connections, with their tools as you agreed to them | `read` | `?cursor?` `?limit?` |
+| `POST /connections` | Add an MCP server and read its tools, which are all off at first | `admin` | `id` `service?` `url?` `local?` `api_key?` `api_key_env?` |
+| `GET /connection-services` | The services the office knows the address of | `admin` |  |
+| `GET /connections/{id}` | A connection | `read` |  |
+| `PATCH /connections/{id}` | Give a connection another key, which is tried first | `admin` | `api_key?` `api_key_env?` |
+| `DELETE /connections/{id}` | Remove a connection and its key; projects lose its tools | `admin` |  |
+| `POST /connections/{id}/check` | Read the tools of a connection again; one that changed is off | `admin` |  |
+| `PUT /connections/{id}/tools` | Turn tools that read on or off; the others stay as they are | `admin` | `tools` |
+| `GET /projects/{id}/connections` | What a project has from outside | `read` |  |
+| `PUT /projects/{id}/connections` | Give a project these connections and no other, from the next turn of its workers on | `approve` | `connections` `web` |
+| `GET /projects/{id}/outgoing` | What workers sent to connections and the web since the project had a connection, the newest first | `read` | `?cursor?` `?limit?` |
 
 ## desktop
 

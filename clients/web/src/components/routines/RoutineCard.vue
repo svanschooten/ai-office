@@ -8,6 +8,7 @@ import { keys } from '@/api/keys';
 import { useAction } from '@/lib/action';
 import { now } from '@/lib/format';
 import { useOfficeFiles } from '@/lib/office-files';
+import { describeGrants } from '@/lib/outside';
 import { dayAndTime, isHeldUp, mayUse, remarkOf, routineLook, runLook, whenOf } from '@/lib/routines';
 import ActionDialog from '../ActionDialog.vue';
 import ErrorNote from '../ErrorNote.vue';
@@ -64,6 +65,12 @@ const remove = async () => {
       </dd>
       <dd v-else>Not yet</dd>
       <dt>Each run may use</dt><dd>{{ mayUse(routine) }}</dd>
+      <template v-if="routine.connections?.length">
+        <dt>Connections</dt><dd>{{ describeGrants(routine.connections) }}</dd>
+      </template>
+      <template v-if="routine.web === false">
+        <dt>Web</dt><dd>No web</dd>
+      </template>
     </dl>
     <div class="row muted folder"><FolderOpen aria-hidden="true" /><span class="mono">{{ routine.rootDirectory }}</span></div>
 

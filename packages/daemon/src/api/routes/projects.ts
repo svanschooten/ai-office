@@ -34,6 +34,7 @@ import {
   hearUser,
 } from './common';
 import { NewCheckpointBody } from './checkpoints';
+import { outside } from './grants';
 import type { ApiDeps } from './deps';
 
 /**
@@ -53,6 +54,7 @@ const SubmitBody = z.strictObject({
   /** Where you want to look; your default, `checkpoints.default`, if unset. */
   checkpoints: z.array(NewCheckpointBody).max(20).optional(),
   maxCheckpoints: MaxCheckpoints.optional(),
+  ...outside,
   /** Leave out what the office remembers of you. */
   withoutMemory: z.boolean().optional(),
 });
@@ -210,6 +212,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
           acceptOfficeFiles: body.acceptOfficeFiles,
           checkpoints: body.checkpoints,
           maxCheckpoints: body.maxCheckpoints,
+          connections: body.connections,
+          web: body.web,
           withoutMemory: body.withoutMemory,
         }),
     }),
