@@ -21,6 +21,10 @@ export interface StallMonitorDeps {
    * waits for a team slot.
    */
   isBusy: (projectId: string) => boolean;
+  /** Whether nothing can go on before the user answers at a checkpoint. */
+  waitsAtCheckpoint?: ((projectId: string) => Promise<boolean>) | undefined;
+  /** What the project manager has to say of a checkpoint before work goes on. */
+  unplaced?: ((projectId: string) => Promise<string | undefined>) | undefined;
   /** Minutes without progress that make a stall; undefined turns it off. */
   minutes: number | undefined;
   now?: () => number;
@@ -106,7 +110,9 @@ export class StallMonitor {
         ? board
         : project.updatedAt;
     if (now - Date.parse(since) < limit) return;
-    // A question waiting for the user is not a stall
+    // A question or a checkpoint that waits for the user is not a stall
+    if ((await this.deps.waitsAtCheckpoint?.(project.id)) === true) return;
+    const unplaced = await this.deps.unplaced?.(project.id);
     const waiting = (await database.getInbox()).some(
       m =>
         m.projectId === project.id &&
@@ -131,7 +137,7 @@ export class StallMonitor {
     if (current === undefined) {
       // Its worker has nobody above it to ask
       if (job) await this.tellOfJob(project, since);
-      else await this.ping(project);
+      else await this.ping(project, unplaced);
       await database.state.set(
         key,
         JSON.stringify({
@@ -152,7 +158,9 @@ export class StallMonitor {
       markdown: `Project '${project.name ?? project.id}' has made no progress since ${since}, also after its project manager was asked. ${
         project.status === 'planning'
           ? `It has no plan that waits for your approval: tell the manager what to do with \`ai-office message send pm:${project.id} "<text>"\`.`
-          : `Check \`ai-office board show ${project.id}\` and \`ai-office worker list\`.`
+          : unplaced === undefined
+            ? `Check \`ai-office board show ${project.id}\` and \`ai-office worker list\`.`
+            : `Its tasks wait for a checkpoint of yours, and the manager didn't say which tasks that is for. Say it yourself with \`ai-office checkpoint edit <id> --after <tasks> --project ${project.id}\`: \`ai-office task list\` and \`ai-office checkpoint list\` have the ids.`
       }`,
       projectId: project.id,
       metadata: { projectId: project.id, stalledSince: since },
@@ -177,7 +185,7 @@ export class StallMonitor {
     });
   }
 
-  private async ping(project: Project): Promise<void> {
+  private async ping(project: Project, unplaced?: string): Promise<void> {
     try {
       await this.deps.messageBus.publish({
         id: newId(),
@@ -188,7 +196,7 @@ export class StallMonitor {
         markdown:
           project.status === 'planning'
             ? `Project ${project.id} has been in planning for ${this.minutes} minutes without a change, and nobody is working. Finish the Plan section of the project document with manage_project_doc if it isn't there yet, then submit it with submit_plan: nobody starts before the user approves it. Escalate if only the user can help.`
-            : `No task of project ${project.id} has changed for ${this.minutes} minutes and nobody is working. Look at the board with task_list. Hand a blocked task back with task_update status 'ready' and a note; a task its owner has can't be handed out again, so give it to someone else with task_assign or cancel it. Complete the project if everything is done. Escalate if only the user can help.`,
+            : `No task of project ${project.id} has changed for ${this.minutes} minutes and nobody is working. Look at the board with task_list. Hand a blocked task back with task_update status 'ready' and a note; a task its owner has can't be handed out again, so give it to someone else with task_assign or cancel it. Complete the project if everything is done. Escalate if only the user can help.${unplaced === undefined ? '' : `\n\n${unplaced}`}`,
         projectId: project.id,
         metadata: { projectId: project.id },
         createdAt: new Date().toISOString(),

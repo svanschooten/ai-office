@@ -57,3 +57,36 @@ describe('task_update', () => {
     expect(result).toContain('T1 [done] poem');
   });
 });
+
+describe('checkpoint_place', () => {
+  it('names the tasks for one, or what it comes after', async () => {
+    const place = vi.fn(
+      async (_actor, id: string, after: string[], _meanwhile, other) => ({
+        id,
+        after,
+        comesAfter: other,
+        holds: [],
+      })
+    );
+    const tool = createTaskTools({
+      config: { id: 'worker-lead', name: 'Lea', current_project: 'p1' },
+      board: () => ({ checkpoints: { place } }) as unknown as TaskBoard,
+      templates: {} as never,
+    }).checkpoint_place() as unknown as {
+      execute: (input: object) => Promise<{ result: string }>;
+    };
+    const said = async (input: object) =>
+      (await tool.execute({ checkpoint: 'C2', ...input })).result;
+    expect(await said({ after: ['T1'] })).toContain('C2 comes after T1.');
+    expect(await said({ comes_after: 'C1' })).toContain(
+      'C2 comes after C1: you are asked for its tasks'
+    );
+    expect(place).toHaveBeenLastCalledWith(
+      expect.objectContaining({ projectId: 'p1' }),
+      'C2',
+      [],
+      [],
+      'C1'
+    );
+  });
+});

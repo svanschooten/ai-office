@@ -2,6 +2,7 @@
  * The services the API and other layers use. The CEO sets them up; callers
  * depend on these interfaces, never on its classes.
  */
+import type { NewCheckpoint } from './checkpoints';
 import type { Restored } from './save-points';
 import type {
   InboxItem,
@@ -17,6 +18,8 @@ export interface SubmitProjectParams {
   rootDirectory: string;
   /** The user has seen which office files the folder already holds. */
   acceptOfficeFiles?: boolean | undefined;
+  /** Where the user wants to look before the work goes on. */
+  checkpoints?: readonly NewCheckpoint[] | undefined;
 }
 
 export interface StartJobParams extends SubmitProjectParams {
@@ -139,13 +142,14 @@ export interface ProjectOversight {
   ): Promise<string>;
   /**
    * The lead declares the project done. The required checks run first, which
-   * can take minutes. Throws when it can't be completed.
+   * can take minutes. Throws when it can't be completed. Answers with what
+   * the user has to look at first, when it isn't completed for that.
    */
   completeProject(
     manager: ManagerRef,
     summary: string,
     signal?: AbortSignal
-  ): Promise<void>;
+  ): Promise<string | undefined>;
   /**
    * Whether all that is left is for this manager to complete the project:
    * its tasks are done, and nothing waits for the user.

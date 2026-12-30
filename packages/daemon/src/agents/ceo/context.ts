@@ -67,6 +67,7 @@ export const FINAL_PROJECT_STATES: readonly ProjectStatus[] = [
 
 /** What the hiring services ask of the project lifecycle. */
 export interface ProjectSteps {
+  pauseProject(projectId: ProjectId): Promise<Project>;
   resumeProject(projectId: ProjectId): Promise<void>;
   reEvaluateProject(
     projectId: ProjectId,
@@ -105,6 +106,12 @@ export interface JobRecovery {
   carryOn(project: Project): Promise<void>;
   /** The same, from within `serialize`. */
   carryOnNow(project: Project): Promise<void>;
+}
+
+/** What the project lifecycle asks of the checkpoints. */
+export interface CheckpointSteps {
+  /** Complete a project whose manager wanted to before the user was asked. */
+  complete(projectId: ProjectId): Promise<void>;
 }
 
 /** What team hiring asks of the proposals. */
@@ -185,6 +192,7 @@ export class CeoContext {
   hiring!: HiringSteps;
   proposals!: ProposalSteps;
   jobs!: JobRecovery;
+  checkpoints!: CheckpointSteps;
 
   /** Team approvals and changes run one after the other, so limits hold. */
   private queue: Promise<unknown> = Promise.resolve();

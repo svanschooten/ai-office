@@ -14,6 +14,7 @@ import type {
   ProjectService,
 } from '@svanschooten/ai-office-core/services';
 import type { Task, TaskBoard } from '@svanschooten/ai-office-core/tasks';
+import type { CheckpointService } from '@svanschooten/ai-office-core/checkpoints';
 import type { SavePointService } from '@svanschooten/ai-office-core/save-points';
 import type { ProposalService } from '@svanschooten/ai-office-core/team-proposal';
 import type { AgentMessage } from '@svanschooten/ai-office-core/types';
@@ -52,6 +53,8 @@ export interface CeoApi {
   proposals: ProposalService;
   /** Behind `/projects/:id/save-points`. */
   savePoints: SavePointService | undefined;
+  /** Behind `/projects/:id/checkpoints`. */
+  checkpoints: CheckpointService;
   getStatus(): { ceo: CEOState };
   getExecutionStatus(): Promise<ExecutionStatus>;
   getMessageQueue(): Promise<AgentMessage[]>;
