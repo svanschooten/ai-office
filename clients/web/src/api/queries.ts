@@ -5,7 +5,7 @@
 import { allPages, ApiRequestError, type Position } from '@svanschooten/ai-office-contract';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/vue-query';
 import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
-import { api } from './client';
+import { api, may } from './client';
 import { keys } from './keys';
 
 /**
@@ -445,6 +445,18 @@ export function useFileText(id: () => string, which: MaybeRefOrGetter<{ path: st
     queryFn: ({ signal }) => api.getProjectsByIdFilesText(id(), toValue(which)!, { signal }),
     staleTime: 0,
     enabled: () => toValue(which) !== undefined,
+  });
+}
+
+/** What can open files on the office's own computer, and whether this browser is there. */
+export function useDesktop() {
+  return useQuery({
+    queryKey: keys.desktop,
+    queryFn: ({ signal }) => api.getDesktop({ signal }),
+    // The office looks for programs each time, and few come or go
+    staleTime: 5 * 60_000,
+    retry: false,
+    enabled: () => may('admin'),
   });
 }
 

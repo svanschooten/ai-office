@@ -285,7 +285,32 @@ ai-office file download report.pdf
 
 `list src` shows a folder, `--at S2` the files as they were at a [save point](#save-points), and `--output` says where a download goes. The files are the same as those of a save point: what a `.gitignore` leaves out, `.env` files and files above 10 MB are not among them. A file above 200 kB, or one that isn't text, can be downloaded but not shown. Workers wrote them, so look at a script or program before you run it.
 
-In the web UI they are in the *Files* tab of a project, and in the building in the *Finished work* of its floor: what changed between two save points or since one, line by line for a small change, and all files, with downloads.
+### Open them on this computer
+
+At the computer the office runs on, you can also open them in your own programs:
+
+```bash
+ai-office file reveal src/app.js
+```
+
+```bash
+ai-office file open src/app.js
+```
+
+`reveal` shows the file in the file browser, or the project's folder without a path. `open` opens it in an editor, and `ai-office save-point diff --open` does that with the changes. The office looks for the editors it knows, such as Visual Studio Code, Cursor, Zed, Sublime Text and Notepad++. `ai-office file editors` lists those it found, and `--use <id>` chooses one, as does `desktop.editor` in the settings.
+
+- It works on Windows, macOS and a Linux desktop. From WSL it opens the programs of Windows. Visual Studio Code then asks once whether it may open files from `wsl.localhost`, which is where Windows sees them.
+- It takes an `admin` token. The commands are refused over SSH, for an office on another computer (also through a tunnel) and in Docker. Use `file download` there.
+- An editor gets one file. It gets no folder, nor a file such as `.code-workspace`: these can hold tasks and settings that an editor runs, and a worker may have written them. For the same reason no file is opened with its default program.
+- `reveal` can't show a path with a comma in it on Windows, as Explorer would split it.
+
+In the web UI and the building the same is there as buttons beside the files and the changes, for a browser that is at the office's computer:
+
+- One that `ai-office open` opened by itself is. One that signed in with a printed link or a token isn't, as that can be anywhere.
+- Is it, all the same? Then say so with **Open files on this computer**, below the list of files or in **Settings → Access**. It is only offered at a `localhost` address. That can be a tunnel from another computer too: leave it off there, or the files open on a screen you don't see.
+- **Settings → Access** shows which browsers may, and stops it for the one you use. Signing a browser out ends it as well.
+
+In the web UI the files are in the *Files* tab of a project, and in the building in the *Finished work* of its floor: what changed between two save points or since one, line by line for a small change, and all files, with downloads.
 
 ## Save points
 

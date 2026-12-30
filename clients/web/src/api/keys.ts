@@ -57,6 +57,8 @@ export const keys = {
   providers: ['config', 'providers'] as const,
   ceo: ['config', 'ceo'] as const,
   settings: ['config', 'settings'] as const,
+  /** Below the settings, which say the editor. */
+  desktop: ['config', 'settings', 'desktop'] as const,
   names: ['config', 'names'] as const,
   webSearch: ['config', 'web-search'] as const,
   // Not under config: no event tells of them

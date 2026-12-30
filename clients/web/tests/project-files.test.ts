@@ -11,8 +11,14 @@ const api = vi.hoisted(() => ({
   getProjectsByIdFiles: vi.fn(),
   getProjectsByIdFilesText: vi.fn(),
   getProjectsByIdFilesDownload: vi.fn(),
+  getDesktop: vi.fn(),
+  patchAuthSession: vi.fn(),
+  postProjectsByIdFilesShow: vi.fn(),
+  postProjectsByIdFilesEdit: vi.fn(),
+  postProjectsByIdChangesEdit: vi.fn(),
 }));
-vi.mock('@/api/client', () => ({ api, may: () => true, describeError: (e: unknown) => String(e) }));
+let admin = true;
+vi.mock('@/api/client', () => ({ api, may: () => admin, describeError: (e: unknown) => String(e) }));
 
 const { default: ProjectFiles } = await import('@/components/project/ProjectFiles.vue');
 
@@ -61,12 +67,14 @@ async function open() {
 enableAutoUnmount(afterEach);
 beforeEach(() => {
   saved.length = 0;
+  admin = true;
   Object.values(api).forEach(f => f.mockReset());
   api.getProjectsByIdSavePoints.mockResolvedValue({ items: [point('S1', { reason: 'start' }), point('S2'), point('S3')] });
   api.getProjectsByIdChanges.mockImplementation((_id: string, query: { file?: string }) =>
     Promise.resolve(query.file === undefined ? CHANGES : { ...CHANGES, patch: PATCH })
   );
   api.getProjectsByIdFiles.mockResolvedValue(LISTING);
+  api.getDesktop.mockResolvedValue({ available: false, editors: [], here: false });
 });
 
 describe('what changed in a project', () => {
@@ -212,4 +220,90 @@ it('reads patches, sizes, folders and signs that can not be seen', () => {
   expect([size(0), size(1023), size(1536), size(3 * 1024 * 1024)]).toEqual(['0 B', '1023 B', '1.5 kB', '3.0 MB']);
   expect(trail('a/b')).toEqual([{ name: 'a', path: 'a' }, { name: 'b', path: 'a/b' }]);
   expect(visible('a\r\n\tb\u001b[0m\u200b')).toBe('a\n\tb\uFFFD[0m\uFFFD');
+});
+
+describe('opening files on this computer', () => {
+  const HERE = { available: true, here: true, editor: 'zed', editors: [{ id: 'vscode', name: 'Visual Studio Code' }, { id: 'zed', name: 'Zed' }] };
+  const buttons = (view: Awaited<ReturnType<typeof open>>['view']) => view.findAll('button').map(b => b.text());
+  beforeEach(() => {
+    api.getDesktop.mockResolvedValue(HERE);
+    api.postProjectsByIdFilesShow.mockResolvedValue({ program: 'file browser' });
+    api.postProjectsByIdFilesEdit.mockResolvedValue({ program: 'Zed' });
+    api.postProjectsByIdChangesEdit.mockResolvedValue({ program: 'Zed' });
+    api.getProjectsByIdFilesText.mockResolvedValue({ path: 'a.txt', size: 2, text: 'hi' } as FileText);
+  });
+
+  it('opens the changes, and a file that is still there', async () => {
+    const { view, press } = await open();
+    await press('Open all in Zed');
+    expect(api.postProjectsByIdChangesEdit).toHaveBeenCalledWith('p1', { from: 'S1' });
+    expect(view.text()).toContain('Opened in Zed.');
+    await press('app.js');
+    await press('Open in Zed');
+    expect(api.postProjectsByIdFilesEdit).toHaveBeenCalledWith('p1', { path: 'app.js' });
+    await press('gone.txt');
+    expect(buttons(view)).not.toContain('Open in Zed');
+  });
+
+  it('shows a folder and a file where they are, but not how they were', async () => {
+    const { view, press } = await open();
+    await press('All files');
+    await press('Open the folder');
+    expect(api.postProjectsByIdFilesShow).toHaveBeenLastCalledWith('p1', {});
+    await press('src');
+    await press('Show in its folder');
+    expect(api.postProjectsByIdFilesShow).toHaveBeenLastCalledWith('p1', { path: 'src' });
+    await press('a.txt');
+    api.postProjectsByIdFilesEdit.mockRejectedValue('It leads outside the project');
+    await press('Open in Zed');
+    expect(view.text()).toContain('It leads outside the project');
+    expect(view.text()).not.toContain('Opened in');
+    await view.get('select').setValue('S2');
+    await flushPromises();
+    expect(buttons(view)).not.toContain('Open the folder');
+  });
+
+  it('says so when the editor in the settings is gone', async () => {
+    api.getDesktop.mockResolvedValue({ ...HERE, editor: 'zed', editors: [HERE.editors[0]] });
+    const { view, press } = await open();
+    expect(buttons(view).join()).not.toContain('Open all in');
+    expect(view.text()).toContain('zed, wasn’t found on this computer');
+    await press('All files');
+    // A folder needs no editor
+    expect(view.text()).not.toContain('wasn’t found');
+    api.getDesktop.mockResolvedValue({ ...HERE, editor: undefined, editors: [] });
+    expect((await open()).view.text()).not.toContain('wasn’t found');
+  });
+
+  it('is offered to a browser that may be there, once it says so', async () => {
+    api.getDesktop.mockResolvedValue({ ...HERE, here: false });
+    api.patchAuthSession.mockResolvedValue({ success: true });
+    const { view, press } = await open();
+    expect(buttons(view)).not.toContain('Open all in Zed');
+    await press('All files');
+    expect(buttons(view)).not.toContain('Open the folder');
+    await press('Open files on this computer');
+    expect(document.querySelector('.dialog')!.textContent).toContain('SSH tunnel');
+    expect(api.patchAuthSession).not.toHaveBeenCalled();
+    api.getDesktop.mockResolvedValue(HERE);
+    [...document.querySelectorAll<HTMLElement>('.dialog button')].find(b => b.textContent.trim() === 'Yes, I am')!.click();
+    await flushPromises();
+    expect(api.patchAuthSession).toHaveBeenCalledWith({ onComputer: true });
+    expect(buttons(view)).toContain('Open the folder');
+    expect(buttons(view)).not.toContain('Open files on this computer');
+  });
+
+  it('is not there without a desktop, or for a token that may not', async () => {
+    const texts = async () => {
+      const { view, press } = await open();
+      await press('All files');
+      return buttons(view).join();
+    };
+    api.getDesktop.mockResolvedValue({ available: false, why: 'In a container', editors: [], here: false });
+    expect(await texts()).not.toMatch(/Open|Show/);
+    admin = false;
+    api.getDesktop.mockClear();
+    expect(await texts()).not.toMatch(/Open|Show/);
+    expect(api.getDesktop).not.toHaveBeenCalled();
+  });
 });

@@ -1744,7 +1744,10 @@ name programs for git to run, in its hooks, filters, diff drivers and
 - Off, unless the office knows that the browser is on its own computer. An
   address doesn't prove that, as an SSH tunnel is `localhost` too. `ai-office
   open` proves it with a random value that the office writes in its data folder,
-  and that works once. You can also say so yourself.
+  and that works once. You can also say so yourself, in that browser. It is
+  kept with the browser's session and ends with it. A link that is printed proves
+  nothing, as it can be opened anywhere. The CLI proves it the same way for each
+  file it opens, and refuses in an SSH session.
 - Only for the `admin` scope, and refused by the API, not only hidden. Always off
   in Docker, over SSH and without a desktop.
 - Two things can be started: the file browser, showing a file in its folder, and
@@ -1752,7 +1755,12 @@ name programs for git to run, in its hooks, filters, diff drivers and
   someone typed, and never the default program for a file, which would run a
   script.
 - An editor gets the file, not its folder: a folder can hold tasks and settings
-  that an editor runs.
+  that an editor runs. For the same reason it gets no file that lists folders to
+  load, such as a `.code-workspace`.
+- A folder inside the project is shown in the folder it is in and not opened: on
+  macOS a folder can be a program.
+- What is started gets only the variables a desktop program needs: those of the
+  office hold API keys.
 - The path is resolved first. One that is gone, or that leads outside the
   project, opens nothing.
 

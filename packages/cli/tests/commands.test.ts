@@ -4,6 +4,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import type { Command } from 'commander';
+import { readCredentials } from '@svanschooten/ai-office-core/credentials';
+import { readEndpoint } from '@svanschooten/ai-office-core/endpoint';
 import {
   createOffice,
   OfficeApp,
@@ -91,7 +93,7 @@ describe('the command set', () => {
       notifications: ['show', 'on', 'off', 'test'],
       board: ['show'],
       task: ['list', 'show', 'cancel', 'accept-script'],
-      file: ['list', 'show', 'download'],
+      file: ['list', 'show', 'download', 'open', 'reveal', 'editors'],
       'save-point': ['list', 'diff', 'restore'],
       checkpoint: [
         'list',
@@ -183,6 +185,8 @@ describe('working with a project', () => {
   let backend: FakeBackend;
   let app: OfficeApp;
   let projectId: string;
+  /** What was started on the desktop, which is not a real one. */
+  let opened: string[][];
   /** What the user answers; each question is recorded. */
   let answer: boolean;
   let asked: string[];
@@ -213,6 +217,7 @@ describe('working with a project', () => {
   beforeEach(async () => {
     answer = true;
     asked = [];
+    opened = [];
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-commands-'));
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-site-'));
     const config = loadOfficeConfig({ home, env: {} });
@@ -228,6 +233,15 @@ describe('working with a project', () => {
       embeddings: stubEmbedder(),
       execution: new ExecutionService({ runner: 'disabled' } as never),
       models: backend.models,
+      desktop: {
+        platform: 'darwin',
+        release: '',
+        env: {},
+        home,
+        exists: file => /Zed|TextEdit/.test(file),
+        run: () => Promise.reject(new Error('not on macOS')),
+        start: async ({ args }) => opened.push(args) > 0,
+      },
     });
     await app.start();
     projectId = (await json('project', 'create', 'A site')).projectId;
@@ -655,6 +669,68 @@ describe('working with a project', () => {
     expect(
       (await cli('file', 'download', 'raw.bin', '--output', 'no/where')).err
     ).toContain('There is no folder');
+  });
+
+  it('opens files on this computer, and nowhere else', async () => {
+    fs.writeFileSync(path.join(root, 'a.md'), 'one');
+    const real = fs.realpathSync(root);
+    const zed = '/Applications/Zed.app';
+
+    expect(await json('file', 'editors')).toMatchObject({ editor: 'zed' });
+    expect((await cli('file', 'open', './a.md')).out).toContain(
+      'Opened a.md in Zed.'
+    );
+    await json('file', 'editors', '--use', 'textedit');
+    await json('file', 'open', 'a.md', '--editor', 'zed');
+    expect((await json('file', 'open', 'a.md')).program).toBe('TextEdit');
+    await json('file', 'reveal', 'a.md');
+    await json('file', 'reveal');
+    expect(opened).toEqual([
+      ['-a', zed, path.join(real, 'a.md')],
+      ['-a', zed, path.join(real, 'a.md')],
+      ['-a', '/Applications/TextEdit.app', path.join(real, 'a.md')],
+      ['-R', path.join(real, 'a.md')],
+      ['-a', 'Finder', real],
+    ]);
+    opened = [];
+
+    const missing = await cli('file', 'editors', '--use', 'vscode');
+    expect(missing.err).toContain('was not found');
+    expect((await cli('file', 'open', 'none')).code).toBe(EXIT.notFound);
+
+    const ssh = await runCli(['file', 'open', 'a.md'], {
+      home,
+      cwd: root,
+      env: { SSH_CONNECTION: '1' },
+    });
+    expect(ssh.err).toContain('over SSH');
+    // A laptop with an office of its own, and a tunnel to this one
+    const laptop = path.join(root, 'laptop');
+    fs.mkdirSync(laptop);
+    fs.writeFileSync(path.join(laptop, 'desktop-proof'), 'its own');
+    const tunnel = await runCli(['file', 'open', 'a.md', '-p', projectId], {
+      home: laptop,
+      cwd: root,
+      env: {
+        AI_OFFICE_URL: readEndpoint(home)!.url,
+        AI_OFFICE_TOKEN: readCredentials(path.join(home, 'credentials')),
+      },
+    });
+    expect(tunnel.err).toContain("sits at the office's own computer");
+    expect(tunnel.code).not.toBe(EXIT.ok);
+    expect(opened).toEqual([]);
+  });
+
+  it('opens what changed as a patch', async () => {
+    fs.writeFileSync(path.join(root, 'a.md'), 'one\n');
+    await json('approve', 'team');
+    await submitPlan();
+    await json('approve', 'plan');
+    fs.writeFileSync(path.join(root, 'a.md'), 'two\n');
+    expect((await json('save-point', 'diff', '--open')).program).toBe('Zed');
+    const file = opened[0]![2]!;
+    expect(path.dirname(file)).toBe(path.join(home, 'opened'));
+    expect(fs.readFileSync(file, 'utf8')).toContain('+two');
   });
 
   it('writes to agents and answers in the thread', async () => {

@@ -48,3 +48,19 @@ export function modelChange(
   }
   return { backend, model: change.model ?? current.model };
 }
+
+export const SavePointId = z.string().regex(/^S\d+$/i, 'is not a save point');
+/** By its path in the project, with `/` between folders. */
+export const ProjectPath = z
+  .string()
+  .min(1)
+  .max(4096)
+  .refine(
+    value =>
+      !value.includes('\0') &&
+      value.split('/').every(part => !['', '.', '..'].includes(part)),
+    'is not a path in the project'
+  );
+
+/** What a caller read in the office's home: it is on the office's computer. */
+export const DesktopProof = z.string().min(1).max(200).optional();

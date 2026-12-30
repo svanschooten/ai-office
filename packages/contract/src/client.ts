@@ -217,6 +217,7 @@ export type BrowserSession = {
   token: string;
   tokenId: string;
   remembered: boolean;
+  onComputer: boolean;
   current: boolean;
   createdAt: string;
   lastUsedAt: string;
@@ -284,6 +285,40 @@ export type CheckResult = {
   output?: string | undefined;
   reason?: string | undefined;
   changed?: Array<string> | undefined;
+};
+
+export type Desktop = {
+  available: boolean;
+  why?: string | undefined;
+  editors: Array<{
+    id:
+      | 'vscode'
+      | 'cursor'
+      | 'vscodium'
+      | 'zed'
+      | 'sublime'
+      | 'notepadplusplus'
+      | 'kate'
+      | 'gnome_text_editor'
+      | 'gedit'
+      | 'textedit'
+      | 'notepad';
+    name: string;
+  }>;
+  editor?:
+    | 'vscode'
+    | 'cursor'
+    | 'vscodium'
+    | 'zed'
+    | 'sublime'
+    | 'notepadplusplus'
+    | 'kate'
+    | 'gnome_text_editor'
+    | 'gedit'
+    | 'textedit'
+    | 'notepad'
+    | undefined;
+  here: boolean;
 };
 
 export type Diagnosis = {
@@ -1327,6 +1362,22 @@ export type Settings = {
         title: boolean;
       };
     };
+    desktop: {
+      /** The editor that files are opened in, on the office's own computer. The first one found there when unset; `ai-office file editors` lists them. */
+      editor?:
+        | 'vscode'
+        | 'cursor'
+        | 'vscodium'
+        | 'zed'
+        | 'sublime'
+        | 'notepadplusplus'
+        | 'kate'
+        | 'gnome_text_editor'
+        | 'gedit'
+        | 'textedit'
+        | 'notepad'
+        | undefined;
+    };
     benchmarks: {
       /** Show the benchmark results that others shared. The office fetches them from the website of AI.Office when someone opens the benchmarks, at most once a day, and sends nothing about you or your office. */
       shared: boolean;
@@ -1699,6 +1750,12 @@ export type PostAuthSessionResponse = {
 
 export type DeleteAuthSessionResponse = Success;
 
+export type PatchAuthSessionBody = {
+  onComputer: boolean;
+};
+
+export type PatchAuthSessionResponse = Success;
+
 export type GetAuthSessionsQuery = {
   cursor?: string | undefined;
   limit?: number | undefined;
@@ -1713,6 +1770,8 @@ export type DeleteAuthSessionsByIdResponse = Success;
 
 export type PostAuthSignInLinkBody = {
   remember?: boolean | undefined;
+  /** What `POST /desktop/proof` wrote in the office's home, if the browser is opened on the office's own computer. It may then open files there. */
+  proof?: string | undefined;
 };
 
 export type PostAuthSignInLinkResponse = {
@@ -2133,6 +2192,72 @@ export type PostProjectsByIdCheckpointsByCheckpointStopBody = {
 };
 
 export type PostProjectsByIdCheckpointsByCheckpointStopResponse = Checkpoint;
+
+export type GetDesktopResponse = Desktop;
+
+export type PostDesktopProofResponse = {
+  expiresIn: number;
+};
+
+export type PostProjectsByIdFilesShowBody = {
+  path?: string | undefined;
+  /** What `POST /desktop/proof` wrote in the office's home. Without it only a browser that is marked as being on the office's computer may. */
+  proof?: string | undefined;
+};
+
+export type PostProjectsByIdFilesShowResponse = {
+  program: string;
+};
+
+export type PostProjectsByIdFilesEditBody = {
+  path: string;
+  /** Another editor than the one in the settings. */
+  editor?:
+    | 'vscode'
+    | 'cursor'
+    | 'vscodium'
+    | 'zed'
+    | 'sublime'
+    | 'notepadplusplus'
+    | 'kate'
+    | 'gnome_text_editor'
+    | 'gedit'
+    | 'textedit'
+    | 'notepad'
+    | undefined;
+  /** What `POST /desktop/proof` wrote in the office's home. Without it only a browser that is marked as being on the office's computer may. */
+  proof?: string | undefined;
+};
+
+export type PostProjectsByIdFilesEditResponse = {
+  program: string;
+};
+
+export type PostProjectsByIdChangesEditBody = {
+  from?: string | undefined;
+  to?: string | undefined;
+  file?: string | undefined;
+  /** Another editor than the one in the settings. */
+  editor?:
+    | 'vscode'
+    | 'cursor'
+    | 'vscodium'
+    | 'zed'
+    | 'sublime'
+    | 'notepadplusplus'
+    | 'kate'
+    | 'gnome_text_editor'
+    | 'gedit'
+    | 'textedit'
+    | 'notepad'
+    | undefined;
+  /** What `POST /desktop/proof` wrote in the office's home. Without it only a browser that is marked as being on the office's computer may. */
+  proof?: string | undefined;
+};
+
+export type PostProjectsByIdChangesEditResponse = {
+  program: string;
+};
 
 export type GetFoldersQuery = {
   path?: string | undefined;
@@ -2826,6 +2951,25 @@ export type PatchSettingsBody = {
       }
     | null
     | undefined;
+  desktop?:
+    | {
+        editor?:
+          | 'vscode'
+          | 'cursor'
+          | 'vscodium'
+          | 'zed'
+          | 'sublime'
+          | 'notepadplusplus'
+          | 'kate'
+          | 'gnome_text_editor'
+          | 'gedit'
+          | 'textedit'
+          | 'notepad'
+          | null
+          | undefined;
+      }
+    | null
+    | undefined;
   benchmarks?:
     | {
         shared?: boolean | null | undefined;
@@ -3068,6 +3212,18 @@ export abstract class ApiClient extends ApiTransport {
     options: RequestOptions = {}
   ): Promise<DeleteAuthSessionResponse> {
     return this.request('DELETE', `/auth/session`, {
+      ...options,
+      route: '/auth/session',
+    });
+  }
+
+  /** Say whether this browser is on the office's own computer, and so may open files there */
+  patchAuthSession(
+    body: PatchAuthSessionBody,
+    options: RequestOptions = {}
+  ): Promise<PatchAuthSessionResponse> {
+    return this.request('PATCH', `/auth/session`, {
+      body,
       ...options,
       route: '/auth/session',
     });
@@ -3810,6 +3966,60 @@ export abstract class ApiClient extends ApiTransport {
         ...options,
         route: '/projects/{id}/checkpoints/{checkpoint}/stop',
       }
+    );
+  }
+
+  /** Whether files can be opened on the office's own computer, and the editors found there */
+  getDesktop(options: RequestOptions = {}): Promise<GetDesktopResponse> {
+    return this.request('GET', `/desktop`, { ...options, route: '/desktop' });
+  }
+
+  /** Write a value in `desktop-proof` in the office's home, to show once that you are on its computer */
+  postDesktopProof(
+    options: RequestOptions = {}
+  ): Promise<PostDesktopProofResponse> {
+    return this.request('POST', `/desktop/proof`, {
+      ...options,
+      route: '/desktop/proof',
+    });
+  }
+
+  /** Show a file, or the project's folder, in the file browser of the office's own computer */
+  postProjectsByIdFilesShow(
+    id: string,
+    body: PostProjectsByIdFilesShowBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdFilesShowResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/files/show`,
+      { body, ...options, route: '/projects/{id}/files/show' }
+    );
+  }
+
+  /** Open a file in an editor on the office's own computer */
+  postProjectsByIdFilesEdit(
+    id: string,
+    body: PostProjectsByIdFilesEditBody,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdFilesEditResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/files/edit`,
+      { body, ...options, route: '/projects/{id}/files/edit' }
+    );
+  }
+
+  /** Open what changed in the files, as a patch, in an editor on the office's own computer */
+  postProjectsByIdChangesEdit(
+    id: string,
+    body: PostProjectsByIdChangesEditBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdChangesEditResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/changes/edit`,
+      { body, ...options, route: '/projects/{id}/changes/edit' }
     );
   }
 

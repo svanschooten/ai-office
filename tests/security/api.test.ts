@@ -387,6 +387,7 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /lessons/proposals/:id/approve': {},
   'patch /lessons/:id': { text: 'Name your sources' },
   'post /auth/session': { token: 'x' },
+  'patch /auth/session': { onComputer: true },
   'post /auth/sign-in-link': { remember: true },
   'post /tokens': { name: 'x', scopes: ['read'] },
   'post /projects': { description: 'x', rootDirectory: '/tmp/x' },
@@ -404,6 +405,9 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /projects/:id/checkpoints/:checkpoint/approve': { reachedAt: 'x' },
   'post /projects/:id/checkpoints/:checkpoint/change': { change: 'x' },
   'post /projects/:id/checkpoints/:checkpoint/stop': { reachedAt: 'x' },
+  'post /projects/:id/files/show': {},
+  'post /projects/:id/files/edit': { path: 'x' },
+  'post /projects/:id/changes/edit': {},
   'patch /projects/:id/team': { status: 'approved' },
   'patch /projects/:id/team-proposal': {
     operations: [{ op: 'set_pm_count', count: 1 }],

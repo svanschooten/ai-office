@@ -25,7 +25,8 @@ import { migration024 } from './024-auth-sessions';
 import { migration025 } from './025-save-points';
 import { migration026 } from './026-ignore-changes';
 import { migration027 } from './027-accepted';
-import { migration028 } from './028-checkpoints';
+import { migration028 } from './028-on-computer';
+import { migration029 } from './029-checkpoints';
 
 /** A numbered schema change. Never edit one that has shipped; add a new one. */
 export interface Migration {
@@ -64,4 +65,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration026,
   migration027,
   migration028,
+  migration029,
 ];

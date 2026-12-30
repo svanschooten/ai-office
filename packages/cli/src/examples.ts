@@ -159,6 +159,18 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office file list src --at S1 --project <id>',
   ],
   'file show': ['ai-office file show src/app.js --at S2'],
+  'file open': [
+    'ai-office file open README.md',
+    'ai-office file open src/app.js --editor vscode',
+  ],
+  'file reveal': [
+    'ai-office file reveal',
+    'ai-office file reveal src/app.js --project <id>',
+  ],
+  'file editors': [
+    'ai-office file editors',
+    'ai-office file editors --use vscode',
+  ],
   'file download': [
     'ai-office file download report.pdf',
     'ai-office --context home file download report.pdf --output ~/Downloads',
@@ -200,6 +212,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office save-point diff S2 S3',
     'ai-office save-point diff S2 --file src/app.js --patch',
     'ai-office save-point diff --output changes.patch',
+    'ai-office save-point diff --open',
   ],
   'save-point restore': [
     'ai-office save-point restore S3 --dry-run',
