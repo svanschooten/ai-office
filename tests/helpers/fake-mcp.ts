@@ -26,6 +26,8 @@ export async function fakeMcp() {
     question: undefined as
       { message: string; requestedSchema: Record<string, unknown> } | undefined,
     said: [] as unknown[],
+    /** Asks this many times at once, on the stream of the call. */
+    atOnce: 1,
     /** Speaks the newer protocol: a question ends the request, and the answer comes with a new one. */
     modern: false,
     /** What the client says it can do. */
@@ -133,9 +135,14 @@ export async function fakeMcp() {
             res.write(
               `data: ${JSON.stringify({ jsonrpc: '2.0', ...message })}\n\n`
             );
-          const id = `ask-${answered.size + 1}`;
-          answered.set(id, result => {
+          const ids = Array.from(
+            { length: state.atOnce },
+            () => `ask-${answered.size + 1}-${Math.random()}`
+          );
+          let left = ids.length;
+          const take = (result: unknown) => {
             state.said.push(result);
+            if (--left > 0) return;
             const text = state.answer(call.name, result);
             send({
               id: body.id,
@@ -144,12 +151,16 @@ export async function fakeMcp() {
                 : (text as object)),
             });
             res.end();
-          });
-          return void send({
-            id,
-            method: 'elicitation/create',
-            params: { mode: 'form', ...state.question },
-          });
+          };
+          for (const id of ids) {
+            answered.set(id, take);
+            send({
+              id,
+              method: 'elicitation/create',
+              params: { mode: 'form', ...state.question },
+            });
+          }
+          return;
         }
         const given = state.answer(
           call.name,

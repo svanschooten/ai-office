@@ -160,6 +160,8 @@ function newFlow(): Flow {
   };
 }
 
+const isAsking = ({ open }: Flow): boolean => open !== undefined;
+
 /** Which call a message to its worker is about. */
 const whichCall = (call: CallRecord): string => {
   const sent = call.arguments;
@@ -272,6 +274,8 @@ export class ConnectionCalls implements ConnectionCallService {
       {
         signal: turn.signal,
         ask: async question => {
+          // One at a time: the user sees the first
+          if (isAsking(flow)) return { action: 'cancel' };
           if (call !== undefined) return this.put(call, flow, question);
           signal?.removeEventListener('abort', stop);
           const answer = open(question);
@@ -581,6 +585,8 @@ export class ConnectionCalls implements ConnectionCallService {
     flow: Flow,
     question: AskedQuestion
   ): Promise<UserAnswer> {
+    // One at a time: the user sees the first
+    if (isAsking(flow)) return { action: 'cancel' };
     const { shown, answer } = this.prepare(call.id, flow, question);
     const message = await this.questionOf({ ...call, question: shown });
     if (await this.store.asks(call.id, shown, message)) {
@@ -601,7 +607,16 @@ export class ConnectionCalls implements ConnectionCallService {
     const until = new Date(Date.now() + QUESTION_MS).toISOString();
     const answer = new Promise<UserAnswer>(resolve => {
       const late = setTimeout(
-        () => void this.reply(callId, flow, { action: 'cancel' }, NO.late),
+        () =>
+          void this.reply(callId, flow, { action: 'cancel' }, NO.late).catch(
+            (error: unknown) => {
+              Logger.warn('Could not keep that a question got no answer', {
+                callId,
+                error: errorMessage(error),
+              });
+              flow.open?.give({ action: 'cancel' });
+            }
+          ),
         QUESTION_MS
       );
       late.unref();
@@ -744,7 +759,7 @@ export class ConnectionCalls implements ConnectionCallService {
         text: `A call to ${call.connection} may or may not have been done`,
       },
       subject: `A call to ${nameOf(call)} may or may not have been done`,
-      markdown: `You allowed a call of \`${nameOf(call)}\` by ${plain(call.workerName)}, and ${why}. It may have been done. It is not tried again: look at the service. \`ai-office connection call ${call.id}\` shows what was sent.`,
+      markdown: `${plain(call.workerName)} called \`${nameOf(call)}\`, and ${why}. It may have been done. It is not tried again: look at the service. \`ai-office connection call ${call.id}\` shows what was sent.`,
       projectId: call.projectId,
     });
     await this.tell(

@@ -223,6 +223,8 @@ const withoutKey = ({ key }: McpServer, text: string): string =>
 function patience(ms: number) {
   const over = new AbortController();
   let timer: NodeJS.Timeout | undefined;
+  let thinking = 0;
+  let ended = false;
   const wait = () => {
     clearTimeout(timer);
     timer = setTimeout(
@@ -231,7 +233,24 @@ function patience(ms: number) {
     );
   };
   wait();
-  return { signal: over.signal, wait, rest: () => clearTimeout(timer) };
+  return {
+    signal: over.signal,
+    /** The time that the user takes; questions may overlap. */
+    during: async <T>(answer: () => Promise<T>): Promise<T> => {
+      thinking += 1;
+      clearTimeout(timer);
+      try {
+        return await answer();
+      } finally {
+        thinking -= 1;
+        if (thinking === 0 && !ended) wait();
+      }
+    },
+    end: () => {
+      ended = true;
+      clearTimeout(timer);
+    },
+  };
 }
 
 export const mcpClient: McpCaller = {
@@ -270,12 +289,7 @@ export const mcpClient: McpCaller = {
                   )
                 : undefined;
             if (question === undefined) return { action: 'cancel' };
-            patient.rest();
-            try {
-              return await ask(question);
-            } finally {
-              patient.wait();
-            }
+            return patient.during(() => ask(question));
           });
         }
         // From here on the service may have it
@@ -316,7 +330,7 @@ export const mcpClient: McpCaller = {
           }
           throw patient.signal.aborted ? patient.signal.reason : error;
         } finally {
-          patient.rest();
+          patient.end();
         }
       },
       signal,

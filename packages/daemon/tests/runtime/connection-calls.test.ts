@@ -580,6 +580,32 @@ describe('a tool that asks', () => {
     });
   });
 
+  it.each([true, false])(
+    'puts one question at a time, and says no to another (asks first: %s)',
+    async first => {
+      mcp.question = {
+        message: 'Sure?',
+        requestedSchema: { type: 'object', properties: {} },
+      };
+      mcp.atOnce = 2;
+      if (!first) {
+        await service.setTools('github', [
+          { name: 'issue_write', on: true, ask: false },
+        ]);
+        await service.call(worker, 'github__issue_write', { title: 'Bug' });
+      }
+      const id = first ? await ask() : (await waiting()).id;
+      if (first) await service.calls.allow(id, {});
+      await vi.waitFor(() => expect(mcp.said).toEqual([{ action: 'cancel' }]));
+      expect(await service.calls.list()).toHaveLength(1);
+      expect(await reply(id, { yes: true })).toMatchObject({ state: 'sent' });
+      expect(mcp.said).toEqual([
+        { action: 'cancel' },
+        { action: 'accept', content: {} },
+      ]);
+    }
+  );
+
   it('is unknown when the office stopped with a question open', async () => {
     mcp.question = {
       message: 'Sure?',
