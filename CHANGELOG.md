@@ -5,9 +5,11 @@
 - **Backups:** once you choose a folder with `ai-office backup folder`, the office makes a backup each day while it runs, checks it, and keeps the ones you want. Your keys are never in it. Before a new version changes the database, the office makes one copy by itself.
 - **Restore a backup:** `ai-office backup restore` puts the office back, also on a new computer. Nothing goes on by itself after it: routines and projects at work are paused, and everyone signs in again. The office of before is set aside, and `--undo` brings it back.
 - **A smaller database:** the first start removes a search index that was hardly ever used. In an office with 13 projects the database went from 570 to 35 MB. The copy from before the upgrade has the old size, until the next upgrade.
+- **Links and git files in a project:** the sandbox and the file tools now also protect the git folder that a `.git` *file* or link leads to, and what a link named `.env`, or another hidden name, leads to in the project. A `.git` that is a link can't be protected in the sandbox, so nothing runs in that project until you replace it with a file; the message says how. The same goes for worktrees inside a bare repository. See [the sandbox](SCHEMAS.md#execution-sandbox).
 - **Results of finished projects:** `ai-office project results` compares them by time, time at work, cost, tokens and models.
 - **What stands still:** `ai-office office doctor` names the projects that are paused or wait for you, since when, why, and the command that gets each going again.
 - **Starting with a missing backend:** `ai-office start` now says that the backend of your CEO isn't set up, which file to change and how. For other settings that name one that isn't there, the log and `ai-office office doctor` say which.
+- **Fixed: messages between projects:** a worker could send a message to a worker of another project, so text could reach a model that its project's rule doesn't allow. Workers now reach only their own project, the CEO and you. A message of another project that a worker still has goes to no model that project doesn't allow, and your inbox names it.
 
 ## 0.7.0 (2026-12-30)
 
