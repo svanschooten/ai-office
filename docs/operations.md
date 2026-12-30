@@ -297,7 +297,7 @@ In the API these are at `/api/v1/routines`; changing one takes the scope `approv
 
 ## Connections
 
-A connection lets workers use a service, such as the issues, pull requests and code of a private repository on GitHub. It goes through MCP, the common way to give a model tools. They read through it, and can send too, such as a comment on an issue, after asking you. How it is made safe is in [ADR-033](../DESIGN.md).
+A connection lets workers use a service, such as the issues, pull requests and code of a private repository on GitHub. It goes through MCP, the common way to give a model tools. They read through it, and can send too, such as a comment on an issue, after asking you. How it is made safe is in [ADR-033](decisions/033-connections.md).
 
 **1. Make a key** that can do no more than it needs. On GitHub that is a [fine-grained token](https://github.com/settings/personal-access-tokens/new), for only the repositories it is about, with only rights to read. If workers should send too, give it the rights to write for that and no others. It is the one limit that holds whatever a model does.
 
