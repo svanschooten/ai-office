@@ -228,6 +228,8 @@ ai-office project checkpoints 4
 
 **To have the same ones in every new project,** put them in the setting `checkpoints.default`. With `--checkpoint`, a project starts with those you name instead, and with `--no-checkpoint` without any.
 
+**In the web UI** they are under *Overview* of a project, and in the building at its meeting table. One that waits for you is in your inbox too: there you see what changed, approve it, ask for a change or pause. The form for a new project has them under *Checkpoints*.
+
 **The office holds the work, not the model.** Once the tasks are on the board, the project manager says which of them must be finished for the checkpoint. Until then no task is handed out. After that all others wait for you, those made later too, except the ones that the manager says can go on meanwhile. `ai-office checkpoint list` and `show` have which. If the manager is wrong, say it yourself:
 
 ```bash

@@ -20,6 +20,7 @@ export const keys = {
   team: (id: string) => ['projects', id, 'team'] as const,
   proposal: (id: string) => ['projects', id, 'proposal'] as const,
   tasks: (id: string) => ['projects', id, 'tasks'] as const,
+  checkpoints: (id: string) => ['projects', id, 'checkpoints'] as const,
   /** Files, that no event tells of. */
   notes: (id: string) => ['projects', id, 'notes'] as const,
   notesText: (id: string, notes: string) => ['projects', id, 'notes', notes] as const,
@@ -131,7 +132,8 @@ export function staleAfter(event: ApiEvent): Stale[] {
     case 'lesson':
       return [all(keys.lessons), all(keys.inbox)];
     case 'task':
-      return ofProject(p => [only(keys.tasks(p))]);
+      // A checkpoint holds tasks, and comes after others
+      return ofProject(p => [only(keys.tasks(p)), only(keys.checkpoints(p))]);
     case 'staff':
       return [
         all(keys.staff),

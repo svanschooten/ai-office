@@ -6,6 +6,8 @@ import DecisionCard from '@/components/DecisionCard.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
 import InboxMessage from '@/components/InboxMessage.vue';
 import StaffRequestCard from '@/components/StaffRequestCard.vue';
+import CheckpointCard from '@/components/project/CheckpointCard.vue';
+import { checkpointIn } from '@/lib/checkpoints';
 import { withoutDecisions } from '@/lib/inbox';
 import { AWAITS_USER } from '@/lib/states';
 
@@ -25,6 +27,14 @@ const projectName = (id: string | undefined) => projects.data.value?.find(p => p
 const messages = computed(() =>
   withoutDecisions(inbox.data.value ?? [], decisions.value, staff.value).filter(i => props.only === undefined || i.id === props.only)
 );
+/** These have answers of their own. */
+const checkpoints = computed(() =>
+  messages.value.flatMap(item => {
+    const id = checkpointIn(item);
+    return id === undefined ? [] : [{ item, id }];
+  })
+);
+const written = computed(() => messages.value.filter(item => checkpointIn(item) === undefined));
 const empty = computed(
   () => inbox.data.value !== undefined && [messages, decisions, staff].every(list => list.value.length === 0)
 );
@@ -47,13 +57,18 @@ const empty = computed(
     <StaffRequestCard v-for="request in staff" :key="request.id" :request="request" show-project />
   </section>
 
-  <section v-if="messages.length" class="stack-3">
+  <section v-if="checkpoints.length" class="stack-3">
+    <h2 v-if="only === undefined">Checkpoints</h2>
+    <CheckpointCard v-for="{ item, id } in checkpoints" :id="id" :key="item.id" :project-id="item.projectId!" :project="projectName(item.projectId)" />
+  </section>
+
+  <section v-if="written.length" class="stack-3">
     <template v-if="only === undefined">
       <h2>Messages</h2>
       <p v-if="inbox.data.value?.length === LIST_CAP" class="muted">
         Showing the oldest {{ LIST_CAP }}: answer or dismiss some to see the rest.
       </p>
     </template>
-    <InboxMessage v-for="item in messages" :key="item.id" :item="item" :project="projectName(item.projectId)" />
+    <InboxMessage v-for="item in written" :key="item.id" :item="item" :project="projectName(item.projectId)" />
   </section>
 </template>

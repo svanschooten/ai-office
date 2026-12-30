@@ -67,6 +67,7 @@ const reject = (reason: string) =>
     </p>
     <MarkdownText v-else-if="text" :source="text" />
     <p v-else-if="plan.data.value" class="muted">There is no plan yet.</p>
+    <slot />
     <template v-if="awaiting && may('approve')">
       <ErrorNote :error="error" />
       <div class="row">

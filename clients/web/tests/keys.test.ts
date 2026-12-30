@@ -9,8 +9,11 @@ const keysOf = (type: string, project?: string) =>
   staleAfter(event(type, project)).map(s => ({ key: s.queryKey, exact: s.exact === true }));
 
 describe('staleAfter', () => {
-  it('refreshes the tasks of the project a task event is about', () => {
-    expect(keysOf('task.updated', 'p1')).toEqual([{ key: keys.tasks('p1'), exact: true }]);
+  it('refreshes the tasks of the project a task event is about, and what holds them', () => {
+    expect(keysOf('task.updated', 'p1')).toEqual([
+      { key: keys.tasks('p1'), exact: true },
+      { key: keys.checkpoints('p1'), exact: true },
+    ]);
   });
 
   it('refreshes all projects when it does not say which', () => {

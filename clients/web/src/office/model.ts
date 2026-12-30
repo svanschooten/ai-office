@@ -4,6 +4,7 @@
  * view feeds it what the API says, and draws what it returns.
  */
 import type { CeoState, InboxItem, Project, SnapshotWorker, StaffRequest, Task } from '@svanschooten/ai-office-contract';
+import { checkpointIn } from '@/lib/checkpoints';
 import { senderOf, withoutDecisions } from '@/lib/inbox';
 import { meets } from './behaviour';
 import { ROOMS, type Part, type Room, type RoomKind } from './rooms';
@@ -32,7 +33,7 @@ export interface Person {
 /** Something that needs the user's answer. */
 export interface Waiting {
   id: string;
-  kind: 'team' | 'plan' | 'staff' | 'message';
+  kind: 'team' | 'plan' | 'staff' | 'checkpoint' | 'message';
   text: string;
   /** Whose project it is about, if one's. */
   projectId: string | undefined;
@@ -123,13 +124,20 @@ function waitingIn({ projects, inbox = [], staff = [] }: OfficeData): Waiting[] 
       })
     ),
     ...withoutDecisions(inbox, projects, staff).map(
-      (m): Waiting => ({
-        id: m.id,
-        kind: 'message',
-        text: `${senderOf(m)}: ${firstLine(m.text.replace(/^\[\w+\] /, ''))}`,
-        projectId: m.projectId,
-        from: m.senderId.replace(/^worker:/, ''),
-      })
+      (m): Waiting => {
+        const checkpoint = checkpointIn(m);
+        const project = projects.find(p => p.id === m.projectId);
+        if (checkpoint !== undefined && project !== undefined) {
+          return { id: m.id, kind: 'checkpoint', text: `${projectName(project)}: checkpoint ${checkpoint} to look at`, projectId: project.id };
+        }
+        return {
+          id: m.id,
+          kind: 'message',
+          text: `${senderOf(m)}: ${firstLine(m.text.replace(/^\[\w+\] /, ''))}`,
+          projectId: m.projectId,
+          from: m.senderId.replace(/^worker:/, ''),
+        };
+      }
     ),
   ];
 }

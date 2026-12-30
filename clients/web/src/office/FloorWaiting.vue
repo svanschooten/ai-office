@@ -11,9 +11,9 @@ const emit = defineEmits<{ goto: [target: Target]; /** Someone on this floor. */
 const TITLES: Partial<Record<Floor['kind'], string>> = { penthouse: 'In your tray', hr: 'On the pinboard' };
 const title = computed(() => (props.floor && TITLES[props.floor.kind]) ?? 'Waits for you');
 
-/** Where it is decided: a team or plan at its project's meeting table, a message where the user is, the rest in the tray. */
+/** Where it is decided: a team, plan or checkpoint at its project's meeting table, a message where the user is, the rest in the tray. */
 function targetOf({ id, kind, projectId }: Waiting): Target {
-  if ((kind === 'team' || kind === 'plan') && projectId !== undefined) return { floor: projectFloorId(projectId), thing: 'plan' };
+  if ((kind === 'team' || kind === 'plan' || kind === 'checkpoint') && projectId !== undefined) return { floor: projectFloorId(projectId), thing: 'plan' };
   if (kind === 'message') return { floor: props.floor?.id ?? 'penthouse', message: id };
   return props.floor?.kind === 'hr' ? { floor: 'hr', thing: 'pinboard' } : { floor: 'penthouse', thing: 'tray' };
 }

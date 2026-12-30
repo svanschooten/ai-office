@@ -25,6 +25,8 @@ const asked = vi.fn();
 vi.mock('@/api/client', () => ({ may: (scope: string) => scopes.has(scope), describeError: String, api }));
 vi.mock('@/api/queries', () => ({
   useProject: (id: () => string) => (asked('project', id()), { data: project, error: failed }),
+  useCheckpoints: (id: () => string) => (asked('checkpoints', id()), { data: ref([]), error: ref(null) }),
+  useSavePoints: () => ({ data: ref([]), error: ref(null), isLoading: ref(false) }),
   usePendingStaff: (id: () => string) => (asked('staff', id()), { data: staff }),
   useFolder: (at: { value: string | undefined }) => (asked('folder', at.value), { data: ref(), error: ref(null), isPlaceholderData: ref(false) }),
   useUsage: (id: () => string) => (asked('usage', id()), { data: usage, error: ref(null) }),

@@ -9,11 +9,18 @@ import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
 import { count, diffLines, pointName, saveFile, visible } from '@/lib/files';
 
-const props = defineProps<{ projectId: string; /** With files, oldest first. */ points: readonly SavePoint[] }>();
+const props = defineProps<{
+  projectId: string;
+  /** With files, oldest first. */
+  points: readonly SavePoint[];
+  /** What to begin with; else all since the first. */
+  first?: { from: string; to: string };
+}>();
 
-const from = ref(props.points[0]!.id);
+const known = (id: string | undefined) => props.points.find(p => p.id === id)?.id;
+const from = ref(known(props.first?.from) ?? props.points[0]!.id);
 /** Empty for the files as they are now. */
-const to = ref('');
+const to = ref(known(props.first?.to) ?? '');
 const range = computed(() => ({ from: from.value, ...(to.value === '' ? {} : { to: to.value }) }));
 /** Only what came after `from`. */
 const later = computed(() => props.points.slice(props.points.findIndex(p => p.id === from.value) + 1));
