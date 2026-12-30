@@ -17,6 +17,7 @@
     "docs/decisions/037-backup-and-restore.md": 1300,
     "docs/deployment.md": 2000,
     "docs/events.md": 2600,
+    "docs/guides/backup.md": 1100,
     "docs/guides/connections.md": 2200,
     "docs/operations.md": 3800,
     "docs/positions.md": 1800,
