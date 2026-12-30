@@ -33,6 +33,13 @@ Most of it is [done](archive/phases-20-to-26.md#phase-25-connections-and-memory)
 - [x] [Sign in with a browser, for Gmail and Google Calendar](tickets/25-browser-sign-in.md)
 - [ ] [Release 0.7.0](tickets/26-release-0.7.0.md)
 
+## First after 0.7.0: shorter documents
+
+Goal: you and the agents find what you need without reading everything.
+
+- [ ] [Clean up the documents](tickets/docs-cleanup.md)
+- [ ] [A warning when a document gets long](tickets/docs-size-check.md)
+
 ## Phase 27: Backup and restore
 
 Goal: a broken disk or a bad upgrade costs you a day at most.
