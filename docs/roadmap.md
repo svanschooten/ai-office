@@ -50,7 +50,7 @@ Goal: whatever a model tries, it stays in its project.
 
 - [ ] [The threat model](tickets/28-threat-model.md)
 - [ ] [Internet without your own network, for agents' code](tickets/28-internet-only.md)
-- [ ] [A hostile worker](tickets/28-hostile-worker.md)
+- [x] [A hostile worker](tickets/28-hostile-worker.md)
 - [ ] [The audit](tickets/28-audit.md)
 - [ ] [Change or withdraw a key or token](tickets/28-withdraw-keys.md)
 
