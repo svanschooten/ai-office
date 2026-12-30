@@ -110,7 +110,11 @@ const notice = (
   subject,
   markdown: 'The budget ran out',
   projectId,
-  metadata: { projectId, budget },
+  metadata: {
+    projectId,
+    budget,
+    ...(subject.startsWith('Budget reached') ? { budgetReached: true } : {}),
+  },
   createdAt: '2026-12-21T10:00:00.000Z',
   receivedAt: '2026-12-21T10:00:00.000Z',
   status: 'pending',
@@ -324,6 +328,24 @@ describe('doctor: projects standing still', () => {
         '  Project p1 (since 2026-12-21): it waits for your approval of a call. ' +
         'See what it sends: ai-office connection call m1. ' +
         'Then send it: ai-office connection approve m1'
+    );
+  });
+
+  it('says since when it waits, not when it was last edited', async () => {
+    await office(async database => {
+      await projects(project('p1', 'paused'))(database);
+      await database.events.append(
+        {
+          type: 'project.status_changed',
+          actor: 'user',
+          projectId: 'p1',
+          data: { from: 'executing', to: 'paused' },
+        },
+        '2026-12-15T10:00:00.000Z'
+      );
+    });
+    expect((await standing())?.message).toContain(
+      'Project p1 (since 2026-12-15)'
     );
   });
 

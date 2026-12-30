@@ -168,7 +168,7 @@ It exits with 1 if anything fails. With this machine's daemon not running, it ch
 
 ### Projects that stand still
 
-When you come back after a week, `projects standing still` says why nothing happens. It names each project that is paused, with the reason the office recorded (you paused it, it used up its budget, it lost its project manager, its folder is in the office's data folder, or the office stopped unexpectedly), and each that waits for you: to approve its team or its plan, to answer a question, or at a checkpoint. Each line has the project's name, since when it stands still if the office knows that, and the command that gets it going again, as the doctor prints them:
+When you come back after a week, `projects standing still` says why nothing happens: which projects are paused or wait for you, since when, and the command that gets each going again. Waiting for you is normal, so it never makes the doctor fail.
 
 ```text
 OK   projects standing still: 2 projects stand still
@@ -176,7 +176,7 @@ OK   projects standing still: 2 projects stand still
   Website (since 2026-12-22): it waits for your approval of its team. ai-office approve team <id>
 ```
 
-At most five projects are listed, then how many more stand still. Projects that are completed, archived or cancelled are left out. A project that used up its budget has to get a higher budget first: `ai-office project budget <id>` with the option of the limit that ran out, `--tokens <n>` for its tokens, `--cost <dollars>` for its cost or `--worker-tokens <n>` for the tokens of each worker in it, as in the example, where the cost of Order form ran out. When the office's records don't say which limit ran out, the line names all three. `ai-office project resume <id>` is refused until then. Waiting for you is normal, so it is no failure: the check shows OK and never makes the doctor exit with 1.
+It lists the five that wait longest, and counts the rest. `ai-office project resume` is refused until the limit that ran out is raised.
 
 ### A project that reaches the office's folder
 
@@ -357,6 +357,25 @@ The office sends exactly what you saw, once, and the worker gets the answer. Wit
 
 **In the web UI** you add a connection and turn on its tools in **Settings, Tools**, and in the building at the workbench in the engine room. A project's page and its floor sign show under *From outside* what it has, let you change that, and list what went out. The forms for a new project, a small job and a routine have the same choice.
 
+### When the service asks you something
+
+A service can want a yes of your own before it does a call, also for a tool that you allowed without asking. Google does so before it changes an appointment. Its question goes to your inbox, with the call it is about:
+
+```bash
+ai-office connection calls
+ai-office connection call <id>
+ai-office connection answer <id> yes
+ai-office connection answer <id> no
+```
+
+- **The office never answers for you,** and the words are the service's own, not the office's. Give no password there. When it asks for something to fill in, `connection call` names it: answer with `--set <name>=<value>`.
+- **You have 10 minutes.** After that the office says no, and the worker is told. It also says no when the project ends or the office stops.
+- **To be asked once** for such a tool, set it to *Allowed*: then only the service asks you. Do that only when you know that it asks each time.
+- **A choice such as *Always allow* in the service's own question** is kept by the service, not by the office. With the tool set to *Allowed* here as well, nobody asks you any more. To be asked again, set the tool to ask first in the office.
+- **A choice such as *Deny* in it** goes to the service when you answer yes, as part of your answer. To refuse, answer no.
+- **A yes in the terminal** shows the question first and asks if you are sure. `--question <id>`, as `connection call` prints it, answers only that one.
+- A question that sends you to another page, or asks for a password, key or code, is not passed on: the call then fails.
+
 ### A call in the web UI and the building
 
 - **What a tool may do** is set under **Settings, Tools**: press **Tools** on the connection, and choose *Off*, *Ask first* or *Allowed* for each. **All tools at once** sets them together, but never turns on one that changed since you agreed: read that one and set it by itself. Choosing *Allowed* for a tool that doesn't say it only reads asks you to confirm it.
@@ -388,7 +407,7 @@ ai-office connection add google-calendar
 
 **2. Give the office the client ID and secret** that Google shows. The ID ends in `.apps.googleusercontent.com`. They are kept in `secrets.yaml`, readable by you alone, and never shown again. In the terminal, `--client-id <id> --client-secret -` reads the secret from stdin.
 
-**3. Choose what it may do.** By default it can only read. *Read, send and change* (`--sending`) adds writing drafts and sending mail, or adding, changing and deleting appointments. It never asks to delete or label mail. Each call asks you first, unless you say otherwise. Google can ask for an approval of its own for some actions, such as sending mail; the office can't pass that on yet, so these may fail.
+**3. Choose what it may do.** By default it can only read. *Read, send and change* (`--sending`) adds writing drafts and sending mail, or adding, changing and deleting appointments. It never asks to delete or label mail. Each call asks you first, unless you say otherwise. For some actions, such as adding an appointment, Google also wants you to [confirm it to Google itself](#when-the-service-asks-you-something).
 
 **4. Sign in.** Open the address the office shows. Google may warn that it hasn't verified the app: it is your own client, so press *Advanced* and then *Go to …*. Leave the boxes ticked.
 

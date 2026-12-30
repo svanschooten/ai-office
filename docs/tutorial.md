@@ -229,6 +229,8 @@ ai-office stop
 ## Next
 
 - [Small jobs](operations.md#small-jobs), [routines](operations.md#routines) and [checkpoints](operations.md#checkpoints), with everything they can do.
+- [Connections](operations.md#connections): let workers use GitHub, your mail or your calendar. [Your own git](operations.md#your-own-git): put the work on a branch there.
+- [Where the text of a project may go](operations.md#where-the-text-of-a-project-may-go): keep it on your own models.
 - [Position templates](../SCHEMAS.md#position-templates): hire your own kinds of worker.
 - [Running the daemon](operations.md) and [reaching it from another machine](deployment.md).
 - [CLI reference](cli.md).

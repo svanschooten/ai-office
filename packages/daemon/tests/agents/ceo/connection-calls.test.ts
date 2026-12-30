@@ -156,7 +156,7 @@ describe('a worker whose call asks', { timeout: 30_000 }, () => {
     ] as const) {
       const response = await request('POST', `/inbox/${callId}/${route}`, body);
       expect(response.status).toBe(409);
-      expect(await response.text()).toContain('connection approve');
+      expect(await response.text()).toContain('connection call ');
     }
     expect(mcp.calls).toEqual([]);
     expect((await api('GET', `/inbox/${callId}`)).text).toContain(

@@ -204,6 +204,7 @@ export const MAX_OPEN_CALLS = 5;
 /**
  * - `waiting`: for the user; nothing was sent
  * - `sending`: allowed, and on its way
+ * - `asks`: on its way, and the service wants an answer of the user first
  * - `sent`: the service answered
  * - `failed`: the service said that it failed
  * - `refused`: by the user
@@ -213,6 +214,7 @@ export const MAX_OPEN_CALLS = 5;
 export const CONNECTION_CALL_STATES = [
   'waiting',
   'sending',
+  'asks',
   'sent',
   'failed',
   'refused',
@@ -220,6 +222,40 @@ export const CONNECTION_CALL_STATES = [
   'unknown',
 ] as const;
 export type ConnectionCallState = (typeof CONNECTION_CALL_STATES)[number];
+
+export const QUESTION_FIELD_KINDS = [
+  'text',
+  'number',
+  'yes-no',
+  'choice',
+  'choices',
+] as const;
+
+export type QuestionValue = string | number | boolean | string[];
+
+/** Something to fill in with the answer to a service. */
+export interface QuestionField {
+  name: string;
+  label: string;
+  hint?: string | undefined;
+  kind: (typeof QUESTION_FIELD_KINDS)[number];
+  /** Of a choice. */
+  options?: { value: string; label: string }[] | undefined;
+  required: boolean;
+  /** What the service suggests. */
+  usual?: QuestionValue | undefined;
+}
+
+/** What a service asks the user during a call. It wrote all of this text. */
+export interface ServiceQuestion {
+  /** Its own: a service may ask more than once in one call. */
+  id: string;
+  text: string;
+  /** None when a yes is enough. */
+  fields: QuestionField[];
+  /** After this the office says no. */
+  until: string;
+}
 
 /** A call of a tool that asks, as a worker made it. */
 export interface ConnectionCall {
@@ -237,6 +273,8 @@ export interface ConnectionCall {
   /** All that is sent. */
   arguments: Record<string, unknown>;
   state: ConnectionCallState;
+  /** Of the service, while the call is in `asks`. */
+  question?: ServiceQuestion | undefined;
   /** Why it was closed or refused. */
   note?: string | undefined;
   createdAt: string;
@@ -256,6 +294,16 @@ export interface ConnectionCallService {
   refuse(
     id: string,
     answer: { why?: string | undefined; remember?: boolean | undefined }
+  ): Promise<ConnectionCall>;
+  /** Answer the service's question: yes, with what it asks for, or no. */
+  answer(
+    id: string,
+    answer: {
+      /** The question that the user saw. */
+      question: string;
+      yes: boolean;
+      values?: Record<string, QuestionValue> | undefined;
+    }
   ): Promise<ConnectionCall>;
 }
 

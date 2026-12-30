@@ -787,6 +787,7 @@ export function createOffice(
         'stop the CEO',
         () => (started && ceo.getStatus().isActive ? ceo.stop() : undefined),
       ],
+      ['say no to what services ask', () => connections.calls.stop()],
       ['close the scheduler', () => scheduler.close()],
       ['remove endpoint.json', () => removeEndpoint(paths.home, process.pid)],
       ['close the API', () => api.close()],

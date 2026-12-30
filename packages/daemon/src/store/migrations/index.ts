@@ -36,6 +36,7 @@ import { migration035 } from './035-own-git';
 import { migration036 } from './036-connections';
 import { migration037 } from './037-connection-calls';
 import { migration038 } from './038-text-rule';
+import { migration039 } from './039-service-questions';
 
 /** A numbered schema change. Never edit one that has shipped; add a new one. */
 export interface Migration {
@@ -84,4 +85,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration036,
   migration037,
   migration038,
+  migration039,
 ];

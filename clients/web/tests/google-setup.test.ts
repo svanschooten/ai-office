@@ -152,6 +152,34 @@ describe('signing in with Google', () => {
     expect(page().find('[role=dialog]').exists()).toBe(false);
   });
 
+  it('is not called a second one when the list has it before the sign-in is seen as done', async () => {
+    await toRights();
+    await submit();
+    list.value = [connection];
+    await flushPromises();
+    expect(page().text()).not.toContain('You already have a connection');
+    api.getConnectionsSignInById.mockResolvedValue({ id: 'gmail', state: 'done', missing: ['read your mail'] });
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(page().text()).toContain('You did not allow it to: read your mail');
+    expect(page().text()).not.toContain('You already have a connection');
+  });
+
+  it('closes by itself when the list has it first', async () => {
+    await toRights();
+    await submit();
+    list.value = [connection];
+    api.getConnectionsSignInById.mockResolvedValue({ id: 'gmail', state: 'done' });
+    await vi.advanceTimersByTimeAsync(2100);
+    expect(page().find('[role=dialog]').exists()).toBe(false);
+  });
+
+  it('says so when there is one already', async () => {
+    list.value = [connection];
+    view = open();
+    await click('Add a connection');
+    expect(page().text()).toContain('You already have a connection called "gmail"');
+  });
+
   it('says what was not allowed, and why it failed', async () => {
     await toRights();
     await submit();

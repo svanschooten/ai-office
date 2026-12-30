@@ -13,7 +13,8 @@ import { keys } from '@/api/keys';
 import ErrorNote from '@/components/ErrorNote.vue';
 
 const props = defineProps<{ service: ConnectionService; connection?: McpConnection | undefined }>();
-const emit = defineEmits<{ added: [id: string] }>();
+/** `signing`: from now on the connection can appear, as the one being added here. */
+const emit = defineEmits<{ signing: []; added: [id: string] }>();
 
 const ID_END = '.apps.googleusercontent.com';
 const POLL_MS = 2000;
@@ -122,6 +123,7 @@ async function prepare() {
     another.value = false;
     clientId.value = '';
     step.value = 4;
+    emit('signing');
     poll(round);
   } catch (e) {
     error.value = e;
@@ -224,7 +226,7 @@ function again() {
         <input v-model="sending" type="radio" name="rights" :value="true" />
         <span>
           <strong>Read, send and change</strong><br />
-          <span class="muted">{{ words.send }} The office asks you first each time, unless you say otherwise. Some actions, such as sending mail, may not work yet: Google can ask for its own approval, which the office can't pass on.</span>
+          <span class="muted">{{ words.send }} The office asks you first each time, unless you say otherwise. For some actions, such as adding an appointment, Google asks you to confirm it too: that question comes in your inbox.</span>
         </span>
       </label>
       <p class="muted small">Workers get nothing yet: next you turn on tools, and choose which projects have them.</p>
