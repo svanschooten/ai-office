@@ -9,6 +9,7 @@ import {
   DatabaseError,
   errorMessage,
 } from '@svanschooten/ai-office-core/errors';
+import { flush, flushFolder } from './flush';
 
 const COPY = '.before-upgrade-from-';
 /** Names the version an upgrade began at, until the upgrade is done. */
@@ -54,7 +55,7 @@ export async function copyBeforeUpgrade(
       throw new Error('the copy is not the same');
     flush(partial);
     fs.renameSync(partial, copy);
-    flushFolder(file);
+    flushFolder(path.dirname(file));
     for (const old of copiesOf(file)) {
       if (old !== copy) fs.rmSync(old, { force: true });
     }
@@ -62,7 +63,7 @@ export async function copyBeforeUpgrade(
       mode: 0o600,
       flush: true,
     });
-    flushFolder(file);
+    flushFolder(path.dirname(file));
   } catch (error) {
     try {
       fs.rmSync(partial, { force: true });
@@ -97,31 +98,6 @@ function beganAt(file: string): number | undefined {
   if (!fs.existsSync(file + MARK)) return undefined;
   const version = Number(fs.readFileSync(file + MARK, 'utf8'));
   return Number.isInteger(version) ? version : undefined;
-}
-
-/**
- * On the disk itself, and not only in memory: after a power cut the upgrade
- * could be there and the copy empty.
- */
-function flush(file: string): void {
-  // Windows flushes only what is open to write
-  const open = fs.openSync(file, 'r+');
-  try {
-    fs.fsyncSync(open);
-  } finally {
-    fs.closeSync(open);
-  }
-}
-
-/** The names of the files beside `file`, where the system can do that. */
-function flushFolder(file: string): void {
-  if (process.platform === 'win32') return;
-  const open = fs.openSync(path.dirname(file), 'r');
-  try {
-    fs.fsyncSync(open);
-  } finally {
-    fs.closeSync(open);
-  }
 }
 
 async function same(one: string, other: string): Promise<boolean> {

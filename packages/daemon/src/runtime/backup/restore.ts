@@ -41,6 +41,7 @@ import {
   type Settled,
 } from '../../store/backup-restore';
 import { Database } from '../../store/database';
+import { flush, flushFolder } from '../../store/flush';
 import { MIGRATIONS } from '../../store/migrations';
 import { OfficeDatabase } from '../../store/office-database';
 import type { Risk } from '../settings-guard';
@@ -93,8 +94,17 @@ function readMarker(home: string): Marker | undefined {
   return Marker.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
 }
 
-const writeMarker = (home: string, marker: Marker) =>
+/** On the disk before anything moves, or a power cut leaves no trace of it. */
+function writeMarker(home: string, marker: Marker): void {
+  // What moved until now first: `done` may not be there before it
+  for (const folder of ['.', 'config', 'templates', marker.aside]) {
+    const at = path.join(home, folder);
+    if (fs.existsSync(at)) flushFolder(at);
+  }
   writeFileAtomic(markerFile(home), JSON.stringify(marker), 0o600);
+  flush(markerFile(home));
+  flushFolder(home);
+}
 
 /** Throws when a restore was cut off: half of each office is in place. */
 export function refuseHalfRestored(home: string): void {
@@ -558,6 +568,7 @@ function place(
   if ((fs.statSync(log, { throwIfNoEntry: false })?.size ?? 0) > 0) {
     throw new Error('The database of the backup is not whole yet');
   }
+  flushAll(ready);
   const marker: Marker = { state: 'moving', at, backup, aside, had };
   fs.mkdirSync(path.join(home, aside), { mode: 0o700 });
   writeMarker(home, marker);
@@ -590,6 +601,15 @@ function move(from: string, to: string): void {
   if (!exists(from)) return;
   fs.mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
   fs.renameSync(from, to);
+}
+
+function flushAll(folder: string): void {
+  for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
+    const file = path.join(folder, entry.name);
+    if (entry.isDirectory()) flushAll(file);
+    else flush(file);
+  }
+  flushFolder(folder);
 }
 
 function write(file: string, text: string): void {
