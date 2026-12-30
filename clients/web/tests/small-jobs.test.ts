@@ -26,6 +26,7 @@ vi.mock('@/api/queries', () => ({
   useConnections: () => ({ data: ref([{ id: 'github', tools: [{ state: 'on' }] }]), error: ref(null) }),
   useOutside: () => ({ data: ref({ connections: [], web: true, backends: [] }), error: ref(null) }),
   useOutgoing: none,
+  useConnectionCalls: () => ({ data: ref([]), isPending: ref(false), error: ref(null) }),
   useCheckpoints: none,
   usePlan: none,
   useAnswers: none,

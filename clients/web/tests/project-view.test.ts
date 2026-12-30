@@ -34,6 +34,7 @@ vi.mock('@/api/queries', () => ({
   useConnections: () => ({ data: ref([]), error: ref(null) }),
   usePositions: () => ({ data: ref(new Map()), error: ref(null) }),
   useOutgoing: () => ({ data: ref([]), error: ref(null) }),
+  useConnectionCalls: () => ({ data: ref([]), isPending: ref(false), error: ref(null) }),
   useSnapshot: () => ({ data: ref({ seq: 1, projects: [], workers: workers.value }) }),
 }));
 

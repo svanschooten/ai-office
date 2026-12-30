@@ -37,13 +37,14 @@ const usualFrom = computed<KeyFrom>(() =>
   service.value?.env_set === true ? 'env' : needsKey.value ? 'paste' : 'none'
 );
 
-const form = reactive({ name: '', url: '', local: false, from: 'paste' as KeyFrom, key: '', env: '' });
+const form = reactive({ name: '', url: '', local: false, from: 'paste' as KeyFrom, key: '', env: '', sending: false });
 watch(
   () => service.value?.id ?? ADDRESS,
   () => {
     form.from = usualFrom.value;
     form.env = service.value?.env ?? '';
     form.key = '';
+    form.sending = false;
   },
   { immediate: true }
 );
@@ -78,7 +79,7 @@ async function save() {
         : api.postConnections({
             id: name,
             ...(service.value
-              ? { service: service.value.id }
+              ? { service: service.value.id, ...(form.sending && service.value.can_send ? { sending: true } : {}) }
               : { url: form.url.trim(), ...(form.local ? { local: true } : {}) }),
             ...given,
           }),
@@ -122,7 +123,12 @@ async function save() {
     </p>
 
     <template v-if="service">
-      <p class="muted">{{ service.key_advice }}</p>
+      <fieldset v-if="!connection && service.can_send" class="stack choice">
+        <legend class="label">What its tools can do</legend>
+        <label class="row pick"><input v-model="form.sending" type="radio" name="sending" :value="false" /><span>Only reading</span></label>
+        <label class="row pick"><input v-model="form.sending" type="radio" name="sending" :value="true" /><span>Also tools that send, such as writing a comment</span></label>
+      </fieldset>
+      <p class="muted">{{ form.sending ? (service.sending_key_advice ?? service.key_advice) : service.key_advice }}</p>
       <a :href="service.keys_url" target="_blank" rel="noopener noreferrer" class="row small">
         <ExternalLink aria-hidden="true" class="icon" /> Make a key at {{ service.name }}
       </a>
@@ -162,5 +168,7 @@ async function save() {
 <style scoped>
 .keys-from { width: fit-content; max-width: 100%; flex-wrap: wrap; }
 .small { font-size: 12px; }
+.choice { border: 0; margin: 0; padding: 0; min-width: 0; }
+.pick { flex-wrap: nowrap; cursor: pointer; }
 .icon { width: 14px; height: 14px; }
 </style>

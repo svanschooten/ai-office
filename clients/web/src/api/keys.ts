@@ -52,6 +52,9 @@ export const keys = {
   /** The connections of the office, with their tools. */
   connections: ['connections'] as const,
   connectionServices: ['connection-services'] as const,
+  /** Calls of tools that wait for you; under the inbox, where each is an item. */
+  connectionCalls: ['inbox', 'connection-calls'] as const,
+  connectionCall: (id: string) => ['inbox', 'connection-calls', id] as const,
   /** What a project has from outside. */
   outside: (id: string) => ['projects', id, 'outside'] as const,
   /** What its workers sent there, that no event tells of. */
@@ -152,7 +155,7 @@ export function staleAfter(event: ApiEvent): Stale[] {
       return [all(keys.memory), all(keys.inbox)];
     case 'connection':
       // One that is gone is gone from its projects
-      return [all(keys.connections), ...ofProject(p => [only(keys.outside(p))])];
+      return [all(keys.connections), all(keys.inbox), ...ofProject(p => [only(keys.outside(p))])];
     case 'routine':
       return [all(keys.routines)];
     case 'task':

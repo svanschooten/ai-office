@@ -421,6 +421,23 @@ export function useConnectionServices(enabled: MaybeRefOrGetter<boolean> = true)
   });
 }
 
+/** The calls of tools that wait for you, or are on their way; a daemon before 0.7.0 has none. */
+export function useConnectionCalls() {
+  return useQuery({
+    queryKey: keys.connectionCalls,
+    queryFn: ({ signal }) => capped(query => api.getConnectionCalls(query, { signal })),
+    retry: false,
+  });
+}
+
+/** One call, also once it is settled. */
+export function useConnectionCall(id: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => keys.connectionCall(toValue(id))),
+    queryFn: ({ signal }) => api.getConnectionCallsById(toValue(id), { signal }),
+  });
+}
+
 /** What a project has from outside: its connections, and whether its workers may use the web. */
 export function useOutside(project: MaybeRefOrGetter<string>) {
   return useQuery({

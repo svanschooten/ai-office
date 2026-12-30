@@ -3,6 +3,7 @@ import { QueryClient, VueQueryPlugin } from '@tanstack/vue-query';
 import { DOMWrapper, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
+import * as core from '../../../packages/core/src/connections';
 
 const list = ref<McpConnection[] | undefined>([]);
 const services = ref<ConnectionService[]>([]);
@@ -22,7 +23,7 @@ let admin = true;
 vi.mock('@/api/client', () => ({ api, may: () => admin, describeError: (error: unknown) => String(error) }));
 
 const { default: ConnectionsSettings } = await import('@/components/connections/ConnectionsSettings.vue');
-const { visible, visibleLine } = await import('@/lib/connections');
+const { serviceOf, visible, visibleJson, visibleLine } = await import('@/lib/connections');
 
 const tool = (name: string, change: Partial<McpTool> = {}): McpTool => ({
   name,
@@ -61,7 +62,6 @@ const submit = async () => {
   await page().get('form').trigger('submit');
   await flushPromises();
 };
-const box = (name: string) => page().get(`[data-tool="${name}"] input[type=checkbox]`);
 
 let view: ReturnType<typeof open> | undefined;
 
@@ -142,43 +142,113 @@ describe('ConnectionsSettings', () => {
     expect(document.body.innerHTML).not.toContain('next-key');
   });
 
-  it('turns on the ticked tools with the version shown, and off at once', async () => {
-    list.value = [connection([tool('read'), tool('list'), tool('open', { state: 'on' }), tool('old', { state: 'gone' })])];
+  const use = (name: string, label: string) =>
+    page().findAll(`[data-tool="${name}"] .use button`).find(b => b.text() === label)!;
+  const press = async (name: string, label: string) => {
+    await use(name, label).trigger('click');
+    await flushPromises();
+  };
+  const pressed = (name: string) =>
+    page().findAll(`[data-tool="${name}"] .use button`).find(b => b.attributes('aria-pressed') === 'true')!.text();
+  const sent = () => api.putConnectionsByIdTools.mock.calls.at(-1)?.[1].tools;
+
+  it('shows each tool as off, asking first or allowed, and changes it with the version shown', async () => {
+    list.value = [
+      connection([tool('read'), tool('open', { state: 'on' }), tool('send', { state: 'on', ask: true, claim: 'changes' }), tool('old', { state: 'gone' })]),
+    ];
     view = open();
     await click('Tools');
-    expect(page().find('[data-tool="old"] input').exists()).toBe(false);
-    await box('read').setValue(true);
-    expect(page().find('.warning').exists()).toBe(false);
-    await click('Turn on 1 tool');
-    expect(api.putConnectionsByIdTools).toHaveBeenCalledWith('github', { tools: [{ name: 'read', on: true, version: 'read-1' }] });
-    await click('Turn off');
-    expect(api.putConnectionsByIdTools).toHaveBeenLastCalledWith('github', { tools: [{ name: 'open', on: false }] });
+    expect([pressed('read'), pressed('open'), pressed('send'), pressed('old')]).toEqual(['Off', 'Allowed', 'Ask first', 'Off']);
+    expect(use('old', 'Ask first').attributes('disabled')).toBeDefined();
+    await press('open', 'Allowed');
+    expect(api.putConnectionsByIdTools).not.toHaveBeenCalled();
+    await press('read', 'Ask first');
+    expect(sent()).toEqual([{ name: 'read', on: true, ask: true, version: 'read-1' }]);
+    await press('read', 'Allowed');
+    expect(sent()).toEqual([{ name: 'read', on: true, ask: false, version: 'read-1' }]);
+    await press('open', 'Off');
+    expect(sent()).toEqual([{ name: 'open', on: false }]);
+    expect(page().find('[role=dialog]').exists()).toBe(false);
   });
 
-  it('warns about a tool that does not say it only reads, and ticks those that do', async () => {
+  it('asks before a tool that does not say it only reads is allowed', async () => {
+    list.value = [connection([tool('write', { claim: 'none' })])];
+    view = open();
+    await click('Tools');
+    await press('write', 'Ask first');
+    expect(page().find('[role=dialog]').exists()).toBe(false);
+    api.putConnectionsByIdTools.mockClear();
+    await press('write', 'Allowed');
+    expect(page().get('[role=dialog]').text()).toContain('unseen, in every project with this connection');
+    await click('Cancel');
+    expect(api.putConnectionsByIdTools).not.toHaveBeenCalled();
+    await press('write', 'Allowed');
+    await click('Allow without asking');
+    expect(sent()).toEqual([{ name: 'write', on: true, ask: false, version: 'write-1' }]);
+  });
+
+  it('sets all tools at once, and leaves a changed one for you to read', async () => {
+    list.value = [
+      connection([
+        tool('read'),
+        tool('write', { claim: 'changes', state: 'on' }),
+        tool('other', { state: 'changed' }),
+        tool('old', { state: 'gone' }),
+      ]),
+    ];
+    view = open();
+    await click('Tools');
+    expect(page().text()).toContain('1 tool changed since you agreed');
+    await click('Everything asks first');
+    expect(sent()).toEqual([
+      { name: 'read', on: true, ask: true, version: 'read-1' },
+      { name: 'write', on: true, ask: true, version: 'write-1' },
+    ]);
+    await click('Reading allowed, the rest asks');
+    expect(sent()).toEqual([
+      { name: 'read', on: true, ask: false, version: 'read-1' },
+      { name: 'write', on: true, ask: true, version: 'write-1' },
+    ]);
+    await click('All off');
+    expect(sent()).toEqual([{ name: 'write', on: false }]);
+    api.putConnectionsByIdTools.mockClear();
+    await click('Everything allowed');
+    // The one that says it only reads is not warned about; `write` is allowed already
+    expect(api.putConnectionsByIdTools).toHaveBeenCalledWith('github', { tools: [{ name: 'read', on: true, ask: false, version: 'read-1' }] });
+  });
+
+  it('asks before everything is allowed, when something does not say it only reads', async () => {
     list.value = [connection([tool('read'), tool('write', { claim: 'changes' })])];
     view = open();
     await click('Tools');
-    await click('Tick all that say they only read');
-    expect(button('Turn on 1 tool')).toBeDefined();
-    expect(page().find('.warning').exists()).toBe(false);
-    await box('write').setValue(true);
+    await click('Everything allowed');
     expect(page().get('.warning').text()).toContain('write: the service doesn\'t say that it only reads');
-    expect(button('Turn on 2 tools')).toBeDefined();
+    expect(api.putConnectionsByIdTools).not.toHaveBeenCalled();
+    await click('Allow without asking');
+    expect(sent()).toHaveLength(2);
   });
 
-  it('drops a tick when the tool changes, also if it changes back', async () => {
-    list.value = [connection([tool('read')])];
+  it('says at the tool why it could not be changed', async () => {
+    api.putConnectionsByIdTools.mockRejectedValue('It is not what you saw');
+    list.value = [connection([tool('read'), tool('list')])];
     view = open();
     await click('Tools');
-    await box('read').setValue(true);
-    list.value = [connection([tool('read', { version: 'read-2', description: 'Other' })])];
-    await flushPromises();
-    expect((box('read').element as HTMLInputElement).checked).toBe(false);
-    expect(page().text()).toContain('its tick is gone');
-    list.value = [connection([tool('read')])];
-    await flushPromises();
-    expect(button('Turn on 0 tools')!.attributes('disabled')).toBeDefined();
+    await press('list', 'Ask first');
+    expect(page().get('[data-tool="list"] [role=alert]').text()).toBe('It is not what you saw');
+    expect(page().find('[data-tool="read"] [role=alert]').exists()).toBe(false);
+  });
+
+  it('adds GitHub with only reading, or also with tools that send', async () => {
+    services.value = [{ ...services.value[0]!, sending_key_advice: 'Give it rights to write.' }];
+    view = open();
+    await click('Add a connection');
+    const radios = () => page().findAll<HTMLInputElement>('input[type=radio]');
+    expect(radios().map(r => r.element.checked)).toEqual([true, false]);
+    await radios()[1]!.setValue(true);
+    expect(page().text()).toContain('Give it rights to write.');
+    await page().get('input[name=key]').setValue('k');
+    await submit();
+    expect(api.postConnections).toHaveBeenCalledWith({ id: 'github', service: 'github', sending: true, api_key: 'k' });
   });
 
   it('shows what a service says as plain text, hidden characters and all', async () => {
@@ -228,6 +298,7 @@ describe('ConnectionsSettings', () => {
     await click('Tools');
     expect(page().findAll('button').map(b => b.text())).toEqual(['Tools']);
     expect(page().find('input').exists()).toBe(false);
+    expect(page().get('[data-tool="open"]').text()).toContain('allowed');
   });
 });
 
@@ -236,5 +307,17 @@ describe('visible', () => {
     expect(visible('a\r\n\tb ❤\uFE0F')).toBe('a\n\tb ❤\uFE0F');
     expect(visible('\u0007\u2066\u{E0041}\u3164\u2028\r')).toBe('⟨U+0007⟩⟨U+2066⟩⟨U+E0041⟩⟨U+3164⟩⟨U+2028⟩⟨U+000D⟩');
     expect(visibleLine('a\nb')).toBe('a⟨U+000A⟩b');
+  });
+});
+
+describe('what a call sends', () => {
+  it('is shown as core shows it', () => {
+    const value = { 'a\u200B': 'b\u202E\u2028\u{E0041}\u007F\n\tc ❤\uFE0F', n: [1, null] };
+    expect(visibleJson(value)).toBe(core.visibleJson(value));
+    expect(visibleJson(value)).not.toMatch(/[\u200B\u202E\u2028]/);
+  });
+
+  it('knows the services core knows', () => {
+    for (const service of Object.values(core.CONNECTION_SERVICES)) expect(serviceOf(service.url)).toBe(service.name);
   });
 });

@@ -130,10 +130,13 @@ function waitingIn({ projects, inbox = [], staff = [] }: OfficeData): Waiting[] 
         if (checkpoint !== undefined && project !== undefined) {
           return { id: m.id, kind: 'checkpoint', text: `${projectName(project)}: checkpoint ${checkpoint} to look at`, projectId: project.id };
         }
+        const who = senderOf(m);
+        const line = firstLine(m.text.replace(/^\[\w+\] /, ''));
         return {
           id: m.id,
           kind: 'message',
-          text: `${senderOf(m)}: ${firstLine(m.text.replace(/^\[\w+\] /, ''))}`,
+          // Some begin with who wrote them, as a call that waits does
+          text: line.startsWith(`${who} `) ? line : `${who}: ${line}`,
           projectId: m.projectId,
           from: m.senderId.replace(/^worker:/, ''),
         };

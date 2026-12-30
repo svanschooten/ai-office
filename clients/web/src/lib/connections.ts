@@ -12,3 +12,19 @@ export const visible = (text: string) => text.replace(/\r\n/g, '\n').replace(HID
 
 /** The same for a name or an address, which has no business having two lines. */
 export const visibleLine = (text: string) => visible(text).replace(/[\n\t]/g, code);
+
+/**
+ * A value as JSON with every character in sight: none that is hidden,
+ * reorders the text or breaks a line. It is core's `visibleJson`, as the web
+ * UI imports the contract alone; a test holds the two together.
+ */
+export const visibleJson = (value: unknown): string =>
+  JSON.stringify(value, null, 2).replace(/(?!\n)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu, hidden =>
+    Array.from({ length: hidden.length }, (_, i) => `\\u${hidden.charCodeAt(i).toString(16).padStart(4, '0')}`).join('')
+  );
+
+const SERVICES: Record<string, string> = { 'https://api.githubcopilot.com': 'GitHub', 'https://gitlab.com': 'GitLab' };
+
+/** The service an address is of, if it is one the office knows. */
+export const serviceOf = (url: string | undefined): string | undefined =>
+  url !== undefined && URL.canParse(url) ? SERVICES[new URL(url).origin] : undefined;
