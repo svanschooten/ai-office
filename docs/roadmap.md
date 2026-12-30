@@ -60,7 +60,7 @@ Goal: it doesn't get in the way of your PC, and you see what is wrong, also on y
 
 - [ ] [Limits for the PC](tickets/29-pc-limits.md)
 - [ ] [More in the doctor](tickets/29-doctor.md)
-- [ ] [Health in the web UI and the building](tickets/29-health.md)
+- [x] [Health in the web UI and the building](tickets/29-health.md)
 - [ ] [What credit is left, per backend](tickets/29-credit-left.md)
 - [ ] [What happens when the PC, WSL or a model stops](tickets/29-when-things-stop.md)
 - [ ] [The web UI on your phone](tickets/29-phone-app.md)
