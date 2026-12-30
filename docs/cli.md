@@ -2364,6 +2364,8 @@ Commands:
   list                 List the templates to hire from (--project adds a project's own)
   show <id>            Show a position template
   new [options] <id>   Create a template of your own from an existing one
+  allow-network <id>   Let a position that asks for it reach your own network (--project
+                       for a project's own)
   validate [paths...]  Validate position templates (schema, tool allowlist and tool
                        settings)
 
@@ -2419,6 +2421,20 @@ Options:
 
 Examples:
   $ ai-office position new reviewer --from coder
+```
+
+## ai-office position allow-network
+
+```text
+Usage: ai-office position allow-network [options] <id>
+
+Let a position that asks for it reach your own network (--project for a project's own)
+
+Arguments:
+  id          Position id
+
+Options:
+  -h, --help  display help for command
 ```
 
 ## ai-office position validate

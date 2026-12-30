@@ -1,5 +1,7 @@
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { GUARD_ARGS, guardSandbox } from './bwrap-sandbox';
+import { openInternetOnly, problemOf } from './internet-only';
 import { failure, hostToolEnv, spawnBounded } from './process';
 import { findProtectedPaths, type ProtectedPath } from './protected-paths';
 import { withProtectedPaths } from './sandbox-turns';
@@ -29,7 +31,7 @@ const ETC_ENTRIES = [
   '/etc/ca-certificates',
 ];
 
-/** Extra /etc entries for name resolution when egress is allowed. */
+/** Extra /etc entries for name resolution, for one that shares the network. */
 const ETC_NETWORK_ENTRIES = [
   '/etc/resolv.conf',
   '/etc/hosts',
@@ -40,7 +42,8 @@ const ETC_NETWORK_ENTRIES = [
  * Linux-only runner for hosts without a container engine. Uses bubblewrap
  * namespaces: only system folders (read-only) and the project folder are
  * visible (its git and office folders read-only, secrets and worker databases
- * hidden), the environment is cleared and the network is unshared.
+ * hidden), the environment is cleared and the network is unshared, or one
+ * that reaches the internet only.
  *
  * Weaker than the container runner: no memory, CPU or pids limits, and
  * only programs installed on the host under /usr are available.
@@ -59,11 +62,16 @@ export class BwrapRunner implements ExecutionRunner {
   /** Arguments for bwrap, exposed for tests. */
   async buildArgs(
     request: RunRequest,
-    found?: ProtectedPath[]
+    found?: ProtectedPath[],
+    /** With `egress`: the files of the network it is started in. */
+    netFiles?: string
   ): Promise<string[]> {
     const workspace = resolveWorkspace(request.workspace);
     const network = request.network ?? this.config.network;
     const env = sandboxEnv(this.config.env, request.env);
+    if (network === 'egress' && netFiles === undefined) {
+      throw new Error('The internet needs a network of its own');
+    }
 
     const args = [
       '--die-with-parent',
@@ -73,7 +81,15 @@ export class BwrapRunner implements ExecutionRunner {
       // apart and move what they protect
       '--unshare-user',
       '--disable-userns',
-      ...(network === 'egress' ? ['--share-net'] : []),
+      ...(network === 'none' ? [] : ['--share-net']),
+      // It is started as root of a user namespace of our own: not so inside
+      ...(network === 'egress'
+        ? [
+            ...['--uid', String(process.getuid?.() ?? 0)],
+            ...['--gid', String(process.getgid?.() ?? 0)],
+            ...['--cap-drop', 'ALL', '--seccomp', '5'],
+          ]
+        : []),
       '--clearenv',
     ];
     for (const [key, value] of Object.entries(env)) {
@@ -83,11 +99,17 @@ export class BwrapRunner implements ExecutionRunner {
       args.push(...this.systemMount(dir));
     }
     const etc =
-      network === 'egress'
+      network === 'own_network'
         ? [...ETC_ENTRIES, ...ETC_NETWORK_ENTRIES]
         : ETC_ENTRIES;
     for (const entry of etc) {
       args.push('--ro-bind-try', entry, entry);
+    }
+    if (network === 'egress' && netFiles !== undefined) {
+      for (const name of ['resolv.conf', 'hosts']) {
+        args.push('--ro-bind', path.join(netFiles, name), `/etc/${name}`);
+      }
+      args.push('--ro-bind-try', '/etc/nsswitch.conf', '/etc/nsswitch.conf');
     }
     args.push(
       '--proc',
@@ -137,23 +159,41 @@ export class BwrapRunner implements ExecutionRunner {
         request.forbiddenPaths,
         request.signal,
         async paths => {
-          const args = await this.buildArgs(request, paths);
-          // It may have been cancelled while the files were looked through
-          request.signal?.throwIfAborted();
-          return spawnBounded(this.binary, [...GUARD_ARGS, ...args], {
-            guard: guardSandbox,
-            env: hostToolEnv(),
-            stdin: request.stdin,
-            timeoutMs: request.timeoutMs,
-            signal: request.signal,
-            keep: request.keep,
-            maxOutputBytes: this.config.max_output_bytes,
-          });
+          const safe = (request.network ?? this.config.network) === 'egress';
+          const net = safe ? await openInternetOnly() : undefined;
+          let filter: number | undefined;
+          try {
+            const args = await this.buildArgs(request, paths, net?.files);
+            // It may have been cancelled while the files were looked through
+            request.signal?.throwIfAborted();
+            if (net) filter = fs.openSync(path.join(net.files, 'filter'), 'r');
+            const [file, ...rest] = [
+              ...(net?.enter ?? []),
+              ...[this.binary, ...GUARD_ARGS, ...args],
+            ];
+            return await spawnBounded(file!, rest, {
+              guard: guardSandbox,
+              file: filter,
+              env: hostToolEnv(),
+              stdin: request.stdin,
+              timeoutMs: request.timeoutMs,
+              signal: request.signal,
+              keep: request.keep,
+              maxOutputBytes: this.config.max_output_bytes,
+            });
+          } finally {
+            if (filter !== undefined) fs.closeSync(filter);
+            net?.close();
+          }
         }
       );
     } catch (error) {
       return failure(error);
     }
+  }
+
+  internetOnlyProblem(): Promise<string | undefined> {
+    return problemOf(async () => (await openInternetOnly()).close());
   }
 
   /** Keep merged-/usr symlinks (e.g. /bin -> usr/bin) as symlinks. */

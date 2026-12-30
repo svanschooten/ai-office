@@ -66,7 +66,8 @@ m('011 foreign role tool', P, "    if (foreign.length > 0) {", "    if (false) {
 m('012 command allowlist', 'packages/daemon/src/tools/builtin/shellTools.ts', "if (!allowed.includes(cmd)) {", "if (false) {")
 m('012 daemon env inherited', 'packages/daemon/src/runtime/execution/process.ts', "      env: options.env,", "      env: { ...process.env, ...options.env },")
 C='packages/daemon/src/runtime/execution/container-runner.ts'
-m('012 network on', C, "network === 'egress' ? 'bridge' : 'none'", "'bridge'")
+m('012 network on', C, "          : 'none',", "          : 'bridge',")
+m('012 own network reached', C, "network === 'own_network'", "network !== 'none'")
 m('012 writable root fs', C, "      '--read-only',\n", "")
 m('012 capabilities kept', C, "      '--cap-drop',\n      'ALL',\n", "")
 m('012 new privileges', C, "      '--security-opt',\n      'no-new-privileges',\n", "")

@@ -384,7 +384,7 @@ const TeamSlot = z
     model: z.string(),
     reason: z.string(),
     /** Set in a proposal when the position opens the sandbox's network. */
-    network: z.literal('egress').optional(),
+    network: z.enum(['egress', 'own_network']).optional(),
   })
   .meta({ id: 'TeamSlot' });
 
@@ -1014,6 +1014,8 @@ const positionFields = {
   version: z.string(),
   file: z.string(),
   warnings: z.array(z.string()),
+  /** It asks to reach your own network, and you have not allowed that yet. */
+  ownNetworkWaits: z.literal(true).optional(),
 };
 
 export const PositionResource = z

@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { BwrapRunner } from './bwrap-runner';
 import { ContainerRunner } from './container-runner';
+import { OwnNetwork } from './own-network';
 import { hostToolEnv, spawnBounded } from './process';
 import type { ExecutionConfig, ExecutionRunner, RunnerKind } from './types';
 import { Logger } from '@svanschooten/ai-office-core/logger';
@@ -40,6 +41,8 @@ export type RunnerBinaries = Partial<Record<RunnerKind, string>>;
  * running on the host.
  */
 export class ExecutionService {
+  /** The position templates the user lets reach their own network. */
+  readonly ownNetwork = new OwnNetwork();
   private detection: Promise<ExecutionDetection> | undefined;
   private failedAt: number | undefined;
   private officeId: string | undefined;
@@ -151,6 +154,12 @@ export async function detectRunner(
           'bwrap has no memory, CPU or pids limits; prefer docker or podman';
       } else if (probe.rootless === true) {
         status.reason = 'rootless engine; containers run as the host user';
+      }
+      if (config.network === 'egress') {
+        const problem = await runner.internetOnlyProblem();
+        if (problem !== undefined) {
+          status.reason = [status.reason, problem].filter(Boolean).join('. ');
+        }
       }
       return { runner, status };
     }

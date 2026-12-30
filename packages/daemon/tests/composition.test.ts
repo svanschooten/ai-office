@@ -92,6 +92,41 @@ describe('createOffice', () => {
     }
   }, 40_000);
 
+  it.each([
+    ['egress', 1],
+    ['none', 0],
+  ] as const)(
+    'tells an office with network %s once what egress is now',
+    async (network, times) => {
+      const file = path.join(home, 'office.db');
+      const start = async () => {
+        const app = createOffice(config, {
+          database: new OfficeDatabase(file),
+          embeddings: stubEmbedder(),
+          execution: new ExecutionService({ runner: 'disabled' } as any),
+        });
+        await app.start();
+        try {
+          const database = app.office.getDatabase();
+          await vi.waitFor(async () =>
+            expect(await database.state.get('egress_internet_only_told')).toBe(
+              'yes'
+            )
+          );
+          const inbox = await database.messages.mailbox('user');
+          return inbox.filter(m => m.subject.includes('internet only')).length;
+        } finally {
+          await app.stop();
+        }
+      };
+      config.global.execution.network = network;
+      expect(await start()).toBe(times);
+      // Chosen since: whoever sets it now knows what it means
+      config.global.execution.network = 'egress';
+      expect(await start()).toBe(times);
+    }
+  );
+
   it('builds a working office from the config alone', async () => {
     const app = build();
     await app.start();

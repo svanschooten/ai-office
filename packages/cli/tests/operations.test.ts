@@ -241,7 +241,7 @@ execution:
 
       configure('config', { execution: { network: 'egress' } });
       expect((await listed()).message).toContain(
-        'config.yaml opens the network for every position'
+        'config.yaml opens the internet for every position'
       );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });

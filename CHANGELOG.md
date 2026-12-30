@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Upgrading
+
+- **`execution.network: egress` is now the internet only.** Programs that workers run no longer reach your router, other computers in the house or this one. If you had it set, the office tells you once in the inbox. To get the old behaviour back, choose *The internet and your own network* in the settings of the office or of a position, or write `network: own_network`, and agree to what it does. For a position file you change yourself, also run `ai-office position allow-network <id>`.
+- It needs `nft` (package `nftables`) on Linux, and with bubblewrap also `slirp4netns`. With Podman, rootless Docker or on a Mac it can't be guaranteed yet: programs with `egress` don't run there, and say why, until you choose `none` or `own_network`.
+
+### Added
+
+- **Internet without your own network,** for the programs that workers run: they can fetch packages and pages, and whatever a model tries, your home network stays out of reach. See [the decision](docs/decisions/038-internet-without-your-own-network.md).
+
 ## 0.7.0 (2026-12-30)
 
 Let your workers use GitHub, your mail and your calendar, tell the office once what holds for all your work, and get the result in your own git.

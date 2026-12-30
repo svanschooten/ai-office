@@ -32,6 +32,7 @@ import type { BackendService } from '../../runtime/backends/backend-service';
 import type { BackendUse } from '../../runtime/backend-users';
 import type { BudgetService } from '../../runtime/budget-service';
 import type { ConfigReloader } from '../../runtime/config-reload';
+import type { OwnNetwork } from '../../runtime/execution/own-network';
 import type { ExecutionStatus } from '../../runtime/execution/service';
 import type { WebSearcher } from '../../tools/web-search';
 import type { Desktop } from '../../runtime/desktop/service';
@@ -70,6 +71,8 @@ export interface CeoApi {
   checkpoints: CheckpointService;
   getStatus(): { ceo: CEOState };
   getExecutionStatus(): Promise<ExecutionStatus>;
+  /** Behind `/positions/:id/own-network`. */
+  ownNetwork: OwnNetwork;
   getMessageQueue(): Promise<AgentMessage[]>;
   reloadWorker(target: string): Promise<Reloaded>;
 }

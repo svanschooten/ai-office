@@ -226,9 +226,10 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /positions` | Position templates, and the files that are invalid | `admin` | `?cursor?` `?limit?` `?project?` |
-| `POST /positions` | Validate a custom template and save it for the user | `admin` | `yaml` `overwrite?` |
-| `PUT /positions/{id}` | Replace your own copy of a template | `admin` | `yaml` |
+| `POST /positions` | Validate a custom template and save it for the user | `admin` | `?confirm?` `yaml` `overwrite?` |
+| `PUT /positions/{id}` | Replace your own copy of a template | `admin` | `?confirm?` `yaml` |
 | `GET /positions/{id}` | A position template, with its source | `admin` | `?project?` |
+| `POST /positions/{id}/own-network` | Let the workers of a template reach your own network | `admin` | `?project?` `version` |
 
 ## playbooks
 

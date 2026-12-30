@@ -22,7 +22,7 @@ describe('a proposal shown', () => {
       ],
     });
 
-    expect(lines[1]).toContain('[opens the network]');
+    expect(lines[1]).toContain('[opens the internet]');
     expect(lines[2]).not.toContain('network');
     expect(lines).toHaveLength(3);
   });

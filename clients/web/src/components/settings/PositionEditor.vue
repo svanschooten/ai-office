@@ -17,6 +17,7 @@ import { useAction } from '@/lib/action';
 import { forgetTemplate, templateOf } from '@/lib/drafts';
 import { bare, editsOf, editTemplate, readTemplate, same, type Fields } from '@/lib/position-yaml';
 import { fieldKind, shownFields, TEXT_ERRORS } from '@/lib/settings-form';
+import ConfirmRisks from './ConfirmRisks.vue';
 import SettingField from './SettingField.vue';
 
 const props = defineProps<{ id?: string | undefined }>();
@@ -71,9 +72,11 @@ const asYaml = ref(false);
 const template = computed(() => readTemplate(text.value));
 const formReady = computed(() => template.value !== undefined && sections.value.short.length > 0);
 const messages = computed(() => Object.keys((template.value?.['messages'] as Fields | null) ?? {}));
-const opensNetwork = computed(
-  () => (template.value?.['execution'] as Fields | null | undefined)?.['network'] === 'egress'
+const network = computed(
+  () => (template.value?.['execution'] as Fields | null | undefined)?.['network']
 );
+/** What saving it opens, to agree to first. */
+const risks = ref<{ path: string; message: string }[]>([]);
 
 // The form edits this copy; what changes in it changes in the text, and
 // the other way around
@@ -144,14 +147,38 @@ function discard() {
   text.value = loaded.value = current.value ?? loaded.value;
 }
 
-async function save() {
+/** Send a template; when it opens more, the user agrees first. */
+async function agreedTo(send: () => Promise<void>): Promise<void> {
+  try {
+    await send();
+  } catch (e) {
+    if (!(e instanceof ApiRequestError && e.code === 'confirmation_required')) throw e;
+    problems.value = {};
+    risks.value = [...e.details];
+  }
+}
+
+const waits = computed(() => detail.data.value?.position.ownNetworkWaits === true);
+async function allowNetwork() {
+  const position = detail.data.value?.position;
+  if (position === undefined) return;
+  await run(async () => {
+    await api.postPositionsByIdOwnNetwork(position.id, { version: position.version });
+  }, [keys.positions, keys.positionDetail(position.id)]);
+}
+
+async function save(agreed: string[] = []) {
+  risks.value = [];
+  const confirm = agreed.length === 0 ? {} : { confirm: agreed.join(',') };
   reloaded.value = undefined;
   if (props.id === undefined) {
     let created = '';
     const ok = await run(async () => {
-      created = (await checked(() => api.postPositions({ yaml: text.value }))).id;
+      await agreedTo(async () => {
+        created = (await checked(() => api.postPositions({ yaml: text.value }, confirm))).id;
+      });
     }, [keys.positions]);
-    if (ok) {
+    if (ok && created !== '') {
       forgetTemplate();
       emit('created', created);
     }
@@ -160,9 +187,11 @@ async function save() {
   const id = props.id;
   const sent = text.value;
   await run(async () => {
-    await checked(() => api.putPositionsById(id, { yaml: sent }, { ifMatch: detail.data.value?.etag }));
-    // Also when the form was closed meanwhile; what was typed since is still to save
-    loaded.value = sent;
+    await agreedTo(async () => {
+      await checked(() => api.putPositionsById(id, { yaml: sent }, confirm, { ifMatch: detail.data.value?.etag }));
+      // Also when the form was closed meanwhile; what was typed since is still to save
+      loaded.value = sent;
+    });
   }, [keys.positions, keys.positionDetail(id)]);
 }
 
@@ -208,12 +237,23 @@ async function reloadWorkers() {
       <button type="button" :aria-pressed="!asYaml" @click="asYaml = false">Form</button>
       <button type="button" :aria-pressed="asYaml" @click="asYaml = true">YAML</button>
     </div>
-    <p v-if="opensNetwork" class="note tone-warn small" role="status">
+    <p v-if="network === 'egress'" class="note tone-warn small" role="status">
       <span>
-        This position opens the network: code its workers run can reach the
-        internet, your local network and, with bwrap, services on this machine.
+        This position opens the internet: code its workers run can reach it, but
+        not your own network or this machine.
       </span>
     </p>
+    <div v-else-if="network === 'own_network'" class="note tone-warn small" role="status">
+      <span class="grow">
+        Code its workers run can reach the internet, your own network and, with
+        bwrap, services on this machine.
+        <template v-if="waits">You have not allowed that yet, so nothing with a network runs.</template>
+      </span>
+      <button v-if="waits && !changed" class="button small" type="button" :disabled="busy" @click="allowNetwork">
+        Allow it
+      </button>
+    </div>
+    <ConfirmRisks :risks="risks" @agree="save(risks.map(r => r.path))" @cancel="risks = []" />
     <p v-if="uneditable" class="note tone-warn small" role="status">
       <span>The form can't make that change in this file. Make it in the YAML.</span>
     </p>
@@ -279,7 +319,7 @@ async function reloadWorkers() {
       </span>
       <span v-else class="grow" />
       <button class="button ghost" type="button" :disabled="!changed" @click="discard">Discard</button>
-      <button class="button primary" type="button" :disabled="!changed || overtaken || busy || textErrors.size > 0" @click="save">
+      <button class="button primary" type="button" :disabled="!changed || overtaken || busy || textErrors.size > 0" @click="save()">
         {{ id === undefined ? 'Create' : 'Save' }}
       </button>
     </div>
