@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,6 +8,7 @@ import { loadBackendsConfig } from '../../src/config/loader';
 
 const dirs: string[] = [];
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const dir of dirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -148,6 +149,24 @@ describe('BackendsStore with a secret store', () => {
     store.update('old', { api_key: null });
     expect(store.get('old')?.api_key).toBeUndefined();
     expect(store.getRedacted('old')).toMatchObject({ has_api_key: false });
+  });
+
+  it("says that the provider's variable is used once a key is removed", () => {
+    vi.stubEnv('ANTHROPIC_API_KEY', 'from-the-environment');
+    const { store } = setup();
+    store.add('anthropic', { type: 'anthropic', api_key: 'sk-ant-x' });
+    expect(store.get('anthropic')?.api_key).toBe('sk-ant-x');
+    expect(store.getRedacted('anthropic')?.api_key_source).toBe('secret');
+    // The model client takes that variable by itself
+    expect(store.update('anthropic', { api_key: null })).toMatchObject({
+      has_api_key: true,
+      api_key_source: 'env',
+      api_key_env: 'ANTHROPIC_API_KEY',
+    });
+    // But not for another server
+    expect(
+      store.update('anthropic', { url: 'https://proxy.example/v1' })
+    ).toMatchObject({ has_api_key: false, api_key_source: 'none' });
   });
 
   it('sends a key to no other server than it was given for', () => {

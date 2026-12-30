@@ -1,8 +1,8 @@
 import type { Migration } from './index';
 
 /** Where to send notifications while the web UI is closed; gone with the sign-in (ADR-039). */
-export const migration040: Migration = {
-  version: 40,
+export const migration041: Migration = {
+  version: 41,
   name: 'phones',
   statements: [
     `CREATE TABLE phones (

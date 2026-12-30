@@ -52,8 +52,9 @@ up first, is more than one user at home needs.
   internet address. It can't read it.
 - It works only over https or on `localhost`. Elsewhere the page says why the switch isn't
   there.
-- Without `secrets.yaml`, for instance after a restore, there is a new key. The switch then
-  shows as off, and has to be turned on again on each phone.
+- After a [restore](037-backup-and-restore.md) nobody is signed in, so it has to be turned on
+  again on each phone. A backup has no phones in it: their addresses are as good as keys.
+- Without `secrets.yaml` there is a new key, and the switch shows as off.
 - A browser with a push service of its own needs that added to the list first.
 - A phone that isn't used for 30 days is signed out, and no longer told.
 

@@ -1,0 +1,26 @@
+# After happy.yaml: the rules that it uses once, again for a second project.
+rules:
+  - name: second-board
+    agent: lead Project Manager
+    match: now in the EXECUTION phase
+    times: 1
+    capture:
+      writer: "\\(writer[^)]*\\): use '(worker-[a-z0-9-]+)'"
+    reply:
+      tools:
+        - name: task_create
+          args:
+            title: Write the post
+            description: Write post.md.
+            definition_of_done: post.md exists.
+            owner: '${writer}'
+  - name: second-start
+    agent: content writer
+    match: Write the post
+    capture:
+      task: "\\b(T\\d+)\\b"
+    times: 1
+    reply:
+      tools:
+        - name: task_start
+          args: { task_id: '${task}' }

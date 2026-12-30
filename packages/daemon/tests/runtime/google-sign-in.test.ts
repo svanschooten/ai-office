@@ -464,6 +464,29 @@ describe('signing in with Google', () => {
     expect(signIns.hasClient()).toBe(false);
   });
 
+  it('withdraws what signing in with another client replaced, or left', async () => {
+    await connect();
+    const other = {
+      service: undefined,
+      clientId: '5678-def.apps.googleusercontent.com',
+      clientSecret: SECRET,
+    };
+    // Nothing keeps the sign-in of a try that fails
+    mcp.status = 401;
+    await connect(other);
+    expect(signIns.status('gmail').state).toBe('failed');
+    expect(google.revoked).toEqual(['refresh-token-2']);
+    expect(secrets.signIn('gmail')?.refresh_token).toBe('refresh-token-1');
+
+    mcp.status = undefined;
+    await connect(other);
+    expect(google.revoked).toEqual(['refresh-token-2', 'refresh-token-1']);
+    expect(secrets.signIn('gmail')?.refresh_token).toBe('refresh-token-3');
+    expect(
+      fs.readFileSync(path.join(dir, 'secrets.yaml'), 'utf8')
+    ).not.toContain('refresh-token-1');
+  });
+
   it('removes also when Google cannot be reached', async () => {
     await connect();
     google.post = async () => {

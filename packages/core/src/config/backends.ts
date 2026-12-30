@@ -1,9 +1,14 @@
 import { z } from 'zod';
 import { BackendSchema, BackendsConfigSchema } from './schemas';
 import { saveBackendsConfig } from './loader';
-import { DEFAULT_URLS, PROVIDERS, isLocalServer } from './providers';
+import {
+  DEFAULT_URLS,
+  PROVIDERS,
+  findProvider,
+  isLocalServer,
+} from './providers';
 import { checkKeyVariable } from './key-variables';
-import { redactBackend } from './secrets';
+import { redactBackend, resolveApiKey } from './secrets';
 import type { SecretStore } from './secret-store';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { canonicalJson } from '../events';
@@ -11,6 +16,15 @@ import { nonEmpty } from '../text';
 
 export type BackendConfig = z.infer<typeof BackendSchema>;
 export type BackendsConfig = z.infer<typeof BackendsConfigSchema>;
+
+/** Whether it names the provider's own variable, for the provider's own server. */
+export function usesOwnVariable(backend: BackendConfig): boolean {
+  return PROVIDERS.some(
+    p =>
+      p.env === backend.api_key_env &&
+      serverOf({ type: p.type }) === serverOf(backend)
+  );
+}
 
 function parseBackend(value: unknown): BackendConfig {
   const result = BackendSchema.safeParse(value);
@@ -29,7 +43,7 @@ function parseBackend(value: unknown): BackendConfig {
  * is the same server; http instead of https is not, as others can then read
  * the key on its way.
  */
-function serverOf(backend: Pick<BackendConfig, 'type' | 'url'>): string {
+export function serverOf(backend: Pick<BackendConfig, 'type' | 'url'>): string {
   const own = backend.url === undefined || backend.url === '';
   if (own && backend.type === 'fake') return 'fake';
   const url = own
@@ -37,6 +51,19 @@ function serverOf(backend: Pick<BackendConfig, 'type' | 'url'>): string {
     : backend.url!;
   const { protocol, host } = new URL(url);
   return `${protocol}//${host}`;
+}
+
+/**
+ * Without any key, the model client takes the one in the provider's own
+ * variable for the provider's own server. Named here, so that it is shown.
+ */
+function withProviderVariable(backend: BackendConfig): BackendConfig {
+  if (nonEmpty(backend.url) !== undefined) return backend;
+  if (resolveApiKey(backend) !== undefined) return backend;
+  const env = findProvider(backend.type)?.env;
+  return env === undefined || nonEmpty(process.env[env]) === undefined
+    ? backend
+    : { ...backend, api_key_env: env };
 }
 
 /**
@@ -50,6 +77,8 @@ function serverOf(backend: Pick<BackendConfig, 'type' | 'url'>): string {
  */
 export class BackendsStore {
   private config: BackendsConfig;
+  /** The stored key of each backend when it last changed. */
+  private readonly keys = new Map<string, string | undefined>();
   private readonly listeners = new Set<(id: string) => void>();
 
   constructor(
@@ -59,6 +88,7 @@ export class BackendsStore {
     private readonly keyVariablesFile?: string
   ) {
     this.config = { ...config, backends: { ...config.backends } };
+    for (const id of this.ids()) this.keys.set(id, secrets?.backendKey(id));
   }
 
   /**
@@ -68,9 +98,11 @@ export class BackendsStore {
   get(id: string): BackendConfig | undefined {
     const backend = this.config.backends[id];
     const stored = this.secrets?.backendKey(id);
-    return backend === undefined || stored === undefined
-      ? backend
-      : { ...backend, api_key: stored };
+    return backend === undefined
+      ? undefined
+      : withProviderVariable(
+          stored === undefined ? backend : { ...backend, api_key: stored }
+        );
   }
 
   ids(): string[] {
@@ -96,14 +128,16 @@ export class BackendsStore {
 
   /**
    * Take on the config as it is in the file now; returns the ids of the
-   * backends that were added, changed or removed.
+   * backends that were added, changed or removed, or whose stored key was.
    */
   replace(config: BackendsConfig): string[] {
     const before = this.config.backends;
     const changed = Array.from(
       new Set([...Object.keys(before), ...Object.keys(config.backends)])
     ).filter(
-      id => canonicalJson(before[id]) !== canonicalJson(config.backends[id])
+      id =>
+        canonicalJson(before[id]) !== canonicalJson(config.backends[id]) ||
+        this.keys.get(id) !== this.secrets?.backendKey(id)
     );
     this.config = { ...config, backends: { ...config.backends } };
     for (const id of changed) this.notify(id);
@@ -175,10 +209,12 @@ export class BackendsStore {
     const name = backend.api_key_env;
     if (name === undefined) return;
     const server = serverOf(backend);
-    const own = PROVIDERS.some(
-      p => p.env === name && serverOf({ type: p.type }) === server
+    checkKeyVariable(
+      name,
+      server,
+      usesOwnVariable(backend),
+      this.keyVariablesFile
     );
-    checkKeyVariable(name, server, own, this.keyVariablesFile);
   }
 
   /** Whether the office keeps a key for it, used or not. */
@@ -251,8 +287,10 @@ export class BackendsStore {
   }
 
   private redact(id: string, backend: BackendConfig) {
+    const stored = this.secrets?.backendKey(id);
+    const used = stored === undefined ? withProviderVariable(backend) : backend;
     return {
-      ...redactBackend(id, backend, process.env, this.secrets?.backendKey(id)),
+      ...redactBackend(id, used, process.env, stored),
       local: isLocalServer({ type: backend.type, url: nonEmpty(backend.url) }),
     };
   }
@@ -267,6 +305,7 @@ export class BackendsStore {
   }
 
   private notify(id: string): void {
+    this.keys.set(id, this.secrets?.backendKey(id));
     for (const listener of this.listeners) listener(id);
   }
 }

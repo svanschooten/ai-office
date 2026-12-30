@@ -46,7 +46,7 @@ The web UI and the building do the same while a page of the office is open, also
 The web UI can tell your phone while it is closed: [how to turn it on](../deployment.md#on-your-phone). It follows the same kinds. The ways (`popup`, `sound`, `title`) are for computers; on the phone its own settings decide.
 
 - `ai-office notifications phone list` shows which phones are told, `phone test <id>` tries one and `phone remove <id>` stops it.
-- The office's key for this is in `secrets.yaml`. Without that file, for instance after a restore, turn it off and on again on each phone.
+- It ends with the phone's sign-in. Turn it on again on the phone after you sign in anew there, and after a [restore](backup.md).
 
 ## In a terminal
 

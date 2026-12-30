@@ -2,8 +2,13 @@ import { createClient, Client, InStatement, ResultSet } from '@libsql/client';
 import * as fs from 'fs';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
-import { DatabaseError } from '@svanschooten/ai-office-core/errors';
+import {
+  DatabaseError,
+  errorMessage,
+} from '@svanschooten/ai-office-core/errors';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import { MIGRATIONS, Migration } from './migrations';
+import { copyBeforeUpgrade, upgradeDone } from './upgrade-copy';
 
 /** How long a statement waits for a lock another process holds. */
 const BUSY_TIMEOUT = 'PRAGMA busy_timeout=5000';
@@ -158,9 +163,45 @@ export class Database implements Executor {
       });
       return;
     }
+    const onDisk = this.file !== ':memory:';
+    if (onDisk && current < latest) {
+      await copyBeforeUpgrade(this.file, current, () => this.foldLog());
+    }
     for (const migration of migrations) {
       if (migration.version <= current) continue;
       await this.transaction(tx => applyMigration(tx, migration));
+    }
+    if (onDisk) {
+      upgradeDone(this.file);
+      if (current < latest) await this.giveBack();
+    }
+  }
+
+  /** Make the file smaller when an upgrade left most of it empty. */
+  private async giveBack(): Promise<void> {
+    const pragma = async (name: string) =>
+      Number((await this.execute(`PRAGMA ${name}`)).rows[0]?.[name] ?? 0);
+    const [free, all] = [
+      await pragma('freelist_count'),
+      await pragma('page_count'),
+    ];
+    if (free * 2 <= all) return;
+    try {
+      await this.execute('VACUUM');
+      await this.foldLog();
+    } catch (error) {
+      // It works as well at its old size, which SQLite uses again
+      Logger.warn('Could not make the database smaller', {
+        error: errorMessage(error),
+      });
+    }
+  }
+
+  /** Put all of the log beside the file into it. */
+  async foldLog(): Promise<void> {
+    const result = await this.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+    if (Number(result.rows[0]?.['busy'] ?? 0) !== 0) {
+      throw new Error('another program is using the database');
     }
   }
 

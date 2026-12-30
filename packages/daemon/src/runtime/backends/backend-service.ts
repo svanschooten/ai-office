@@ -16,10 +16,16 @@ import { resolveApiKey } from '@svanschooten/ai-office-core/config/secrets';
 import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import { fakeModel, FakeProvider } from './fake/model';
 import { loadFakeScript, ScriptPlayer } from './fake/script';
+import {
+  BackendModel,
+  fetchWithoutRedirects,
+  REDIRECT_CODE,
+} from './no-redirects';
 
 /** A Mastra model config and the backend type it came from. */
 export interface ResolvedModel {
-  modelConfig: ReturnType<typeof modelConfigFor | typeof fakeModel>;
+  modelConfig:
+    BackendModel | ReturnType<typeof modelConfigFor | typeof fakeModel>;
   type: string;
   /** Whether the model can be shown images; not when left out. */
   seesImages?: boolean | undefined;
@@ -115,7 +121,7 @@ export class BackendService {
     const modelConfig =
       config.type === 'fake'
         ? fakeModel(this.fake(backendId, config), modelId)
-        : modelConfigFor(config, modelId);
+        : new BackendModel(modelConfigFor(config, modelId), serverUrl(config));
     return {
       modelConfig,
       type: config.type,
@@ -219,27 +225,33 @@ export class BackendService {
     const config = this.getBackend(id);
     if (config.type !== 'openai-compatible') return;
     const apiKey = nonEmpty(resolveApiKey(config));
-    const url = nonEmpty(config.url) ?? DEFAULT_URLS.openai;
+    const url = serverUrl(config);
     // A server of your own seldom wants a key
     if (apiKey === undefined && isLocalServer({ type: config.type, url })) {
       return;
     }
     let status: number;
     try {
-      const response = await fetch(`${url}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          ...(apiKey === undefined
-            ? {}
-            : { Authorization: `Bearer ${apiKey}` }),
-          'Content-Type': 'application/json',
-        },
-        body: '{}',
-        signal: requestSignal(config, signal),
-      });
+      const response = await fetchWithoutRedirects(url)(
+        `${url}/chat/completions`,
+        {
+          method: 'POST',
+          headers: {
+            ...(apiKey === undefined
+              ? {}
+              : { Authorization: `Bearer ${apiKey}` }),
+            'Content-Type': 'application/json',
+          },
+          body: '{}',
+          signal: requestSignal(config, signal),
+        }
+      );
       status = response.status;
       await response.body?.cancel().catch(() => undefined);
-    } catch {
+    } catch (error) {
+      if (codeOf(error) === REDIRECT_CODE) {
+        throw new BackendError(id, errorMessage(error));
+      }
       // It listed its models, and this tells nothing about the key
       return;
     }
@@ -281,9 +293,9 @@ export class BackendService {
     config: BackendConfig,
     signal: AbortSignal | undefined
   ): Promise<ModelInfo[]> {
-    const url = nonEmpty(config.url) ?? DEFAULT_URLS.ollama;
+    const url = serverUrl(config);
     try {
-      const response = await fetch(`${url}/api/tags`, {
+      const response = await fetchWithoutRedirects(url)(`${url}/api/tags`, {
         signal: requestSignal(config, signal),
       });
 
@@ -319,7 +331,7 @@ export class BackendService {
     config: BackendConfig,
     signal: AbortSignal | undefined
   ): Promise<ModelInfo[]> {
-    const url = nonEmpty(config.url) ?? DEFAULT_URLS.openai;
+    const url = serverUrl(config);
     const apiKey = nonEmpty(resolveApiKey(config));
 
     if (config.type === 'openai' && apiKey === undefined) {
@@ -327,7 +339,7 @@ export class BackendService {
     }
 
     try {
-      const response = await fetch(`${url}/models`, {
+      const response = await fetchWithoutRedirects(url)(`${url}/models`, {
         headers:
           apiKey === undefined ? {} : { Authorization: `Bearer ${apiKey}` },
         signal: requestSignal(config, signal),
@@ -371,8 +383,7 @@ export class BackendService {
     signal: AbortSignal | undefined
   ): Promise<ModelInfo[]> {
     // The same base the model calls use; a proxy can stand in for the API
-    const base =
-      nonEmpty(config.url)?.replace(/\/$/, '') ?? DEFAULT_URLS.anthropic;
+    const base = serverUrl(config);
     // One page holds them all: there are far fewer than the limit
     const url = `${base}/models?limit=1000`;
     const apiKey = nonEmpty(resolveApiKey(config));
@@ -382,7 +393,7 @@ export class BackendService {
     }
 
     try {
-      const response = await fetch(url, {
+      const response = await fetchWithoutRedirects(base)(url, {
         headers: {
           'x-api-key': apiKey,
           'anthropic-version': '2023-06-01',
@@ -462,6 +473,15 @@ function codeOf(error: unknown): string | undefined {
   return typeof code === 'string' ? nonEmpty(code) : undefined;
 }
 
+/**
+ * Where a backend is. Without a slash at the end: with two in a row many
+ * servers send a request on to the address with one.
+ */
+function serverUrl({ type, url }: BackendConfig): string {
+  const usual = type === 'fake' ? '' : DEFAULT_URLS[type];
+  return (nonEmpty(url) ?? usual).replace(/\/+$/, '');
+}
+
 function modelConfigFor(config: BackendConfig, modelId: string) {
   const { url } = config;
   const apiKey = resolveApiKey(config);
@@ -473,7 +493,7 @@ function modelConfigFor(config: BackendConfig, modelId: string) {
     case 'ollama':
       return {
         id: `openai/${modelId}` as const,
-        url: `${config.url ?? DEFAULT_URLS.ollama}/v1`,
+        url: `${serverUrl(config)}/v1`,
         // Ollama ignores the key, but the OpenAI client wants one
         apiKey: 'ollama',
       };

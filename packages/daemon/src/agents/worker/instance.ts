@@ -317,7 +317,6 @@ export class WorkerInstance extends BaseAgent {
         await this.context?.idle();
         this.context = this.createContext();
       },
-      resetSummaries: () => this.summarizer.reset(),
       saveConfig: () => this.db.updateState(this.config.id, {}, this.config),
       post: fields => this.post(fields),
       templates: deps.templates,
@@ -841,9 +840,8 @@ export class WorkerInstance extends BaseAgent {
   }
 
   protected override modelMoved(): void {
-    // Summaries use the worker's own model unless one is configured, and
-    // the prompt history is cached per backend type: both are set up again
-    // before the next turn, once the old context is done
+    // The prompt history is cached per backend type: set up again before the
+    // next turn, once the old context is done
     this.changes.modelMoved();
   }
 
@@ -1385,10 +1383,15 @@ export class WorkerInstance extends BaseAgent {
     const state = await this.db.getState(this.config.id);
     const standing =
       state?.status === 'waiting' &&
-      (state.waitReason === 'sandbox' || state.waitReason === 'capacity');
+      ['sandbox', 'room', 'capacity'].includes(state.waitReason ?? '');
     if (reason !== undefined) {
       // Paused meanwhile: that is what it waits for
       if (!standing && state?.status !== 'working') return;
+      // Only a new state has an event, so from one wait to another it wakes
+      if (standing && state.waitReason !== reason) {
+        await this.setState('wake');
+        if ((await this.db.status()) !== 'working') return;
+      }
       // Before the state, whose event has clients look again
       await this.db.updateState(this.config.id, { waitReason: reason });
       await this.setState('wait');
@@ -1418,11 +1421,6 @@ export class WorkerInstance extends BaseAgent {
     this.wake();
   }
 
-  override refreshModel(): void {
-    super.refreshModel();
-    this.summarizer.reset();
-  }
-
   /** Paused while its backend can't be used. */
   override async setBackendFault(faulted: boolean): Promise<void> {
     if (this.terminated) return;
@@ -1435,7 +1433,6 @@ export class WorkerInstance extends BaseAgent {
       return;
     }
     await super.setBackendFault(false);
-    this.summarizer.reset();
     await this.resumeFromBackendPause();
   }
 
@@ -1590,7 +1587,7 @@ export class WorkerInstance extends BaseAgent {
             onStepFinish: meter.onStepFinish,
             abortSignal: meter.signal,
             prepareStep: async args => {
-              await this.beforeStep(args);
+              const changed = await this.beforeStep(args);
               // A refused rewrite isn't tried again right away. Where the
               // tools must stay the same, only the ledger refuses it
               const paused = this.turnLedger().takeWritePause();
@@ -1609,7 +1606,10 @@ export class WorkerInstance extends BaseAgent {
                 last ? await this.unfinished.beforeCutOff() : undefined,
               ].filter(text => text !== undefined);
               if (notes.length > 0) turnNotes.add(notes.join('\n\n'));
-              return activeTools === undefined ? undefined : { activeTools };
+              return {
+                ...changed,
+                ...(activeTools === undefined ? {} : { activeTools }),
+              };
             },
             stopWhen: async ({ steps: done }: { steps: unknown[] }) => {
               // The meter may not have heard of the last step yet

@@ -27,6 +27,7 @@ import type { ProposalService } from '@svanschooten/ai-office-core/team-proposal
 import type { AgentMessage } from '@svanschooten/ai-office-core/types';
 import type { CEOState } from '../../agents/ceo/agent';
 import type { Reloaded } from '../../agents/ceo/reload-worker';
+import type { Backups } from '../../runtime/backup/backups';
 import type { Office } from '../../agents/office';
 import type { BackendService } from '../../runtime/backends/backend-service';
 import type { BackendUse } from '../../runtime/backend-users';
@@ -154,6 +155,8 @@ export interface ApiDeps {
   corsOrigins: readonly string[];
   /** Behind `/usage`. */
   usage: Pick<BudgetService, 'report'>;
+  /** Behind `/backups`. */
+  backups: Pick<Backups, 'list' | 'make' | 'check'>;
   /** Where the daemon's log files are, behind `/office/logs`. */
   logsDir: string;
   /** Behind `/office/doctor`. */

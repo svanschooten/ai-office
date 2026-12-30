@@ -57,6 +57,7 @@ it('names each guide in the guide for running the office', () => {
 it.each([
   ROADMAP,
   DECISIONS,
+  'docs/threat-model.md',
   OPERATIONS,
   'README.md',
   'SCHEMAS.md',

@@ -15,6 +15,8 @@ export type FakeReply =
 export interface FakeRequest {
   at: number;
   model: string;
+  /** The `Authorization` header. */
+  key: string | undefined;
   /** The messages sent, as JSON. */
   messages: string;
   /** The longest answer asked for, if any. */
@@ -77,6 +79,7 @@ export async function fakeBackend(): Promise<FakeBackend> {
       const request = {
         at: Date.now(),
         model: parsed.model,
+        key: req.headers.authorization,
         messages: JSON.stringify(parsed.messages),
         maxTokens: parsed.max_tokens ?? parsed.max_completion_tokens,
         tools: (parsed.tools ?? []).map(tool => tool.function.name),

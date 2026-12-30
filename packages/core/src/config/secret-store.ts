@@ -75,9 +75,16 @@ export class SecretStore {
   private webPush: string | undefined;
   /** When the file was read, to pick up a change made by hand. */
   private readAt: number | undefined;
+  private wrong: string | undefined;
 
   constructor(readonly filePath: string) {
     this.load();
+  }
+
+  /** What is wrong with the file, so that the keys read before stay in use. */
+  problem(): string | undefined {
+    this.refresh();
+    return this.wrong;
   }
 
   /** The stored key of a backend, if any. */
@@ -177,6 +184,62 @@ export class SecretStore {
     );
   }
 
+  /** Whose keys are here, for a list of what to enter again. */
+  held(): string[] {
+    this.refresh();
+    const of = (section: Section, what: string) =>
+      Object.keys(this.keys[section]).map(id => `${what} ${id}`);
+    return [
+      ...of('backends', 'backend'),
+      ...of('search', 'search service'),
+      ...of('connections', 'connection'),
+      ...(this.google === undefined ? [] : ['your Google client']),
+      ...Object.keys(this.signIns).map(id => `Google sign-in of ${id}`),
+    ];
+  }
+
+  /**
+   * Take out the keys of backends and connections that `stays` refuses, and
+   * say whose they were. A file that can't be read is not passed over.
+   */
+  keepOnly(
+    stays: (what: 'backend' | 'connection', id: string) => boolean
+  ): string[] {
+    const parsed = SecretsSchema.safeParse(
+      parseYamlDocument(this.source(), path.basename(this.filePath)).toJS() ??
+        {}
+    );
+    if (!parsed.success) {
+      throw new ConfigurationError(
+        `${path.basename(this.filePath)} is not as the office writes it`
+      );
+    }
+    const { backends, connections, sign_ins: signIns } = parsed.data;
+    const out: [place: string[], whose: string][] = [
+      ...Object.keys(backends)
+        .filter(id => !stays('backend', id))
+        .map((id): [string[], string] => [['backends', id], `backend ${id}`]),
+      ...Object.keys(connections)
+        .filter(id => !stays('connection', id))
+        .map((id): [string[], string] => [
+          ['connections', id],
+          `connection ${id}`,
+        ]),
+      ...Object.keys(signIns)
+        .filter(id => !stays('connection', id))
+        .map((id): [string[], string] => [
+          ['sign_ins', id],
+          `Google sign-in of ${id}`,
+        ]),
+    ];
+    if (out.length > 0) {
+      this.write(doc => {
+        for (const [place] of out) doc.deleteIn(place);
+      });
+    }
+    return out.map(([, whose]) => whose);
+  }
+
   private key(section: Section, id: string): string | undefined {
     this.refresh();
     const keys = this.keys[section];
@@ -239,6 +302,7 @@ export class SecretStore {
       this.signIns = {};
       this.webPush = undefined;
       this.readAt = undefined;
+      this.wrong = undefined;
       return;
     }
     this.readAt = stat.mtimeMs;
@@ -256,16 +320,16 @@ export class SecretStore {
       }
       this.set(parsed.data);
     } catch (error) {
+      this.wrong = yamlProblem(error);
       Logger.error(
         `Could not read ${this.filePath}; keeping the keys read before`,
-        {
-          error: yamlProblem(error),
-        }
+        { error: this.wrong }
       );
     }
   }
 
   private set(data: z.output<typeof SecretsSchema>): void {
+    this.wrong = undefined;
     const keysOf = (section: Section) =>
       Object.fromEntries(
         Object.entries(data[section]).map(([id, { api_key }]) => [id, api_key])

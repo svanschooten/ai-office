@@ -16,6 +16,8 @@ import * as path from 'path';
 import { promisify } from 'util';
 import { dataFolderClash, isLoopbackAddress } from './api/guards';
 import { selfSignedFiles } from './api/tls';
+import { Backups } from './runtime/backup/backups';
+import { officeId } from './runtime/execution/office-id';
 import { TokenService } from './api/auth/tokens';
 import {
   loadOfficeConfig,
@@ -127,6 +129,53 @@ async function checkSavePoints(): Promise<Check> {
       name,
       "git isn't found, so there is nothing to compare a project's files with or to go back to. Install it, then restart the office"
     );
+  }
+}
+
+const DAY_MS = 24 * 60 * 60_000;
+
+/** Off is the user's choice, so no warning. */
+async function checkBackups(
+  config: OfficeConfig,
+  database: OfficeDatabase
+): Promise<Check> {
+  const name = 'backups';
+  const { backups } = config.global;
+  if (backups.folder === undefined) {
+    return ok(name, 'Off. Turn them on with: ai-office backup folder <folder>');
+  }
+  try {
+    const { items } = await new Backups({
+      paths: config.paths,
+      settings: () => backups,
+      office: async () =>
+        // The doctor changes nothing, and an office without an id has none
+        (await database.state.get('office-id')) === undefined
+          ? ''
+          : officeId(database.state, config.paths.home),
+      // Only looked at here: making one asks this
+      projects: () => [],
+      keys: () => [],
+    }).list();
+    const newest = items.find(item => item.own);
+    if (newest === undefined) {
+      return warn(
+        name,
+        `None yet in ${backups.folder}. Make one with: ai-office backup make`
+      );
+    }
+    const days = Math.floor((Date.now() - Date.parse(newest.madeAt)) / DAY_MS);
+    return days >= 2
+      ? warn(
+          name,
+          `The last one in ${backups.folder} is ${days} days old. Make one to see what is wrong: ai-office backup make`
+        )
+      : ok(
+          name,
+          `The last one was made on ${newest.madeAt.slice(0, 16).replace('T', ' at ')} UTC, in ${backups.folder}`
+        );
+  } catch (error) {
+    return warn(name, errorMessage(error));
   }
 }
 
@@ -714,6 +763,9 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
     }
     if (database !== undefined) {
       checks.push(await checkIntegrity(database.db.file));
+      if (config !== undefined) {
+        checks.push(await checkBackups(config, database));
+      }
     }
     checks.push(
       ...(config === undefined

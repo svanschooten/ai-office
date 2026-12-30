@@ -75,6 +75,8 @@ export const keys = {
   // Not under config: listing models calls the provider, so no settings
   // change refetches them; they keep for a few minutes
   models: (backend: string) => ['models', backend] as const,
+  // Another key or address may tell another credit; the daemon keeps it from being read too often
+  credit: (backend: string) => ['config', 'credit', backend] as const,
   providers: ['config', 'providers'] as const,
   ceo: ['config', 'ceo'] as const,
   settings: ['config', 'settings'] as const,
@@ -85,6 +87,7 @@ export const keys = {
   // Not under config: no event tells of them
   doctor: ['doctor'] as const,
   execution: ['execution'] as const,
+  backups: ['backups'] as const,
   log: ['daemon-log'] as const,
   tokens: ['tokens'] as const,
   browserSessions: ['browser-sessions'] as const,

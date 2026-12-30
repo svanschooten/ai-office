@@ -12,11 +12,13 @@ import { PageQuery, pageOf, paginate } from '../pagination';
 import { ApiError } from '../errors';
 import { Route, route, Versioned } from '../route';
 import {
+  BackendCreditResource,
   BackendResource,
   BackendTestResource,
   ModelResource,
   Success,
 } from '../schemas/resources';
+import { CreditReader } from '../../runtime/backends/credit';
 import { IdParams } from './common';
 import type { ApiDeps } from './deps';
 
@@ -53,6 +55,7 @@ const PatchBody = z.strictObject({
 export function backendRoutes(deps: ApiDeps): Route[] {
   const { backends, backendService, events } = deps;
   const tag = 'backends';
+  const reader = new CreditReader(backends);
 
   const required = (id: string) => {
     const backend = backends.getRedacted(id);
@@ -199,6 +202,27 @@ export function backendRoutes(deps: ApiDeps): Route[] {
         required(params.id);
         return backendService.test(params.id);
       },
+    }),
+    route({
+      method: 'get',
+      path: '/backends/:id/credit',
+      summary:
+        'What credit is left at its provider, read at most every 5 minutes',
+      tag,
+      access: 'admin',
+      params: IdParams,
+      response: BackendCreditResource,
+      handler: ({ params }) => reader.credit(params.id),
+    }),
+    route({
+      method: 'post',
+      path: '/backends/:id/credit',
+      summary: 'Read now what credit is left at its provider',
+      tag,
+      access: 'admin',
+      params: IdParams,
+      response: BackendCreditResource,
+      handler: ({ params }) => reader.credit(params.id, { again: true }),
     }),
     route({
       method: 'post',

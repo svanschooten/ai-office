@@ -37,7 +37,8 @@ import { migration036 } from './036-connections';
 import { migration037 } from './037-connection-calls';
 import { migration038 } from './038-text-rule';
 import { migration039 } from './039-service-questions';
-import { migration040 } from './040-phones';
+import { migration040 } from './040-no-vector-index';
+import { migration041 } from './041-phones';
 
 /** A numbered schema change. Never edit one that has shipped; add a new one. */
 export interface Migration {
@@ -88,4 +89,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration038,
   migration039,
   migration040,
+  migration041,
 ];

@@ -89,10 +89,14 @@ export function authRoutes(deps: ApiDeps): Route[] {
           }
         );
         identify(principal);
+        // The browser drops the cookie it had: nothing else would end that one
+        const before = cookie(request.headers, SESSION_COOKIE);
+        if (before !== undefined) await deps.auth.sessions.end(before);
         const { secret: session } = await deps.auth.sessions.start(
           principal.tokenId,
           { client: request.headers['user-agent'], remember, onComputer }
         );
+        if (before !== undefined) await deps.streams.recheck();
         // The daemon ends it when unused; the cookie only has to last
         const cookieAge = remember ? MAX_REMEMBERED_SECONDS : SESSION_SECONDS;
         setHeader('Set-Cookie', sessionCookie(session, cookieAge));
@@ -113,6 +117,7 @@ export function authRoutes(deps: ApiDeps): Route[] {
       handler: async ({ request, setHeader }) => {
         const session = cookie(request.headers, SESSION_COOKIE);
         if (session !== undefined) await deps.auth.sessions.end(session);
+        await deps.streams.recheck();
         setHeader('Set-Cookie', sessionCookie('', 0));
         return done;
       },
@@ -174,6 +179,7 @@ export function authRoutes(deps: ApiDeps): Route[] {
         if (!(await deps.auth.sessions.endById(params.id))) {
           throw new NotFoundError('Session', params.id);
         }
+        await deps.streams.recheck();
         return done;
       },
     }),
@@ -289,6 +295,7 @@ export function authRoutes(deps: ApiDeps): Route[] {
         if (!(await deps.auth.tokens.revoke(params.id))) {
           throw new NotFoundError('Active token', params.id);
         }
+        await deps.streams.recheck();
         return done;
       },
     }),

@@ -156,6 +156,10 @@ describe('the CLI against a remote office', () => {
     await cli('backend', 'vision', 'spare', 'some-vl');
     await cli('backend', 'private', 'spare', 'some-vl');
     await cli('backend', 'resume', 'spare');
+    // It runs on this machine, so no provider is asked
+    expect(await cli('backend', 'credit', 'spare')).toMatchObject([
+      { backend: 'spare', state: 'not_told' },
+    ]);
     await cli('backend', 'remove', 'spare');
     // A pasted key goes to secrets.yaml alone, even when the test fails;
     // the backend points nowhere, so nothing leaves this machine
@@ -537,6 +541,16 @@ describe('the CLI against a remote office', () => {
     await office.status(id, 'proposed');
     expect((await cli('job', 'from-project', id, '--yes')).kind).toBe('job');
     await cli('project', 'cancel', id);
+  });
+
+  it('makes a backup, lists it and checks it', async () => {
+    const folder = path.join(office.work, 'backups');
+    fs.mkdirSync(folder);
+    expect(await cli('backup', 'folder', folder, '--yes')).toEqual({ folder });
+    expect(await cli('backup', 'keep', 'last', '3')).toMatchObject({ last: 3 });
+    const { name } = await cli('backup', 'make');
+    expect((await cli('backup', 'list')).items).toMatchObject([{ name }]);
+    expect(await cli('backup', 'check', name)).toMatchObject({ usable: true });
   });
 
   it('remembers what the user tells it', async () => {

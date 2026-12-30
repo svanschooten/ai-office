@@ -1,5 +1,5 @@
 /** A worker whose command waits for another sandbox of the project. */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -7,6 +7,7 @@ import { DefaultMessageBus } from '@svanschooten/ai-office-core/message-bus';
 import { WorkerInstance } from '../../../src/agents/worker/instance';
 import { BackendLimiters } from '../../../src/runtime/backend-limiter';
 import { EventBus } from '../../../src/runtime/event-bus';
+import { SandboxRoom } from '../../../src/runtime/execution/sandbox-room';
 import { withProtectedPaths } from '../../../src/runtime/execution/sandbox-turns';
 import type { RunRequest } from '../../../src/runtime/execution/types';
 import { Scheduler } from '../../../src/runtime/scheduler';
@@ -31,6 +32,7 @@ describe('a worker that waits for a sandbox', () => {
   let workers: WorkerInstance[];
   /** Ends the command of each sandbox that started, in that order. */
   let running: Array<() => void>;
+  let room: SandboxRoom;
 
   beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-sandbox-wait-'));
@@ -47,6 +49,7 @@ describe('a worker that waits for a sandbox', () => {
     scheduler.listen(events);
     workers = [];
     running = [];
+    room = new SandboxRoom(() => undefined);
     backend.reply = ({ messages }) => {
       const latest = (JSON.parse(messages) as { role: string }[]).at(-1);
       return latest?.role !== 'tool' && messages.includes('RUN')
@@ -87,7 +90,8 @@ describe('a worker that waits for a sandbox', () => {
                   timedOut: false,
                 })
               )
-            )
+            ),
+          room
         ),
     }),
   };
@@ -178,6 +182,75 @@ describe('a worker that waits for a sandbox', () => {
       standing: [],
       backends: { fake: 0 },
     });
+  });
+
+  it('says so when it waits for room on the PC, and stops waiting when paused', async () => {
+    room.configure({
+      maxSandboxes: 1,
+      minFreeMemoryMb: 0,
+      sandboxMemoryMb: 500,
+    });
+    await hire('ann');
+    const bob = await hire('bob');
+    const cas = await hire('cas');
+    await send('ann', 'RUN');
+    await eventually(() => expect(running).toHaveLength(1));
+    await send('bob', 'RUN');
+    await eventually(async () =>
+      expect(await shown('bob')).toBe('waiting room')
+    );
+    await send('cas', 'RUN');
+    await eventually(async () =>
+      expect(await shown('cas')).toBe('waiting room')
+    );
+    expect(scheduler.snapshot()).toMatchObject({
+      standing: ['worker:bob', 'worker:cas'],
+      backends: { fake: 1 },
+    });
+    // At work for the stall monitor
+    expect(cas.isGenerating).toBe(true);
+
+    await bob.pause();
+    await eventually(() => expect(bob.isGenerating).toBe(false));
+    expect(await shown('bob')).toBe('paused user');
+    expect(room.status()).toMatchObject({ running: 1, waiting: 1 });
+
+    running[0]!();
+    await completed('ann');
+    await eventually(() => expect(running).toHaveLength(2));
+    running[1]!();
+    await completed('cas');
+    expect(room.status()).toMatchObject({ running: 0, waiting: 0 });
+  });
+
+  it('stays paused by you when what it waits for changes at that moment', async () => {
+    await hire('ann');
+    const bob = await hire('bob', ['secrets/']);
+    await send('ann', 'RUN');
+    await eventually(() => expect(running).toHaveLength(1));
+    await send('bob', 'RUN');
+    await eventually(async () =>
+      expect(await shown('bob')).toBe('waiting sandbox')
+    );
+    const setState = (bob as any).setState.bind(bob);
+    let paused: Promise<void> | undefined;
+    // The pause is just ahead of the worker's own change
+    vi.spyOn(bob as any, 'setState').mockImplementation(async event => {
+      if (event === 'wake' && paused === undefined) {
+        paused = bob.pause();
+        await eventually(async () =>
+          expect(await shown('bob')).toBe('paused user')
+        );
+      }
+      await setState(event);
+    });
+
+    await bob.setTurnWait('room');
+    await paused;
+
+    expect(await shown('bob')).toBe('paused user');
+    running[0]!();
+    await completed('ann');
   });
 
   it('can be paused while it waits, and leaves nothing behind', async () => {
