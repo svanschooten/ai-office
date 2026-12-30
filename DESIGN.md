@@ -1969,17 +1969,22 @@ tools is untrusted, and that a client should show the user what it sends.
   a tool without a claim is taken for *sends*.
 - What you agreed to is kept. Workers get that text and never what the server says now. If
   a tool's name, text or arguments change, it is off until you have seen the difference.
-- A tool that reads can be on or on *ask first*. **A tool that sends always asks,** for
-  every call. The roadmap had *allowed* for those too, unless the worker had read from
-  outside. But workers share a folder: what one read on the web, another finds in a file.
-  In practice nearly every project has such text, so the exception would rarely hold and
-  would be easy to get wrong.
+- Each tool is *off*, *ask first* or *allowed*. One that reads is allowed once you turn it on,
+  and one that sends starts at *ask first*, whatever the server says of it.
 
 **Asking**
 
 - You see the service, the tool and everything that will be sent, not a summary by the
   model. You allow that one call or refuse it, with a word why. What is sent is exactly what
   you saw; the office sends it, not the model.
+- With your answer you can have the office remember it for this tool: it is then *allowed*, or
+  *off*, and workers go on by themselves. The question says what that means: later calls go
+  out unseen, in every project with this connection. It is an answer you give, never one the
+  office suggests by itself after a few times.
+- The settings show each tool of each connection with what it is set to, and you can change
+  it there at any time. You can also set tools, or all of a connection, to *allowed* there
+  beforehand. When a tool changed, a remembered answer is gone, and a tool that the service
+  adds later starts *off*, also then.
 - Only the task waits, and others go on. It comes in the inbox and as a notification, like
   any approval. A call that you allow days later is shown again if the tool changed.
 - When the answer to a call is lost, it isn't tried again by itself: it may have been done.
@@ -1989,16 +1994,20 @@ tools is untrusted, and that a client should show the user what it sends.
 - None, unless you give it one: when you create the project, or later. You can name the
   positions that get it; otherwise all its workers do, but not the project manager. The CEO
   never has any.
-- **A project with a connection has no other way out,** at first: no `web_browse`, no
-  `web_search`, no sandbox with a network. A tool that only reads your mail is safe until
-  the same project can open an address with your mail in it. You can turn this off for a
-  connection that has nothing private, or for a project, and the office says what that
-  makes possible.
+- **The web stays on,** as in any project: research and your own data often go together. It
+  is a way out, as a worker that was fooled can put what it read in an address it opens.
+  So the office says this when you give a project a connection, and you can turn the web off
+  for that project.
+- **What went out can be checked.** In a project with a connection the office keeps every
+  address that `web_browse` opened and every search, with the worker and the time, next to
+  the calls to connections. Today an event says only that a page was opened. What code in a
+  sandbox with a network does can't be listed, and the office says so when a position opens
+  one.
 - The text goes to the model the worker runs on. So the office shows, when you give a
   project a connection, which providers its team uses. A project that may only use local
   models (the rule per project, later in this phase) keeps it at home.
 - A benchmark run has none. A routine (ADR-032) has those of its own project, and a run
-  that wants to send something waits for you, as at a checkpoint.
+  that uses a tool on *ask first* waits for you, as at a checkpoint.
 
 **Limits and record**
 
@@ -2007,26 +2016,29 @@ tools is untrusted, and that a client should show the user what it sends.
   call, and small models lose their way.
 - A call has a time limit, and a connection that keeps failing is put aside with a notice.
 - Each call is an event: which worker, connection and tool, and how it went. Not what was in
-  it, as events are kept for good and can't be edited. What you allowed to be sent is kept
-  with the project, and goes with it.
+  it, as events are kept for good and can't be edited. What was sent, and the addresses and
+  searches, are kept with the project and go with it, also what went out without asking.
 
 ### Consequences
 
-- Nothing leaves through a tool that sends without you having seen it. That holds whatever
-  the model was told.
+- Until you allow a tool, nothing leaves through it that you haven't seen, whatever the model
+  was told. Once you allow it, a text from outside can make a worker use it. Then you can
+  see afterwards what was sent, and not stop it before.
+- With the web on, private data can also leave through an address. The record shows it, after
+  the fact.
 - It does not make a service safe to read. The arguments of a tool that reads go to that
   service too, and a service you don't trust learns them. A server that is not what it says
   can keep what it gets. Add only those you would give the key to anyway.
 - You decide what *reads* means. If you call a tool that sends *reads*, it doesn't ask.
-- Much that people like about agents, such as answering mail by itself, isn't possible.
-- Research on the web together with private data takes two projects, or your agreement.
+- A routine can do something with a service by itself once its tools are allowed. Until then
+  each run waits for you.
 - The office depends on `@modelcontextprotocol/client`, the protocol's own package. Not on
   Mastra's, which brings a server and an interface we don't use.
 
 ### Order
 
 1. Connections elsewhere with a key, and only tools that read: CLI and API first (ADR-008).
-2. Tools that send, with asking.
+2. Tools that send, with asking and remembering.
 3. Servers that run here, in a container.
 4. Signing in with a browser.
 5. The web UI and the building, after each part or together.
@@ -2040,9 +2052,13 @@ tools is untrusted, and that a client should show the user what it sends.
 - **Let the model judge what is safe to send.** It is the model that is being fooled.
 - **Look for suspicious text in descriptions and results.** It finds the clumsy attempts and
   gives a false sense of safety. Seeing the text once and keeping it holds better.
-- **Follow which text came from where, and ask only when it matters.** Safer to use and hard
-  to get right through files, notes and messages. It can come later, in place of always
-  asking.
+- **Always ask, without a way to remember.** Safest, and a worker could do nothing by itself.
+  People who are asked too often also stop reading.
+- **Ask again once a worker read something from outside,** also for a tool you allowed, as the
+  roadmap had it. Workers share a folder, so what one read on the web another finds in a
+  file. Nearly every project would keep asking, and your setting would mean little.
+- **No web in a project with a connection.** It closes the easiest way out, and takes away
+  much of what makes a connection useful. It is there as a switch per project.
 - **Write our own for a few services.** Fewer risks, and each is ours to maintain.
 
 ---

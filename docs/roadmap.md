@@ -1235,8 +1235,9 @@ failures in a row. Its history shows each run with its result and cost.
   *allowed*, *ask first* or *off*; whatever sends or changes something starts at *ask
   first*. What a connection says about its own tools is not trusted, and what it brings
   in is [untrusted content](../DESIGN.md) (ADR-024). Text from outside, private data and
-  a way to send together are how data leaks: a worker that read from outside always asks
-  before it sends. A project gets only the connections you gave it.
+  a way to send together are how data leaks. So the office asks before a tool sends, until
+  you have it remember your answer for that tool, and it keeps what went out for you to
+  check. A project gets only the connections you gave it.
 - **Memory** is a short list of facts about you and your preferences, for all projects.
   Like lessons, a fact is proposed and only used once you approved it. You can read,
   change and delete each, and leave them out of a project.
