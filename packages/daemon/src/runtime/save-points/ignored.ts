@@ -9,8 +9,11 @@ import type { IgnoreChanges } from '@svanschooten/ai-office-core/save-points';
 import { at, isOffices, isSecret, listOf, names, type Git } from './git';
 
 const GITIGNORE = '.gitignore';
-/** Of a file with rules; git has no use for a larger one either. */
-const MAX_RULES_BYTES = 100 * 1024;
+/** Git reads no rules from a larger file. */
+const GIT_MAX_BYTES = 100 * 1024 * 1024;
+/** Of a file with rules, and of all together: more isn't kept as text. */
+const MAX_RULES_BYTES = 1024 * 1024;
+const MAX_ALL_RULES_BYTES = 5 * MAX_RULES_BYTES;
 /** Of each list; `count` says how many files there are. */
 const MAX_LISTED = 100;
 /** Enough to say that there are many. */
@@ -25,23 +28,36 @@ export interface Rules {
   /**
    * The text of those that ignore themselves, as tools write in a folder of
    * their own. They aren't saved with the files: going back would remove them,
-   * and all that is in such a folder would be the project's.
+   * and all that is in such a folder would be the project's. Those too large
+   * to save are here, too.
    */
   own: Record<string, string>;
 }
 
-/** The text of the `.gitignore` files among what is ignored. */
+/**
+ * The text of the `.gitignore` files among those that aren't saved. Of one that
+ * is too large to keep there is a line without rules, which differs with the
+ * text: a change to it shows all the same.
+ */
 export function ownRules(
   root: string,
-  ignored: readonly string[]
+  unsaved: readonly string[]
 ): Record<string, string> {
   const own: Record<string, string> = {};
-  for (const file of ignored.filter(isRules)) {
+  let room = MAX_ALL_RULES_BYTES;
+  for (const file of unsaved.filter(isRules).sort()) {
     const full = path.join(root, file);
     try {
       const stats = at(full);
-      if (stats?.isFile() !== true || stats.size > MAX_RULES_BYTES) continue;
-      own[file] = fs.readFileSync(full, 'utf8');
+      if (stats?.isFile() !== true || stats.size > GIT_MAX_BYTES) continue;
+      const text = fs.readFileSync(full);
+      if (text.length > Math.min(room, MAX_RULES_BYTES)) {
+        const hash = createHash('sha256').update(text).digest('hex');
+        own[file] = `# Too large to keep: ${hash}\n`;
+        continue;
+      }
+      room -= text.length;
+      own[file] = text.toString('utf8');
     } catch {
       // One that can't be read says nothing to git either
     }

@@ -97,7 +97,7 @@ export interface SavedFiles {
   modes: Modes;
   /** What a `.gitignore` leaves out; a folder ends with a slash. */
   ignored: string[];
-  /** The `.gitignore` files among those, with their text. */
+  /** The `.gitignore` files that aren't in the tree, with their text. */
   ownRules: Record<string, string>;
 }
 
@@ -264,7 +264,7 @@ export class SavedFolder {
       leftOut,
       modes,
       ignored,
-      ownRules: ownRules(root, ignored),
+      ownRules: ownRules(root, [...ignored, ...leftOut.map(l => l.path)]),
     };
   }
 
@@ -613,7 +613,10 @@ export class SavedFolder {
 
   private async beside({ modes }: HeldFiles): Promise<Beside> {
     const kept = await this.git(['cat-file', 'blob', modes]);
-    return JSON.parse(kept.toString('utf8')) as Beside;
+    // The first ones were made without `rules`
+    const beside = JSON.parse(kept.toString('utf8')) as Omit<Beside, 'rules'> &
+      Partial<Beside>;
+    return { ...beside, rules: beside.rules ?? {} };
   }
 
   /**
