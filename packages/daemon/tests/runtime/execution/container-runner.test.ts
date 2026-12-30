@@ -126,19 +126,27 @@ describe('ContainerRunner arguments', () => {
     }
   });
 
-  it('allows egress and a per-request image when asked', async () => {
-    const egress = await runner.buildArgs(
-      {
-        cmd: 'true',
-        workspace,
-        timeoutMs: 1000,
-        network: 'egress',
-        image: 'python:3',
-      },
+  it('opens a network and takes a per-request image when asked', async () => {
+    const request = {
+      cmd: 'true',
+      workspace,
+      timeoutMs: 1000,
+      image: 'python:3',
+    };
+    const own = await runner.buildArgs(
+      { ...request, network: 'own_network' },
       'n'
     );
-    expect(valueAfter(egress, '--network')).toBe('bridge');
-    expect(egress).toContain('python:3');
+    expect(valueAfter(own, '--network')).toBe('bridge');
+    expect(own).toContain('python:3');
+
+    // The internet only: never without the container that has the rules
+    const egress = { ...request, network: 'egress' as const };
+    await expect(runner.buildArgs(egress, 'n')).rejects.toThrow(
+      'network of its own'
+    );
+    const args = await runner.buildArgs(egress, 'n', [], 'holder');
+    expect(valueAfter(args, '--network')).toBe('container:holder');
   });
 
   it('runs as nobody when the daemon is root', async () => {
@@ -688,6 +696,29 @@ describe.skipIf(!dockerAvailable)('ContainerRunner with docker', () => {
     expect(result.timedOut).toBe(false);
     expect(result.exitCode).toBe(137);
     expect(result.stderr).toMatch(/memory limit/);
+  }, 120_000);
+
+  it('gets no more of the processor than its limit', async () => {
+    const small = new ContainerRunner(
+      'docker',
+      execConfig({ image: TEST_IMAGE, cpus: 0.2 })
+    );
+    const result = await small.run({
+      cmd: 'node',
+      args: [
+        '-e',
+        `const { readFileSync } = require('fs');
+         const start = Date.now();
+         while (Date.now() - start < 1000);
+         console.log(readFileSync('/sys/fs/cgroup/cpu.max', 'utf8').trim());
+         console.log(readFileSync('/sys/fs/cgroup/cpu.stat', 'utf8'));`,
+      ],
+      workspace,
+      timeoutMs: 60_000,
+    });
+    // What the kernel holds it to, and that it was held back
+    expect(result.stdout).toMatch(/^20000 100000\n/);
+    expect(result.stdout).toMatch(/^nr_throttled [1-9]/m);
   }, 120_000);
 
   it('cannot move a folder with a protected path in it', async () => {

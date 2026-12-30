@@ -123,7 +123,7 @@ tools:
 
 execution:                        # overrides of the office's sandbox; see below
   image: "node:22-bookworm"
-  network: none                   # none | egress
+  network: none                   # none | egress (internet only) | own_network
 
 workspace:
   max_size_mb: 100                # without .git, node_modules and .ai-office
@@ -159,7 +159,7 @@ messages:                         # this position's own message templates
 | `playbooks` | no | Ids of the [playbooks](#playbooks) its workers may read, e.g. `[write-tests]` |
 | `default_brave_mode`, `workspace.sandbox_path`, `limits.max_concurrent_projects` | no | Accepted, no effect yet |
 
-`execution` goes before `config.yaml` for this position's workers. `network: egress` lets code they run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there; `image`, as a check's `image`, chooses what it runs in, and `browser_image` what `take_screenshot` does. The file sets these, and so can a client with an `admin` token (`POST` and `PUT /positions`, the web UI's position form, or a custom template in a team proposal). Workers can't write to a project's `.ai-office/positions` ([subfolders](#positions-of-a-new-project) too). `ai-office office doctor` lists the positions and hired workers that open the network.
+`execution` goes before `config.yaml` for this position's workers. `network: egress` lets code they run reach the internet, and so send project files there, but not your own network or this machine. `network: own_network` lets it reach your router, other computers and, with bwrap, services on this machine too, once you allowed that for this version of the template: when a client saves it, or with `ai-office position allow-network`; `image`, as a check's `image`, chooses what it runs in, and `browser_image` what `take_screenshot` does. The file sets these, and so can a client with an `admin` token (`POST` and `PUT /positions`, the web UI's position form, or a custom template in a team proposal). Workers can't write to a project's `.ai-office/positions` ([subfolders](#positions-of-a-new-project) too). `ai-office office doctor` lists the positions and hired workers that open the network.
 
 `limits.max_task_steps` (default 20) and `limits.max_message_steps` (default 8) end a worker's turn after that many model steps: the first for a turn on a task, the second for a turn that only answers messages. Each takes 1 to 100, and the office's `budgets.turn.max_steps` caps both.
 
@@ -391,7 +391,7 @@ server:                           # see docs/deployment.md
 
 execution:
   runner: auto                    # auto (docker, then podman) | docker | podman | bwrap | disabled
-  network: none                   # none | egress
+  network: none                   # none | egress (internet only) | own_network
   image: "node:22-bookworm"
   browser_image: "mcr.microsoft.com/playwright:v1.66.1-noble"   # for take_screenshot
   memory_mb: 512
@@ -623,7 +623,7 @@ Hired workers follow changes to `turns`, `context`, `web` and `default_position_
 
 A client with an `admin` token can change `config.yaml` through the API as well: `GET /api/v1/settings` shows the saved settings and which of them wait for a restart, and `PATCH /api/v1/settings` takes the settings to change, as in the file (an object merges, `null` removes a key). The change is checked first, unknown keys included, and written with the file's comments kept. The values of `execution.env` are never shown.
 
-- What gives workers more reach is only saved once you agree: `execution.network: egress`, another sandbox image, the `bwrap` runner, any runner when it was `disabled`, a variable in `execution.env`, `web.allow_private`, and `workspace_roots` outside the ones you had. The answer is `409` with `confirmation_required`, and its `details` say what each does; send the change again with `?confirm=` and those names. The web UI asks you.
+- What gives workers more reach is only saved once you agree: `execution.network: egress` or `own_network`, another sandbox image, the `bwrap` runner, any runner when it was `disabled`, a variable in `execution.env`, `web.allow_private`, and `workspace_roots` outside the ones you had. The answer is `409` with `confirmation_required`, and its `details` say what each does; send the change again with `?confirm=` and those names. The web UI asks you.
 - A folder in `workspace_roots` must exist and not be in the office's own.
 - `log_directory` must be new, empty, or have only the office's logs, and not be in a project. The daemon makes it as you save.
 - New `server` settings are on trial: once the office has restarted with them, you have two minutes to say that they work, with **Keep** in the web UI, `ai-office office keep` or `POST /api/v1/settings/server/keep`. Otherwise the previous ones come back, also in the file. See [running the office on another machine](docs/deployment.md#changing-the-server-from-a-client).
@@ -636,10 +636,12 @@ Changes to `backends.yaml` through the API keep its comments too.
 
 `execute_code`, `execute_command` and `take_screenshot` never run on the host. Each call runs in a fresh, disposable sandbox:
 
-- **Container runner** (Docker or Podman): only the project folder is mounted, read-write at `/workspace`. The process runs as a non-root user, with all capabilities dropped, a read-only root filesystem, no network (unless `network: egress`), and memory, CPU and pids limits.
+- **Container runner** (Docker or Podman): only the project folder is mounted, read-write at `/workspace`. The process runs as a non-root user, with all capabilities dropped, a read-only root filesystem, no network (unless `network` says so), and memory, CPU and pids limits.
 - **bwrap runner** (Linux, opt-in): bubblewrap namespaces with only `/usr` (read-only) and the project folder visible. It needs bubblewrap 0.8.0 or newer, and one that isn't installed setuid. It has no memory, CPU or pids limits, so prefer a container runner. If the daemon is killed outright (`kill -9`) while a sandbox is starting, the code in it keeps running, without a time limit: end it by hand (`pgrep -a bwrap`).
 
 When the office stops a run, at its time limit or because a worker is paused, it ends the sandbox. Where Docker or Podman can't remove the container, the result names it, so that you can remove it yourself. The office doesn't watch for containers left behind when it loses the connection to the engine.
+
+With `network: egress` a program reaches the internet, but not your own network, this machine, or a cloud provider's metadata. The rules are in the sandbox's own network, where the program can't change them ([how](docs/decisions/038-internet-without-your-own-network.md)). It has IPv4 only, and looks names up at Quad9 (`9.9.9.9`), so names from your own network don't work. The office needs `nft` (package `nftables`) on Linux for it, and with bwrap also `slirp4netns`. Where it can't be kept, such as with Podman or rootless Docker for now, nothing runs and the result says why.
 
 Inside the project folder, the sandbox follows the same rules as the file tools. Paths matching the forbidden patterns (the defaults plus the position's `workspace.forbidden_paths`) are protected:
 

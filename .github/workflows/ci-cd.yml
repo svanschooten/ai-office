@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [master, 'release/**']
 
+# Else each install fetches 236 MB for NVIDIA cards, which the office doesn't
+# use, and fails when that server does
+env:
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 jobs:
   # What does this change touch? Each part of the repository is checked only
   # when it, or something it builds on, changed; see .github/scripts.
@@ -75,7 +80,11 @@ jobs:
 
       - name: End-to-end tests
         # The build step has run; no network is needed
-        timeout-minutes: 5
+        timeout-minutes: 7
+        env:
+          # Nor may the hostile worker's sandboxes be skipped
+          AI_OFFICE_REQUIRE_DOCKER: 'true'
+          AI_OFFICE_REQUIRE_BWRAP: 'true'
         run: npx vitest --config vitest.e2e.config.ts
 
       - name: Fallow Code Analysis
@@ -219,6 +228,9 @@ jobs:
 
       - name: Test
         # After the build: the server's tests serve it
+        env:
+          # What workers write is shown in a real one, which the runner has
+          AI_OFFICE_REQUIRE_BROWSER: 'true'
         run: npm test
 
   # CodeQL needs GitHub Advanced Security on a private repository

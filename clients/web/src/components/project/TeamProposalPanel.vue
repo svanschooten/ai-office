@@ -73,8 +73,10 @@ async function toJob() {
                 <span
                   v-if="slot.network"
                   class="badge tone-warn"
-                  title="Code its workers run can reach the internet, your local network and, with bwrap, services on this machine"
-                >opens the network</span>
+                  :title="slot.network === 'own_network'
+                    ? 'Once you allow it, code its workers run can reach the internet, your own network and, with bwrap, services on this machine'
+                    : 'Code its workers run can reach the internet, but not your own network'"
+                >{{ slot.network === 'own_network' ? 'asks for your own network' : 'opens the internet' }}</span>
               </td>
               <td class="mono">{{ slot.backend }} / {{ slot.model }}</td>
               <td>{{ slot.reason }}</td>

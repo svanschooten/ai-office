@@ -5,7 +5,8 @@ import { ExecutionConfigSchema } from '@svanschooten/ai-office-core/config/schem
 
 export type ExecutionConfig = z.infer<typeof ExecutionConfigSchema>;
 
-export type ExecutionNetwork = 'none' | 'egress';
+/** `egress` is the internet only; `own_network` the user's own too (ADR-038). */
+export type ExecutionNetwork = ExecutionConfig['network'];
 
 export type RunnerKind = 'docker' | 'podman' | 'bwrap';
 
@@ -65,6 +66,8 @@ export interface RunResult {
 export interface ExecutionRunner {
   readonly kind: RunnerKind;
   run(request: RunRequest): Promise<RunResult>;
+  /** Why it can't give a program the internet only, if it can't. */
+  internetOnlyProblem?(): Promise<string | undefined>;
 }
 
 /**

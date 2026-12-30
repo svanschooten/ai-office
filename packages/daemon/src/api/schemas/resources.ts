@@ -28,6 +28,7 @@ import {
   BENCHMARK_ERAS,
   BENCHMARK_TESTS,
 } from '@svanschooten/ai-office-core/benchmarks';
+import { VERDICTS } from '@svanschooten/ai-office-core/benchmark-comparisons';
 import { SEARCH_SERVICE_IDS } from '@svanschooten/ai-office-core/config/web-search';
 import { z } from 'zod';
 import { TEXT_RULES } from '@svanschooten/ai-office-core/text-rule';
@@ -385,7 +386,7 @@ const TeamSlot = z
     model: z.string(),
     reason: z.string(),
     /** Set in a proposal when the position opens the sandbox's network. */
-    network: z.literal('egress').optional(),
+    network: z.enum(['egress', 'own_network']).optional(),
   })
   .meta({ id: 'TeamSlot' });
 
@@ -1050,6 +1051,8 @@ const positionFields = {
   version: z.string(),
   file: z.string(),
   warnings: z.array(z.string()),
+  /** It asks to reach your own network, and you have not allowed that yet. */
+  ownNetworkWaits: z.literal(true).optional(),
 };
 
 export const PositionResource = z
@@ -1303,6 +1306,74 @@ export const BenchmarkRunResource = z
     lines: z.array(z.string()),
   })
   .meta({ id: 'BenchmarkRun' });
+
+const ComparedSideResource = z.object({
+  /** The id of the result. */
+  result: z.string(),
+  round: z.number(),
+  model: z.string(),
+});
+
+export const BenchmarkComparisonResource = z
+  .object({
+    id: z.string(),
+    test: z.enum(BENCHMARK_TESTS),
+    a: ComparedSideResource,
+    b: ComparedSideResource,
+    verdict: z.enum(VERDICTS),
+    judgedAt: z.string(),
+  })
+  .meta({ id: 'BenchmarkComparison' });
+
+const WorkFile = z.object({
+  path: z.string(),
+  kind: z.enum(['text', 'picture']),
+  bytes: z.number(),
+});
+
+/** Doesn't say what made them. */
+export const BenchmarkPairResource = z
+  .object({
+    id: z.string(),
+    test: z.enum(BENCHMARK_TESTS),
+    a: z.array(WorkFile),
+    b: z.array(WorkFile),
+  })
+  .meta({ id: 'BenchmarkPair' });
+
+export const BenchmarkWorkFileResource = WorkFile.extend({
+  /** The text; of a picture its PNG in base64. */
+  content: z.string(),
+  /** Only the start of it is shown. */
+  cut: z.boolean().optional(),
+}).meta({ id: 'BenchmarkWorkFile' });
+
+const ComparedModelResource = z.object({
+  model: z.string(),
+  better: z.number(),
+  equal: z.number(),
+  worse: z.number(),
+  /** Times that neither it nor the other was good enough. */
+  neither: z.number(),
+});
+
+export const BenchmarkVerdictsResource = z
+  .object({
+    /** Over all tests, the one that was better most often first. */
+    models: z.array(ComparedModelResource),
+    tests: z.array(
+      z.object({
+        test: z.enum(BENCHMARK_TESTS),
+        judged: z.number(),
+        /** Pairs nobody judged yet. */
+        left: z.number(),
+        models: z.array(ComparedModelResource),
+      })
+    ),
+    /** The newest first. */
+    judged: z.array(BenchmarkComparisonResource),
+  })
+  .meta({ id: 'BenchmarkVerdicts' });
 
 export const BenchmarkPreviewResource = z
   .object({

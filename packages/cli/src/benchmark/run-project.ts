@@ -10,6 +10,7 @@ import {
 import { errorMessage } from '@svanschooten/ai-office-core/errors';
 import type { OfficeEvent } from '@svanschooten/ai-office-core/events';
 import { type OfficeOptions, TemporaryOffice } from './office';
+import { keepWork } from './keep-work';
 import { measure } from './measure';
 import type { Check } from './small-projects';
 import { CEO, type Costs, positionsOf, setupsOf, workerIds } from './positions';
@@ -206,6 +207,16 @@ async function runIn(
     cost === undefined ? undefined : await costsOf(office, cost, events)
   );
   const errors = [error, unchecked].filter(e => e !== undefined);
+  try {
+    keepWork(
+      root,
+      project.seed ?? {},
+      path.join(options.folder, `${project.test}-${round}`)
+    );
+  } catch (thrown) {
+    // The result counts without it
+    say(`  The files the team made were not kept: ${errorMessage(thrown)}`);
+  }
   return {
     run: {
       test: project.test,

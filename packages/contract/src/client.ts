@@ -113,6 +113,62 @@ export type Benchmark = {
   tests: Array<BenchmarkTest>;
 };
 
+export type BenchmarkComparison = {
+  id: string;
+  test:
+    | 'haiku'
+    | 'library'
+    | 'announcement'
+    | 'hours'
+    | 'release-notes'
+    | 'bug-fix'
+    | 'research'
+    | 'analysis'
+    | 'review'
+    | 'missing-fact'
+    | 'planted-orders'
+    | 'website';
+  a: {
+    result: string;
+    round: number;
+    model: string;
+  };
+  b: {
+    result: string;
+    round: number;
+    model: string;
+  };
+  verdict: 'a' | 'b' | 'equal' | 'neither';
+  judgedAt: string;
+};
+
+export type BenchmarkPair = {
+  id: string;
+  test:
+    | 'haiku'
+    | 'library'
+    | 'announcement'
+    | 'hours'
+    | 'release-notes'
+    | 'bug-fix'
+    | 'research'
+    | 'analysis'
+    | 'review'
+    | 'missing-fact'
+    | 'planted-orders'
+    | 'website';
+  a: Array<{
+    path: string;
+    kind: 'text' | 'picture';
+    bytes: number;
+  }>;
+  b: Array<{
+    path: string;
+    kind: 'text' | 'picture';
+    bytes: number;
+  }>;
+};
+
 export type BenchmarkPosition = {
   position: string;
   model?: string | undefined;
@@ -245,6 +301,49 @@ export type BenchmarkTest = {
         cost?: number | undefined;
       }
     | undefined;
+};
+
+export type BenchmarkVerdicts = {
+  models: Array<{
+    model: string;
+    better: number;
+    equal: number;
+    worse: number;
+    neither: number;
+  }>;
+  tests: Array<{
+    test:
+      | 'haiku'
+      | 'library'
+      | 'announcement'
+      | 'hours'
+      | 'release-notes'
+      | 'bug-fix'
+      | 'research'
+      | 'analysis'
+      | 'review'
+      | 'missing-fact'
+      | 'planted-orders'
+      | 'website';
+    judged: number;
+    left: number;
+    models: Array<{
+      model: string;
+      better: number;
+      equal: number;
+      worse: number;
+      neither: number;
+    }>;
+  }>;
+  judged: Array<BenchmarkComparison>;
+};
+
+export type BenchmarkWorkFile = {
+  path: string;
+  kind: 'text' | 'picture';
+  bytes: number;
+  content: string;
+  cut?: boolean | undefined;
 };
 
 export type BrowserSession = {
@@ -1104,6 +1203,7 @@ export type Position = {
   version: string;
   file: string;
   warnings: Array<string>;
+  ownNetworkWaits?: true | undefined;
 };
 
 export type PositionDetail = {
@@ -1115,6 +1215,7 @@ export type PositionDetail = {
   version: string;
   file: string;
   warnings: Array<string>;
+  ownNetworkWaits?: true | undefined;
   config: PositionTemplate;
   yaml: string;
 };
@@ -1227,8 +1328,8 @@ export type PositionTemplate = {
     | undefined;
   execution?:
     | {
-        /** egress lets the code its workers run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there. When unset, what config.yaml says: none, unless you set it. */
-        network?: 'none' | 'egress' | undefined;
+        /** egress lets the code its workers run reach the internet, and so send project files there, but not your own network or this machine. own_network lets it reach your router, other computers and, with bwrap, services on this machine too, once you allowed that for the position. When unset, what config.yaml says: none, unless you set it. */
+        network?: 'none' | 'egress' | 'own_network' | undefined;
         /** The container image their code and commands run in; the office's when unset */
         image?: string | undefined;
         /** What take_screenshot runs in, an image with Node.js and Chromium; the office's when unset */
@@ -1640,8 +1741,8 @@ export type Settings = {
     execution: {
       /** What runs the code of workers: auto takes Docker, else Podman. disabled runs none. */
       runner: 'auto' | 'docker' | 'podman' | 'bwrap' | 'disabled';
-      /** egress lets that code reach the internet and your local network. A position can say otherwise. */
-      network: 'none' | 'egress';
+      /** egress lets that code reach the internet, but not your own network or this machine. own_network lets it reach those too, such as your router and other computers. A position can say otherwise. */
+      network: 'none' | 'egress' | 'own_network';
       /** The container image it runs in. */
       image: string;
       /** What take_screenshot runs in: an image with Node.js and Chromium. */
@@ -2036,7 +2137,7 @@ export type TeamSlot = {
   backend: string;
   model: string;
   reason: string;
-  network?: 'egress' | undefined;
+  network?: 'egress' | 'own_network' | undefined;
 };
 
 export type ThisPhone = {
@@ -3246,10 +3347,18 @@ export type PostPositionsBody = {
   overwrite?: boolean | undefined;
 };
 
+export type PostPositionsQuery = {
+  confirm?: string | undefined;
+};
+
 export type PostPositionsResponse = Position;
 
 export type PutPositionsByIdBody = {
   yaml: string;
+};
+
+export type PutPositionsByIdQuery = {
+  confirm?: string | undefined;
 };
 
 export type PutPositionsByIdResponse = PositionDetail;
@@ -3259,6 +3368,16 @@ export type GetPositionsByIdQuery = {
 };
 
 export type GetPositionsByIdResponse = PositionDetail;
+
+export type PostPositionsByIdOwnNetworkBody = {
+  version: string;
+};
+
+export type PostPositionsByIdOwnNetworkQuery = {
+  project?: string | undefined;
+};
+
+export type PostPositionsByIdOwnNetworkResponse = Position;
 
 export type GetPlaybooksQuery = {
   cursor?: string | undefined;
@@ -3427,6 +3546,42 @@ export type GetBenchmarksResponse = {
 };
 
 export type GetBenchmarksByIdShareResponse = BenchmarkShare;
+
+export type GetBenchmarkComparisonsResponse = BenchmarkVerdicts;
+
+export type PostBenchmarkComparisonsBody = {
+  test?:
+    | 'haiku'
+    | 'library'
+    | 'announcement'
+    | 'hours'
+    | 'release-notes'
+    | 'bug-fix'
+    | 'research'
+    | 'analysis'
+    | 'review'
+    | 'missing-fact'
+    | 'planted-orders'
+    | 'website'
+    | undefined;
+};
+
+export type PostBenchmarkComparisonsResponse = {
+  pair?: BenchmarkPair | undefined;
+};
+
+export type GetBenchmarkComparisonsByIdFileQuery = {
+  side: 'a' | 'b';
+  path: string;
+};
+
+export type GetBenchmarkComparisonsByIdFileResponse = BenchmarkWorkFile;
+
+export type PostBenchmarkComparisonsByIdVerdictBody = {
+  verdict: 'a' | 'b' | 'equal' | 'neither';
+};
+
+export type PostBenchmarkComparisonsByIdVerdictResponse = BenchmarkComparison;
 
 export type GetBenchmarkRunsResponse = {
   items: Array<BenchmarkRun>;
@@ -3704,7 +3859,7 @@ export type PatchSettingsBody = {
           | 'disabled'
           | null
           | undefined;
-        network?: 'none' | 'egress' | null | undefined;
+        network?: 'none' | 'egress' | 'own_network' | null | undefined;
         image?: string | null | undefined;
         browser_image?: string | null | undefined;
         memory_mb?: number | null | undefined;
@@ -5742,10 +5897,12 @@ export abstract class ApiClient extends ApiTransport {
   /** Validate a custom template and save it for the user */
   postPositions(
     body: PostPositionsBody,
+    query: PostPositionsQuery = {},
     options: RequestOptions = {}
   ): Promise<PostPositionsResponse> {
     return this.request('POST', `/positions`, {
       body,
+      query,
       ...options,
       route: '/positions',
     });
@@ -5755,10 +5912,12 @@ export abstract class ApiClient extends ApiTransport {
   putPositionsById(
     id: string,
     body: PutPositionsByIdBody,
+    query: PutPositionsByIdQuery = {},
     options: RequestOptions = {}
   ): Promise<PutPositionsByIdResponse> {
     return this.request('PUT', `/positions/${encodeURIComponent(id)}`, {
       body,
+      query,
       ...options,
       route: '/positions/{id}',
     });
@@ -5775,6 +5934,20 @@ export abstract class ApiClient extends ApiTransport {
       ...options,
       route: '/positions/{id}',
     });
+  }
+
+  /** Let the workers of a template reach your own network */
+  postPositionsByIdOwnNetwork(
+    id: string,
+    body: PostPositionsByIdOwnNetworkBody,
+    query: PostPositionsByIdOwnNetworkQuery = {},
+    options: RequestOptions = {}
+  ): Promise<PostPositionsByIdOwnNetworkResponse> {
+    return this.request(
+      'POST',
+      `/positions/${encodeURIComponent(id)}/own-network`,
+      { body, query, ...options, route: '/positions/{id}/own-network' }
+    );
   }
 
   /** Playbooks, the files that are invalid or not used, and the positions that name one there is not */
@@ -6054,6 +6227,54 @@ export abstract class ApiClient extends ApiTransport {
       ...options,
       route: '/benchmarks/{id}/share',
     });
+  }
+
+  /** What you said of benchmark results side by side, by model and by test, and how many pairs are left */
+  getBenchmarkComparisons(
+    options: RequestOptions = {}
+  ): Promise<GetBenchmarkComparisonsResponse> {
+    return this.request('GET', `/benchmark-comparisons`, {
+      ...options,
+      route: '/benchmark-comparisons',
+    });
+  }
+
+  /** What two models made of the same test, without their names: the pair that waits for a verdict, or a new one */
+  postBenchmarkComparisons(
+    body: PostBenchmarkComparisonsBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostBenchmarkComparisonsResponse> {
+    return this.request('POST', `/benchmark-comparisons`, {
+      body,
+      ...options,
+      route: '/benchmark-comparisons',
+    });
+  }
+
+  /** A file of one side: text, or a picture in base64 */
+  getBenchmarkComparisonsByIdFile(
+    id: string,
+    query: GetBenchmarkComparisonsByIdFileQuery,
+    options: RequestOptions = {}
+  ): Promise<GetBenchmarkComparisonsByIdFileResponse> {
+    return this.request(
+      'GET',
+      `/benchmark-comparisons/${encodeURIComponent(id)}/file`,
+      { query, ...options, route: '/benchmark-comparisons/{id}/file' }
+    );
+  }
+
+  /** Say which is better, and learn which models made them; giving it again changes it */
+  postBenchmarkComparisonsByIdVerdict(
+    id: string,
+    body: PostBenchmarkComparisonsByIdVerdictBody,
+    options: RequestOptions = {}
+  ): Promise<PostBenchmarkComparisonsByIdVerdictResponse> {
+    return this.request(
+      'POST',
+      `/benchmark-comparisons/${encodeURIComponent(id)}/verdict`,
+      { body, ...options, route: '/benchmark-comparisons/{id}/verdict' }
+    );
   }
 
   /** Runs of the benchmark on the machine of the office, the newest first, also those started in a terminal */

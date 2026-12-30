@@ -85,9 +85,11 @@ Every security finding of the November 2026 audit, and the tickets' fixes, have 
 
 A new route is covered by itself: the sweeps walk the route table, and the one for unknown fields fails until the route has an example body in `tests/security/api.test.ts`. A new tool must be listed in the catalog and registry, and positions only get what they list.
 
-`npm run test:security-fixes` checks that claim. It undoes each fix in turn, in a throwaway worktree, and runs the tests of its area, which must then fail. It needs Python 3 and Docker, takes about a quarter of an hour, and isn't part of CI. Arguments pick fixes by the start of their id (`npm run test:security-fixes -- 010 014`). When a fix's code changes, update its undo in `tests/security/undo-fixes.py`; `npm run check:security-fixes`, which CI runs and which needs only Python 3, reports such a fix as `NOMATCH`.
+`npm run test:security-fixes` checks that claim. It undoes each fix in turn, in a throwaway worktree, and runs the tests of its area, which must then fail. It needs Python 3 and Docker, takes over half an hour, and isn't part of CI. Those whose id starts with `28-office` build the office with the undo in it, and need bubblewrap; `28-web` needs Chrome. Arguments pick fixes by the start of their id (`npm run test:security-fixes -- 010 014`). When a fix's code changes, update its undo in `tests/security/undo-fixes.py`; `npm run check:security-fixes`, which CI runs and which needs only Python 3, reports such a fix as `NOMATCH`.
 
-The tests that run real containers are skipped without Docker. Those that run real bubblewrap sandboxes are skipped where bubblewrap doesn't work. CI sets `AI_OFFICE_REQUIRE_DOCKER=true` and `AI_OFFICE_REQUIRE_BWRAP=true`, which make that a failure. CI also runs `npm audit --omit=dev --audit-level=high` and Semgrep; mark a false positive with `// nosemgrep: <rule>` and say why on the line above.
+`tests/e2e/hostile-worker.e2e.ts` has a scripted model attack a whole office that the test starts itself: from a real Docker sandbox and a real bubblewrap one, as a team that wants to go on without you, and by orders planted in a file of the project. It names each attack and why it must fail.
+
+The tests that run real containers are skipped without Docker. Those that run real bubblewrap sandboxes are skipped where bubblewrap doesn't work. CI sets `AI_OFFICE_REQUIRE_DOCKER=true` and `AI_OFFICE_REQUIRE_BWRAP=true`, which make that a failure. What a worker writes is shown in a real Chrome or Chromium, by its name in the `PATH` or in `CHROME_BIN`; without one that test is skipped, unless `AI_OFFICE_REQUIRE_BROWSER=true`, as in CI. CI also runs `npm audit --omit=dev --audit-level=high` and Semgrep; mark a false positive with `// nosemgrep: <rule>` and say why on the line above.
 
 ## Smoke test
 
@@ -335,6 +337,24 @@ The file goes in [benchmarks](../benchmarks/README.md), where it is checked. Onc
 A swap says little without the run it is compared with, so share that one too: first in the browser, or together with `ai-office benchmark share <base> <swap> --pull-request`.
 
 With the source of AI.Office, `npm run benchmark:share -- <id>` copies the file to `packages/core/benchmarks/`, where the project's own results are, and says which commands to run. There `npm run benchmark -- <options>` builds first, and runs the tests as you changed them.
+
+### Compare results yourself
+
+The checks find what is missing or broken. Whether a text reads well or a page looks good, you say yourself: under *Benchmarks* in the web UI and on the Test lab floor of the building, or in a terminal.
+
+```bash
+ai-office benchmark compare website --save ./compared
+```
+
+```bash
+ai-office benchmark verdict <id> a
+```
+
+You see what two models made of the same test, as A and B. After your verdict (`a`, `b`, `equal`, or `neither` when none is good enough) you see which models they are. `ai-office benchmark verdicts` adds them up. The office picks models you compared least, so you don't have to go through all pairs. A text can still give its model away, when that wrote its own name in it.
+
+What you say stays in your office, in `~/.ai-office/benchmarks/comparisons.json`, and is in its backups. It isn't shared.
+
+The haiku comes with every result, also those of others. For the rest you need runs of your own. A run keeps the files each team made, in the folder of that round under `work/`, and pictures of the website; older runs kept only the pictures. The files aren't in a backup.
 
 ### Read the results
 

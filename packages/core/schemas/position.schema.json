@@ -387,9 +387,14 @@
       "type": "object",
       "properties": {
         "network": {
-          "description": "egress lets the code its workers run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there. When unset, what config.yaml says: none, unless you set it.",
+          "description": "egress lets the code its workers run reach the internet, and so send project files there, but not your own network or this machine. own_network lets it reach your router, other computers and, with bwrap, services on this machine too, once you allowed that for the position. When unset, what config.yaml says: none, unless you set it.",
           "type": "string",
-          "enum": ["none", "egress"]
+          "enum": ["none", "egress", "own_network"],
+          "x-labels": {
+            "none": "No network",
+            "egress": "The internet only",
+            "own_network": "The internet and your own network"
+          }
         },
         "image": {
           "description": "The container image their code and commands run in; the office's when unset",

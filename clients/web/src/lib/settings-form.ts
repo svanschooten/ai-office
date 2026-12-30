@@ -36,6 +36,8 @@ export interface JsonSchema {
   'x-backend'?: string | undefined;
   /** One of these values, or something of your own. */
   'x-choices'?: Choices | undefined;
+  /** What to call each value of an `enum`. */
+  'x-labels'?: Record<string, string> | undefined;
   minimum?: number | undefined;
   exclusiveMinimum?: number | undefined;
   maximum?: number | undefined;
@@ -62,7 +64,7 @@ export type FieldKind =
   | { kind: 'group'; fields: Record<string, JsonSchema> }
   | { kind: 'boolean' }
   | { kind: 'number'; integer: boolean; min?: number | undefined; max?: number | undefined }
-  | { kind: 'choice'; options: string[] }
+  | { kind: 'choice'; options: string[]; labels?: Record<string, string> | undefined }
   | { kind: 'text' }
   | { kind: 'long' }
   | { kind: 'list' }
@@ -116,7 +118,7 @@ export function fieldKind(
   const choices = schema['x-choices'] ?? s['x-choices'];
   if (choices !== undefined) return { kind: 'choices', choices };
   if (s.enum !== undefined && s.enum.every(v => typeof v === 'string')) {
-    return { kind: 'choice', options: s.enum as string[] };
+    return { kind: 'choice', options: s.enum as string[], ...(s['x-labels'] && { labels: s['x-labels'] }) };
   }
   switch (s.type) {
     case 'boolean':

@@ -261,7 +261,7 @@ export interface EventDataMap {
     /** Unset when the template was removed. */
     version?: string | undefined;
     /** Set when the template opens the sandbox's network. */
-    network?: 'egress' | undefined;
+    network?: 'egress' | 'own_network' | undefined;
     /** The sandbox images the template names. */
     images?: string[] | undefined;
   };
