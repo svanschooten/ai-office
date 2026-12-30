@@ -89,6 +89,7 @@ describe('the command set', () => {
       notifications: ['show', 'on', 'off', 'test'],
       board: ['show'],
       task: ['list', 'show', 'cancel', 'accept-script'],
+      file: ['list', 'show', 'download'],
       'save-point': ['list', 'diff', 'restore'],
       open: [],
       playbook: ['list', 'show', 'validate'],
@@ -463,6 +464,10 @@ describe('working with a project', () => {
       (await json('save-point', 'diff', '--file', 'other.html')).count
     ).toBe(0);
 
+    const patch = path.join(home, 'changes.patch');
+    await cli('save-point', 'diff', '--output', patch);
+    expect(fs.readFileSync(patch, 'utf8')).toContain('+two\u001b[2J');
+
     const dry = await json('save-point', 'restore', 'S1', '--dry-run');
     expect(dry).toMatchObject({ changes: { count: 1 }, blocked: [] });
     answer = false;
@@ -484,6 +489,49 @@ describe('working with a project', () => {
     expect(listed.out).toContain('Before going back to S1');
     expect(listed.out).toContain('.env (can hold keys)');
     expect((await cli('save-point', 'restore', 'S9')).code).toBe(EXIT.notFound);
+  });
+
+  it('shows the files of a project and saves them here', async () => {
+    fs.mkdirSync(path.join(root, 'src'));
+    fs.writeFileSync(path.join(root, 'src', 'a.js'), 'one\u001b[2J\r\n\ttwo\n');
+    fs.writeFileSync(path.join(root, 'raw.bin'), Buffer.from([0, 255]));
+    fs.writeFileSync(path.join(root, '.env'), 'KEY=1');
+
+    // Also before the plan, when there is no save point
+    const listed = await cli('file', 'list');
+    expect(listed.out).toMatch(/folder\s+src\/[^]*2 B\s+raw\.bin/);
+    expect(listed.out).toContain('.env (can hold keys)');
+    expect((await json('file', 'list', './src/')).entries).toEqual([
+      { path: 'src/a.js', type: 'file', size: 14 },
+    ]);
+    expect((await cli('file', 'show', 'src/a.js')).out).toBe(
+      'one?[2J\n\ttwo\n'
+    );
+    expect((await cli('file', 'show', 'raw.bin')).out).toContain(
+      'ai-office file download raw.bin'
+    );
+    for (const wrong of ['.env', 'src', 'none']) {
+      expect((await cli('file', 'show', wrong)).code).toBe(EXIT.notFound);
+    }
+    expect((await cli('file', 'show', '../x')).err).toContain(
+      'is not a path in the project'
+    );
+
+    const out = path.join(root, 'out');
+    fs.mkdirSync(out);
+    await json('file', 'download', 'raw.bin', '--output', out);
+    const saved = path.join(out, 'raw.bin');
+    expect(fs.readFileSync(saved)).toEqual(Buffer.from([0, 255]));
+    fs.writeFileSync(saved, 'mine');
+    answer = false;
+    await cli('file', 'download', 'raw.bin', '--output', saved);
+    expect(fs.readFileSync(saved, 'utf8')).toBe('mine');
+    answer = true;
+    await cli('file', 'download', 'raw.bin', '--output', saved);
+    expect(fs.statSync(saved).size).toBe(2);
+    expect(
+      (await cli('file', 'download', 'raw.bin', '--output', 'no/where')).err
+    ).toContain('There is no folder');
   });
 
   it('writes to agents and answers in the thread', async () => {

@@ -60,7 +60,7 @@ Don't answer from what you know of the project without asking them, and don't di
 
 ## The result
 
-The files are in the project's folder: `ai-office project status --json` has it as `rootDirectory`. `ai-office task list --json` has the tasks, `ai-office task show <id>` what was handed in, and the inbox often has a summary from the project manager. Look at the files and at `ai-office save-point diff --patch` yourself before you tell the user that something works: "completed" is what the office says. `ai-office project show` has what it cost.
+The files are in the project's folder: `ai-office project status --json` has it as `rootDirectory`. `ai-office task list --json` has the tasks, `ai-office task show <id>` what was handed in, and the inbox often has a summary from the project manager. `ai-office file` shows them from elsewhere. Look at the files and at `ai-office save-point diff --patch` yourself before you tell the user that something works: "completed" is what the office says. `ai-office project show` has what it cost.
 
 To undo work, show the user `ai-office save-point restore <id> --dry-run`, with an id of `save-point list`; going back is their decision.
 

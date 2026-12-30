@@ -104,6 +104,50 @@ export interface Restored {
   tasks: TaskReturn[];
 }
 
+/** What a folder of a project holds, without what a save point leaves out. */
+export interface FolderEntry {
+  /** From the project's folder. */
+  path: string;
+  type: 'folder' | 'file' | 'link';
+  /** In bytes; only of a file. */
+  size?: number | undefined;
+}
+
+export interface FolderListing {
+  /** Empty for the project's own. */
+  folder: string;
+  /** The save point; unset for the files as they are now. */
+  at?: string | undefined;
+  /** Folders first; the first ones of `count`. */
+  entries: FolderEntry[];
+  count: number;
+  /** What is there and not shown, for what a `.gitignore` doesn't say. */
+  leftOut: LeftOut[];
+}
+
+/** A file to read; it is what a worker wrote. */
+export interface FileText {
+  path: string;
+  at?: string | undefined;
+  size: number;
+  /** Unset for a file that is too long, or isn't text. */
+  text?: string | undefined;
+  why?: 'large' | 'binary' | 'link' | undefined;
+}
+
+export interface FileDownload {
+  /** To save it under. */
+  name: string;
+  size: number;
+  /** In base64: the bytes as they are. */
+  content: string;
+}
+
+/** Which files: those of a save point, or as they are now. */
+export interface FilesAt {
+  at?: string | undefined;
+}
+
 export interface SavePointService {
   list(projectId: ProjectId): Promise<SavePoint[]>;
   changes(
@@ -119,4 +163,25 @@ export interface SavePointService {
     }
   ): Promise<FileChanges>;
   preview(projectId: ProjectId, id: string): Promise<RestorePreview>;
+  folder(
+    projectId: ProjectId,
+    options: FilesAt & { folder?: string | undefined }
+  ): Promise<FolderListing>;
+  text(
+    projectId: ProjectId,
+    options: FilesAt & { path: string }
+  ): Promise<FileText>;
+  download(
+    projectId: ProjectId,
+    options: FilesAt & { path: string }
+  ): Promise<FileDownload>;
+  /** The changes as a file for `git apply`. */
+  downloadChanges(
+    projectId: ProjectId,
+    options: {
+      from?: string | undefined;
+      to?: string | undefined;
+      file?: string | undefined;
+    }
+  ): Promise<FileDownload>;
 }

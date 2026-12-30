@@ -4,6 +4,9 @@ import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
 import {
   FileChangesResource,
+  FileDownloadResource,
+  FileTextResource,
+  FolderListingResource,
   RestoredResource,
   RestorePreviewResource,
   SavePointResource,
@@ -12,6 +15,22 @@ import { IdParams, requireProject } from './common';
 import type { ApiDeps } from './deps';
 
 const SavePointId = z.string().regex(/^S\d+$/i, 'is not a save point');
+/** By its path in the project, with `/` between folders. */
+const ProjectPath = z
+  .string()
+  .min(1)
+  .max(4096)
+  .refine(
+    value =>
+      !value.includes('\0') &&
+      value.split('/').every(part => !['', '.', '..'].includes(part)),
+    'is not a path in the project'
+  );
+const FileQuery = z.strictObject({
+  path: ProjectPath,
+  /** The files as they are now when left out. */
+  at: SavePointId.optional(),
+});
 const SavePointParams = IdParams.extend({ savePoint: SavePointId });
 
 export function savePointRoutes(deps: ApiDeps): Route[] {
@@ -25,6 +44,79 @@ export function savePointRoutes(deps: ApiDeps): Route[] {
   };
 
   return [
+    route({
+      method: 'get',
+      path: '/projects/:id/files',
+      summary: 'What a folder of a project holds, now or at a save point',
+      tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      query: z.strictObject({
+        /** The project's own when left out. */
+        folder: ProjectPath.optional(),
+        /** The files as they are now when left out. */
+        at: SavePointId.optional(),
+      }),
+      response: FolderListingResource,
+      handler: ({ params, query }) => {
+        requireProject(deps, params.id);
+        return savePoints().folder(params.id, query);
+      },
+    }),
+    route({
+      method: 'get',
+      path: '/projects/:id/files/text',
+      summary: "A project's file as text, unless it is too long or isn't text",
+      tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      query: FileQuery,
+      response: FileTextResource,
+      handler: ({ params, query }) => {
+        requireProject(deps, params.id);
+        return savePoints().text(params.id, query);
+      },
+    }),
+    route({
+      method: 'get',
+      path: '/projects/:id/files/download',
+      summary: "A project's file, whatever is in it",
+      tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      query: FileQuery,
+      // In JSON: a page that a worker wrote is never one of the office's own
+      response: FileDownloadResource,
+      handler: ({ params, query }) => {
+        requireProject(deps, params.id);
+        return savePoints().download(params.id, query);
+      },
+    }),
+    route({
+      method: 'get',
+      path: '/projects/:id/changes/download',
+      summary: 'What changed in the files, as a patch for `git apply`',
+      tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      query: z.strictObject({
+        /** The first save point when left out. */
+        from: SavePointId.optional(),
+        /** The files as they are now when left out. */
+        to: SavePointId.optional(),
+        /** Only this file, by its path in the project. */
+        file: z.string().min(1).max(4096).optional(),
+      }),
+      response: FileDownloadResource,
+      handler: ({ params, query }) => {
+        requireProject(deps, params.id);
+        return savePoints().downloadChanges(params.id, query);
+      },
+    }),
     route({
       method: 'get',
       path: '/projects/:id/save-points',

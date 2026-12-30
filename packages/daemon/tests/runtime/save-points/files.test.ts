@@ -46,6 +46,47 @@ describe('the saved files of a project', () => {
   });
   afterEach(() => fs.rmSync(base, { recursive: true, force: true }));
 
+  it('gives folders, content and a patch that git can apply', async () => {
+    write('a.txt', 'one\n');
+    write('src/deep/b.js', 'b\n');
+    write('src/*.js', 'star\n');
+    write('raw.bin', Buffer.from([0, 1, 2]));
+    fs.symlinkSync('/etc/hostname', at('link'));
+    const { tree: then } = await folder.save();
+    const paths = async (where: string) =>
+      (await folder.entries(then, where)).map(e => `${e.type} ${e.path}`);
+    expect(await paths('')).toEqual([
+      'file a.txt',
+      'link link',
+      'file raw.bin',
+      'folder src',
+    ]);
+    expect(await paths('src/')).toEqual(['file src/*.js', 'folder src/deep']);
+    // A name, never a pattern
+    expect(await paths('src/*.js')).toEqual(['file src/*.js']);
+    expect(await paths('*')).toEqual([]);
+    const [raw] = await folder.entries(then, 'raw.bin');
+    expect(raw).toMatchObject({ size: 3 });
+    expect(await folder.content(raw!.id)).toEqual(Buffer.from([0, 1, 2]));
+
+    write('raw.bin', Buffer.from([0, 9]));
+    write('a.txt', Buffer.from('caf\xe9\n', 'latin1'));
+    const { tree: now } = await folder.save();
+    const patch = path.join(base, 'all.patch');
+    fs.writeFileSync(patch, (await folder.wholePatch(then, now))!);
+    const elsewhere = path.join(base, 'elsewhere');
+    fs.mkdirSync(elsewhere);
+    fs.writeFileSync(path.join(elsewhere, 'a.txt'), 'one\n');
+    fs.writeFileSync(path.join(elsewhere, 'raw.bin'), Buffer.from([0, 1, 2]));
+    git(elsewhere, 'init', '-q');
+    git(elsewhere, 'apply', patch);
+    for (const name of ['a.txt', 'raw.bin']) {
+      expect(fs.readFileSync(path.join(elsewhere, name))).toEqual(
+        fs.readFileSync(at(name))
+      );
+    }
+  });
+
   it('brings files back byte for byte, whatever .gitattributes says', async () => {
     const files: Record<string, Buffer> = {
       'crlf.txt': Buffer.from('a\r\nb\r\n'),

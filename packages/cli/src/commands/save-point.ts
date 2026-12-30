@@ -9,17 +9,11 @@ import { ConflictError } from '@svanschooten/ai-office-core/errors';
 import { allPages } from '../api/client';
 import { Outcome, Runner } from '../action';
 import { CommandContext } from '../context';
-import { printable, table } from '../format';
+import { LEFT_OUT, printable, table } from '../format';
+import { saveDownload } from './file';
 
 /** The most files shown before going back; `diff` shows more. */
 const MAX_FILES = 40;
-
-const LEFT_OUT = {
-  large: 'too large',
-  secret: 'can hold keys',
-  repository: 'a git repository of its own',
-  unreadable: "can't be read",
-} as const;
 
 const plural = (count: number, one: string, more = `${one}s`) =>
   `${count} ${count === 1 ? one : more}`;
@@ -115,8 +109,18 @@ async function diff(
   context: CommandContext,
   from: string | undefined,
   to: string | undefined,
-  options: { file?: string; patch?: boolean }
+  options: { file?: string; patch?: boolean; output?: string }
 ): Promise<Outcome> {
+  if (options.output !== undefined) {
+    return saveDownload(
+      context,
+      await context.client.getProjectsByIdChangesDownload(
+        await context.requireProject(),
+        { from, to, file: options.file }
+      ),
+      options.output
+    );
+  }
   const data = await context.client.getProjectsByIdChanges(
     await context.requireProject(),
     {
@@ -132,7 +136,7 @@ async function diff(
   }
   if (data.patchTooLarge === true) {
     context.info(
-      'The changes are too long to show as text. Choose one file with --file.'
+      'The changes are too long to show as text. Choose one file with --file, or save them with --output.'
     );
   }
   return {
@@ -248,6 +252,10 @@ export function registerSavePointCommands(program: Command, run: Runner) {
     .argument('[to]', 'Another one (default: the files as they are now)')
     .option('--patch', 'Show the changes themselves, not only their numbers')
     .option('--file <path>', 'Only this file, by its path in the project')
+    .option(
+      '--output <path>',
+      'Save the changes on this computer, as a patch for git apply'
+    )
     .action(run.action(diff));
 
   savePoint
