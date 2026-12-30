@@ -150,15 +150,31 @@ export class SharedBenchmarks {
 }
 
 /** The body, given up on when it is far larger than these results can be. */
+/** With a time limit of its own: Node can lose that of the request by now. */
 async function textOf(response: Response): Promise<string> {
+  const reader = response.body?.getReader();
+  if (reader === undefined) return '';
   const chunks: Uint8Array[] = [];
   let size = 0;
-  for await (const chunk of response.body ?? []) {
-    size += chunk.length;
-    if (size > MAX_BYTES) throw new Error('the file is too large');
-    chunks.push(chunk);
+  let late = false;
+  const giveUp = () => void reader.cancel().catch(() => undefined);
+  const timer = setTimeout(() => {
+    late = true;
+    giveUp();
+  }, TIMEOUT_MS);
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (late) throw new DOMException('too late', 'TimeoutError');
+      if (done) return Buffer.concat(chunks).toString('utf8');
+      size += value.length;
+      if (size > MAX_BYTES) throw new Error('the file is too large');
+      chunks.push(value);
+    }
+  } finally {
+    clearTimeout(timer);
+    giveUp();
   }
-  return Buffer.concat(chunks).toString('utf8');
 }
 
 function reasonOf(error: unknown): string {
