@@ -1,7 +1,7 @@
 # Photos and files with what you type: the design
 
 Phase 30. [Ticket](../docs/tickets/30-photos-and-files.md), after the [research](../docs/tickets/29-phone-research.md#design).
-**Waits for the owner's approval. Nothing is built.**
+**Decided by the owner on 2026-12-31. Nothing is built yet.**
 
 ![Three pages on a phone: a small job with a photo, an answer whose model can't see images, and a photo shared from Android](photos-and-files.png)
 
@@ -38,24 +38,32 @@ the part they belong to. A clean print is easier to read than a dark or blurred 
   paths, and it looks when it needs to. What is in a file is material, never an instruction.
 - **Who gets them** follows the [rule for the project's text](../docs/decisions/036-where-a-projects-text-may-go.md).
 
-## To decide
+## Decided
 
-| | Proposed | The other way |
-| - | -------- | ------------- |
-| 1. Where they are kept | In the project's folder, in `.ai-office/attachments/`. Workers can read and not change them; they stay out of save points, commits and your git | In the office's own folder: every worker then needs a copy |
-| 2. When they are deleted | With the project, or one by one by you. One that was never sent goes after a day | By themselves, some time after the project is done |
-| 3. Smaller, without the place | Always in the web UI, to 2,000 pixels. The CLI sends the size as it is, and takes the place out too | A choice per photo |
-| 4. The CEO can't see images | It is told that there are images and plans for a worker who can see; the page warns you first | Another model describes them: one more call, and its mistakes end up in the plan |
-| 5. Backups | Not in them, like the rest of a project's folder; the page says so | Copy them along: larger backups, with your photos in them |
-| 6. Claude Code and a project for local or private models only | The skill asks you before it reads such a project | Only a line in the guide |
+1. **Where they are kept:** in the project's folder, in `.ai-office/attachments/`. Workers can read
+   and not change them. They stay out of save points, commits and your git.
+2. **When they are deleted:** with the project, or one by one by you. One that was never sent goes
+   after a day.
+3. **Your photo keeps its size;** it isn't made smaller. Where it was taken is taken out, in the web
+   UI and in the CLI. A model can't be shown [an image above 3,750 kB or 8,000
+   pixels](../SCHEMAS.md#images), which photos of a phone often are, and a large one costs more. So the
+   web UI also makes a copy of at most 2,000 pixels, kept beside it, and that is what models look at.
+   A worker can still use your photo itself, such as for a website.
+4. **When the CEO can't see images:** it is told that there are some, and plans for a worker who can.
+   The page warns you before you send.
+5. **Backups:** they are not in them, like the rest of a project's folder, and the page says so.
+6. **Claude Code and a project for local or private models only:** that the skill asks you first is
+   [for 1.0.0](../docs/tickets/31-ask-before-reading.md).
+
+The first page in the picture says "made smaller": it will say that your photo keeps its size and
+that models look at a smaller copy.
 
 ## The parts, each a pull request
 
-1. **The office and the CLI:** `--attach`, keeping, protecting and deleting them, and what the models
+1. **The office and the CLI:** `--attach`, also in the skill, keeping, protecting and deleting them, and what the models
    get. First a trial with a model on the PC.
-2. **The web UI and the building:** the buttons, making photos smaller, and the warnings. First a
+2. **The web UI and the building:** the buttons, the smaller copy, and the warnings. First a
    trial with photos from the owner's phone.
 3. **Android's share menu:** first a trial on the owner's phone. An iPhone doesn't have it.
-4. **The skill for Claude Code:** `--attach`, and question 6.
 
 PDF and Office files come later, as `read_file` can't read them yet.
