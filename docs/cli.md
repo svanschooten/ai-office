@@ -785,6 +785,8 @@ Commands:
   continue [options] <id> [note]  Have a job that stopped go on, or tell its worker
                                   something
   to-project <id>                 Make a job that is too large a project with a team
+  from-project [project]          Have one worker do a project whose team is proposed,
+                                  without that team
 
 Examples:
   $ ai-office job start "Summarize the PDF files in this folder"
@@ -866,6 +868,23 @@ Options:
 
 Examples:
   $ ai-office job to-project <id>
+```
+
+## ai-office job from-project
+
+```text
+Usage: ai-office job from-project [options] [project]
+
+Have one worker do a project whose team is proposed, without that team
+
+Arguments:
+  project     Project ID (default: the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office job from-project <id>
 ```
 
 ## ai-office routine

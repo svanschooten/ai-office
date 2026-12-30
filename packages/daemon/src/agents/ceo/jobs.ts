@@ -175,6 +175,72 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
     });
   }
 
+  /** The CEO may say one worker can do it: not of what the user wants more of. */
+  async mayPropose(id: ProjectId): Promise<boolean> {
+    const { state, checkpoints } = this.ctx.office.getDatabase();
+    // It was a job already, and too large for that
+    if ((await state.get(hireKey(id))) !== undefined) return false;
+    return (await checkpoints.list(id)).length === 0;
+  }
+
+  fromProject(id: ProjectId): Promise<Project> {
+    return this.ctx.serialize(async () => {
+      this.ctx.requireRunning();
+      const { office } = this.ctx;
+      const project = office.getProject(id);
+      if (project === undefined) throw new NotFoundError('Project', id);
+      if (project.kind === 'job') {
+        throw new ConflictError(`${id} is a small job already`);
+      }
+      if (project.status !== 'proposed') {
+        throw new ConflictError(
+          `Project ${id} is ${project.status}: it can be done as a small job only while its team waits for your approval`
+        );
+      }
+      this.ctx.requireAwayFromOffice(project);
+      this.projects.requireFolderForJob(project);
+      const { state, checkpoints } = office.getDatabase();
+      if ((await checkpoints.list(id)).length > 0) {
+        throw new ConflictError(
+          `Project ${id} has checkpoints, which a small job can't have: its result comes to you when it is done. Drop them first: ai-office checkpoint list`
+        );
+      }
+      const hire = this.hireFor({ rootDirectory: project.rootDirectory });
+      await this.ctx.hiring.requireRoom(1);
+      const brief = await this.projects.briefOf(project);
+      const team = office.getTeam(project.teamId ?? '');
+      // As when the team is approved: the user may have set one with it
+      const wanted =
+        team && this.ctx.proposals.proposalOf(project, team).budget;
+      await state.set(hireKey(id), JSON.stringify(hire));
+      const { kind, description, details, budget } = project;
+      // The worker gets the user's own words, not what the CEO made of them
+      Object.assign(project, {
+        kind: 'job',
+        description: brief,
+        details: undefined,
+        budget:
+          wanted === undefined
+            ? budget
+            : { ...budget, ...wanted, warned: false },
+      });
+      try {
+        await office.lifecycle.project(project, 'to_job', 'user');
+      } catch (error) {
+        Object.assign(project, { kind, description, details, budget });
+        throw error;
+      }
+      try {
+        await this.begin(project);
+      } catch (error) {
+        // Resuming it goes on with what is left
+        await office.pauseProject(id);
+        throw error;
+      }
+      return project;
+    });
+  }
+
   /** The office stopped while a job was made a project: do what is left. */
   async finishToProject(): Promise<void> {
     const { office } = this.ctx;
@@ -261,7 +327,7 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
     if (project.status !== 'executing') return;
     const tasks = await this.ctx.office.getDatabase().tasks.list(project.id);
     if (
-      tasks.length > 0 &&
+      tasks.some(t => t.status === 'done') &&
       tasks.every(t => CLOSED_TASK_STATUSES.includes(t.status))
     ) {
       await this.done(project.id);
@@ -273,6 +339,7 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
   /** From staffing to work: what is there already is not done again. */
   private async begin(project: Project): Promise<void> {
     const { savePoints, office } = this.ctx;
+    await this.projects.leaveProposal(project);
     // Before the worker starts: what it makes is compared with it
     const saved = await savePoints?.list(project.id);
     if (saved?.length === 0) {

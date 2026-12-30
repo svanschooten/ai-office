@@ -226,6 +226,14 @@ If it turns out to be too much for one worker, make it a project. The worker lea
 ai-office job to-project <id>
 ```
 
+The other way round also works. When you create a project and the CEO thinks one worker can do all of it, it says so with the team it proposes. You choose: approve the team, or have one worker do it:
+
+```bash
+ai-office job from-project <id>
+```
+
+You can also choose that when the CEO doesn't say so, as long as the team isn't approved. The worker gets your own words, also what you changed or added in `project.md`, and your answers to the CEO's questions. A budget you set in the proposal goes along. A project with [checkpoints](#checkpoints) can't become a job: drop them first.
+
 - **Its budget** is `budgets.job` in the settings, 500,000 tokens at first. `--tokens` and `--cost` set another for one job, and with `job continue` they add to what it used. It counts the tokens of every call, also those a provider has cached. At the limit the job is paused, and your inbox says so.
 - **Who does it** is the position `assistant`. `--position coder` picks another, and `--backend` and `--model` another model.
 - **Everything else** goes as with a project: `ai-office project show`, `pause`, `resume`, `cancel` and `archive`, and `ai-office task` and `save-point`. Give the job's id: `ai-office job list` has it. Only [checkpoints](#checkpoints) are not for jobs: the result comes to you anyway.
@@ -236,6 +244,7 @@ In the web UI:
 
 - Start one with **Projects → Small job**, or in the building at the *Reception* in the lobby. An admin can also choose the position and the model there, under *More choices*.
 - When the worker is stuck or its budget ran out, answer it or let it use more in the **Inbox**, on the job's page, or in your tray in the penthouse. *Make it a project* is there too.
+- When the CEO proposes a team for a project, *Do it as a small job* is beside *Approve team*, on the project's page and at the *Meeting table* on its floor.
 - The job's page and the *Delivery table* have what the worker wrote, with *Accept* and *Ask for a change*.
 - To tell a worker something while it is at work, use *Messages* on the job's page, or the *Post box* on its floor.
 
@@ -267,6 +276,8 @@ ai-office routine show R1
 - **When it goes wrong three times in a row,** the routine stops, and your inbox says why. That counts runs that failed, that couldn't start, or that were skipped because the last one waits for you. Have it go on with `ai-office routine resume R1`.
 - **Positions, playbooks and checks** in the folder are shown to you when you add the routine. If they change later, a run doesn't start until you accept them: run or resume the routine yourself, and it asks.
 - **Change it** with `ai-office routine edit R1 --at 09:00` (a limit you don't name stays), stop it for a while with `routine pause`, and take it away with `routine remove`.
+
+**In the web UI** all of this is on *Routines*, with the runs of the coming two weeks. In the building it is on the calendar in the lobby, with a note on it when a routine stopped.
 
 In the API these are at `/api/v1/routines`; changing one takes the scope `approve`.
 

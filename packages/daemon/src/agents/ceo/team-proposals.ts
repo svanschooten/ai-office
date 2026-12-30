@@ -50,7 +50,8 @@ export class TeamProposals implements ProposalService, ProposalSteps {
         projectId,
         teamId,
         team.status,
-        this.proposalOf(project, team)
+        this.proposalOf(project, team),
+        team.analysis.one_worker
       )
     );
   }
@@ -190,7 +191,13 @@ export class TeamProposals implements ProposalService, ProposalSteps {
       operations,
       this.proposalContext(project)
     );
-    const result = describeProposal(projectId, teamId, team.status, state);
+    const result = describeProposal(
+      projectId,
+      teamId,
+      team.status,
+      state,
+      team.analysis.one_worker
+    );
     if (dryRun) return this.showNetwork(project, result, templates);
 
     for (const source of templates) {
@@ -288,7 +295,8 @@ function describeProposal(
   projectId: ProjectId,
   teamId: TeamId,
   status: string,
-  state: ProposalState
+  state: ProposalState,
+  oneWorker: boolean | undefined
 ): TeamProposal {
   return {
     projectId,
@@ -297,6 +305,8 @@ function describeProposal(
     project_managers: state.slots.filter(s => s.role === 'project_manager')
       .length,
     ...state,
+    // Once it is hired there is nothing to choose any more
+    smallJob: oneWorker === true && status === 'proposed' ? true : undefined,
   };
 }
 

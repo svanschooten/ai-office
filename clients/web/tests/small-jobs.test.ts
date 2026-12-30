@@ -4,12 +4,13 @@ import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ref, toValue } from 'vue';
 
-const api = vi.hoisted(() => ({ postJobs: vi.fn(), postJobsByIdContinue: vi.fn(), postJobsByIdToProject: vi.fn(), getMessages: vi.fn() }));
+const api = vi.hoisted(() => ({ postJobs: vi.fn(), postJobsByIdContinue: vi.fn(), postJobsByIdToProject: vi.fn(), postProjectsByIdToJob: vi.fn(), getMessages: vi.fn() }));
 const scopes = new Set<string>();
 const tasks = ref<Task[]>([]);
 const inbox = ref<InboxItem[]>([]);
 const projects = ref<Project[]>([]);
 const positions = ref(new Map<string, Position>());
+const proposal = ref<unknown>();
 const none = () => ({ data: ref(undefined), error: ref(null), isLoading: ref(false) });
 vi.mock('@/api/client', () => ({ api, may: (scope: string) => scopes.has(scope), describeError: String }));
 vi.mock('@/api/queries', () => ({
@@ -21,6 +22,10 @@ vi.mock('@/api/queries', () => ({
   usePendingStaff: () => ({ data: ref([]) }),
   usePositions: (enabled: unknown) => ({ data: toValue(enabled as boolean) ? positions : ref(undefined), error: ref(null) }),
   useProject: () => ({ data: ref({ project: projects.value[0], etag: '"1"' }), error: ref(null) }),
+  useProposal: () => ({ data: proposal, error: ref(null) }),
+  useCheckpoints: none,
+  usePlan: none,
+  useAnswers: none,
   useSnapshot: none,
   useUsage: none,
   useThreads: none,
@@ -68,6 +73,35 @@ beforeEach(() => {
       { id: 'pm', name: 'Manager', role: 'project_manager' },
     ].map(p => [p.id, p as Position])
   );
+});
+
+describe('a small job in place of a team', () => {
+  const panel = async (smallJob?: true) => {
+    const { default: TeamProposalPanel } = await import('@/components/project/TeamProposalPanel.vue');
+    proposal.value = { etag: '"1"', proposal: { projectId: 'p1', teamId: 'team-p1', status: 'proposed', project_managers: 1, slots: [], smallJob } };
+    return mount(TeamProposalPanel, { props: { projectId: 'p1' }, global, attachTo: document.body });
+  };
+
+  it('says so when the CEO thinks one worker can do it', async () => {
+    expect((await panel(true)).get('[role="note"]').text()).toContain('One worker can do this');
+    expect((await panel()).find('[role="note"]').exists()).toBe(false);
+  });
+
+  it('is there to choose either way, after a question', async () => {
+    const view = await panel();
+    await button(view, 'Do it as a small job')!.trigger('click');
+    await flushPromises();
+    expect(api.postProjectsByIdToJob).not.toHaveBeenCalled();
+    const start = [...document.querySelectorAll('button')].find(b => b.textContent?.trim() === 'Start');
+    start!.click();
+    await flushPromises();
+    expect(api.postProjectsByIdToJob).toHaveBeenCalledWith('p1');
+  });
+
+  it('is not for who may not approve', async () => {
+    scopes.delete('approve');
+    expect(button(await panel(true), 'Do it as a small job')).toBeUndefined();
+  });
 });
 
 describe('starting a small job', () => {
@@ -239,6 +273,14 @@ describe('a small job elsewhere', () => {
     await flushPromises();
     expect(view.findAll('[role="tab"]').map(t => t.text())).toEqual(['Tasks', 'What to do']);
     expect(view.text()).toContain('Sum it up');
+  });
+
+  it('shows what to do once a project has become a job', async () => {
+    const view = mount(BoardPanel, { props: { projectId: 'j1', first: 'plan' }, global });
+    await flushPromises();
+    await view.setProps({ job: true });
+    await flushPromises();
+    expect(view.get('[role="tab"][data-state="active"]').text()).toBe('What to do');
   });
 });
 

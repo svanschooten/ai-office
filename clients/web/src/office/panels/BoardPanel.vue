@@ -21,7 +21,8 @@ const project = computed(() => query.data.value?.project);
 </script>
 
 <template>
-  <TabsRoot :default-value="job && first === 'plan' ? 'brief' : first">
+  <!-- A project that becomes a small job loses its plan: start at the brief -->
+  <TabsRoot :key="String(job)" :default-value="job && first === 'plan' ? 'brief' : first">
     <TabsList class="tabs-list" aria-label="On the whiteboard">
       <TabsTrigger value="tasks" class="tab"><SquareKanban aria-hidden="true" />Tasks</TabsTrigger>
       <TabsTrigger v-if="!job" value="plan" class="tab"><ScrollText aria-hidden="true" />Plan</TabsTrigger>

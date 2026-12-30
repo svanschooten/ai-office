@@ -381,6 +381,9 @@ describe('routines', { timeout: 30_000 }, () => {
     expect((await routines.edit('R1', { budget: { cost: 3 } })).budget).toEqual(
       { tokens: 5, cost: 3 }
     );
+    // Null takes one away
+    const { budget } = await routines.edit('R1', { budget: { tokens: null } });
+    expect(budget).toEqual({ cost: 3 });
     const changed = await routines.edit('r1', {
       name: ' Total ',
       budget: null,
