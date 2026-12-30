@@ -168,6 +168,19 @@ export class EventStreams {
     this.wake(stream);
   }
 
+  /** Access was withdrawn: end the streams that may no longer read, now. */
+  async recheck(): Promise<void> {
+    await Promise.all(
+      Array.from(this.streams, async stream => {
+        try {
+          if (!(await stream.request.allowed())) this.end(stream, 'revoked');
+        } catch (error) {
+          this.failed(error);
+        }
+      })
+    );
+  }
+
   /** End every stream; clients resume once the office is back. */
   close(): void {
     for (const stream of Array.from(this.streams)) {
