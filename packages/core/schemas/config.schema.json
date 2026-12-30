@@ -325,6 +325,19 @@
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
+        },
+        "max_sandboxes": {
+          "description": "Most sandboxes running at once on this PC, over all projects. Another command waits until one ends. As many as `max_parallel_turns` when unset.",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "min_free_memory_mb": {
+          "default": 512,
+          "description": "Memory of this PC, in MB, that stays free: another sandbox waits as long as it could take more than that leaves (`execution.memory_mb`). One can always run. 0 turns it off.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       }
     },

@@ -3267,6 +3267,7 @@ Options:
   --api-key <apiKey>    API key, kept in secrets.yaml for your user alone; - reads it from
                         stdin
   --clear-api-key       Remove the stored API key
+  --clear-api-key-env   Take the key from no variable any more, but from secrets.yaml
   -h, --help            display help for command
 
 Examples:

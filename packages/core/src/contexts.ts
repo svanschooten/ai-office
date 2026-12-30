@@ -200,5 +200,7 @@ export class ContextStore {
       flag: 'wx',
     });
     fs.renameSync(temporary, this.file);
+    // Not read any more, and it may hold a token that was replaced since
+    fs.rmSync(this.formerFile, { force: true });
   }
 }

@@ -71,6 +71,7 @@ import { CEOWorker } from './agents/ceo/agent';
 import { liveSettingsOf } from './agents/worker/spawner';
 import type { ExecutionService } from './runtime/execution/service';
 import { officeId } from './runtime/execution/office-id';
+import type { RoomLimits } from './runtime/execution/sandbox-room';
 import { HttpServer } from './api/http-server';
 import { checkServer, serverRisks } from './api/server-settings';
 import { Authenticator } from './api/auth/authenticator';
@@ -557,6 +558,8 @@ export function createOffice(
     }
   });
 
+  ceo.limitSandboxes(roomLimits(global));
+
   const stalls = new StallMonitor({
     database,
     messageBus,
@@ -604,6 +607,7 @@ export function createOffice(
     checkServer: (was, is) => checkServer(was, is, paths.home),
     serverRisks,
     backends: config.backends,
+    secrets: config.secrets,
     events,
     notify: notifyOnce,
     apply: next => {
@@ -612,6 +616,7 @@ export function createOffice(
       office.setMaxConcurrentTeams(next.max_concurrent_teams);
       budgets.configure(budgetSettings(next));
       scheduler.configure(schedulerSettings(next));
+      ceo.limitSandboxes(roomLimits(next));
       modelCalls.set(next.model_calls.timeout_seconds * 1000);
       stalls.configure(next.stall.minutes);
       // Hired workers and the CEO follow too, not only new hires
@@ -1043,6 +1048,17 @@ function budgetSettings(global: OfficeConfig['global']): BudgetSettings {
       maxSteps: global.budgets.turn.max_steps,
       maxTokens: global.budgets.turn.max_tokens,
     },
+  };
+}
+
+function roomLimits({
+  execution,
+  scheduler,
+}: OfficeConfig['global']): RoomLimits {
+  return {
+    maxSandboxes: scheduler.max_sandboxes ?? scheduler.max_parallel_turns,
+    minFreeMemoryMb: scheduler.min_free_memory_mb,
+    sandboxMemoryMb: execution.memory_mb,
   };
 }
 
