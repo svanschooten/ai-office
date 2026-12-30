@@ -10,6 +10,7 @@ import type { MessageBus } from '@svanschooten/ai-office-core/message-bus';
 import type {
   HiringService,
   InboxService,
+  JobService,
   ProjectService,
 } from '@svanschooten/ai-office-core/services';
 import type { Task, TaskBoard } from '@svanschooten/ai-office-core/tasks';
@@ -44,6 +45,8 @@ import type { EventStreams } from '../stream/hub';
 /** What the API asks of the CEO. */
 export interface CeoApi {
   projects: ProjectService;
+  /** Behind `/jobs`. */
+  jobs: JobService;
   inbox: InboxService;
   notifications: Pick<OfficeNotifications, 'read'>;
   hiring: HiringService;

@@ -24,6 +24,34 @@ export interface SubmitProjectParams {
   maxCheckpoints?: number | undefined;
 }
 
+export interface StartJobParams extends SubmitProjectParams {
+  /** The position of its worker; the assistant's when unset. */
+  position?: string | undefined;
+  /** Both, or the position's own. */
+  backend?: string | undefined;
+  model?: string | undefined;
+  /** What it may use, instead of `budgets.job`. */
+  budget?: Pick<ProjectBudget, 'tokens' | 'cost'> | undefined;
+}
+
+/** Small jobs: projects of one worker, without a team or plan. */
+export interface JobService {
+  start(params: StartJobParams): Promise<Project>;
+  /**
+   * Have a job that stopped go on: with an answer to what stopped it, more
+   * budget, or both.
+   */
+  goOn(
+    id: ProjectId,
+    how: {
+      note?: string | undefined;
+      more?: Pick<ProjectBudget, 'tokens' | 'cost'> | undefined;
+    }
+  ): Promise<Project>;
+  /** Make a job that is too large a project: the CEO proposes a team. */
+  toProject(id: ProjectId): Promise<Project>;
+}
+
 /** The team fields `updateProjectTeam` may change. */
 export const PATCHABLE_TEAM_FIELDS = ['status'] as const;
 

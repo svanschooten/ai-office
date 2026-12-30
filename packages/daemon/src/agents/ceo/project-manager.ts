@@ -42,6 +42,7 @@ import type { PositionCatalog } from '@svanschooten/ai-office-core/config/positi
 import { Agent } from '@mastra/core/agent';
 import { EventSink, NO_EVENTS } from '@svanschooten/ai-office-core/events';
 import type { CallMeter } from '../base-agent';
+import { TurnInterrupted } from '../../runtime/interrupts';
 import { BackendUnavailableError } from '../../runtime/model-errors';
 import {
   answersBrief,
@@ -220,12 +221,13 @@ Status: {{status}}
   }
 
   /**
-   * Fail the project and say so, unless its backend is unusable (the
-   * analysis is put aside and runs again later) or it moved on meanwhile.
+   * Fail the project and say so, unless it moved on meanwhile, or the analysis
+   * runs again later: its backend is unusable, or the office stops.
    */
   private async analysisFailed(project: Project, error: unknown) {
     if (
       error instanceof BackendUnavailableError ||
+      error instanceof TurnInterrupted ||
       project.status !== 'analyzing'
     ) {
       return;

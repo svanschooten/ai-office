@@ -159,6 +159,8 @@ export class TaskMessages {
     message: Pick<Message, 'subject' | 'markdown' | 'metadata'>,
     intent: 'inform' | 'delegate' = 'inform'
   ): Promise<string | undefined> {
+    // A small job has none: its worker and the user hear what they need
+    if (this.deps.project(projectId)?.kind === 'job') return undefined;
     const id = newId();
     try {
       await this.deps.messageBus.publish({

@@ -3,7 +3,9 @@ import type { Project } from '@svanschooten/ai-office-core/types';
 import {
   NotFoundError,
   ValidationError,
+  errorMessage,
 } from '@svanschooten/ai-office-core/errors';
+import { validateRootDirectory } from '../guards';
 import type { ApiDeps } from './deps';
 
 export const IdParams = z.strictObject({ id: z.string().min(1) });
@@ -22,6 +24,15 @@ export function requireProject(deps: ApiDeps, id: string): Project {
   const project = deps.ceo.projects.getProject(id);
   if (project === undefined) throw new NotFoundError('Project', id);
   return project;
+}
+
+/** The folder a request names, or a refusal of it. */
+export function safeRoot(deps: ApiDeps, rootDirectory: string): string {
+  try {
+    return validateRootDirectory(rootDirectory, deps.workspace);
+  } catch (error) {
+    throw new ValidationError('rootDirectory', errorMessage(error));
+  }
 }
 
 export const done = { success: true } as const;

@@ -139,6 +139,28 @@ describe('office limits', () => {
     expect(office.admission('p1')).toBe('run');
   });
 
+  it('lets a project that waits at a checkpoint give up its slot', async () => {
+    await start({});
+    office = Object.assign(office, { maxConcurrentTeams: 1 });
+    await ceo.hiring.approveTeam(await propose('p1', 1));
+    await ceo.hiring.approveTeam(await propose('p2', 1));
+    for (const id of ['p1', 'p2']) office.getProject(id)!.status = 'executing';
+    const { checkpoints } = ceo.board;
+    const added = await checkpoints.add('p1', { kind: 'result' });
+    expect(office.admission('p2')).toBe('queued');
+
+    // All its work is done, and the user is asked about the result
+    await ceo.board.settle('p1', () => checkpoints.atTheEnd('p1'));
+    expect(office.admission('p2')).toBe('run');
+    expect(office.admission('p1')).toBe('queued');
+    expect(office.queuedProjects()).toEqual([]);
+
+    await checkpoints.askForChange('p1', added.id, 'Make it shorter');
+    expect(office.queuedProjects()).toEqual(['p1']);
+    office.getProject('p2')!.status = 'completed';
+    expect(office.admission('p1')).toBe('run');
+  });
+
   it('gives each worker its project from the start', async () => {
     await start({});
     await ceo.hiring.approveTeam(await propose('p1', 1));

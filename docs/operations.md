@@ -198,6 +198,42 @@ The new folder has to be one a new project could have ([project folders](../SCHE
 
 In the API it is `PATCH /api/v1/projects/<id>` with `{"rootDirectory": "/new/folder"}`. For a folder with such files it answers `confirmation_required` and lists them; send `"acceptOfficeFiles": true` as well once you have looked. A token limited to projects can't move one.
 
+## Small jobs
+
+For something that needs no team, have one worker do it:
+
+```bash
+ai-office job start "Summarize the PDF files in this folder in summary.md"
+```
+
+It works in the folder you are in, or in that of `--dir`, which has to be there. There is no team and no plan to approve: starting it is your approval. The worker works in the same sandbox as any other, with the same checks, and the office saves the files before and after ([save points](#save-points)).
+
+Your inbox gets the result. Then accept it or [ask for a change](#accept-a-result-or-ask-for-a-change), with the job's id:
+
+```bash
+ai-office project change "Half as long" <id>
+```
+
+If the worker can't go on, your inbox has its question. Answer it, and the job goes on:
+
+```bash
+ai-office job continue <id> "Leave out the drafts"
+```
+
+If it turns out to be too much for one worker, make it a project. The worker leaves, its files stay, and the CEO proposes a team:
+
+```bash
+ai-office job to-project <id>
+```
+
+- **Its budget** is `budgets.job` in the settings, 500,000 tokens at first. `--tokens` and `--cost` set another for one job, and with `job continue` they add to what it used. It counts the tokens of every call, also those a provider has cached. At the limit the job is paused, and your inbox says so.
+- **Who does it** is the position `assistant`. `--position coder` picks another, and `--backend` and `--model` another model.
+- **Everything else** goes as with a project: `ai-office project show`, `pause`, `resume`, `cancel` and `archive`, and `ai-office task` and `save-point`. Give the job's id: `ai-office job list` has it. Only [checkpoints](#checkpoints) are not for jobs: the result comes to you anyway.
+- **One at a time in a folder:** a job doesn't start in a folder where a project or another job is at work.
+- **Nobody checks the work** but you: there is no project manager to do so. For work that matters, a project is better.
+
+In the API it is `POST /api/v1/jobs`, with the scope `approve`. A job is in the list of projects, with `"kind": "job"`.
+
 ## Checkpoints
 
 A checkpoint is a moment where you want to look at the work before it goes on. There are none by default. Add them when you create a project, or later:
@@ -275,7 +311,7 @@ You don't have to do either: a completed project stays complete, and can be arch
 Asking for a change makes the project go on at once, without a new plan to approve:
 
 - It first shows what the project spent, and what the change may use. `--cost` and `--tokens` are on top of what was spent so far. Without them the change may use what is left of the budget, or has no limit when the project has none.
-- Your words become a task on the board, and the project manager gets them. The project isn't complete again before that task is closed. To call the change off, run `ai-office task cancel <id>`, and have the manager complete the project.
+- Your words become a task on the board, and the project manager gets them. The project isn't complete again before that task is closed. To call the change off, run `ai-office task cancel <id>`, and have the manager complete the project; a [small job](#small-jobs) is completed by it.
 - The team comes back with what it remembers. Until then its workers stay with the project, and use no model. If the project manager has left, the project pauses, and your inbox has the new one to approve.
 - For a large change with a plan of its own, create a new project in the same folder once this one is archived.
 

@@ -58,6 +58,9 @@ describe('checks on hand-in', () => {
     typeof vi.fn<(request: RunRequest) => Promise<RunResult>>
   >;
   let events: EventInput[];
+  let project: Project;
+  /** What the office was told of a small job. */
+  let told: string[];
 
   const define = (text: string) => {
     fs.mkdirSync(path.join(root, '.ai-office'), { recursive: true });
@@ -89,7 +92,8 @@ describe('checks on hand-in', () => {
     database = new OfficeDatabase(':memory:');
     await database.initializeSchema();
     const now = new Date().toISOString();
-    const project: Project = {
+    told = [];
+    project = {
       id: 'p1',
       name: 'Atlas',
       description: 'd',
@@ -148,6 +152,10 @@ describe('checks on hand-in', () => {
       events: { emit: async (e: EventInput) => void events.push(e) } as never,
       project: id => (id === 'p1' ? project : undefined),
       checks,
+      jobs: {
+        done: async id => void told.push(`${id} is done`),
+        stopped: async ({ note }) => void told.push(note ?? ''),
+      },
     });
   });
 
@@ -266,6 +274,33 @@ describe('checks on hand-in', () => {
     await board.submit(ada, 'T1', 'done');
     await board.update(lead, 'T1', { status: 'done' });
     expect((await task()).status).toBe('done');
+  });
+
+  it('stops a small job whose checks keep failing, and passes it once they do', async () => {
+    tests();
+    project.kind = 'job';
+    await board.giveJob('p1', ada.workerId, 'Mend the site');
+    await board.start(ada, 'T1');
+    fails();
+    for (let time = 1; time <= 3; time++) {
+      expect((await board.submit(ada, 'T1', 'done')).status).toBe(
+        'in_progress'
+      );
+    }
+    expect((await board.submit(ada, 'T1', 'done')).status).toBe('blocked');
+    expect(told).toHaveLength(1);
+    expect(told[0]).toContain('Its checks keep failing: tests');
+    expect(await mail('worker-lead')).toEqual([]);
+
+    // The user's word gives it its tries back
+    expect(await board.goOnWithJob('p1', 'Look at the port')).toBe(true);
+    expect((await task()).note).toContain('Look at the port');
+    await board.start(ada, 'T1');
+    expect((await board.submit(ada, 'T1', 'done')).status).toBe('in_progress');
+    run.mockResolvedValue(ran());
+    expect((await board.submit(ada, 'T1', 'done')).status).toBe('done');
+    expect(told.at(-1)).toBe('p1 is done');
+    expect(await board.goOnWithJob('p1', undefined)).toBe(false);
   });
 
   it('tells the manager what failed when the owner gives up', async () => {

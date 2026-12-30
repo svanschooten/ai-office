@@ -41,7 +41,9 @@ export function instructionsFor(
   position: PositionConfig,
   variables: Record<string, Record<string, string>> | undefined,
   playbooks: readonly Playbook[],
-  objective: string | undefined
+  objective: string | undefined,
+  /** It does a small job, without a team. */
+  alone = false
 ): string {
   const role = renderTemplate(position.system_prompt, {
     ...promptVariablesOf(position, variables),
@@ -55,7 +57,7 @@ export function instructionsFor(
     role +
     HOW_YOU_WORK +
     playbookIndex(playbooks) +
-    teamInstructions(config, objective)
+    (alone ? JOB_INSTRUCTIONS : teamInstructions(config, objective))
   );
 }
 
@@ -94,6 +96,14 @@ export function objectiveOf(project: Project | undefined): string | undefined {
     ? `${text.slice(0, MAX_OBJECTIVE_CHARS - 1)}…`
     : text;
 }
+
+/** What the worker of a small job has instead of a team. */
+const JOB_INSTRUCTIONS = `
+- You do a small job for the user on your own: there is no team, no project manager and no plan. Nobody checks your work after you, so check it yourself before you hand it in.
+- Start with task_start. When all of it is done, call task_submit: its summary is what the user reads, so say what you did and which files you made or changed, or give the answer that was asked for in full.
+- Settle small choices yourself, and say in the summary what you chose.
+- If you can't go on without the user, call task_block with your question. If the job turns out to be much more than one worker can do well, don't do half of it: call task_block, say what is done and what is left, and that it is work for a team.
+`;
 
 /** Who in the team a worker turns to, and what the project is for. */
 function teamInstructions(
