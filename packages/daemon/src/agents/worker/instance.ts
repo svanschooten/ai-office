@@ -89,6 +89,7 @@ import type {
   TaskBoard,
 } from '@svanschooten/ai-office-core/tasks';
 import { nonEmpty } from '@svanschooten/ai-office-core/text';
+import { withinRule } from '@svanschooten/ai-office-core/text-rule';
 import { TurnLedger } from './turn-ledger';
 import {
   createMessagingTools,
@@ -902,14 +903,17 @@ export class WorkerInstance extends BaseAgent {
   /**
    * Whether this worker may read a message. One of another project was sent
    * before it came here, or by the user: never what a worker there wrote,
-   * and the rest only where that project's rule allows this model.
+   * and the rest only where that project's rule allows this model, and any
+   * it gets later: what it read stays in its history, by its own project's rule.
    */
   private mayRead({ from, projectId }: StoredMessage): boolean {
     const { current_project: own, backend, model } = this.config;
     if (projectId === undefined || projectId === own) return true;
+    const { textRules } = this.scheduler;
     return (
       !from.startsWith('worker:') &&
-      this.scheduler.textRules.mayUse(
+      withinRule(textRules.ruleOf(own), textRules.ruleOf(projectId)) &&
+      textRules.mayUse(
         projectId,
         this.backendId ?? backend,
         this.modelId ?? model

@@ -452,6 +452,28 @@ describe('the rule on the text of a project', { timeout: 30_000 }, () => {
       );
     });
 
+    it('keeps what you write of it out of a freer history, whatever the model', async () => {
+      // Its model may read it now, but the next one or a summary may not
+      await api('PATCH', `/workers/${outside}`, {
+        backend: 'home',
+        model: 'home-model',
+      });
+      await api('POST', '/messages', {
+        to: `worker:${outside}`,
+        intent: 'inform',
+        subject: 'Hello',
+        markdown: 'SECRET of the other',
+        projectId: local,
+      });
+      await eventually(async () => {
+        const mail = await app.office
+          .getDatabase()
+          .messages.mailbox(`worker:${outside}`);
+        expect(mail.find(m => m.projectId === local)?.status).toBe('dead');
+      });
+      expect(backend.requests).toEqual([]);
+    });
+
     it('leaves out what a reply quotes, and earlier work elsewhere', async () => {
       const { messages, conversations } = app.office.getDatabase();
       await conversations.append(
