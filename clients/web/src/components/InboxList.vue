@@ -74,3 +74,8 @@ const empty = computed(
     <InboxMessage v-for="item in written" :key="item.id" :item="item" :project="projectName(item.projectId)" :job="jobOf(item.projectId)" />
   </section>
 </template>
+
+<style scoped>
+/* As wide as the page, also with a message that has a long line of code. */
+section { grid-template-columns: minmax(0, 1fr); }
+</style>
