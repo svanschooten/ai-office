@@ -214,7 +214,7 @@ ai-office checkpoint add "before the web pages are built"
 |------|----------|
 | `design` | when the design is ready |
 | `milestones` | at each milestone, and again after your answer |
-| `result` | when the project manager completes the project and the required checks passed |
+| `result` | when the project manager completes the project and the required checks passed; approving it completes the project |
 | `cost=5` | when its models cost that many dollars; this needs models with a [price](../SCHEMAS.md) |
 | your own words | when you say |
 

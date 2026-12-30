@@ -9,11 +9,18 @@ import type {
   CheckpointView,
   NewCheckpoint,
 } from '@svanschooten/ai-office-core/checkpoints';
-import { ConflictError } from '@svanschooten/ai-office-core/errors';
+import {
+  ConflictError,
+  errorMessage,
+} from '@svanschooten/ai-office-core/errors';
+import { Logger } from '@svanschooten/ai-office-core/logger';
 import type { ProjectId } from '@svanschooten/ai-office-core/types';
 import type { CeoContext } from './context';
 
 export class ProjectCheckpoints implements CheckpointService {
+  /** Projects that are being completed now. */
+  private readonly completing = new Set<ProjectId>();
+
   constructor(private readonly ctx: CeoContext) {}
 
   private get board() {
@@ -29,23 +36,57 @@ export class ProjectCheckpoints implements CheckpointService {
     return this.board.add(projectId, input);
   }
 
-  edit(
+  async edit(
     projectId: ProjectId,
     id: string,
     changes: CheckpointChanges
   ): Promise<CheckpointView> {
     this.ctx.requireRunning();
-    return this.board.edit(projectId, id, changes);
+    const changed = await this.board.edit(projectId, id, changes);
+    await this.complete(projectId);
+    return changed;
   }
 
-  drop(projectId: ProjectId, id: string): Promise<void> {
+  async drop(projectId: ProjectId, id: string): Promise<void> {
     this.ctx.requireRunning();
-    return this.board.drop(projectId, id);
+    await this.board.drop(projectId, id);
+    await this.complete(projectId);
   }
 
-  approve(projectId: ProjectId, id: string): Promise<CheckpointView> {
+  async approve(projectId: ProjectId, id: string): Promise<CheckpointView> {
     this.ctx.requireRunning();
-    return this.board.approve(projectId, id);
+    const approved = await this.board.approve(projectId, id);
+    await this.complete(projectId);
+    return approved;
+  }
+
+  /**
+   * Complete the project where its manager declared that before the user was
+   * asked: left to the model, it may not think of it again. In the background,
+   * as the checks run once more. Also for one that was resumed.
+   */
+  async complete(projectId: ProjectId): Promise<void> {
+    if (this.completing.has(projectId)) return;
+    if (this.ctx.office.getProject(projectId)?.status !== 'executing') return;
+    const asked = await this.board.completionToFinish(projectId);
+    if (asked === undefined) return;
+    this.completing.add(projectId);
+    void this.ctx.oversight
+      .completeProject(asked.manager, asked.summary)
+      .catch(async (error: unknown) => {
+        // Paused or ended meanwhile: it is taken up again when it goes on
+        if (this.ctx.office.getProject(projectId)?.status !== 'executing') {
+          return;
+        }
+        await this.board.forgetCompletion(projectId);
+        await this.board.notCompleted(projectId, errorMessage(error));
+      })
+      .catch((error: unknown) => {
+        Logger.warn(`Could not complete project ${projectId}`, {
+          error: errorMessage(error),
+        });
+      })
+      .finally(() => this.completing.delete(projectId));
   }
 
   askForChange(

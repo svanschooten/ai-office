@@ -1,9 +1,20 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
+import type { MessageBus } from '@svanschooten/ai-office-core/message-bus';
 import type { PositionConfig } from '@svanschooten/ai-office-core/config/positions';
 import { builtinMessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
 import type { EventInput } from '@svanschooten/ai-office-core/events';
+import { ProjectCheckpoints } from '../../../src/agents/ceo/checkpoints';
+import type { CeoContext } from '../../../src/agents/ceo/context';
 import { createManagerTools } from '../../../src/agents/worker/manager-tools';
 import { Oversight } from '../../../src/agents/ceo/oversight';
 import type { Office } from '../../../src/agents/office';
@@ -221,6 +232,66 @@ describe('completing a project with checks', () => {
     expect(await oversight.awaitsCompletion(lead)).toBe(true);
     expect(await complete()).toBeUndefined();
     expect(status()).toBe('completed');
+  });
+
+  describe('declared complete before you approved the last checkpoint', () => {
+    let yours: ProjectCheckpoints;
+    let sent: MockInstance<MessageBus['publish']>;
+    const told = () => sent.mock.calls.map(([m]) => m.markdown);
+
+    beforeEach(async () => {
+      yours = new ProjectCheckpoints({
+        office,
+        board,
+        oversight,
+        requireRunning: () => undefined,
+      } as unknown as CeoContext);
+      await board.checkpoints.add('p1', { kind: 'result' });
+      await unchecked();
+      await complete();
+      sent = vi.spyOn(office.getMessageBus(), 'publish');
+    });
+
+    it('is completed by the office, with what the manager said', async () => {
+      await yours.approve('p1', 'C1');
+      await vi.waitFor(() => expect(status()).toBe('completed'));
+      await vi.waitFor(async () =>
+        expect((await notices())[0]).toContain('All of it')
+      );
+      expect(told()).toEqual([]);
+      await yours.complete('p1');
+      expect(await notices()).toHaveLength(1);
+    });
+
+    it('is completed once it goes on, when it was paused', async () => {
+      const project = office.getProject('p1')!;
+      project.status = 'paused';
+      await yours.approve('p1', 'C1');
+      expect(await board.checkpoints.completionToFinish('p1')).toBeDefined();
+      expect(status()).toBe('paused');
+      project.status = 'executing';
+      await yours.complete('p1');
+      await vi.waitFor(() => expect(status()).toBe('completed'));
+    });
+
+    it('goes back to the manager when the checks fail after all', async () => {
+      run.mockResolvedValue(fails);
+      await yours.approve('p1', 'C1');
+      await vi.waitFor(() =>
+        expect(told()).toEqual([
+          expect.stringContaining('could not be completed'),
+        ])
+      );
+      expect(status()).toBe('executing');
+      expect(await board.checkpoints.completionToFinish('p1')).toBeUndefined();
+    });
+
+    it('is not while there is more to do', async () => {
+      await create('One more thing');
+      await yours.approve('p1', 'C1');
+      expect(await board.checkpoints.completionToFinish('p1')).toBeUndefined();
+      expect(status()).toBe('executing');
+    });
   });
 
   it('is not got around by cancelling the task that fails', async () => {

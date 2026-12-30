@@ -18,6 +18,7 @@ import {
   NotFoundError,
   ValidationError,
 } from '@svanschooten/ai-office-core/errors';
+import type { ManagerRef } from '@svanschooten/ai-office-core/services';
 import type { EventSink } from '@svanschooten/ai-office-core/events';
 import type { TaskActor } from '@svanschooten/ai-office-core/tasks';
 import { nonEmpty } from '@svanschooten/ai-office-core/text';
@@ -55,6 +56,14 @@ export const MAX_CHECKPOINTS = 20;
 
 const quoted = ({ id, text }: Checkpoint) => `${id} ("${text}")`;
 
+/** What a manager declared, which waits for the user. */
+export interface AskedToComplete {
+  manager: ManagerRef;
+  summary: string;
+}
+
+const completionKey = (projectId: ProjectId) => `completion:${projectId}`;
+
 export class BoardCheckpoints implements CheckpointPlacer {
   constructor(private readonly deps: BoardCheckpointsDeps) {}
 
@@ -74,6 +83,8 @@ export class BoardCheckpoints implements CheckpointPlacer {
   ): Promise<Map<string, string[]>> {
     const checkpoints = await this.repo.list(project.id);
     if (checkpoints.length === 0) return new Map();
+    // More to do: the manager has to say again that the project is complete
+    if (!tasks.every(isClosed)) await this.forgetCompletion(project.id);
     if (project.status === 'executing') {
       for (const checkpoint of checkpoints) {
         if (!isReached(checkpoint, tasks)) continue;
@@ -108,9 +119,13 @@ export class BoardCheckpoints implements CheckpointPlacer {
 
   /**
    * The manager wants to complete the project, whose tasks are all finished:
-   * why it can't yet, if so. What was never reached is asked about now.
+   * why it can't yet, if so. What was never reached is asked about now, and
+   * the office completes the project once the user has approved it all.
    */
-  async atTheEnd(projectId: ProjectId): Promise<string | undefined> {
+  async atTheEnd(
+    projectId: ProjectId,
+    asked?: AskedToComplete
+  ): Promise<string | undefined> {
     const project = this.deps.project(projectId);
     if (project === undefined) return undefined;
     const checkpoints = await this.repo.list(projectId);
@@ -128,7 +143,46 @@ export class BoardCheckpoints implements CheckpointPlacer {
         await this.reach(project, checkpoint);
       }
     }
-    return waitsAt(checkpoints);
+    const waits = waitsAt(checkpoints);
+    if (waits !== undefined && asked !== undefined) {
+      await this.deps.database.state.set(
+        completionKey(projectId),
+        JSON.stringify(asked)
+      );
+    }
+    return waits;
+  }
+
+  /** What the manager declared, once nothing waits for the user any more. */
+  async completionToFinish(
+    projectId: ProjectId
+  ): Promise<AskedToComplete | undefined> {
+    const stored = await this.completionAsked(projectId);
+    if (stored === '') return undefined;
+    if ((await this.waiting(projectId)) !== undefined) return undefined;
+    return JSON.parse(stored) as AskedToComplete;
+  }
+
+  async forgetCompletion(projectId: ProjectId): Promise<void> {
+    if ((await this.completionAsked(projectId)) === '') return;
+    await this.deps.database.state.set(completionKey(projectId), '');
+  }
+
+  private async completionAsked(projectId: ProjectId): Promise<string> {
+    return (await this.deps.database.state.get(completionKey(projectId))) ?? '';
+  }
+
+  /** The office could not complete the project after all: the manager may. */
+  async notCompleted(projectId: ProjectId, why: string): Promise<void> {
+    await this.deps.messages.tellManager(
+      projectId,
+      'system',
+      {
+        subject: 'The user approved it, and the project is not completed',
+        markdown: `The user approved the work, but the project could not be completed: ${why}\n\nSee to that, then call project_complete again.`,
+      },
+      'delegate'
+    );
   }
 
   /** What a project waits for the user at, for a manager; unset for nothing. */
@@ -495,6 +549,8 @@ export class BoardCheckpoints implements CheckpointPlacer {
     finished: boolean
   ): Promise<void> {
     const { projectId } = checkpoint;
+    // The office goes on by itself where the manager had declared it complete
+    if (finished && (await this.completionAsked(projectId)) !== '') return;
     if (checkpoint.status === 'open') {
       await this.askNext(checkpoint, verb);
       return;
