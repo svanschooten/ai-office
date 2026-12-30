@@ -7,12 +7,14 @@ import { ref } from 'vue';
 const NAME = 'AI.Office';
 
 /** Whether this browser shows popups for this page, or why it doesn't. */
-export type PopupState = 'granted' | 'ask' | 'denied' | 'insecure' | 'unsupported';
+export type PopupState = 'granted' | 'ask' | 'denied' | 'insecure' | 'unsupported' | 'phone';
 
 function readState(): PopupState {
   // First: without a secure address some browsers have it and refuse it
   if (!window.isSecureContext) return 'insecure';
   if (!('Notification' in window)) return 'unsupported';
+  // They say that they may, and refuse each popup; Firefox does show them
+  if (/Android(?!.*Firefox)/i.test(navigator.userAgent)) return 'phone';
   return Notification.permission === 'default' ? 'ask' : Notification.permission;
 }
 
@@ -37,6 +39,8 @@ export const POPUP_REASONS: Record<Exclude<PopupState, 'granted'>, string> = {
   insecure:
     'Browsers show popups only for a page on this computer (localhost) or on https. This address is neither. A sound and the title of the tab work here.',
   unsupported: 'This browser has no popups for pages.',
+  phone:
+    'This browser shows no popups for a page on a phone. While the office is open here, a sound and the title of the tab work.',
 };
 
 export type Told = { ok: true; how: string } | { ok: false; why: string };
