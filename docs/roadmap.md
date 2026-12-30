@@ -1206,12 +1206,12 @@ Each has one checkbox, **Require my approval before continuing.** Off, it only n
 you and the work goes on.
 
 - **The office holds the work, not the model.** For a checkpoint in your own words the
-  manager says which tasks come before it and which wait for it, and the plan shows that.
-  A plan that leaves one out is sent back. The tasks that wait can't start before you
-  answer, whatever a worker says. An amount of money is counted by the office itself.
-- **Other work goes on** while one waits.
-- **Your answer** is *Approve*, *Ask for changes*, with your words, or *Stop*. You see
-  the changes since the last save point with it.
+  manager says which tasks come before it, once they are on the board; before that, no
+  task is handed out. All others wait, except those the manager says may go on, which
+  you see. They can't start before you answer, whatever a worker says. An amount of
+  money is counted by the office itself.
+- **Your answer** is *Approve*, *Ask for changes*, with your words, or *Stop*, which
+  pauses the project. You see the changes since the checkpoint before it with it.
 
 ### Small jobs
 
@@ -1376,7 +1376,8 @@ Goal: see what was made, and go on from there.
 Goal: involved where you want to be, and nowhere else.
 [Design](#checkpoints).
 
-- [ ] An ADR: what a checkpoint is, and how the office holds the tasks behind it.
+- [x] An ADR: what a checkpoint is, and how the office holds the tasks behind it
+      ([ADR-030](../DESIGN.md)).
 - [ ] **Your own checkpoints,** from the list or in your own words, with or without
       approval: when creating a project, with the plan and while it runs. First in the
       CLI, then in the clients.
@@ -1385,7 +1386,7 @@ Goal: involved where you want to be, and nowhere else.
 - [ ] **How many it may propose:** a setting, two at first, and a number per project that
       goes before it, in the CLI and the clients.
 - [ ] **Your default** for new projects as a setting; it starts empty.
-- [ ] They notify you, and show the changes since the last save point.
+- [ ] They notify you, and show the changes since the one before.
 
 ## Phase 23: Small jobs, and release 0.6.0
 
