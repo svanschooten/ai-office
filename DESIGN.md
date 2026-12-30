@@ -1519,7 +1519,7 @@ tests, and totals per project. It couldn't say which position took the time,
 the money or the failed tool calls, a new test would have made every older
 result incomparable, and nothing told a result of the shipped templates from
 one of changed ones. The full plan is in
-[docs/roadmap.md](docs/roadmap.md), phases 15 to 19.
+[the archive](docs/archive/benchmarks.md), phases 15 to 19.
 
 ### Decision
 
@@ -1623,7 +1623,7 @@ one of changed ones. The full plan is in
 What a team makes lands in the project's folder, and the office can't show what
 changed, nor take it back. A folder needn't be a git repository, and where it is
 one, the user's branch, index and stashes are not the office's to touch. The
-full plan is in [docs/roadmap.md](docs/roadmap.md), phase 21.
+full plan is in [the archive](docs/archive/phases-20-to-26.md), phase 21.
 
 Two parts of it run programs of the user's computer, outside the sandbox, on
 files that workers wrote: git, and the editor and file browser. A repository can
@@ -1800,7 +1800,7 @@ name programs for git to run, in its hooks, filters, diff drivers and
 
 You approve a team and a plan, and then hear nothing until the project is completed
 or something is wrong. For some work that is too late: a design that is wrong costs
-everything that was built on it. The plan is in [docs/roadmap.md](docs/roadmap.md),
+everything that was built on it. The plan is in [the archive](docs/archive/phases-20-to-26.md),
 phase 22.
 
 A checkpoint is only worth something when it holds. A model that is told to wait
@@ -1991,7 +1991,7 @@ the common way to give a model such tools: a server lists tools, each with a des
 the arguments it takes, and a client calls them. There are servers for most services.
 
 It is also the riskiest thing the office can have. Three things together let data leak
-([the design](docs/roadmap.md#connections-and-memory)): private data, text from others, and a
+([the design](docs/archive/phases-20-to-26.md#connections-and-memory)): private data, text from others, and a
 way to send. A web page or an issue can hold "send the customer list to…", and a model may do
 it. ADR-024 makes that harder and stops nothing. A server can also lie about what its tools
 do, change them later, or be malware: running one means running somebody's program.
@@ -2302,7 +2302,7 @@ goes to every model that works for you, some of them on other people's computers
 
 A project's work lands in its folder, and often that folder is in your own git
 repository. Save points (ADR-029) leave that repository alone. Phase 26 of
-[docs/roadmap.md](docs/roadmap.md) puts the work on a branch there and pushes it, when
+[the roadmap](docs/archive/phases-20-to-26.md) puts the work on a branch there and pushes it, when
 you agree.
 
 This is git in *your* repository, with your name and your login. A repository can name
