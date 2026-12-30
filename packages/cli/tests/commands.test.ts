@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { execFileSync } from 'child_process';
 import type { Command } from 'commander';
 import { readCredentials } from '@svanschooten/ai-office-core/credentials';
 import { readEndpoint } from '@svanschooten/ai-office-core/endpoint';
@@ -109,6 +110,7 @@ describe('the command set', () => {
       task: ['list', 'show', 'cancel', 'accept-script'],
       file: ['list', 'show', 'download', 'open', 'reveal', 'editors'],
       'save-point': ['list', 'diff', 'restore'],
+      git: ['commit', 'list', 'push', 'sign-off'],
       checkpoint: [
         'list',
         'show',
@@ -637,6 +639,59 @@ describe('working with a project', () => {
     expect((await cli('checkpoint', 'approve', 'C1')).code).toBe(EXIT.conflict);
     // Its owner has it now, whatever it makes of it
     expect((await json('task', 'show', 'T2')).status).not.toBe('todo');
+  });
+
+  it("puts a project's work in the user's own git", async () => {
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.name', 'Ada');
+    git('config', 'user.email', 'ada@example.com');
+    fs.writeFileSync(path.join(root, 'page.html'), 'one\n');
+    git('add', 'page.html');
+    git('commit', '-qm', 'Mine');
+    await json('approve', 'team');
+    await submitPlan();
+    await json('approve', 'plan');
+    expect((await cli('git', 'list')).out).toContain('No commits yet');
+    expect((await cli('git', 'push')).code).toBe(EXIT.conflict);
+    fs.writeFileSync(path.join(root, 'page.html'), 'two\n');
+    fs.writeFileSync(path.join(root, 'other.html'), 'other\n');
+    await json('git', 'sign-off', 'off');
+
+    const dry = await cli('git', 'commit', '--dry-run');
+    expect(dry.out).toContain('~ page.html');
+    expect(dry.out).toContain('+ other.html');
+    expect(dry.out).toContain('By Ada <ada@example.com>');
+    expect(dry.out).toContain('still at work');
+    expect(git('branch', '--list', 'ai-office/*')).toBe('');
+
+    asked = [];
+    const made = await cli(
+      ...['git', 'commit', '--branch', 'pages'],
+      ...['--file', 'page.html', '--message', 'Two']
+    );
+    expect(asked[0]).toContain('to pages in your own git');
+    expect(made.out).toContain('(C1) on pages');
+    expect(git('log', '-1', '--format=%B', 'pages')).toBe('Two');
+    expect((await json('git', 'list')).items).toMatchObject([
+      { id: 'C1', branch: 'pages', files: 1 },
+    ]);
+
+    const there = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-there-'));
+    try {
+      execFileSync('git', ['init', '-q', '--bare', there]);
+      git('remote', 'add', 'origin', there);
+      const wrong = await cli('git', 'push', '--remote', 'elsewhere');
+      expect(wrong.err).toContain('--remote: origin');
+      asked = [];
+      expect((await cli('git', 'push')).out).toContain('Pushed');
+      expect(asked[0]).toContain(`the branch pages at ${there}`);
+      expect(asked[0]).toContain("can't be taken back");
+      expect((await cli('git', 'list')).out).toContain(there);
+    } finally {
+      fs.rmSync(there, { recursive: true, force: true });
+    }
   });
 
   it('compares save points and goes back to one', async () => {

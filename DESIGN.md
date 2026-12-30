@@ -2328,7 +2328,7 @@ project's files.
   what only you or the office writes in `.ai-office`.
 - A file that wasn't as in your last commit when the project began holds your own work too.
   It is named, for you to decide.
-- The contents are those of a save point that is made for it, so nothing changes halfway.
+- The contents are of one moment, taken as for a save point, so nothing changes halfway.
 
 **Where it goes**
 

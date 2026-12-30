@@ -171,6 +171,26 @@ export class OwnRepository {
     return list.includes(`branch refs/heads/${name}`);
   }
 
+  /** Whether there are hooks, which a commit or push of the user would run. */
+  async hasHooks(): Promise<boolean> {
+    for (const scope of ['--local', '--global']) {
+      const set = await this.tried(['config', scope, 'core.hooksPath']);
+      if (set !== undefined && set !== '') return true;
+    }
+    const folder = path.join(
+      await this.text([
+        'rev-parse',
+        '--path-format=absolute',
+        '--git-common-dir',
+      ]),
+      'hooks'
+    );
+    return (
+      fs.existsSync(folder) &&
+      fs.readdirSync(folder).some(name => !name.endsWith('.sample'))
+    );
+  }
+
   /** The files that differ between two commits. */
   async changed(from: string, to: string): Promise<string[]> {
     return names(

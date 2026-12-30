@@ -72,6 +72,19 @@ export interface SavePointsDeps {
   keep?: number | undefined;
 }
 
+/** The files of a project at its first save point, and now. */
+export interface ProjectWork {
+  tree: string;
+  changes: FileChange[];
+  leftOut: LeftOut[];
+  /** Write some of them in a folder, as they were or are. */
+  layOut: (
+    files: readonly string[],
+    to: string,
+    at: 'start' | 'now'
+  ) => Promise<void>;
+}
+
 interface Made {
   reason: SavePointReason;
   taskId?: string | undefined;
@@ -173,6 +186,28 @@ export class SavePoints implements SavePointService {
       }
       return downloadOf(`${from.id}-${to.id ?? 'now'}.patch`, patch);
     });
+  }
+
+  /**
+   * What the project did to its files: at the first save point and now, held
+   * still while `use` looks. For the user's own git.
+   */
+  async work<T>(
+    projectId: ProjectId,
+    use: (work: ProjectWork) => Promise<T>
+  ): Promise<T> {
+    return this.compare(
+      projectId,
+      {},
+      async (folder, from, { tree, leftOut }) =>
+        use({
+          tree,
+          changes: await folder.changes(from.tree!, tree),
+          leftOut: leftOut ?? [],
+          layOut: (files, to, at) =>
+            folder.layOut(at === 'start' ? from.tree! : tree, files, to),
+        })
+    );
   }
 
   async folder(
@@ -279,6 +314,8 @@ export class SavePoints implements SavePointService {
         tree: string;
         /** What changes to `.gitignore` hide of it. */
         ignored: () => Promise<IgnoreChanges | undefined>;
+        /** For the files as they are now. */
+        leftOut?: LeftOut[] | undefined;
       }
     ) => Promise<T>
   ): Promise<T> {
@@ -304,7 +341,11 @@ export class SavePoints implements SavePointService {
       }
       const now = await folder.save();
       const ignored = () => folder.ignoreChanges(heldBy(from), now);
-      return look(folder, from, { tree: now.tree, ignored });
+      return look(folder, from, {
+        tree: now.tree,
+        ignored,
+        leftOut: now.leftOut,
+      });
     });
   }
 

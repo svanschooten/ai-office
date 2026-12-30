@@ -4,6 +4,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { execFileSync } from 'child_process';
 import type { TLSSocket } from 'tls';
 import { WebSocket } from 'ws';
 import { buildCli } from '@svanschooten/ai-office-cli/program';
@@ -435,6 +436,28 @@ describe('the CLI against a remote office', () => {
       expect(refused.code).not.toBe(0);
       expect(refused.err).toContain('on another computer');
     }
+    // Into the git of the office's machine, by the user of it
+    const git = (...args: string[]) =>
+      execFileSync('git', args, {
+        cwd: path.join(office.work, 'done'),
+        encoding: 'utf8',
+      });
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.name', 'Ada');
+    git('config', 'user.email', 'ada@example.com');
+    const there = path.join(office.work, 'there.git');
+    git('init', '-q', '--bare', there);
+    git('remote', 'add', 'origin', there);
+    await cli('git', 'sign-off', 'on', '--project', done);
+    expect(
+      await cli('git', 'commit', '--project', done, '--yes')
+    ).toMatchObject({ id: 'C1' });
+    await cli('git', 'list', '--project', done);
+    expect(await cli('git', 'push', '--project', done, '--yes')).toMatchObject({
+      pushedTo: there,
+    });
+    fs.rmSync(path.join(office.work, 'done', '.git'), { recursive: true });
+    fs.rmSync(there, { recursive: true });
     expect(
       await cli('save-point', 'restore', 'S1', '--project', done, '--yes')
     ).toMatchObject({ before: { id: 'S4' } });

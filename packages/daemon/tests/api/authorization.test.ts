@@ -170,12 +170,13 @@ describe('authorization', () => {
       'patch /backends/:id': 'admin',
       'post /tokens': 'admin',
     });
-    // Nothing that changes something needs only `read`, a ticket aside
+    // Nothing that changes something needs only `read`: a ticket is no
+    // change, and neither is a look at what a commit would be
     expect(
       allRoutes()
         .filter(r => r.method !== 'get' && r.access === 'read')
         .map(r => r.path)
-    ).toEqual(['/auth/stream-ticket']);
+    ).toEqual(['/auth/stream-ticket', '/projects/:id/commits/preview']);
   });
 
   it('needs admin to write a template through a proposal', async () => {

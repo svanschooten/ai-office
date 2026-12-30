@@ -1,3 +1,4 @@
+import type { OwnGitService } from '@svanschooten/ai-office-core/own-git';
 import type { Check } from '@svanschooten/ai-office-core/diagnosis';
 import type { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
 import type { SecretStore } from '@svanschooten/ai-office-core/config/secret-store';
@@ -59,6 +60,8 @@ export interface CeoApi {
   proposals: ProposalService;
   /** Behind `/projects/:id/save-points`. */
   savePoints: SavePointService | undefined;
+  /** Behind `/projects/:id/commits`. */
+  git: OwnGitService;
   /** Behind `/projects/:id/checkpoints`. */
   checkpoints: CheckpointService;
   getStatus(): { ceo: CEOState };
