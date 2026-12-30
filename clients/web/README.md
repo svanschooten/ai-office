@@ -17,7 +17,7 @@ The web UI of [AI.Office](https://github.com/svanschooten/ai-office): the office
 | Activity | The office's events as they happen |
 | Usage | Tokens and cost by project and model, and budgets |
 | Audit | The hash-chained event log and its verification |
-| Settings (admin) | Backends (add, change, test, models, remove, connect Anthropic or OpenAI), the CEO's model, position templates as a form or as YAML, message templates with a preview, the search service behind `web_search`, `config.yaml` as a form with a safe restart, the names of workers, the signed-in browsers and access tokens, and the health of the office (what is wrong first) and its log |
+| Settings (admin) | Backends (add, change, test, models, remove, connect Anthropic or OpenAI), the CEO's model, position templates as a form or as YAML, message templates with a preview, the search service behind `web_search`, `config.yaml` as a form with a safe restart, the names of workers, the signed-in browsers and access tokens, the health of the office (what is wrong first), its backups (turn them on, make one, look in one) and its log |
 
 The bell in the top bar says what you are told of while you look elsewhere, and how: a popup, a sound and the number in the title of the tab ([more](../../docs/guides/notifications.md)).
 

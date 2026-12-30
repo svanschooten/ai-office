@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Backups:** once you choose a folder with `ai-office backup folder`, the office makes a backup each day while it runs, checks it, and keeps the ones you want. Your keys are never in it. Before a new version changes the database, the office makes one copy by itself.
+- **Backups in the browser:** turn them on, make one and look in one under Settings → Health, and in the building's control panel.
 - **Restore a backup:** `ai-office backup restore` puts the office back, also on a new computer. Nothing goes on by itself after it: routines and projects at work are paused, and everyone signs in again. The office of before is set aside, and `--undo` brings it back.
 - **A smaller database:** the first start removes a search index that was hardly ever used. In an office with 13 projects the database went from 570 to 35 MB. The copy from before the upgrade has the old size, until the next upgrade.
 - **Links and git files in a project:** the sandbox and the file tools now also protect the git folder that a `.git` *file* or link leads to, and what a link named `.env`, or another hidden name, leads to in the project. A `.git` that is a link can't be protected in the sandbox, so nothing runs in that project until you replace it with a file; the message says how. The same goes for worktrees inside a bare repository. See [the sandbox](SCHEMAS.md#execution-sandbox).

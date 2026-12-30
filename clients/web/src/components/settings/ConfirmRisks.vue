@@ -13,6 +13,10 @@ import {
 const props = defineProps<{ risks: readonly { path: string; message: string }[] }>();
 /** The server's settings are about others, the rest about workers. */
 const server = computed(() => props.risks.some(r => r.path.startsWith('server.')));
+const title = computed(() => {
+  if (props.risks.every(r => r.path.startsWith('backups.'))) return 'Put backups there?';
+  return server.value ? 'Open the office further?' : 'Give workers more reach?';
+});
 const emit = defineEmits<{ agree: []; cancel: [] }>();
 </script>
 
@@ -21,7 +25,7 @@ const emit = defineEmits<{ agree: []; cancel: [] }>();
     <DialogPortal>
       <DialogOverlay class="overlay" />
       <DialogContent class="dialog">
-        <DialogTitle as="h2">{{ server ? 'Open the office further?' : 'Give workers more reach?' }}</DialogTitle>
+        <DialogTitle as="h2">{{ title }}</DialogTitle>
         <div class="dialog-body">
           <DialogDescription class="muted">
             Nothing is saved until you agree to all of this.

@@ -41,7 +41,7 @@ Goal: a broken disk or a bad upgrade costs you a day at most.
 - [x] [Make, list and check a backup](tickets/27-backup-make.md)
 - [x] [Backups by themselves](tickets/27-backup-by-itself.md)
 - [x] [Restore a backup](tickets/27-restore.md)
-- [ ] [Backups in the web UI and the building](tickets/27-backup-web-and-building.md)
+- [x] [Backups in the web UI and the building](tickets/27-backup-web-and-building.md)
 - [ ] [A guide for backups](tickets/27-backup-guide.md)
 
 ## Phase 28: Boundaries, and the audit

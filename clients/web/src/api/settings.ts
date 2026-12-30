@@ -63,6 +63,18 @@ export function useDoctor() {
   });
 }
 
+/** The backups in the folder for them; the office makes one each day, without telling. */
+export function useBackups(enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: keys.backups,
+    queryFn: ({ signal }) => api.getBackups({ signal }),
+    enabled: () => toValue(enabled),
+    // A disk that isn't connected stays so when asked again
+    retry: false,
+    staleTime: 0,
+  });
+}
+
 /** Access tokens, those that ended included. */
 export function useTokens() {
   return useQuery({
