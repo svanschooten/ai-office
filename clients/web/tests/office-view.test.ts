@@ -108,6 +108,7 @@ vi.mock('@/api/queries', () => ({
     error: ref(null),
     isFetching: ref(false),
   }),
+  useDesktop: () => ({ data: ref({ available: true, here: true, editor: 'zed', editors: [{ id: 'zed', name: 'Zed' }] }), error: ref(null) }),
   useSavePoints: () => ({ data: ref([]), error: ref(null) }),
   useFiles: () => ({ data: ref({ folder: '', entries: [{ path: 'shop.js', type: 'file', size: 5 }], count: 1, leftOut: [] }), error: ref(null), isLoading: ref(false) }),
   useFileText: () => ({ data: ref(undefined), error: ref(null), isLoading: ref(false) }),
@@ -388,6 +389,7 @@ describe('OfficeView', () => {
     await view.findAll('.opened [role="tab"]').find(t => t.text() === 'Files')!.trigger('mousedown', { button: 0 });
     await flushPromises();
     expect(view.get('.opened').text()).toContain('shop.js');
+    expect(view.get('.opened').text()).toContain('Open the folder');
     view.unmount();
   });
 

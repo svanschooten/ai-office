@@ -1743,8 +1743,10 @@ name programs for git to run, in its hooks, filters, diff drivers and
 - Off, unless the office knows that the browser is on its own computer. An
   address doesn't prove that, as an SSH tunnel is `localhost` too. `ai-office
   open` proves it with a random value that the office writes in its data folder,
-  and that works once. You can also say so yourself. The CLI proves it the same
-  way for each file it opens, and refuses in an SSH session.
+  and that works once. You can also say so yourself, in that browser. It is
+  kept with the browser's session and ends with it. A link that is printed proves
+  nothing, as it can be opened anywhere. The CLI proves it the same way for each
+  file it opens, and refuses in an SSH session.
 - Only for the `admin` scope, and refused by the API, not only hidden. Always off
   in Docker, over SSH and without a desktop.
 - Two things can be started: the file browser, showing a file in its folder, and

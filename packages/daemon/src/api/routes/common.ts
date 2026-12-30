@@ -61,3 +61,6 @@ export const ProjectPath = z
       value.split('/').every(part => !['', '.', '..'].includes(part)),
     'is not a path in the project'
   );
+
+/** What a caller read in the office's home: it is on the office's computer. */
+export const DesktopProof = z.string().min(1).max(200).optional();

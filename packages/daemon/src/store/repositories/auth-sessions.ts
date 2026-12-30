@@ -10,14 +10,15 @@ export class AuthSessionRepository {
   async insert(session: BrowserSession): Promise<void> {
     await this.db.execute({
       sql: `INSERT INTO auth_sessions (id, hash, token_id, client, remembered,
-              created_at, last_used_at, expires_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+              on_computer, created_at, last_used_at, expires_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         session.id,
         session.hash,
         session.tokenId,
         session.client ?? null,
         session.remembered ? 1 : 0,
+        session.onComputer ? 1 : 0,
         session.createdAt,
         session.lastUsedAt,
         session.expiresAt,
@@ -57,6 +58,13 @@ export class AuthSessionRepository {
       sql: `UPDATE auth_sessions SET last_used_at = ?, expires_at = ?
             WHERE id = ?`,
       args: [at, expiresAt, id],
+    });
+  }
+
+  async setOnComputer(id: string, onComputer: boolean): Promise<void> {
+    await this.db.execute({
+      sql: 'UPDATE auth_sessions SET on_computer = ? WHERE id = ?',
+      args: [onComputer ? 1 : 0, id],
     });
   }
 
@@ -102,6 +110,7 @@ function toSession(row: Row): BrowserSession {
     tokenId: str(row, 'token_id'),
     client: optStr(row, 'client'),
     remembered: Number(row['remembered']) === 1,
+    onComputer: Number(row['on_computer']) === 1,
     createdAt: str(row, 'created_at'),
     lastUsedAt: str(row, 'last_used_at'),
     expiresAt: str(row, 'expires_at'),

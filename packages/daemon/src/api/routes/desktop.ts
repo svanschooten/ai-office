@@ -5,17 +5,18 @@ import type { Principal } from '@svanschooten/ai-office-core/auth';
 import { PROOF_SECONDS } from '../auth/desktop-proof';
 import { Route, route } from '../route';
 import { DesktopResource } from '../schemas/resources';
-import { IdParams, ProjectPath, requireProject, SavePointId } from './common';
+import {
+  DesktopProof,
+  IdParams,
+  ProjectPath,
+  requireProject,
+  SavePointId,
+} from './common';
 import type { ApiDeps } from './deps';
 
-const Proof = z
-  .string()
-  .min(1)
-  .max(200)
-  .optional()
-  .describe(
-    "What `POST /desktop/proof` wrote in the office's home. Without it the request is refused."
-  );
+const Proof = DesktopProof.describe(
+  "What `POST /desktop/proof` wrote in the office's home. Without it only a browser that is marked as being on the office's computer may."
+);
 const Editor = z
   .enum(EDITOR_IDS)
   .optional()
@@ -30,10 +31,18 @@ export function desktopRoutes(deps: ApiDeps): Route[] {
   const tag = 'desktop';
   const { desktop, desktopProofs } = deps;
   const rootOf = (id: string) => requireProject(deps, id).rootDirectory;
-  const onThisComputer = (
-    { tokenId }: Principal,
+  /** A browser that is marked as being there. */
+  const isHere = async ({ via, sessionId }: Principal) =>
+    via === 'session' &&
+    sessionId !== undefined &&
+    (await deps.auth.sessions.isOnComputer(sessionId));
+  const onThisComputer = async (
+    principal: Principal,
     { proof }: { proof?: string | undefined }
-  ) => desktopProofs.require(proof, tokenId);
+  ) => {
+    if (await isHere(principal)) return;
+    desktopProofs.require(proof, principal.tokenId);
+  };
 
   return [
     route({
@@ -44,7 +53,10 @@ export function desktopRoutes(deps: ApiDeps): Route[] {
       tag,
       access: 'admin',
       response: DesktopResource,
-      handler: () => desktop.state(),
+      handler: async ({ principal }) => ({
+        ...(await desktop.state()),
+        here: await isHere(principal),
+      }),
     }),
     route({
       method: 'post',
@@ -78,7 +90,7 @@ export function desktopRoutes(deps: ApiDeps): Route[] {
       response: Opened,
       handler: async ({ params, body, principal }) => {
         const root = rootOf(params.id);
-        onThisComputer(principal, body);
+        await onThisComputer(principal, body);
         await desktop.show(root, body.path);
         return { program: 'file browser' };
       },
@@ -99,7 +111,7 @@ export function desktopRoutes(deps: ApiDeps): Route[] {
       response: Opened,
       handler: async ({ params, body, principal }) => {
         const root = rootOf(params.id);
-        onThisComputer(principal, body);
+        await onThisComputer(principal, body);
         return { program: await desktop.edit(root, body.path, body.editor) };
       },
     }),
@@ -125,7 +137,7 @@ export function desktopRoutes(deps: ApiDeps): Route[] {
       response: Opened,
       handler: async ({ params, body, principal }) => {
         requireProject(deps, params.id);
-        onThisComputer(principal, body);
+        await onThisComputer(principal, body);
         const { savePoints } = deps.ceo;
         if (savePoints === undefined) {
           throw new UnavailableError('This office makes no save points');

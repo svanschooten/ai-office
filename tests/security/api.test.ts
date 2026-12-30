@@ -386,6 +386,7 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /lessons/proposals/:id/approve': {},
   'patch /lessons/:id': { text: 'Name your sources' },
   'post /auth/session': { token: 'x' },
+  'patch /auth/session': { onComputer: true },
   'post /auth/sign-in-link': { remember: true },
   'post /tokens': { name: 'x', scopes: ['read'] },
   'post /projects': { description: 'x', rootDirectory: '/tmp/x' },
