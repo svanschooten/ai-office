@@ -219,11 +219,12 @@ export class ConnectionCalls implements ConnectionCallService {
       return this.get(id);
     }
     await this.settle(call, result.ok ? 'sent' : 'failed');
-    if (remember === true) await this.remember(call, true);
     await this.tell(
       call,
       `The user allowed ${whichCall(call)}, and the office sent it. ${result.ok ? 'The service answered:' : 'The service says that it failed:'}\n\n${wrapExternal(result.text || '(no result)', 'connection', call.connection)}`
     );
+    // Last: the worker hears of its call also when this fails
+    if (remember === true) await this.remember(call, true);
     return this.get(id);
   }
 
