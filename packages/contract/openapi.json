@@ -14819,6 +14819,17 @@
               "additionalProperties": false
             }
           },
+          "stays": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "staysCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "blocked": {
             "type": "array",
             "items": {
@@ -14833,6 +14844,8 @@
           "savePoint",
           "changes",
           "tasks",
+          "stays",
+          "staysCount",
           "blocked",
           "version"
         ],

@@ -250,6 +250,9 @@ export const RestorePreviewResource = z
     changes: FileChangesResource,
     /** Tasks whose status changes. */
     tasks: z.array(TaskReturnResource),
+    /** Left out of the save point, so they stay as they are: the first ones. */
+    stays: z.array(z.string()),
+    staysCount: z.number().int(),
     /** Files that aren't saved, in the way of those that come back. */
     blocked: z.array(z.string()),
     /** Give it to go back: refused when something changed since. */

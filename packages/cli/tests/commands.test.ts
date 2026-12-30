@@ -438,9 +438,12 @@ describe('working with a project', () => {
     expect((await cli('save-point', 'diff')).err).toContain('no save points');
 
     fs.writeFileSync(path.join(root, 'page.html'), 'one\n');
+    fs.writeFileSync(path.join(root, '.gitignore'), 'mine.txt\n');
+    fs.writeFileSync(path.join(root, 'mine.txt'), 'mine\n');
     await json('approve', 'team');
     await submitPlan();
     await json('approve', 'plan');
+    fs.writeFileSync(path.join(root, '.gitignore'), '');
     // The text of a worker, which could else drive the terminal
     fs.writeFileSync(path.join(root, 'page.html'), 'two\u001b[2J\n');
     fs.writeFileSync(path.join(root, '.env'), 'KEY=1');
@@ -464,12 +467,15 @@ describe('working with a project', () => {
     ).toBe(0);
 
     const dry = await json('save-point', 'restore', 'S1', '--dry-run');
-    expect(dry).toMatchObject({ changes: { count: 1 }, blocked: [] });
+    expect(dry).toMatchObject({ changes: { count: 2 }, blocked: [] });
     answer = false;
     asked = [];
     const declined = await cli('save-point', 'restore', 's1');
     expect(declined.out).toContain('Nothing was changed.');
     expect(declined.out + declined.err).toContain('page.html');
+    expect(declined.out + declined.err).toMatch(
+      /Left out of S1, so they stay as they are now:\n +mine\.txt/
+    );
     expect(asked[0]).toContain('your own changes included');
     expect(fs.readFileSync(path.join(root, 'page.html'), 'utf8')).toContain(
       'two'

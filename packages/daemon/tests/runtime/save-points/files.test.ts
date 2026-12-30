@@ -294,6 +294,89 @@ describe('the saved files of a project', () => {
     ]);
   });
 
+  it('leaves what a save point left out where it is', async () => {
+    write('.gitignore', 'data/\n');
+    write('src/.gitignore', 'local.*\n');
+    write('src/a.js', '1\n');
+    write('src/local.json', 'mine\n');
+    write('data/mine.csv', 'years of work\n');
+    write('photos.zip', Buffer.alloc(11 * 1024 * 1024));
+    write('lib/l.js', 'theirs\n');
+    git(at('lib'), 'init', '-q');
+    const then = await held();
+
+    write('.gitignore', '');
+    fs.rmSync(at('src/.gitignore'));
+    write('src/a.js', '2\n');
+    write('src/new.js', 'made since\n');
+    fs.truncateSync(at('photos.zip'), 1000);
+    fs.rmSync(at('lib/.git'), { recursive: true });
+    const now = await folder.hold('S2', await folder.save());
+    const stay = ['data/mine.csv', 'lib/l.js', 'photos.zip', 'src/local.json'];
+    expect((await folder.staying(now.tree, then)).sort()).toEqual(stay);
+
+    await folder.restore(now.tree, then);
+    expect(read('src/a.js')).toBe('1\n');
+    expect(read('.gitignore')).toBe('data/\n');
+    expect(fs.existsSync(at('src/new.js'))).toBe(false);
+    expect(stay.filter(file => fs.existsSync(at(file)))).toEqual(stay);
+    expect(read('data/mine.csv')).toBe('years of work\n');
+
+    // And undone
+    const { tree } = await folder.save();
+    expect(await folder.blocked(tree, now.tree)).toEqual([]);
+    await folder.restore(tree, now);
+    expect((await folder.save()).tree).toBe(now.tree);
+  });
+
+  it('takes away what can not have been there', async () => {
+    write('.gitignore', 'a/\n');
+    write('a', 'a file\n');
+    const then = await held();
+    fs.rmSync(at('a'));
+    write('.gitignore', '');
+    write('a/b', 'inside\n');
+    const { tree: now } = await folder.save();
+    expect(await folder.staying(now, then)).toEqual([]);
+    await folder.restore(now, then);
+    expect(read('a')).toBe('a file\n');
+  });
+
+  // Nothing is closed to root
+  it.skipIf(process.getuid?.() === 0)(
+    'names a folder it can not write in, before it changes anything',
+    async () => {
+      write('closed/f', '1\n');
+      const then = await held();
+      write('closed/f', '2\n');
+      write('closed/deep/g', 'new\n');
+      fs.chmodSync(at('closed'), 0o555);
+      try {
+        const { tree: now } = await folder.save();
+        await expect(folder.requireWritable(now, then)).rejects.toThrow(
+          "can't write in: closed."
+        );
+        // Not for what stays the same there
+        write('other', 'x\n');
+        const { tree: more } = await folder.save();
+        const same = await folder.hold('S2', await folder.save());
+        await folder.requireWritable(more, same);
+      } finally {
+        fs.chmodSync(at('closed'), 0o755);
+      }
+    }
+  );
+
+  it('packs nothing more once it is told to stop', async () => {
+    write('a', '1\n');
+    await held();
+    const packing = folder.tidy();
+    folder.stopTidying();
+    await expect(packing).rejects.toThrow();
+    await expect(folder.tidy()).resolves.toBeUndefined();
+    expect((await folder.save()).files).toBe(1);
+  });
+
   it('touches nothing when a file changed since it was saved', async () => {
     write('a.txt', '1\n');
     write('b.txt', '1\n');

@@ -346,6 +346,37 @@ describe('save points of a project', { timeout: 30_000 }, () => {
     expect(read('index.html')).toBe('ignored\n');
   });
 
+  it('name what stays, and the way back when it fails halfway', async () => {
+    const app = await boot();
+    root = folder('site');
+    folder('site/data');
+    put('.gitignore', 'data/\n');
+    put('data/mine.csv', 'mine\n');
+    const id = await begun(app);
+    await finish(app, id, 'the page', () => {
+      put('.gitignore', '');
+      put('index.html', 'second\n');
+    });
+    const seen = await app.ceo.savePoints!.preview(id, 'S1');
+    expect(seen).toMatchObject({ stays: ['data/mine.csv'], staysCount: 1 });
+    expect(seen.changes.files.map(f => f.path)).toEqual([
+      '.gitignore',
+      'index.html',
+    ]);
+
+    const failing = vi
+      .spyOn(app.ceo.board, 'takeBack')
+      .mockRejectedValueOnce(new Error('disk full'));
+    app.office.getProject(id)!.status = 'paused';
+    await expect(back(app, id, 'S1')).rejects.toThrow(
+      /did not finish.*save point S3.*disk full/
+    );
+    failing.mockRestore();
+    await back(app, id, 'S1');
+    expect(await statuses(app, id)).toEqual({ T1: 'ready' });
+    expect(read('data/mine.csv')).toBe('mine\n');
+  });
+
   it('finish at the next start when the office was stopped halfway', async () => {
     const first = await boot();
     const id = await begun(first);

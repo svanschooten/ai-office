@@ -89,6 +89,12 @@ export interface RestorePreview {
   /** From how the files are now to how they were. */
   changes: FileChanges;
   tasks: TaskReturn[];
+  /**
+   * Files that weren't in the save point because they were left out of it, and
+   * so stay as they are: the first ones of `staysCount`.
+   */
+  stays: string[];
+  staysCount: number;
   /** Files that aren't saved, in the way of those that come back. */
   blocked: string[];
   /** Give it to go back: refused when something changed since. */

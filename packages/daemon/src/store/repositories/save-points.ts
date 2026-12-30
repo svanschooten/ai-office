@@ -20,7 +20,7 @@ export interface SavePointRecord extends SavePoint {
   number: number;
   /** The files, in the project's repository of save points. */
   tree?: string | undefined;
-  /** Their permissions, in the same place. */
+  /** Their permissions and what was left out, in the same place. */
   modes?: string | undefined;
   board: TaskAt[];
 }
