@@ -5,8 +5,6 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { pipeline } from 'stream/promises';
-import { createGunzip } from 'zlib';
 import * as yaml from 'yaml';
 import { z } from 'zod';
 import type {
@@ -18,6 +16,7 @@ import {
   usesOwnVariable,
   type BackendConfig,
 } from '@svanschooten/ai-office-core/config/backends';
+import { DEFAULT_URLS } from '@svanschooten/ai-office-core/config/providers';
 import {
   BackendsConfigSchema,
   GlobalConfigSchema,
@@ -35,6 +34,7 @@ import { readBackupCopy } from '../../store/backup-copy';
 import {
   connectionsIn,
   filesInBackup,
+  foldersInBackup,
   restoreDatabase,
   settleRestored,
   type KnownConnection,
@@ -44,10 +44,11 @@ import { Database } from '../../store/database';
 import { flush, flushFolder } from '../../store/flush';
 import { MIGRATIONS } from '../../store/migrations';
 import { OfficeDatabase } from '../../store/office-database';
-import type { Risk } from '../settings-guard';
+import { backupRisks, checkBackupFolder, type Risk } from '../settings-guard';
 import { notifyUser } from '../user-notices';
 import { About } from './backups';
 import { isOfficeFile } from './files';
+import { unpackBackup } from './unpack';
 
 /** What a restore puts in place, in the office's folder. */
 const PLACED = [
@@ -129,14 +130,31 @@ export interface RestorePlan {
   risks: string[];
   /** Where it listened. It listens on this computer only, until you say so. */
   host?: string | undefined;
+  /** Whether there is no office here yet to compare it with. */
+  fresh: boolean;
+  /** Of its projects, and of routines that work elsewhere. */
+  folders: PlannedFolder[];
+  /** Model backends that aren't here now, or at another address (`now`). */
+  backends: { id: string; address: string; now?: string | undefined }[];
+  /** Models it marks private that aren't marked so now. */
+  privateModels: string[];
+  /** Its folder for backups, when there is none now and it can't be used. */
+  refusedBackupFolder?: string | undefined;
+}
+
+export interface PlannedFolder {
+  name: string;
+  folder: string;
+  /** Why no new project could have it. */
+  refused?: string | undefined;
 }
 
 export interface Restored
   extends RestorePlan, Omit<Settled, 'sameConnections' | 'withoutVariable'> {
   /** The keys to enter, also those that were not in the backup. */
   keys: string[];
-  /** Projects whose folder isn't there. */
-  missing: { name: string; folder: string }[];
+  /** Folders that aren't there. */
+  missing: PlannedFolder[];
   /** Files in it that aren't the office's, and were left alone. */
   ignored: string[];
   /** Whether the variables a client may name for a key are others in it. */
@@ -151,6 +169,10 @@ export interface RestoreDeps {
   risks: (was: GlobalConfig, is: GlobalConfig) => Risk[];
   /** Whether only this computer reaches an address. */
   isLoopback: (host: string) => boolean;
+  /** Why a new project couldn't have a folder, with these settings. */
+  refuses: (folder: string, settings: GlobalConfig) => string | undefined;
+  /** The free bytes on the disk of a folder. */
+  free?: (folder: string) => number;
   now?: () => Date;
 }
 
@@ -161,8 +183,8 @@ export async function planRestore(
 ): Promise<RestorePlan> {
   refuseHalfRestored(deps.paths.home);
   return inStaging(deps.paths.home, async staging => {
-    const { about, files } = await unpack(file, staging);
-    return planOf(file, about, listenHere(settingsIn(files), deps), deps);
+    const unpacked = await unpack(file, staging, deps);
+    return (await prepare(file, unpacked, deps)).plan;
   });
 }
 
@@ -174,9 +196,9 @@ export async function restoreBackup(
   const { paths } = deps;
   refuseHalfRestored(paths.home);
   return inStaging(paths.home, async staging => {
-    const { copy, about, schema, files } = await unpack(file, staging);
-    const settings = listenHere(settingsIn(files), deps);
-    const plan = planOf(file, about, settings, deps);
+    const unpacked = await unpack(file, staging, deps);
+    const { copy, about, schema, files } = unpacked;
+    const { settings, plan, held } = await prepare(file, unpacked, deps);
 
     const ready = path.join(staging, 'office');
     const wanted = [...files].filter(([name]) => isOfficeFile(name));
@@ -200,7 +222,7 @@ export async function restoreBackup(
     const db = await Database.open(database);
     let settled: Settled;
     try {
-      settled = await settleRestored(db, await knownConnections(paths));
+      settled = await settleRestored(db, await knownConnections(paths), held);
     } finally {
       await db.close();
     }
@@ -220,7 +242,7 @@ export async function restoreBackup(
           ...withoutVariable.map(id => `connection ${id}`),
         ]),
       ],
-      missing: await missingFolders(database),
+      missing: plan.folders.filter(({ folder }) => !fs.existsSync(folder)),
       ignored: [...files.keys()].filter(name => !isOfficeFile(name)),
       otherVariables: differs(files, paths),
       aside: path.join(paths.home, aside),
@@ -288,17 +310,14 @@ interface Settings {
   host?: string | undefined;
 }
 
-async function unpack(file: string, staging: string) {
+async function unpack(file: string, staging: string, { free }: RestoreDeps) {
   if (fs.statSync(file, { throwIfNoEntry: false })?.isFile() !== true) {
     throw new NotFoundError('Backup', file);
   }
   const copy = path.join(staging, 'copy.db');
   try {
-    await pipeline(
-      fs.createReadStream(file),
-      createGunzip(),
-      fs.createWriteStream(copy, { mode: 0o600 })
-    );
+    // Beside the copy comes the new database with its rows
+    await unpackBackup(file, copy, { copies: 2, ...(free && { free }) });
     const read = await readBackupCopy(copy);
     const about = About.parse(read.about);
     if (read.schema > MIGRATIONS.at(-1)!.version) {
@@ -368,21 +387,128 @@ function current<T extends z.ZodType>(
   }
 }
 
-function planOf(
+/** What the restore will use of the backup, and the plan that says so. */
+async function prepare(
   file: string,
-  about: z.output<typeof About>,
-  { global, host }: Settings,
-  { paths, risks }: RestoreDeps
-): RestorePlan {
-  const was =
-    current(paths.configFile, GlobalConfigSchema) ??
-    GlobalConfigSchema.parse({});
+  { copy, about, files }: Awaited<ReturnType<typeof unpack>>,
+  deps: RestoreDeps
+): Promise<{
+  settings: Settings;
+  plan: RestorePlan;
+  /** The projects whose folder they may not have. */
+  held: string[];
+}> {
+  const { paths } = deps;
+  const now = current(paths.configFile, GlobalConfigSchema);
+  const was = now ?? GlobalConfigSchema.parse({});
+  const { projects, routines } = await foldersInBackup(copy);
+  const { settings, refused: refusedBackupFolder } = keepBackups(
+    listenHere(settingsIn(files), deps),
+    was,
+    paths.home,
+    projects.map(({ folder }) => folder)
+  );
+  const { global, host, parsed } = settings;
+
+  const planned = (name: string, folder: string): PlannedFolder => ({
+    name,
+    folder,
+    refused: deps.refuses(folder, global),
+  });
+  const ofProjects = projects.map(({ id, name, folder }) => ({
+    id,
+    ...planned(name, folder),
+  }));
+  const known = new Set(projects.map(({ folder }) => folder));
+  const restricted = projects.flatMap(({ name, textRule: rule }) =>
+    rule === undefined || rule === 'anywhere' ? [] : [{ name, rule }]
+  );
+  const fresh = !fs.existsSync(paths.officeDb);
   return {
-    file,
-    madeAt: about.madeAt,
-    office: about.office,
-    risks: risks(was, global).map(({ message }) => message),
-    host,
+    settings,
+    held: ofProjects.filter(p => p.refused !== undefined).map(({ id }) => id),
+    plan: {
+      file,
+      madeAt: about.madeAt,
+      office: about.office,
+      risks: [
+        ...deps.risks(was, global),
+        ...backupRisks(was, global, restricted),
+      ].map(({ message }) => message),
+      host,
+      fresh,
+      folders: [
+        ...ofProjects.map(({ id: _id, ...folder }) => folder),
+        ...routines
+          .filter(({ folder }) => !known.has(folder))
+          .map(({ name, folder }) => planned(`routine ${name}`, folder)),
+      ],
+      ...otherModels(parsed, (fresh ? undefined : backendsNow(paths)) ?? {}),
+      refusedBackupFolder,
+    },
+  };
+}
+
+/**
+ * Where backups go now stays, with how many are kept. Without one, that of the
+ * backup is used, if the user could have chosen it.
+ */
+function keepBackups(
+  settings: Settings,
+  was: GlobalConfig,
+  home: string,
+  projects: readonly string[]
+): { settings: Settings; refused?: string } {
+  const { config } = settings;
+  const { folder } = settings.global.backups;
+  let refused: string | undefined;
+  if (was.backups.folder !== undefined) {
+    config['backups'] = was.backups;
+  } else if (folder !== undefined) {
+    try {
+      checkBackupFolder(folder, home, projects);
+      return { settings };
+    } catch (error) {
+      refused = errorMessage(error);
+      delete (config['backups'] as { folder?: string }).folder;
+    }
+  }
+  return {
+    settings: { ...settings, global: GlobalConfigSchema.parse(config) },
+    ...(refused !== undefined && { refused }),
+  };
+}
+
+function addressOf({ type, url }: BackendConfig): string {
+  const own = DEFAULT_URLS[type as keyof typeof DEFAULT_URLS] as
+    string | undefined;
+  const address = url === undefined || url === '' ? own : url;
+  if (address === undefined) return type;
+  const { protocol, host, pathname } = new URL(address);
+  return `${protocol}//${host}${pathname.replace(/\/+$/, '')}`;
+}
+
+/** Where text would go, or be allowed to go, that it doesn't now. */
+function otherModels(
+  backends: Record<string, BackendConfig>,
+  now: Record<string, BackendConfig>
+): Pick<RestorePlan, 'backends' | 'privateModels'> {
+  const all = Object.entries(backends).map(([id, backend]) => ({
+    id,
+    backend,
+    before: Object.hasOwn(now, id) ? now[id] : undefined,
+  }));
+  return {
+    backends: all.flatMap(({ id, backend, before }) => {
+      const address = addressOf(backend);
+      const was = before && addressOf(before);
+      return was === address ? [] : [{ id, address, now: was }];
+    }),
+    privateModels: all.flatMap(({ id, backend, before }) =>
+      (backend.private_models ?? [])
+        .filter(model => before?.private_models?.includes(model) !== true)
+        .map(model => `${id}: ${model === '*' ? 'all its models' : model}`)
+    ),
   };
 }
 
@@ -500,23 +626,6 @@ function differs(
   return theirs !== ours;
 }
 
-async function missingFolders(database: string): Promise<Restored['missing']> {
-  const db = new Database(database, { readOnly: true });
-  try {
-    const { rows } = await db.execute(
-      "SELECT id, name, root_directory FROM projects WHERE status <> 'archived' ORDER BY created_at"
-    );
-    return rows
-      .map(row => ({
-        name: String(row['name'] ?? row['id']),
-        folder: String(row['root_directory']),
-      }))
-      .filter(({ folder }) => !fs.existsSync(folder));
-  } finally {
-    await db.close();
-  }
-}
-
 /** What the user has to look at, as lines of Markdown. */
 export function toLookAt(restored: Restored): string[] {
   const list = (title: string, items: string[]) =>
@@ -527,6 +636,12 @@ export function toLookAt(restored: Restored): string[] {
     ...list('Keys and sign-ins to enter again:', keys),
     ...list('Projects that were at work, and are paused:', projects),
     ...list('Routines that are paused:', routines),
+    ...list(
+      "Folders that a new project couldn't have. Move the project, or resume it only if you know the folder:",
+      restored.folders.flatMap(({ name, folder, refused }) =>
+        refused === undefined ? [] : [`${name}: ${folder}. ${refused}`]
+      )
+    ),
     ...list(
       "Projects whose folder isn't there:",
       missing.map(({ name, folder }) => `${name}: ${folder}`)
@@ -556,6 +671,13 @@ export function toLookAt(restored: Restored): string[] {
           `The office listened on ${restored.host}, and other devices could reach it. Now only this computer can. Make a token with \`ai-office token create --name <device> --scopes read,interact,approve\`, then set \`server.host\` again.`,
           '',
         ]),
+    ...(restored.refusedBackupFolder === undefined
+      ? []
+      : [
+          `The office has no folder for backups now: ${restored.refusedBackupFolder}. Choose one with \`ai-office backup folder <folder>\`.`,
+          '',
+        ]),
+    'A position that may reach your own network asks you for that again.',
     'Every tool of a connection asks you first again, and everyone has to sign in again.',
     'Text rules, the connections of projects and what the office remembers of you are those of the day of the backup, also what you changed or erased since.',
   ];

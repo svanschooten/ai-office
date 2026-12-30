@@ -26,6 +26,7 @@ SUITES = {
  '051': ['packages/daemon/tests/api/auth.','packages/daemon/tests/api/stream','tests/security'],
  '052': ['packages/daemon/tests/api/authorization','packages/daemon/tests/api/contract'],
  '053': ['packages/daemon/tests/api/remote','packages/daemon/tests/api/auth.'],
+ '27': ['packages/daemon/tests/runtime/backup/restore'],
  '28-office': ['hostile-worker'],
  '28-web': ['tests/markdown-text'],
 }
@@ -34,6 +35,18 @@ def m(id, file, old, new, count=1):
     """`old` is one text, or a list of them that all become `new`."""
     M.append((id, file, [old] if isinstance(old, str) else old, new, count))
 G='packages/core/src/fs-guard.ts'
+R='packages/daemon/src/runtime/backup/restore.ts'
+m('27 project goes on after a restore', 'packages/daemon/src/store/backup-restore.ts', "const AT_REST = [\n", "const AT_REST = [\n  'awaiting_plan_approval',\n")
+m('27 a yes comes along', 'packages/daemon/src/store/repositories/office-state.ts', "own_network_allowed: false", "own_network_allowed: true")
+m('27 a fact nobody decided about', 'packages/daemon/src/store/repositories/office-state.ts', "if (!Object.hasOwn(COMES_ALONG, nameOf(key))) {", "if (false) {")
+m('27 folders not checked', 'packages/daemon/src/restore-command.ts', "        validateRootDirectory(folder, {", "        void ((..._: unknown[]) => {})(folder, {")
+m('27 project in a refused folder goes on', R, ".filter(p => p.refused !== undefined)", ".filter(() => false)")
+m('27 another address not named', R, "return was === address ? []", "return was !== undefined ? []")
+m('27 private models not named', R, "before?.private_models?.includes(model) !== true", "false")
+m('27 backup folder taken over', R, "if (was.backups.folder !== undefined) {", "if (false) {")
+m('27 backup folder without a word', R, "        ...backupRisks(was, global, restricted),\n", "")
+m('27 backup folder not checked', R, "      checkBackupFolder(folder, home, projects);\n", "")
+m('27 no limit on the size', 'packages/daemon/src/runtime/backup/unpack.ts', "if (bytes <= most)", "if (true)")
 m('010 prefix containment', 'packages/core/src/git-folders.ts', "  const rel = path.relative(folder, target);\n  return (", "  const rel = path.relative(folder, target);\n  return target.startsWith(folder) || (")
 m('010 no symlink resolution', G, "  const real = realpathLenient(target);", "  const real = target;")
 m('010 dangling symlink', G, "      if (isDangling) {", "      if (isDangling && false) {")

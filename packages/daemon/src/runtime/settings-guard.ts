@@ -142,7 +142,8 @@ export function checkFolders(
     checkLogFolder(after.log_directory, home, projects);
 }
 
-function checkBackupFolder(
+/** Refuse a folder that backups can't go to. */
+export function checkBackupFolder(
   setting: string,
   home: string,
   projects: readonly string[]

@@ -73,11 +73,22 @@ project was large enough for the index to be used, so the office no longer has o
 - A key that is still there goes only to the server it was given for. When the backup has
   another address for a backend or a connection, its key or Google sign-in is not used until
   you give it again.
-- **Nothing goes on by itself.** Projects that were at work and all routines are paused:
+- **Before the yes it names what comes along:** settings that open more than those of now, model
+  backends that are new or at another address, models marked private that aren't now, and the
+  folders of projects. On a new computer there is nothing to compare with, so it names them all.
+- Folders of projects are checked as for a new project. In one that fails, a project that was
+  at work or proposed is paused, and the office says why. Allowed are the workspace roots of
+  the backup: when those are wider than now, that is one of the settings it names.
+- The folder for backups of now stays, with how many are kept. If there is none, that of the
+  backup is used, with the warning and checks of `ai-office backup folder`, under the same yes.
+  One that fails the checks is left out.
+- Unpacking stops before the disk is full.
+- **Nothing goes on by itself.** Every project that isn't at rest and all routines are paused:
   folders may be newer than the database, and a routine would make up for what it missed.
   Calls of connections that waited are closed, as they may have been sent since.
 - **What you withdrew stays withdrawn where that matters.** Every token and sign-in of the
-  office ends, and you get a new token for the CLI. Every tool of a connection that was
+  office ends, and you get a new token for the CLI. The yes for your own network (ADR-038) is
+  asked again: of what the office notes about itself, only what is on a list comes along. Every tool of a connection that was
   allowed asks first again. An office that other devices could reach listens on its own
   computer only, until you make a token and open it again.
 - Documents of projects are read again, as their folders may be newer than the backup.

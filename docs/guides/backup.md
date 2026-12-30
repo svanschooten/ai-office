@@ -68,7 +68,16 @@ ai-office backup restore ai-office-3f9a00aa-2026-12-30T214500Z.db.gz
 
 If the office runs as a service, stop that instead: `systemctl --user stop ai-office.service ai-office-web.service`.
 
-It reads the whole backup before it changes anything, and asks you to confirm. Then the office starts. Without a service the web UI doesn't: `ai-office start --web` starts that again.
+It reads the whole backup before it changes anything, and asks you to confirm. Before that it names what to look at:
+
+- settings that open the office further than now;
+- models at another address than now, or newly marked as private;
+- the folders its projects work in, and those that a new project couldn't have, with the reason;
+- the folder for backups in it, if you have none now. If you have one, that stays.
+
+If something there isn't yours, say no. On a new computer it names all of these, as there is nothing to compare with.
+
+Then the office starts. Without a service the web UI doesn't: `ai-office start --web` starts that again.
 
 A service of your own user is started again too, with its web UI. With a service of the whole system, start that yourself afterwards: `ai-office stop`, then `sudo systemctl start ai-office.service ai-office-web.service`.
 
@@ -82,7 +91,8 @@ No project or routine goes on by itself. The office puts a list of what to look 
 
 - **Enter the keys** that are missing, and sign in with Google again. A key that is still there is used only for the address it was given for.
 - **Sign in again** on your other devices, with a new token. If they reached the office directly, it now listens only on its own computer. Make a token with `ai-office token create --name <device> --scopes read,interact,approve`, then set `server.host` again ([more](../deployment.md)).
-- **Look at the projects** that were at work, and resume them. Their files may be newer than the backup.
+- **Look at the projects** that were at work or waited for your approval of their plan, and resume them. Their files may be newer than the backup. Move one whose folder is named as not allowed, or allow that folder in `workspace_roots`.
+- **Allow your own network again** for the positions that need it: `ai-office position allow-network <id>`.
 - **Resume the routines** you want.
 - Tools of connections ask you first again. Text rules, and what the office remembers of you, are those of the day of the backup, also what you changed or removed since.
 - The CEO now answers the messages that waited for it when the backup was made, also if it did so before. The list says how many.

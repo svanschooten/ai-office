@@ -171,6 +171,17 @@ interface RestorePlan {
   office: string;
   risks: string[];
   host?: string;
+  fresh: boolean;
+  folders: PlannedFolder[];
+  backends: { id: string; address: string; now?: string }[];
+  privateModels: string[];
+  refusedBackupFolder?: string;
+}
+
+interface PlannedFolder {
+  name: string;
+  folder: string;
+  refused?: string;
 }
 
 interface Restored extends RestorePlan {
@@ -179,7 +190,7 @@ interface Restored extends RestorePlan {
   calls: number;
   forCeo: number;
   keys: string[];
-  missing: { name: string; folder: string }[];
+  missing: PlannedFolder[];
   ignored: string[];
   otherVariables: boolean;
   aside: string;
@@ -216,8 +227,65 @@ const listed = (title: string, items: string[]) =>
     ? []
     : [title, ...items.map(item => `  ${printable(item)}`)];
 
+const refusedIn = (folders: PlannedFolder[]) =>
+  folders.flatMap(({ name, folder, refused }) =>
+    refused === undefined ? [] : [`${name}: ${folder}. ${refused}`]
+  );
+
+const noBackups = (why: string | undefined) =>
+  why === undefined
+    ? []
+    : [
+        chalk.yellow(
+          `The office will have no folder for backups: ${printable(why)}. Choose one after it with: ai-office backup folder <folder>`
+        ),
+      ];
+
+/** What to know before saying yes. */
+function planned(plan: RestorePlan): string[] {
+  const { fresh, risks, backends, privateModels, folders } = plan;
+  const warn = (title: string, items: string[]) =>
+    listed(chalk.yellow(title), items);
+  return [
+    ...warn(
+      fresh
+        ? 'Its settings open more than those of a new office:'
+        : 'Its settings open the office further than now:',
+      risks
+    ),
+    ...warn(
+      fresh
+        ? 'Text of your projects can go to these models:'
+        : 'Models at another address than now, where text of your projects can go:',
+      backends.map(
+        ({ id, address, now }) =>
+          `${id}: ${address}${now === undefined ? (fresh ? '' : ' (not here now)') : ` (now ${now})`}`
+      )
+    ),
+    ...warn(
+      fresh ? 'Marked as private models:' : 'Marked private, and not so now:',
+      privateModels
+    ),
+    ...warn(
+      "Folders that a new project couldn't have. A project there that is at work or proposed stays paused:",
+      refusedIn(folders)
+    ),
+    ...listed(
+      'Folders its projects work in:',
+      folders
+        .filter(({ refused }) => refused === undefined)
+        .map(({ name, folder }) => `${name}: ${folder}`)
+    ),
+    ...noBackups(plan.refusedBackupFolder),
+  ];
+}
+
 const toLookAt = (restored: Restored): string[] => [
   ...listed('Keys and sign-ins to enter again:', restored.keys),
+  ...listed(
+    "Folders that a new project couldn't have:",
+    refusedIn(restored.folders)
+  ),
   ...listed(
     "Projects whose folder isn't there:",
     restored.missing.map(({ name, folder }) => `${name}: ${folder}`)
@@ -247,6 +315,8 @@ const toLookAt = (restored: Restored): string[] => [
           `It listened on ${printable(restored.host)}, where other devices could reach it. Now only this computer can. To open it again: ai-office token create --name <device> --scopes read,interact,approve, then set server.host.`
         ),
       ]),
+  ...noBackups(restored.refusedBackupFolder),
+  'A position that may reach your own network asks you for that again.',
   'Tools of connections ask you first again, and everyone has to sign in again.',
   `The office of before is in ${printable(restored.aside)}. It holds your keys: delete it once all is well.`,
   'To go back to it: ai-office stop, then ai-office backup restore --undo',
@@ -298,12 +368,7 @@ async function restore(
   context.info(
     `The backup is whole. It is of ${when(plan.madeAt)}, by version ${printable(plan.office)}. The office of now is set aside, not deleted.`
   );
-  if (plan.risks.length > 0) {
-    context.info(
-      chalk.yellow('Its settings open the office further than now:')
-    );
-    for (const risk of plan.risks) context.info(`  ${printable(risk)}`);
-  }
+  for (const line of planned(plan)) context.info(line);
   return context.ifConfirmed('restore this backup', async () => {
     const data = await byDaemon<Restored>(context, '--restore', given);
     try {

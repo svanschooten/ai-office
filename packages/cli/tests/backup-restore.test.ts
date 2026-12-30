@@ -21,6 +21,16 @@ const PLAN = {
   madeAt: '2026-12-30T21:45:00.000Z',
   office: '0.8.0',
   risks: ['Code can reach the internet.'],
+  fresh: false,
+  folders: [
+    { name: 'Shop', folder: '/w/shop' },
+    { name: 'Far', folder: '/far', refused: 'It is outside.' },
+  ],
+  backends: [
+    { id: 'mine', address: 'https://b.example', now: 'https://a.example' },
+  ],
+  privateModels: ['mine: big'],
+  refusedBackupFolder: 'backups.folder: /gone is not a folder',
 };
 const RESTORED = {
   ...PLAN,
@@ -93,6 +103,29 @@ describe('backup restore', () => {
     ]) {
       expect(out).toContain(part);
     }
+  });
+
+  it('says what comes along before the yes', async () => {
+    daemon({ '--restore-plan': PLAN });
+    // The restore itself fails: all of this was said before it
+    const { out } = await cli('one.db.gz', '--yes');
+    for (const part of [
+      'mine: https://b.example (now https://a.example)',
+      'mine: big',
+      'Shop: /w/shop',
+      'Far: /far. It is outside.',
+      'no folder for backups: backups.folder: /gone',
+    ]) {
+      expect(out).toContain(part);
+    }
+  });
+
+  it('says it in other words on a new computer', async () => {
+    const plan = { ...PLAN, fresh: true };
+    daemon({ '--restore-plan': plan });
+    const { out } = await cli('one.db.gz', '--yes');
+    expect(out).toContain('Text of your projects can go to these models');
+    expect(out).not.toContain('than now');
   });
 
   it('brings the office of before back when it does not start', async () => {

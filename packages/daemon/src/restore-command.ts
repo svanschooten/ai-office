@@ -6,10 +6,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { officePaths } from '@svanschooten/ai-office-core/config';
 import { GlobalConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
-import { ConflictError } from '@svanschooten/ai-office-core/errors';
+import {
+  ConflictError,
+  errorMessage,
+} from '@svanschooten/ai-office-core/errors';
 import { resolvePath } from '@svanschooten/ai-office-core/paths';
 import * as yaml from 'yaml';
-import { isLoopbackAddress } from './api/guards';
+import { isLoopbackAddress, validateRootDirectory } from './api/guards';
 import { serverRisks } from './api/server-settings';
 import { lockHome } from './home-lock';
 import {
@@ -56,6 +59,24 @@ export async function restoreCommand(
       ...risksOf(was, is, home),
       ...serverRisks(was.server, is.server),
     ],
+    refuses: (folder, { workspace_roots: roots, log_directory, backups }) => {
+      const inHome = (setting: string) => resolvePath(setting, home);
+      try {
+        validateRootDirectory(folder, {
+          roots: roots?.map(inHome),
+          denied: [
+            home,
+            paths.configDir,
+            paths.logsDir,
+            inHome(log_directory),
+            ...(backups.folder === undefined ? [] : [inHome(backups.folder)]),
+          ],
+        });
+        return undefined;
+      } catch (error) {
+        return errorMessage(error).replace(/^rootDirectory/, 'It');
+      }
+    },
   };
   const lock = await lockHome(paths.lockFile);
   if (lock === undefined) {
