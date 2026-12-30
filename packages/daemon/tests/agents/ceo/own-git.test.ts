@@ -257,7 +257,26 @@ describe('the work of a project in your own git', { timeout: 30_000 }, () => {
     execFileSync('git', ['init', '-q', '--bare', there]);
     git('remote', 'add', 'origin', there);
     const { commit, remotes } = await own.previewPush(id);
-    expect(remotes).toEqual([{ name: 'origin', url: there }]);
+    // The user's own commit isn't there yet either
+    expect(remotes).toEqual([
+      {
+        name: 'origin',
+        url: there,
+        along: {
+          count: 1,
+          commits: [{ commit: git('rev-parse', 'main'), title: 'Mine' }],
+        },
+      },
+    ]);
+    git('push', '-q', 'origin', 'main');
+    expect((await own.previewPush(id)).remotes[0]!.along.count).toBe(0);
+    git('remote', 'set-url', '--add', '--push', 'origin', there);
+    git('remote', 'set-url', '--add', '--push', 'origin', folder('second.git'));
+    await expect(own.previewPush(id)).rejects.toThrow('more than one address');
+    await expect(
+      own.push(id, 'C1', { remote: 'origin', url: there })
+    ).rejects.toThrow('more than one address');
+    git('config', '--unset-all', 'remote.origin.pushurl');
     await expect(
       own.push(id, 'C1', { remote: 'origin', url: folder('other.git') })
     ).rejects.toThrow('another address');

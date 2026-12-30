@@ -33,6 +33,8 @@ import { OwnRepository, type Where } from './repository';
 
 const MAX_LEFT_OUT = 100;
 const MAX_TITLE = 72;
+/** The user's own commits that a push names. */
+const MAX_ALONG = 20;
 /** Tasks and workers that a message names. */
 const MAX_NAMED = 20;
 
@@ -131,7 +133,29 @@ export class OwnGit implements OwnGitService {
         'The repository has no remote to push to. Add one with: git remote add origin <address>'
       );
     }
-    return { commit: shown(commit), remotes };
+    const usable = remotes.filter(({ urls }) => urls.length === 1);
+    if (usable.length === 0) throw severalAddresses(remotes[0]!.name);
+    const ours = new Set(
+      (await this.deps.database.commits.list(projectId)).map(c => c.commit)
+    );
+    return {
+      commit: shown(commit),
+      remotes: await Promise.all(
+        usable.map(async ({ name, urls }) => {
+          const along = (
+            await repository.goesAlong(name, commit.commit)
+          ).filter(one => !ours.has(one));
+          return {
+            name,
+            url: urls[0]!,
+            along: {
+              count: along.length,
+              commits: await repository.titles(along.slice(0, MAX_ALONG)),
+            },
+          };
+        })
+      ),
+    };
   }
 
   async push(
@@ -144,7 +168,8 @@ export class OwnGit implements OwnGitService {
       const commit = await this.pick(projectId, id);
       const to = (await repository.remotes()).find(r => r.name === remote);
       if (to === undefined) throw new NotFoundError('Remote', remote);
-      if (to.url !== url) {
+      if (to.urls.length > 1) throw severalAddresses(remote);
+      if (to.urls[0] !== url) {
         throw new ConflictError(
           `The remote ${remote} is at another address than you were shown. Look at it again, then decide.`
         );
@@ -399,6 +424,11 @@ export class OwnGit implements OwnGitService {
     return '';
   }
 }
+
+const severalAddresses = (remote: string) =>
+  new ConflictError(
+    `The remote ${remote} pushes to more than one address, and the office pushes to one at a time. Push the branch yourself, or add a remote with one address.`
+  );
 
 const shown = ({
   id,

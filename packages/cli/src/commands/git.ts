@@ -132,8 +132,22 @@ async function push(
       `Say where to with --remote: ${remotes.map(({ name }) => name).join(', ')}`
     );
   }
+  const { count, commits } = to.along;
+  if (count > 0) {
+    context.info(
+      chalk.yellow(
+        `${count === 1 ? 'This commit of your own goes' : `These ${count} commits of your own go`} along, as your git doesn't know ${count === 1 ? 'it' : 'them'} to be at ${printable(to.name)} yet:`
+      )
+    );
+    for (const { commit: sha, title } of commits) {
+      context.info(`  ${short(sha)} ${printable(title)}`);
+    }
+    if (count > commits.length) {
+      context.info(`  and ${count - commits.length} more`);
+    }
+  }
   return context.ifConfirmed(
-    `push ${made.id}, "${made.title}" (${short(made.commit)}), to the branch ${made.branch} at ${to.url}. What is pushed can't be taken back`,
+    `push ${made.id}, "${made.title}" (${short(made.commit)})${count === 0 ? '' : `, and ${count} of your own before it`}, to the branch ${made.branch} at ${to.url}. What is pushed can't be taken back`,
     async () => {
       const data = await context.client.postProjectsByIdCommitsByCommitPush(
         projectId,

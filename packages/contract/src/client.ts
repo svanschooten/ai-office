@@ -1206,6 +1206,13 @@ export type PushPreview = {
   remotes: Array<{
     name: string;
     url: string;
+    along: {
+      count: number;
+      commits: Array<{
+        commit: string;
+        title: string;
+      }>;
+    };
   }>;
 };
 

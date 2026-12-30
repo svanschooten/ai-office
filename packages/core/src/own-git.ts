@@ -61,7 +61,15 @@ export interface ProjectCommit {
 export interface PushPreview {
   commit: ProjectCommit;
   /** Where it can go. */
-  remotes: { name: string; url: string }[];
+  remotes: {
+    name: string;
+    url: string;
+    /**
+     * Commits that the office didn't make and that go along, as git doesn't
+     * know them to be there; newest first, and the first ones only.
+     */
+    along: { count: number; commits: { commit: string; title: string }[] };
+  }[];
 }
 
 export interface CommitChoice {

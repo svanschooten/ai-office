@@ -2317,7 +2317,9 @@ project's files.
 - No worker has a tool for it, and no model writes a file out again or gets your login.
 - You first see the branch, the files and the whole message. What you agreed to is what is
   done: when the files or the branch changed since, it is refused and shown again.
-- A push is a second question, which names the address and the commit.
+- A push is a second question, which names the address and the commit. It also names your own
+  commits that go along: the branch starts at yours, and the remote may not have those yet.
+- A remote with more than one address is refused: git would push to all of them.
 - Looking needs the scope `read`, and committing and pushing need `approve`.
 
 **What goes in the commit**
@@ -2349,6 +2351,8 @@ project's files.
 - No hook runs, neither on the commit nor on the push: workers can write them. That also
   means that a check you have in a hook doesn't run, and the office says so.
 - No filter program runs. A file with a filter, such as one of Git LFS, is refused by name.
+- The project's folder can't pass for a repository itself: workers can write the files that
+  git goes by when there is no `.git`. Where they are, the office does nothing.
 - When the settings of the repository itself name a program for the push, or another address,
   the office doesn't push. Settings of your own may. Workers can't write in `.git`, but on a
   disk that ignores capitals that isn't certain.

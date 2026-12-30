@@ -44,6 +44,8 @@ const PASSED = [
 ];
 
 const SAFE = [
+  // Files a worker can write must not pass for a repository; also see `near`
+  'safe.bareRepository=explicit',
   'core.hooksPath=/dev/null',
   'core.fsmonitor=false',
   'core.fileMode=true',
@@ -98,10 +100,11 @@ export class OwnRepository {
 
   /** Where the project is; undefined when that is in no repository. */
   async where(): Promise<Where | undefined> {
+    const near = this.near();
     const found = await this.tried(['rev-parse', '--show-toplevel']);
     if (found === undefined) {
       // Git doesn't say whether there is none, or one it doesn't trust
-      if (this.near() === undefined) return undefined;
+      if (near === undefined) return undefined;
       await this.git(['rev-parse', '--show-toplevel']);
       return undefined;
     }
@@ -115,14 +118,28 @@ export class OwnRepository {
     };
   }
 
-  /** The repository of a folder or one above it, as git looks for it. */
+  /**
+   * The repository of a folder or one above it, as git looks for it. Without
+   * a `.git`, git also takes a folder for one that has the right files, which
+   * the project's workers can write: refused here too, as a git from before
+   * 2.38 has no setting for it.
+   */
   private near(): string | undefined {
     for (
       let folder = fs.realpathSync(this.root);
       ;
       folder = path.dirname(folder)
     ) {
-      if (fs.existsSync(path.join(folder, '.git'))) return folder;
+      const has = (name: string) => fs.existsSync(path.join(folder, name));
+      if (has('.git')) return folder;
+      if (
+        has('HEAD') &&
+        (has('commondir') || (has('objects') && has('refs')))
+      ) {
+        throw new ConflictError(
+          `${folder} has the files of a git repository in it (HEAD, objects, refs), and the office can't tell whether you or a worker made them. Remove them, or commit the work yourself.`
+        );
+      }
       if (path.dirname(folder) === folder) return undefined;
     }
   }
@@ -318,17 +335,46 @@ export class OwnRepository {
     return commit;
   }
 
-  async remotes(): Promise<{ name: string; url: string }[]> {
+  /** Each with all its addresses: git pushes to every one. */
+  async remotes(): Promise<{ name: string; urls: string[] }[]> {
     const said = await this.text(['remote']);
     const found = said === '' ? [] : said.split('\n');
     return Promise.all(
       found.map(async name => ({
         name,
-        url: withoutLogin(
-          await this.text(['remote', 'get-url', '--push', name])
-        ),
+        urls: withoutLogin(
+          await this.text(['remote', 'get-url', '--push', '--all', name])
+        ).split('\n'),
       }))
     );
+  }
+
+  /**
+   * The commits that a push of this one takes along, newest first: those that
+   * git doesn't know to be at the remote.
+   */
+  async goesAlong(remote: string, commit: string): Promise<string[]> {
+    const said = await this.text([
+      ...['rev-list', commit, '--not', `--remotes=${remote}`],
+    ]);
+    return said === '' ? [] : said.split('\n').filter(one => one !== commit);
+  }
+
+  /** The first line of each commit's message. */
+  async titles(
+    commits: readonly string[]
+  ): Promise<{ commit: string; title: string }[]> {
+    if (commits.length === 0) return [];
+    const said = names(
+      await this.git([
+        ...['log', '--no-walk=unsorted', '--no-show-signature', '--no-patch'],
+        ...['-z', '--format=%H %s', ...commits],
+      ])
+    );
+    return said.map(line => ({
+      commit: line.slice(0, line.indexOf(' ')),
+      title: line.slice(line.indexOf(' ') + 1),
+    }));
   }
 
   /** Push one commit to a branch of a remote; never with force. */
@@ -347,14 +393,23 @@ export class OwnRepository {
 
   /** The settings of the repository name no program for the push. */
   private async requireOwnLogin(): Promise<void> {
-    const said = await this.git(
-      ['config', '--local', '--no-includes', '-z', '--name-only', '--list'],
-      // Without any
-      { exitCodes: [1] }
+    // Each with whose it is: a worktree can have settings of its own as well
+    const said = names(
+      await this.git([
+        ...['config', '--no-includes', '-z', '--name-only', '--show-scope'],
+        '--list',
+      ])
     );
-    const found = [...new Set(names(said))].filter(name =>
-      RUNS_ON_PUSH.test(name)
-    );
+    const found = [
+      ...new Set(
+        said.filter(
+          (name, i) =>
+            i % 2 === 1 &&
+            ['local', 'worktree'].includes(said[i - 1]!) &&
+            RUNS_ON_PUSH.test(name)
+        )
+      ),
+    ];
     if (found.length === 0) return;
     throw new ConflictError(
       `The settings of this repository say how to log in or where to push to (${found.slice(0, 5).join(', ')}), and the office follows only your own for that. Push the branch yourself, or move them to your own settings with: git config --global`
@@ -464,6 +519,6 @@ export class OwnRepository {
   }
 }
 
-/** A login can be in an address: it is for nobody to see. */
+/** A login can be in an address, up to its last `@`: it is for nobody to see. */
 export const withoutLogin = (text: string): string =>
-  text.replace(/([a-z][a-z0-9+.-]*:\/\/)[^/\s@]*@/gi, '$1');
+  text.replace(/([a-z][a-z0-9+.-]*:\/\/)[^/\s]*@/gi, '$1');
