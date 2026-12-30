@@ -1,6 +1,7 @@
 /** The things on a floor that open a panel, by the `opens` of its map. */
 import {
   Archive,
+  BookUser,
   ChartNoAxesColumn,
   DoorOpen,
   BookOpenText,
@@ -50,7 +51,7 @@ export const THINGS = {
   postbox: { name: 'Post box', about: 'The project’s messages', icon: Mail, on: 'project' },
   plan: { name: 'Meeting table', about: 'The plan and the checkpoints', icon: ScrollText, on: 'project' },
   boxes: { name: 'Finished work', about: 'The tasks that are done, and the files', icon: Package, on: 'project' },
-  sign: { name: 'Floor sign', about: 'Pause, resume and the budget', icon: Signpost, on: 'project', narrow: true },
+  sign: { name: 'Floor sign', about: 'Pause, resume, the budget and the memory', icon: Signpost, on: 'project', narrow: true },
   note: { name: 'Reception', about: 'Small jobs, and what you missed', icon: NotebookPen, on: 'lobby', narrow: true },
   directory: { name: 'Directory', about: 'The office, floor by floor', icon: SquareMenu, on: 'lobby' },
   mail: { name: 'Mail room', about: 'What the whole office writes', icon: Mails, on: 'lobby' },
@@ -60,6 +61,7 @@ export const THINGS = {
   door: { name: 'Front door', about: 'Start a new project', icon: DoorOpen, on: 'lobby', narrow: true, needs: 'approve' },
   tray: { name: 'Your tray', about: 'What waits for you', icon: Inbox, on: 'penthouse', narrow: true },
   blueprint: { name: 'Blueprint', about: 'Start a new project', icon: DraftingCompass, on: 'penthouse', narrow: true, needs: 'approve' },
+  memory: { name: 'Notebook', about: 'What the office remembers of you', icon: BookUser, on: 'penthouse' },
   meters: { name: 'Meters', about: 'What each project used, and may use', icon: Gauge, on: 'accounting' },
   ledger: { name: 'Ledger', about: 'All usage and cost', icon: BookOpenText, on: 'accounting' },
   drawers: { name: 'Drawers', about: 'The positions: their templates and who holds them', icon: FileUser, on: 'hr' },

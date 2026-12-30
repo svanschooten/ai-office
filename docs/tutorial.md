@@ -216,7 +216,7 @@ A routine does a small job at set times, while the office is running. You approv
 ai-office routine add "Sum up what changed in this folder in weekly.md" --every monday --at 08:00
 ```
 
-**In the browser:** *Small job* under **Projects**, and **Routines**.
+**In the browser:** *Small job* under **Projects**, and **Routines**. **Memory** has what every worker should know of you.
 
 When you are done for the day, stop the office. Everything is there when you start it again:
 
