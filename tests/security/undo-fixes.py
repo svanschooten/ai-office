@@ -31,7 +31,7 @@ M = []
 def m(id, file, old, new, count=1):
     M.append((id, file, old, new, count))
 G='packages/core/src/fs-guard.ts'
-m('010 prefix containment', G, "  const rel = path.relative(root, target);\n  return (", "  const rel = path.relative(root, target);\n  return target.startsWith(root) || (")
+m('010 prefix containment', 'packages/core/src/git-folders.ts', "  const rel = path.relative(folder, target);\n  return (", "  const rel = path.relative(folder, target);\n  return target.startsWith(folder) || (")
 m('010 no symlink resolution', G, "  const real = realpathLenient(target);", "  const real = target;")
 m('010 dangling symlink', G, "      if (isDangling) {", "      if (isDangling && false) {")
 m('010 hard link', G, "if (stat.nlink > 1) {", "if (stat.nlink > 99) {")
