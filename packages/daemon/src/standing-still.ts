@@ -16,11 +16,12 @@ const said = (status: Check['status'], message: string): Check => ({
 /** How many standing projects the doctor names before it counts the rest. */
 const SHOWN_STANDING = 5;
 
-/** The states in which a project waits for the user. */
+/** The states in which a project does nothing until the user does. */
 const WAITING: readonly Project['status'][] = [
   'paused',
   'proposed',
   'awaiting_plan_approval',
+  'failed',
 ];
 
 /** A project that stands still, with what gets it going again. */
@@ -95,7 +96,17 @@ function paused(
         reason: 'the office stopped unexpectedly, and it is paused',
         steps: [`Check its work, then resume it: ${resume}`],
       };
-    default:
+    // Resuming is refused while a model of its team may not get its text
+    case 'text_rule':
+      return {
+        reason: 'a model may not get its text, and it is paused',
+        steps: [
+          `Move that worker to another model: ai-office worker update <name> (or ai-office ceo update), or change the rule: ai-office project text anywhere ${project.id}`,
+          `Then resume it: ${resume}`,
+        ],
+      };
+    // No default: a new reason needs words of its own
+    case undefined:
       return { reason: 'you paused it', steps: [resume] };
   }
 }
@@ -157,6 +168,11 @@ function standingStill(
           `ai-office approve plan ${project.id}`,
         ]);
         break;
+      case 'failed':
+        add(project, since(project), 'it failed, or you rejected its team', [
+          `Have it analyzed again: ai-office project resume ${project.id}`,
+        ]);
+        break;
     }
   }
   for (const checkpoint of checkpoints) {
@@ -171,8 +187,10 @@ function standingStill(
     );
   }
   for (const item of inbox) {
-    // The store marks a question for the user as waiting for the user
-    if (item.status !== 'awaiting_user') continue;
+    // The store marks a question for the user as waiting for the user; a
+    // project manager that is stuck escalates
+    const stuck = item.intent === 'escalation' && item.status === 'pending';
+    if (item.status !== 'awaiting_user' && !stuck) continue;
     const id = item.projectId ?? projectOf(item.from);
     const project = id === undefined ? undefined : byId.get(id);
     if (id === undefined || standing.has(id) || !ongoing(project)) continue;
@@ -191,9 +209,14 @@ function standingStill(
       }
       continue;
     }
-    add(project, item.createdAt, 'it waits for your answer to a question', [
-      `ai-office inbox reply ${item.id} "<your answer>"`,
-    ]);
+    add(
+      project,
+      item.createdAt,
+      stuck
+        ? 'it is stuck, and asks for your help'
+        : 'it waits for your answer to a question',
+      [`ai-office inbox reply ${item.id} "<your answer>"`]
+    );
   }
 
   const longestFirst = (a: StandingStill, b: StandingStill): number => {
@@ -251,7 +274,7 @@ export async function checkStandingStill(
     `${count} project${count === 1 ? '' : 's'} stand${count === 1 ? 's' : ''} still`,
     ...shown.map(
       ({ name, since, reason, steps }) =>
-        `  ${name}${since === undefined ? '' : ` (since ${since.slice(0, 10)})`}: ${reason}. ${steps.join('. ')}`
+        `  ${name.replace(/\s+/g, ' ')}${since === undefined ? '' : ` (since ${since.slice(0, 10)})`}: ${reason}. ${steps.join('. ')}`
     ),
   ];
   if (count > shown.length) lines.push(`  and ${count - shown.length} more`);

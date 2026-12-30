@@ -264,6 +264,17 @@ describe('doctor: projects standing still', () => {
         'ai-office project move <folder> p1. ' +
         'Then resume it: ai-office project resume p1',
     },
+    {
+      // Resuming is refused until the model or the rule is another
+      who: 'a model that may not get its text',
+      reason: 'text_rule',
+      line:
+        'a model may not get its text, and it is paused. ' +
+        'Move that worker to another model: ai-office worker update <name> ' +
+        '(or ai-office ceo update), or change the rule: ' +
+        'ai-office project text anywhere p1. ' +
+        'Then resume it: ai-office project resume p1',
+    },
   ])(
     'names a project paused for $who, with what it needs first',
     async ({ reason, line }) => {
@@ -297,6 +308,35 @@ describe('doctor: projects standing still', () => {
         'it waits for your approval of its plan. ' +
         'ai-office approve plan p1'
     );
+  });
+
+  it('names a project that failed, on one line', async () => {
+    await office(projects(project('p1', 'failed', { name: 'Project\np1' })));
+
+    expect((await standing())?.message).toBe(
+      ONE_LINE +
+        'it failed, or you rejected its team. ' +
+        'Have it analyzed again: ai-office project resume p1'
+    );
+  });
+
+  it('names a project that asks for help, until you answered', async () => {
+    const stuck = (id: string, status: InboxMessage['status']) => ({
+      ...notice(id, 'p1', 'Stuck', ''),
+      intent: 'escalation' as const,
+      status,
+    });
+    await office(async database => {
+      await projects(project('p1', 'executing'))(database);
+      await database.inbox.add('user', stuck('m1', 'pending'));
+    });
+    expect((await standing())?.message).toBe(
+      '1 project stands still\n' +
+        '  Project p1 (since 2026-12-21): it is stuck, and asks for your help. ' +
+        'ai-office inbox reply m1 "<your answer>"'
+    );
+    await office(database => database.inbox.setStatus('m1', 'completed'));
+    expect((await standing())?.message).toContain('No project is paused');
   });
 
   it('names a project that waits for the answer to its question', async () => {
