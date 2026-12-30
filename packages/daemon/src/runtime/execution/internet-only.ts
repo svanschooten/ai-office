@@ -185,12 +185,11 @@ function firstWord(child: ChildProcess, from: Readable): Promise<void> {
       if (said.length < 2000) said += chunk.toString();
     });
     child.once('error', error => fail(error.message));
-    child.once('close', code =>
-      fail(
-        said.trim().split('\n')[0] ||
-          `${path.basename(child.spawnfile)} ended with ${code}`
-      )
-    );
+    child.once('close', code => {
+      const [first = ''] = said.trim().split('\n');
+      const name = path.basename(child.spawnfile);
+      fail(first === '' ? `${name} ended with ${code}` : first);
+    });
     from.once('data', () => {
       clearTimeout(timer);
       resolve();

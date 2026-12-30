@@ -292,8 +292,8 @@ export class ContainerRunner implements ExecutionRunner {
     const must = async (args: string[], stdin?: string) => {
       const done = await this.engine(args, stdin);
       if (done.exitCode === 0) return;
-      const why = done.stderr.trim().split('\n').pop() || 'no reason given';
-      throw new InternetOnlyError(`${this.kind}: ${why}`);
+      const why = done.stderr.trim().split('\n').pop() ?? '';
+      throw new InternetOnlyError(`${this.kind} said: ${why}`);
     };
     const empty = await this.engine(['image', 'inspect', EMPTY_IMAGE]);
     if (empty.exitCode !== 0)
