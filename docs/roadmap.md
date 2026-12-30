@@ -78,6 +78,7 @@ Goal: you can choose models and see progress on facts.
 - [ ] [Reproduced results](tickets/30-reproduced-results.md)
 - [ ] [A light building](tickets/30-light-building.md)
 - [ ] [Notifications and opening files on Linux and Mac](tickets/30-linux-and-mac.md)
+- [ ] [Photos and files with what you type: trials and a design first](tickets/30-photos-and-files.md)
 - [ ] [Release 0.9.0](tickets/30-release-0.9.0.md)
 
 ## Phase 31: Release 1.0.0
