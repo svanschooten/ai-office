@@ -55,7 +55,8 @@ export function sizeWarnings(
   const before = new Set(
     git(root, 'ls-tree', '-r', '-z', '--name-only', from).split('\0')
   );
-  return documents(root).flatMap(file => {
+  const now = documents(root);
+  const grown = now.flatMap(file => {
     if (LEFT_OUT.test(file)) return [];
     const words = countWords(fs.readFileSync(path.join(root, file), 'utf8'));
     const most = own[file] ?? standard;
@@ -70,6 +71,13 @@ export function sizeWarnings(
         `If it is long for a reason, give it a higher number in ${NUMBERS}.`,
     ];
   });
+  const gone = Object.keys(own)
+    .filter(file => before.has(file) && !now.includes(file))
+    .map(
+      file =>
+        `::warning file=${NUMBERS}::${file} has a number, but this change moved or removed it. Do the same with its number.`
+    );
+  return [...grown, ...gone];
 }
 
 if (require.main === module) {

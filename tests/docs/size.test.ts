@@ -3,8 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { documents, sizeWarnings } from '../../scripts/check-docs-size';
-import sizes from '../../scripts/docs-size.json';
+import { sizeWarnings } from '../../scripts/check-docs-size';
 
 const numbers = { default: 10, documents: { 'docs/long.md': 20 } };
 let root: string;
@@ -69,9 +68,13 @@ it('leaves out what is generated, archived, a changelog or the skill', () => {
   expect(sizeWarnings(root, 'master', numbers)).toEqual([]);
 });
 
-it('has numbers only for documents that exist', () => {
-  const all = documents('.');
-  expect(
-    Object.keys(sizes.documents).filter(file => !all.includes(file))
-  ).toEqual([]);
+it('only warns when a document with a number is moved or removed', () => {
+  git('mv', 'docs/long.md', 'docs/moved.md');
+  git('commit', '-q', '-m', 'change');
+  expect(sizeWarnings(root, 'master', numbers)).toEqual([
+    expect.stringContaining('::warning file=docs/moved.md::'),
+    expect.stringMatching(
+      /^::warning file=scripts\/docs-size\.json::docs\/long\.md has a number/
+    ),
+  ]);
 });
