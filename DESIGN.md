@@ -1657,6 +1657,7 @@ name programs for git to run, in its hooks, filters, diff drivers and
   names those that changed and the files that hides. The text of one that ignores itself,
   as tools write in a folder of their own, is kept next to the save point and not in it:
   going back would remove it, and make all in that folder part of the project.
+  Of a very large one only a hash is kept, so a change to it shows all the same.
 - `.env` and `.env.*` are never saved, also without a `.gitignore`: a copy of a
   key in a second place, shown in a comparison, is worse than a key that has to
   be typed again.
