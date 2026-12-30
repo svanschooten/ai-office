@@ -72,6 +72,7 @@ describe('workers and a failing backend', () => {
         root_directory: '.',
         backend: on,
         model: 'm1',
+        current_project: 'p1',
       } as any,
       { id: 'coder', system_prompt: 'You are a coder.', tools: {} } as any,
       new WorkerStore(office, id),
@@ -224,6 +225,10 @@ describe('workers and a failing backend', () => {
       await send('bob', 't2');
       await waitsFor('alice');
       await waitsFor('bob');
+      // So its project doesn't count as standing still
+      await eventually(() =>
+        expect(scheduler.waitsForBackend('p1')).toBe(true)
+      );
       const asked = backend.requests.length;
       // Many looks later
       await new Promise(resolve => setTimeout(resolve, 300));
@@ -247,6 +252,9 @@ describe('workers and a failing backend', () => {
       await completed('t2');
       expect((await message('t1'))?.attempts).toBe(0);
       expect(scheduler.snapshot().unreachable).toEqual([]);
+      await eventually(() =>
+        expect(scheduler.waitsForBackend('p1')).toBe(false)
+      );
     });
 
     it('lets those on another backend work on', async () => {
