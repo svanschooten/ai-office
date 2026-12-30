@@ -6,7 +6,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { pipeline } from 'stream/promises';
-import { createGunzip, createGzip } from 'zlib';
+import { createGzip } from 'zlib';
 import { z } from 'zod';
 import type { OfficePaths } from '@svanschooten/ai-office-core/config';
 import {
@@ -27,6 +27,7 @@ import { OFFICE_VERSION } from '../../version';
 import { dataFolderClash } from '../data-folder';
 import { officeFiles } from './files';
 import { toKeep, type BackupSettings } from './rotation';
+import { unpackBackup } from './unpack';
 
 /** The office that made it, and when. In UTC, so that names sort by time also when the clock changes. */
 const NAME =
@@ -163,6 +164,7 @@ export class Backups {
     try {
       return await this.read(path.join(folder, name), name, own);
     } catch (error) {
+      if (error instanceof UnprocessableError) throw error;
       throw new UnprocessableError(
         `${name} is damaged and can't be restored: ${errorMessage(error)}`
       );
@@ -207,11 +209,7 @@ export class Backups {
   ): Promise<CheckedBackup> {
     const { about, copy } = await inScratch(async scratch => {
       const unpacked = path.join(scratch, 'copy.db');
-      await pipeline(
-        fs.createReadStream(file),
-        createGunzip(),
-        fs.createWriteStream(unpacked, { mode: 0o600 })
-      );
+      await unpackBackup(file, unpacked);
       const read: BackupCopy = await readBackupCopy(unpacked);
       return { about: About.parse(read.about), copy: read };
     });

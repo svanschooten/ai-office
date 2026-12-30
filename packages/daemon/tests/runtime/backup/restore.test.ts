@@ -13,11 +13,14 @@ import { restoreCommand } from '../../../src/restore-command';
 import { Backups } from '../../../src/runtime/backup/backups';
 import {
   refuseHalfRestored,
+  planRestore,
   restoreBackup,
   undoRestore,
   type RestoreDeps,
   type Restored,
 } from '../../../src/runtime/backup/restore';
+import { GlobalConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
+import { PROJECT_MACHINE } from '@svanschooten/ai-office-core/lifecycle';
 import { Database } from '../../../src/store/database';
 import { MIGRATIONS } from '../../../src/store/migrations';
 import { OfficeDatabase } from '../../../src/store/office-database';
@@ -81,6 +84,7 @@ beforeEach(async () => {
     paths: config.paths,
     risks: () => [],
     isLoopback: host => host === '127.0.0.1',
+    refuses: () => undefined,
     now: () => new Date(AT),
   };
   fs.writeFileSync(
@@ -112,7 +116,7 @@ beforeEach(async () => {
         `INSERT INTO messages (id, thread_id, from_addr, to_addr, lane, intent, subject, markdown, status, available_at, created_at, updated_at)
          VALUES ('${status}', 't', 'user', 'ceo', 'mail', 'request', 's', 'm', '${status}', '${AT}', '${AT}', '${AT}')`
     ),
-    "INSERT INTO office_state (key, value, updated_at) VALUES ('running', '1', 'x'), ('restoring:busy', 'p', 'x')"
+    "INSERT INTO office_state (key, value, updated_at) VALUES ('running', '1', 'x'), ('restoring:busy', 'p', 'x'), ('own_network_allowed', '[\"v\"]', 'x'), ('not-known', '1', 'x'), ('office-id', 'me', 'x')"
   );
   const backups = new Backups({
     paths: config.paths,
@@ -128,6 +132,13 @@ beforeEach(async () => {
 afterEach(() => {
   fs.rmSync(work, { recursive: true, force: true });
 });
+
+/** Without SQLite's own log, which goes when a connection is let go. */
+const inPlace = () =>
+  fs
+    .readdirSync(config.paths.home)
+    .filter(name => !name.startsWith('office.db-'))
+    .sort();
 
 const leftovers = () =>
   fs.readdirSync(config.paths.home).filter(n => n.startsWith('restoring-'));
@@ -164,7 +175,7 @@ describe('restoring a backup', () => {
       routines: ['daily'],
       calls: 1,
       forCeo: 1,
-      missing: [{ name: 'busy' }, { name: 'waits' }],
+      missing: [{ name: 'busy' }, { name: 'waits' }, { name: 'routine daily' }],
     });
     expect(
       await rows(
@@ -190,18 +201,360 @@ describe('restoring a backup', () => {
     expect(await rows('SELECT * FROM api_tokens')).toEqual([]);
     expect(await rows('SELECT * FROM phones')).toEqual([]);
     expect(
-      await rows(
-        "SELECT key, value FROM office_state WHERE key <> 'x' ORDER BY key"
-      )
-    ).toEqual([
-      { key: 'restoring:busy', value: '' },
-      { key: 'running', value: '0' },
-    ]);
+      await rows('SELECT key, value FROM office_state ORDER BY key')
+    ).toEqual([{ key: 'office-id', value: 'me' }]);
     expect(
       await rows(
         "SELECT subject, markdown LIKE '%waited for the CEO%: 1%' AS told FROM messages WHERE from_addr <> 'user'"
       )
     ).toEqual([{ subject: 'A backup was restored', told: 1 }]);
+  });
+
+  it('pauses a project in every state but those where it rests', async () => {
+    const rests = [
+      'draft',
+      'proposed',
+      'completed',
+      'archived',
+      'paused',
+      'failed',
+      'cancelled',
+    ];
+    const states = [...Object.keys(PROJECT_MACHINE.transitions), 'added-later'];
+    const file = await tampered(async db => {
+      for (const state of states) {
+        await db.execute({
+          sql: `INSERT INTO projects (id, name, status, root_directory, created_at, updated_at)
+                VALUES (?, ?, ?, '/w', 'x', 'x')`,
+          args: [`in-${state}`, state, state],
+        });
+      }
+    });
+    await restoreBackup(file, deps);
+
+    const paused = await rows(
+      "SELECT name FROM projects WHERE id LIKE 'in-%' AND pause_reason = 'restored'"
+    );
+    expect(paused.map(row => row['name']).sort()).toEqual(
+      states.filter(state => !rests.includes(state)).sort()
+    );
+    expect(paused).toContainEqual({ name: 'awaiting_plan_approval' });
+  });
+
+  it('keeps no fact of the office before somebody said if it comes along', async () => {
+    const office = new OfficeDatabase(config.paths.officeDb);
+    try {
+      await expect(office.state.set('a-new-one:busy', '1')).rejects.toThrow(
+        'COMES_ALONG'
+      );
+      await office.state.set('own_network_allowed', '[]');
+    } finally {
+      await office.db.close();
+    }
+  });
+
+  it('names folders before the yes, and pauses what is in one it may not have', async () => {
+    const refusing = {
+      ...deps,
+      refuses: (folder: string) =>
+        folder.endsWith('/waits') ? 'It is elsewhere' : undefined,
+    };
+    const { folders } = await planRestore(backup, refusing);
+    expect(folders).toEqual([
+      { name: 'busy', folder: `${work}/busy` },
+      { name: 'waits', folder: `${work}/waits`, refused: 'It is elsewhere' },
+      { name: 'routine daily', folder: '/w' },
+    ]);
+
+    const { projects } = await restoreBackup(backup, refusing);
+    expect(projects.sort()).toEqual(['busy', 'waits']);
+    expect(
+      await rows("SELECT status, paused_from FROM projects WHERE id = 'waits'")
+    ).toEqual([{ status: 'paused', paused_from: 'proposed' }]);
+    expect(
+      await rows(
+        "SELECT id FROM messages WHERE markdown LIKE '%waits. It is elsewhere%'"
+      )
+    ).toHaveLength(1);
+  });
+
+  it('names the models that are elsewhere or private in it', async () => {
+    const same = await planRestore(backup, deps);
+    expect(same).toMatchObject({
+      fresh: false,
+      backends: [],
+      privateModels: [],
+    });
+
+    const file = await tampered(
+      setFile(
+        'config/backends.yaml',
+        backends(
+          'https://other.example.com/v1',
+          '    private_models: [big]\n  new:\n    type: anthropic\n'
+        )
+      )
+    );
+    expect(await planRestore(file, deps)).toMatchObject({
+      backends: [
+        {
+          id: 'mine',
+          address: 'https://other.example.com/v1',
+          now: 'https://models.example.com/v1',
+        },
+        { id: 'new', address: 'https://api.anthropic.com/v1' },
+      ],
+      privateModels: ['mine: big'],
+    });
+  });
+
+  it('keeps the folder for backups of now, with how many are kept', async () => {
+    const file = await tampered(
+      setFile('config/config.yaml', `backups: { folder: ${work}, last: 1 }`)
+    );
+    fs.writeFileSync(
+      config.paths.configFile,
+      `backups: { folder: ${work}/backups, last: 9 }`
+    );
+    const { risks } = await restoreBackup(file, deps);
+
+    expect(risks).toEqual([]);
+    const { backups } = loadOfficeConfig({
+      home: config.paths.home,
+      env: {},
+    }).global;
+    expect(backups).toMatchObject({ folder: `${work}/backups`, last: 9 });
+  });
+
+  it('asks for the folder for backups in it when there is none now', async () => {
+    const withFolder = (folder: string) =>
+      tampered(async db => {
+        await setFile(
+          'config/config.yaml',
+          `backups: { folder: ${folder} }`
+        )(db);
+        await db.execute(
+          "UPDATE projects SET text_rule = 'local' WHERE id = 'busy'"
+        );
+      });
+    const good = await planRestore(await withFolder(`${work}/backups`), deps);
+    expect(good.risks).toEqual([expect.stringContaining(`${work}/backups`)]);
+    expect(good.risks[0]).toContain('busy (local)');
+
+    // In a project
+    fs.mkdirSync(path.join(work, 'busy'));
+    const bad = await restoreBackup(await withFolder(`${work}/busy`), deps);
+    expect(bad.risks).toEqual([]);
+    expect(bad.refused).toEqual([expect.stringContaining('project folder')]);
+    expect(fs.readFileSync(config.paths.configFile, 'utf8')).not.toContain(
+      'busy'
+    );
+  });
+
+  it('restores only what was shown', async () => {
+    const { checksum } = await planRestore(backup, deps);
+    const other = await tampered(setFile('positions/late.yaml', 'id: late'));
+    fs.renameSync(other, backup);
+    const before = inPlace();
+
+    await expect(restoreBackup(backup, deps, checksum)).rejects.toThrow(
+      /was changed after you were shown.*Nothing was changed/
+    );
+    expect(inPlace()).toEqual(before);
+    const again = await planRestore(backup, deps);
+    await restoreBackup(backup, deps, again.checksum);
+    expect(fs.existsSync(inHome('positions', 'late.yaml'))).toBe(true);
+  });
+
+  it('keeps the folders of now for the log, the names and the socket', async () => {
+    const file = await tampered(
+      setFile(
+        'config/config.yaml',
+        `log_directory: ${work}/log\nnames_file: ${work}/x\nserver: { socket: ${work}/s }`
+      )
+    );
+    const { risks, refused } = await restoreBackup(file, deps);
+    expect({ risks, refused }).toEqual({ risks: [], refused: [] });
+    expect(fs.readFileSync(config.paths.configFile, 'utf8')).not.toContain(
+      work
+    );
+  });
+
+  it('takes a folder for the log over on a new computer only when it can', async () => {
+    const plan = async (folder: string) =>
+      planRestore(
+        await tampered(
+          setFile('config/config.yaml', `log_directory: ${folder}`)
+        ),
+        {
+          ...deps,
+          paths: loadOfficeConfig({ home: path.join(work, 'new'), env: {} })
+            .paths,
+        }
+      );
+    expect(await plan(`${work}/log`)).toMatchObject({
+      risks: [expect.stringContaining(`${work}/log`)],
+      refused: [],
+    });
+    // Has other files in it
+    expect(await plan(`${work}/backups`)).toMatchObject({
+      risks: [],
+      refused: [expect.stringMatching(/other files.*log goes to/)],
+    });
+  });
+
+  it('names what else its settings do that those of now do not', async () => {
+    fs.writeFileSync(
+      config.paths.configFile,
+      `web: { search: { service: tavily }, denylist: [bad.example], allowlist: [a.example] }
+privacy: { text_rule: local }
+budgets: { daily: { cost: 5 } }`
+    );
+    const { risks } = await planRestore(
+      await tampered(
+        setFile(
+          'config/config.yaml',
+          `web: { search: { service: brave } }
+execution: { quad9: false }
+embedding_model: some/model`
+        )
+      ),
+      deps
+    );
+    for (const part of [
+      'Brave Search',
+      'bad.example',
+      'any website',
+      'name server of this computer',
+      'some/model',
+      'may go to any model',
+      'limits for: daily',
+    ]) {
+      expect(risks.join('\n')).toContain(part);
+    }
+    expect(risks).toHaveLength(7);
+  });
+
+  it('has a decision about every setting it takes over', () => {
+    const decided = {
+      kept: ['names_file', 'log_directory', 'backups'],
+      // In part: what opens or sends more than now; and of the server, a
+      // socket at another path is kept
+      named: [
+        'execution',
+        'web',
+        'server',
+        'workspace_roots',
+        'embedding_model',
+        'privacy',
+        'budgets',
+      ],
+      // No folder, address or program, and no more reach for workers. Backends
+      // they choose from are named themselves
+      harmless: [
+        'name_collision_strategy',
+        'default_backend',
+        'default_position_variables',
+        'max_concurrent_teams',
+        'max_workers_per_team',
+        'max_total_workers',
+        'turns',
+        'scheduler',
+        'shutdown',
+        'stall',
+        'checkpoints',
+        'lessons',
+        'memory',
+        'git',
+        'notifications',
+        'desktop',
+        'benchmarks',
+        'model_calls',
+        'context',
+        'features',
+        'logging',
+      ],
+    };
+    expect(Object.values(decided).flat().sort()).toEqual(
+      Object.keys(GlobalConfigSchema.shape).sort()
+    );
+  });
+
+  it('names positions and connections that may do more than now', async () => {
+    const position = (id: string, prompt: string, rest: string) =>
+      `id: ${id}\nname: X\nsystem_prompt: ${prompt.padEnd(60, '.')}\n${rest}`;
+    const own = (id: string, rest: string) =>
+      fs.writeFileSync(
+        inHome('positions', `${id}.yaml`),
+        position(id, 'mine', rest)
+      );
+    own(
+      'wider',
+      'tools: { allowed: [read_file] }\nworkspace: { forbidden_paths: [secrets/] }\n'
+    );
+    own('text', 'tools: { allowed: [read_file] }\n');
+    own('less', 'tools: { allowed: [read_file, web_search] }\n');
+    own('same', '');
+    const file = await tampered(async db => {
+      const put = (id: string, prompt: string, rest: string) =>
+        setFile(`positions/${id}.yaml`, position(id, prompt, rest))(db);
+      await put(
+        'wider',
+        'mine',
+        `tools: { allowed: [read_file, execute_command], execute_command: { allowed_commands: [curl] } }
+execution: { network: egress, image: other/image }
+`
+      );
+      await put('text', 'other', 'tools: { allowed: [read_file] }\n');
+      await put('less', 'mine', 'tools: { allowed: [read_file] }\n');
+      await put('same', 'mine', '');
+      await put('added', 'mine', 'tools: { allowed: [web_browse] }\n');
+      await db.execute(
+        "UPDATE connection_tools SET enabled = 1 WHERE name = 'off'"
+      );
+    });
+
+    const plan = await planRestore(file, deps);
+    expect(plan).toMatchObject({
+      positions: [
+        { id: 'added', isNew: true, more: ['tools web_browse'] },
+        {
+          id: 'wider',
+          isNew: false,
+          more: [
+            'tools execute_command',
+            'commands curl',
+            'network egress',
+            'image other/image',
+            'files in secrets/',
+          ],
+        },
+      ],
+      otherPositions: 2,
+      connections: [{ id: 'github', address: URL, tools: ['off'] }],
+    });
+    // Nothing of now to compare with: those that ship with the office
+    const { paths } = loadOfficeConfig({
+      home: path.join(work, 'new'),
+      env: {},
+    });
+    const there = await planRestore(file, { ...deps, paths });
+    expect(there.positions.map(({ id }) => id)).toEqual([
+      'added',
+      'less',
+      'text',
+      'wider',
+    ]);
+    expect(there.connections[0]!.tools).toEqual(['off', 'send']);
+  });
+
+  it('stops unpacking before the disk is full, and changes nothing', async () => {
+    const before = inPlace();
+    const free = () => 50 * 1024 * 1024 + 20_000;
+    await expect(restoreBackup(backup, { ...deps, free })).rejects.toThrow(
+      /too little space .* larger than 0 MB.*Nothing was changed/
+    );
+    expect(inPlace()).toEqual(before);
   });
 
   it('leaves out what a crash paused when all of those are resumed', async () => {
@@ -226,6 +579,10 @@ describe('restoring a backup', () => {
       paths: other.paths,
     });
 
+    expect(restored).toMatchObject({
+      fresh: true,
+      backends: [{ id: 'mine', address: 'https://models.example.com/v1' }],
+    });
     expect(restored.keys).toEqual(['backend mine', 'connection github']);
     expect(fs.existsSync(path.join(home, 'office.db'))).toBe(true);
     expect(fs.existsSync(path.join(home, 'config/secrets.yaml'))).toBe(false);
@@ -357,23 +714,26 @@ describe('restoring a backup', () => {
     const settings = await tampered(
       setFile('config/config.yaml', 'server: { port: no }')
     );
-    const before = fs.readdirSync(config.paths.home).sort();
+    const before = inPlace();
     for (const file of [damaged, newer, settings]) {
       await expect(restoreBackup(file, deps)).rejects.toThrow(
         'Nothing was changed'
       );
     }
-    expect(fs.readdirSync(config.paths.home).sort()).toEqual(before);
+    expect(inPlace()).toEqual(before);
   });
 });
 
 describe('undoing a restore', () => {
   const state = () => {
     const files = fs.readdirSync(config.paths.home, { recursive: true });
-    return files
-      .map(String)
-      .filter(name => !/^(before|undone)-restore/.test(name))
-      .sort();
+    return (
+      files
+        .map(String)
+        // SQLite's own log comes and goes with a connection, when that is let go
+        .filter(name => !/^(before|undone)-restore|^office\.db-/.test(name))
+        .sort()
+    );
   };
 
   it('puts back what was there before', async () => {
@@ -447,6 +807,35 @@ describe('the command of the daemon program', () => {
     expect(await run()).toMatchObject({ madeAt: AT, risks: [] });
   });
 
+  it('checks project folders as for a new project', async () => {
+    const outside = `${work}/outside`;
+    const roots = `workspace_roots: [${work}]\n`;
+    const file = await tampered(async db => {
+      await setFile('config/config.yaml', roots)(db);
+      const move = (id: string, folder: string) =>
+        db.execute({
+          sql: 'UPDATE projects SET root_directory = ? WHERE id = ?',
+          args: [folder, id],
+        });
+      await move('busy', config.paths.home);
+      await move('waits', '/elsewhere');
+      await db.execute(
+        `INSERT INTO projects (id, name, status, root_directory, created_at, updated_at)
+         VALUES ('good', 'good', 'proposed', '${outside}', 'y', 'y')`
+      );
+    });
+    expect(
+      await restoreCommand(['--restore-plan', file], config.paths.home)
+    ).toMatchObject({
+      folders: [
+        { name: 'busy', refused: expect.stringContaining('data folder') },
+        { name: 'waits', refused: expect.stringContaining('workspace roots') },
+        { name: 'good', refused: undefined },
+        { name: 'routine daily' },
+      ],
+    });
+  });
+
   it('finds a backup by its name, and says what its settings open', async () => {
     const name = path.basename(backup);
     const file = await tampered(
@@ -467,7 +856,11 @@ describe('the command of the daemon program', () => {
       host: '0.0.0.0',
     };
     expect(await run('--restore-plan')).toMatchObject(wanted);
-    expect(await run('--restore')).toMatchObject(wanted);
+    await expect(run('--restore')).rejects.toThrow('checksum');
+    const { checksum } = (await run('--restore-plan')) as { checksum: string };
+    expect(
+      await restoreCommand(['--restore', name, checksum], config.paths.home)
+    ).toMatchObject(wanted);
     // Without a token for others it would not start there
     expect(fs.readFileSync(config.paths.configFile, 'utf8')).not.toContain(
       '0.0.0.0'

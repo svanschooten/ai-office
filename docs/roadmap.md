@@ -67,7 +67,7 @@ Goal: it doesn't get in the way of your PC, and you see what is wrong, also on y
 - [x] [The web UI on your phone](tickets/29-phone-app.md)
 - [x] [Research: as easy as Claude Code on a phone](tickets/29-phone-research.md)
 - [x] [Say why a project is paused, with a way there](tickets/29-paused-message.md)
-- [ ] [Release 0.8.0](tickets/29-release-0.8.0.md)
+- [x] [Release 0.8.0](tickets/29-release-0.8.0.md)
 
 ## Phase 30: How well it works, and release 0.9.0
 
@@ -80,7 +80,11 @@ Goal: you can choose models and see progress on facts.
 - [ ] [Reproduced results](tickets/30-reproduced-results.md)
 - [ ] [A light building](tickets/30-light-building.md)
 - [ ] [Notifications and opening files on Linux](tickets/30-linux.md)
-- [ ] [Photos and files with what you type: trials and a design first](tickets/30-photos-and-files.md)
+- [ ] [Choose per kind how you are told](tickets/30-notifications-per-kind.md)
+- [x] [Photos and files with what you type: trials and a design first](tickets/30-photos-and-files.md)
+- [ ] [Photos and files, in the office and the CLI](tickets/30-photos-cli.md)
+- [ ] [Photos and files, in the web UI and the building](tickets/30-photos-web.md)
+- [ ] [Share a photo with the office on Android](tickets/30-photos-share.md)
 - [ ] [The full audit](tickets/30-full-audit.md)
 - [ ] [Release 0.9.0](tickets/30-release-0.9.0.md)
 
@@ -91,6 +95,7 @@ Goal: a version you can rely on. Nothing new. [What it means](tickets/31-release
 - [ ] [What stays the same from now on](tickets/31-what-stays.md)
 - [ ] [Remove settings without effect and old ways](tickets/31-remove-old-ways.md)
 - [ ] [Try an upgrade and a restore](tickets/31-upgrade-and-restore.md)
+- [ ] [Claude Code asks before it reads a project for local models](tickets/31-ask-before-reading.md)
 - [ ] [Somebody else installs it](tickets/31-someone-else.md)
 - [ ] [A round of checks on a Mac](tickets/31-mac.md)
 - [ ] [Read all documentation once](tickets/31-read-documentation.md)
