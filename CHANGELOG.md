@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- **The top bar** no longer says “bootstrap”, the name of the office's own token. Tokens you named yourself still show there.
+
 ## 0.8.0 (2026-12-31)
 
 An office that looks after the PC it runs on, and that you can reach from your phone.
