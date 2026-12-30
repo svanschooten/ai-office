@@ -64,7 +64,7 @@ describe('the result of a project', () => {
     await flushPromises();
     await type('textarea', 'Words for the shop');
     // The same project again, as an event refreshes it
-    await view.setProps({ project: { ...PROJECT, updatedAt: '2026-01-04' } });
+    await view.setProps({ project: { ...PROJECT, name: 'The shop' } });
     expect(dialog().querySelector('textarea')!.value).toBe('Words for the shop');
 
     await view.setProps({ project: { ...PROJECT, id: 'p2', name: 'Blog' } });
