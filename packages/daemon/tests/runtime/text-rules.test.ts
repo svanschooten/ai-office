@@ -5,7 +5,13 @@ import * as os from 'os';
 import * as path from 'path';
 import { loadOfficeConfig } from '@svanschooten/ai-office-core/config';
 import { createOffice, type OfficeApp } from '../../src/composition';
+import type { Scheduler } from '../../src/runtime/scheduler';
 import { ExecutionService } from '../../src/runtime/execution/service';
+import type { Address } from '@svanschooten/ai-office-core/message';
+import {
+  createMessagingTools,
+  type MessagingToolsContext,
+} from '../../src/agents/worker/messaging-tools';
 import { readEndpoint } from '@svanschooten/ai-office-core/endpoint';
 import { officeHeaders } from '../../../../tests/helpers/auth';
 import { stubEmbedder } from '../../../../tests/helpers/office';
@@ -310,6 +316,194 @@ describe('the rule on the text of a project', { timeout: 30_000 }, () => {
       expect(app.office.getProject(id)?.pauseReason).toBe('text_rule')
     );
     expect(backend.requests).toEqual([]);
+  });
+
+  describe('beside a project whose text may go anywhere', () => {
+    let local: string;
+    let open: string;
+    let inside: string;
+    let outside: string;
+    const LOCAL = { textRule: 'local' };
+
+    beforeEach(async () => {
+      script = [START, BLOCK];
+      ({ id: local } = await api('POST', '/jobs', job('a', LOCAL)));
+      await resting();
+      script = [START, BLOCK];
+      ({ id: open } = await api(
+        'POST',
+        '/jobs',
+        job('b', { position: 'reader', description: 'Read the notes' })
+      ));
+      await resting();
+      inside = (await workerOf(local)).id;
+      outside = (await workerOf(open)).id;
+      backend.requests.length = 0;
+    });
+
+    const tool = (
+      worker: string,
+      id: 'ask_worker' | 'notify_worker' | 'respond'
+    ) => {
+      const instance = app.office.getActiveWorkers().get(worker) as unknown as {
+        messagingContext(): MessagingToolsContext;
+      };
+      return createMessagingTools(instance.messagingContext())[
+        id
+      ]() as unknown as {
+        execute(args: Record<string, string>): Promise<unknown>;
+      };
+    };
+    /** As it is stored when it was sent before the office refused it. */
+    const leftOver = async (from: string, projectId: string, id: string) => {
+      const { messages } = app.office.getDatabase();
+      const now = new Date().toISOString();
+      await messages.insert(
+        {
+          id,
+          from: from as Address,
+          to: `worker:${outside}`,
+          intent: 'inform',
+          subject: 'Note',
+          markdown: `SECRET ${id}`,
+          projectId,
+          createdAt: now,
+        },
+        { deliveredAt: now }
+      );
+    };
+    const statusOf = async (id: string) =>
+      (await app.office.getDatabase().messages.get(id))?.status;
+    const tellOutside = (markdown: string) =>
+      api('POST', '/messages', {
+        to: `worker:${outside}`,
+        intent: 'inform',
+        subject: 'Hello',
+        markdown,
+        projectId: open,
+      });
+
+    it('lets no tool carry its text to the other', async () => {
+      const { name } = (await workerOf(open)).config;
+      const message = 'SECRET';
+      for (const workerId of [outside, name, `worker:${outside}`, 'reader']) {
+        const args = { workerId, message };
+        for (const id of ['notify_worker', 'ask_worker'] as const) {
+          await expect(tool(inside, id).execute(args)).rejects.toThrow(
+            'You can write only to'
+          );
+        }
+      }
+      // Refused, not sent: it doesn't hear that it said this already
+      await expect(
+        tool(inside, 'notify_worker').execute({ workerId: outside, message })
+      ).rejects.toThrow('You can write only to');
+
+      // An answer to what the other sent before goes nowhere either
+      await app.office.getDatabase().messages.insert(
+        {
+          id: '11111111-0000-4000-8000-000000000000',
+          from: `worker:${outside}`,
+          to: `worker:${inside}`,
+          intent: 'inform',
+          subject: 'Note',
+          markdown: 'What do you have?',
+          projectId: open,
+          createdAt: new Date().toISOString(),
+        },
+        { status: 'completed' }
+      );
+      const answer = { messageId: '11111111', response: 'SECRET' };
+      await expect(tool(inside, 'respond').execute(answer)).rejects.toThrow(
+        'You can write only to'
+      );
+      // Nor to a message that was sent to somebody else
+      await expect(tool(outside, 'respond').execute(answer)).rejects.toThrow(
+        'not found in inbox'
+      );
+
+      const mail = await app.office
+        .getDatabase()
+        .messages.mailbox(`worker:${outside}`);
+      expect(JSON.stringify(mail)).not.toContain('SECRET');
+      expect(backend.requests).toEqual([]);
+    });
+
+    it('keeps what is left over from a model that may not read it', async () => {
+      await leftOver(`worker:${inside}`, local, 'from-worker');
+      await leftOver('ceo', local, 'from-ceo');
+      await tellOutside('Read this');
+      await eventually(async () => {
+        expect(await statusOf('from-worker')).toBe('dead');
+        expect(await statusOf('from-ceo')).toBe('dead');
+      });
+      await resting();
+
+      const sent = JSON.stringify(backend.requests);
+      expect(sent).toContain('Read this');
+      expect(sent).not.toContain('SECRET');
+      // Neither project is stopped for it, and the user hears of it
+      for (const id of [local, open]) {
+        expect(app.office.getProject(id)?.pauseReason).not.toBe('text_rule');
+      }
+      const told = await app.office.getDatabase().messages.mailbox('user');
+      expect(told.map(m => m.markdown).join()).toContain(
+        'belongs to another project'
+      );
+    });
+
+    it('leaves out what a reply quotes, and earlier work elsewhere', async () => {
+      const { messages, conversations } = app.office.getDatabase();
+      await conversations.append(
+        outside,
+        'assistant',
+        'SECRET of before',
+        undefined,
+        `project:${local}`
+      );
+      await messages.insert(
+        {
+          id: 'quoted',
+          from: 'ceo',
+          to: `worker:${inside}`,
+          intent: 'inform',
+          subject: 'Note',
+          markdown: 'SECRET quote',
+          projectId: local,
+          createdAt: new Date().toISOString(),
+        },
+        { status: 'completed' }
+      );
+      await api('POST', '/messages', {
+        to: `worker:${outside}`,
+        intent: 'inform',
+        subject: 'Hello',
+        markdown: 'Read this',
+        replyTo: 'quoted',
+      });
+      await eventually(() => expect(backend.requests).not.toEqual([]));
+      await resting();
+      const sent = JSON.stringify(backend.requests);
+      expect(sent).toContain('Read this');
+      expect(sent).not.toContain('SECRET');
+    });
+
+    it('asks the rule of each project before each request', async () => {
+      app.office.getProject(local)!.textRule = 'anywhere';
+      script = [
+        async () => {
+          app.office.getProject(local)!.textRule = 'local';
+          return call('mark_handled', { messageIds: [] });
+        },
+      ];
+      await leftOver('ceo', local, 'from-ceo');
+      (app.ceo as unknown as { scheduler: Scheduler }).scheduler.wake();
+      await eventually(async () =>
+        expect(await statusOf('from-ceo')).toBe('dead')
+      );
+      expect(backend.requests).toHaveLength(1);
+      expect(app.office.getProject(open)?.pauseReason).not.toBe('text_rule');
+    });
   });
 
   it('keeps a project from a CEO that may not read it', async () => {
