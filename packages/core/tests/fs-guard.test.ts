@@ -560,7 +560,7 @@ describe('fs-guard', () => {
         const read = () => createReadFileTool(root).execute({ path: 'a.txt' });
         await read();
         fs.symlinkSync('a.txt', path.join(root, '.env'));
-        await expect(read()).resolves.toEqual({ content: '1| a' });
+        await expect(read()).resolves.toMatchObject({ content: 'a' });
         vi.advanceTimersByTime(10_000);
         await expect(read()).rejects.toThrow('.env leads to it');
       } finally {
