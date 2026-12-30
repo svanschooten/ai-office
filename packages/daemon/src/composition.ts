@@ -12,6 +12,8 @@ import {
   sandboxOf,
 } from '@svanschooten/ai-office-core/config/positions';
 import type { TemplateChange } from '@svanschooten/ai-office-core/config/template-registry';
+import { Backups } from './runtime/backup/backups';
+import { DailyBackups } from './runtime/backup/daily';
 import { diagnose } from './doctor';
 import { fenced } from '@svanschooten/ai-office-core/checks';
 import { resolvePath } from '@svanschooten/ai-office-core/paths';
@@ -62,6 +64,8 @@ import { findSearchKey } from '@svanschooten/ai-office-core/config/web-search';
 import { WebSearch } from './tools/web-search';
 import { mcpClient } from './tools/mcp-client';
 import { Connections, type McpCaller } from './runtime/connections';
+import { Phones, type PushPost } from './runtime/push/phones';
+import { pushPost } from './tools/push-post';
 import { GoogleApi } from './runtime/google/api';
 import { googlePost } from './tools/google-post';
 import { SignInKeeper } from './runtime/google/keeper';
@@ -70,6 +74,7 @@ import { CEOWorker } from './agents/ceo/agent';
 import { liveSettingsOf } from './agents/worker/spawner';
 import type { ExecutionService } from './runtime/execution/service';
 import { officeId } from './runtime/execution/office-id';
+import type { RoomLimits } from './runtime/execution/sandbox-room';
 import { HttpServer } from './api/http-server';
 import { checkServer, serverRisks } from './api/server-settings';
 import { Authenticator } from './api/auth/authenticator';
@@ -108,6 +113,8 @@ export interface CreateOfficeOptions {
   mcpClient?: McpCaller;
   /** Talks to Google for sign-ins; only for tests, never a setting. */
   google?: GoogleApi;
+  /** Talks to the push services of phones; only for tests, never a setting. */
+  pushPost?: PushPost;
   messageBus?: MessageBus;
   models?: ModelResolver;
   /**
@@ -455,6 +462,19 @@ export function createOffice(
     savePointsDir: path.join(paths.home, 'save-points'),
   });
 
+  const phones = new Phones({
+    store: database.phones,
+    secrets: config.secrets,
+    sessions: auth.sessions,
+    tokens: auth.tokens,
+    read: async () => {
+      const { settings, items } = await ceo.notifications.read();
+      return { kinds: settings.kinds, items };
+    },
+    post: options.pushPost ?? pushPost,
+  });
+  events.subscribe(event => phones.happened(event.type));
+
   // A project's files are saved where its manager agrees with them. Not when
   // a task is done again because the user went back: nothing was made then
   events.subscribe(event => {
@@ -556,6 +576,8 @@ export function createOffice(
     }
   });
 
+  ceo.limitSandboxes(roomLimits(global));
+
   const stalls = new StallMonitor({
     database,
     messageBus,
@@ -590,6 +612,11 @@ export function createOffice(
     keyVariablesFile: config.paths.keyVariablesFile,
     home: paths.home,
     projectRoots: () => office.listProjects().map(p => p.rootDirectory),
+    restricted: () =>
+      office
+        .listProjects()
+        .filter(p => (p.textRule ?? 'anywhere') !== 'anywhere')
+        .map(p => ({ name: p.name ?? p.id, rule: p.textRule! })),
     namesFile: paths.namesFile,
     useNames: names => ceo.useNames(names),
     global,
@@ -607,6 +634,7 @@ export function createOffice(
       office.setMaxConcurrentTeams(next.max_concurrent_teams);
       budgets.configure(budgetSettings(next));
       scheduler.configure(schedulerSettings(next));
+      ceo.limitSandboxes(roomLimits(next));
       modelCalls.set(next.model_calls.timeout_seconds * 1000);
       stalls.configure(next.stall.minutes);
       // Hired workers and the CEO follow too, not only new hires
@@ -764,6 +792,28 @@ export function createOffice(
     }
   };
 
+  const officeBackups = new Backups({
+    paths,
+    settings: () => global.backups,
+    office: () => officeId(database.state, paths.home),
+    projects: () => office.listProjects().map(p => p.rootDirectory),
+    keys: () => config.secrets.held(),
+  });
+  const dailyBackups = new DailyBackups({
+    backups: officeBackups,
+    works: () => closeNotices('backup'),
+    failed: why =>
+      notifyUserUnlessOpen(
+        database.messages,
+        {
+          notify: { kind: 'problems', text: "Today's backup was not made" },
+          subject: "Today's backup was not made",
+          markdown: `The office tries again every hour, and this message goes when it works.\n\n${fenced(why)}\n\nTo use another folder: \`ai-office backup folder <folder>\`, or in the web UI under Settings, Office.`,
+          metadata: { backup: true },
+        },
+        'backup'
+      ),
+  });
   let started = false;
   let stopping: Promise<void> | undefined;
   /** The next look for a backend, while none answers. */
@@ -780,7 +830,9 @@ export function createOffice(
         },
       ],
       ['stop looking for stalled projects', () => stalls.close()],
+      ['stop making backups', () => dailyBackups.close()],
       ['stop starting routines', () => ceo.routines.close()],
+      ['stop telling phones', () => phones.close()],
       ['stop watching the settings', () => reloader.close()],
       ['stop watching the positions', () => templates.close()],
       ['stop watching the playbooks', () => playbooks.close()],
@@ -852,6 +904,7 @@ export function createOffice(
       lessonProposals: database.lessonProposals,
       messageTemplates,
       settings: reloader,
+      phones,
       connections,
       signIns,
       webSearch,
@@ -866,6 +919,7 @@ export function createOffice(
       usage: budgets,
       events,
       shutdownSeconds: () => global.shutdown.timeout_seconds,
+      backups: officeBackups,
       logsDir: paths.logsDir,
       diagnose: () => diagnose({ home: paths.home, execution: ceo, database }),
     },
@@ -880,6 +934,10 @@ export function createOffice(
         ...deniedRoots,
         paths.logsDir,
         resolvePath(reloader.settings().settings.log_directory, paths.home),
+        // Its workers would read every conversation, or change a backup
+        ...(global.backups.folder === undefined
+          ? []
+          : [resolvePath(global.backups.folder, paths.home)]),
       ],
       socketPath: server.socketPath,
       trustedProxy: server.trustedProxy,
@@ -916,7 +974,10 @@ export function createOffice(
       // The CLI's token is there before anything can call
       await auth.tokens.bootstrap(credentialsFile(paths.home));
       watchFiles();
+      // What waits from before is not news
+      await phones.look();
       await serve();
+      dailyBackups.start();
       options.running?.(global);
       if (options.serverUndone === true) {
         await notifyUser(database.messages, {
@@ -1028,6 +1089,17 @@ function budgetSettings(global: OfficeConfig['global']): BudgetSettings {
       maxSteps: global.budgets.turn.max_steps,
       maxTokens: global.budgets.turn.max_tokens,
     },
+  };
+}
+
+function roomLimits({
+  execution,
+  scheduler,
+}: OfficeConfig['global']): RoomLimits {
+  return {
+    maxSandboxes: scheduler.max_sandboxes ?? scheduler.max_parallel_turns,
+    minFreeMemoryMb: scheduler.min_free_memory_mb,
+    sandboxMemoryMb: execution.memory_mb,
   };
 }
 

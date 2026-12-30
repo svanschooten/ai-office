@@ -25,6 +25,10 @@ the notifications of the phone. No app store, and no service of someone else to 
 - **It needs an HTTPS address** that the phone reaches, as
   [Tailscale Serve](../deployment.md#over-tailscale-serve) gives. On an iPhone, notifications
   come only after it was added to the home screen.
+- **What was decided while building it** is in
+  [decision 039](../decisions/039-the-web-ui-on-your-phone.md). `ai-office notifications`
+  shows the phones, and `notifications phone list`, `test` and `remove` are for them. The
+  switch is behind the bell, and in the building in the control panel of the engine room.
 - **Nothing of a project stays on the phone:** without the office it says that it can't
   reach it. A lost phone is signed out under *Settings > Access*, which ends its
   notifications too.

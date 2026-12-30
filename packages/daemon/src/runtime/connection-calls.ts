@@ -181,6 +181,12 @@ const asText = ({ text, fields }: ServiceQuestion): string =>
     .map(line => visibleJson(line).slice(1, -1).replaceAll('\\"', '"'))
     .join('\n');
 
+/** Without what follows the `?`, which may be a key: messages are kept. */
+function shortAddress(url = ''): string {
+  const [address, query] = url.split('?', 2);
+  return query === undefined ? address! : `${address!}?…`;
+}
+
 export class ConnectionCalls implements ConnectionCallService {
   private readonly flows = new Map<string, Flow>();
 
@@ -878,7 +884,7 @@ export class ConnectionCalls implements ConnectionCallService {
               `${plain(call.workerName)} wants to use a tool that asks you first. Nothing has been sent.`,
             ]),
         [
-          `- Service: ${service === undefined ? '' : `${service}, `}connection \`${call.connection}\` at ${plain(record?.url ?? '')}`,
+          `- Service: ${service === undefined ? '' : `${service}, `}connection \`${call.connection}\` at ${plain(shortAddress(record?.url))}`,
           `- Tool: \`${plain(call.tool)}\``,
           `- Worker: ${plain(call.workerName)} (${call.workerId})`,
           `- Project: ${plain(project?.name ?? call.projectId)} (${call.projectId})`,

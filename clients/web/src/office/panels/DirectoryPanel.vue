@@ -6,7 +6,7 @@ import { useArrivals, useStatus } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import RelTime from '@/components/RelTime.vue';
 import StateBadge from '@/components/StateBadge.vue';
-import { projectLook, workerLook } from '@/lib/states';
+import { projectLook, roomWait, workerLook } from '@/lib/states';
 import { passerOf } from '../behaviour';
 import { byState, type Building, type Floor } from '../model';
 
@@ -29,10 +29,14 @@ const office = computed(() => {
   if (live.status === 'offline') return { text: 'The daemon can’t be reached. This is how the office was.', tone: 'danger' };
   if (s === undefined) return undefined;
   if (!s.isActive) return { text: 'The office is closed: no turns are given out.', tone: 'warn' };
-  const { running, waiting, faults } = s.scheduler;
+  const { running, standing, waiting, faults } = s.scheduler;
   const out = faults.filter(f => f.resumedAt === undefined).map(f => f.backend);
   if (out.length > 0) return { text: `Open, but ${[...new Set(out)].join(', ')} can’t be used now.`, tone: 'warn' };
-  return { text: `Open. ${running.length} at work, ${waiting.length} waiting for a turn.`, tone: 'ok' };
+  const room = roomWait(s);
+  const full = room === undefined ? '' : ` ${room.count} waiting for room on this PC: ${room.why}`;
+  // A daemon before 0.3.0 doesn't tell which turns stand still
+  const working = running.length - (standing?.length ?? 0);
+  return { text: `Open. ${working} at work, ${waiting.length} waiting for a turn.${full}`, tone: 'ok' };
 });
 </script>
 

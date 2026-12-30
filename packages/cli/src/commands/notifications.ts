@@ -9,11 +9,18 @@ import {
   NOTIFICATION_KINDS,
   NOTIFICATION_WAY_IDS,
   NOTIFICATION_WAYS,
+  NotificationNews,
   summarize,
   type NotificationKind,
   type NotificationWay,
 } from '@svanschooten/ai-office-core/notifications';
-import type { Notifications } from '../api/client';
+import { NotFoundError } from '@svanschooten/ai-office-core/errors';
+import {
+  allPages,
+  ApiRequestError,
+  type Notifications,
+  type Phone,
+} from '../api/client';
 import { Outcome, Runner } from '../action';
 import { CommandContext } from '../context';
 import { EXIT, UsageError } from '../errors';
@@ -51,12 +58,46 @@ const hints = [
   'Be told with: ai-office inbox --watch --notify',
 ];
 
+const phonesOf = ({ client }: CommandContext) =>
+  allPages(query => client.getNotificationsPhones(query));
+
+/** One line per phone. */
+function describePhone(phone: Phone): string {
+  const at = (time: string) => new Date(time).toLocaleString();
+  return [
+    phone.id,
+    phone.browser,
+    `token ${phone.token}`,
+    `since ${at(phone.createdAt)}`,
+    `${phone.remembered ? 'until' : 'only until'} ${at(phone.expiresAt)}${phone.remembered ? ', or longer if it is used' : ''}`,
+  ].join('  ');
+}
+
+const NO_PHONES =
+  'No phone is told while the web UI is closed. Turn it on in the web UI on the phone itself, with the bell.';
+
 async function show(context: CommandContext): Promise<Outcome> {
   const { kinds, ways } = await context.client.getNotifications();
+  // An older office has none, and seeing them takes an admin token
+  const phones = await phonesOf(context).catch((error: unknown) => {
+    const { status } = error as Partial<ApiRequestError>;
+    if (status === 403 || status === 404) return undefined;
+    throw error;
+  });
   return {
-    data: { kinds, ways },
+    data: { kinds, ways, phones },
     text: [
       ...describe({ kinds, ways }),
+      ...(phones === undefined
+        ? []
+        : [
+            '',
+            chalk.bold('Phones'),
+            ...(phones.length === 0
+              ? [NO_PHONES]
+              : phones.map(describePhone)
+            ).map(line => `  ${line}`),
+          ]),
       ...(context.options.quiet === true ? [] : ['', ...hints]),
     ],
   };
@@ -148,15 +189,9 @@ async function test(
 /** How long to gather, so that what comes together is told together. */
 const GATHER_MS = 1000;
 
-/**
- * Tells what is new each time it looks. What waited at the first look is not
- * news: that is only counted, and so is what waited when its kind was
- * switched on.
- */
+/** Tells what is new each time it looks; what waited before is only counted. */
 export class NotificationWatch {
-  private known: Set<string> | undefined;
-  /** Which kinds the last look could see. */
-  private kinds: Settings['kinds'] | undefined;
+  private readonly news = new NotificationNews();
   private readonly notifier: Notifier;
   private readonly failed = new Set<string>();
 
@@ -177,17 +212,13 @@ export class NotificationWatch {
 
   async look(): Promise<void> {
     let now = await this.read();
-    const isNew = ({ id, kind }: Notifications['items'][number]) =>
-      this.known?.has(id) === false && this.kinds?.[kind] === true;
-    if (now.items.some(isNew)) {
+    if (this.news.of(now).length > 0) {
       await pause(this.gatherMs, this.context.interrupted);
       now = await this.read();
     }
     const { items, ways } = now;
-    const news = items.filter(isNew);
-    // One that went and comes back is news again
-    this.known = new Set(items.map(({ id }) => id));
-    this.kinds = now.kinds;
+    const news = this.news.of(now);
+    this.news.seen(now);
     if (ways.title) this.report([this.notifier.title(items.length)]);
     else this.notifier.close();
     if (news.length === 0 || !(ways.popup || ways.sound)) return;
@@ -228,6 +259,43 @@ export class NotificationWatch {
   }
 }
 
+async function listPhones(context: CommandContext): Promise<Outcome> {
+  const phones = await phonesOf(context);
+  return {
+    data: phones,
+    text: phones.length === 0 ? NO_PHONES : phones.map(describePhone),
+  };
+}
+
+async function testPhone(
+  context: CommandContext,
+  id: string
+): Promise<Outcome> {
+  const result = await context.client.postNotificationsPhonesByIdTest(id);
+  return {
+    data: result,
+    text: result.sent
+      ? `${chalk.green('sent')}    Its push service took it. Not seen on the phone? Look at its settings for notifications of the browser and do-not-disturb.`
+      : `${chalk.red('failed')}  ${result.why ?? ''}`,
+    exitCode: result.sent ? EXIT.ok : EXIT.usage,
+  };
+}
+
+async function removePhone(
+  context: CommandContext,
+  id: string
+): Promise<Outcome> {
+  const found = (await phonesOf(context)).find(phone => phone.id === id);
+  if (found === undefined) throw new NotFoundError('Phone', id);
+  context.print(describePhone(found));
+  return context.ifConfirmed(`stop telling ${found.browser}`, async () => ({
+    data: await context.client.deleteNotificationsPhonesById(id),
+    text: chalk.green(
+      'It is no longer told. It is still signed in: see `ai-office session`.'
+    ),
+  }));
+}
+
 export function registerNotificationCommands(program: Command, run: Runner) {
   const notifications = program
     .command('notifications')
@@ -262,4 +330,17 @@ export function registerNotificationCommands(program: Command, run: Runner) {
         .default('approvals')
     )
     .action(run.action(test));
+
+  const phone = notifications
+    .command('phone')
+    .description('The phones that are told while the web UI is closed');
+  phone.command('list').description('List them').action(run.action(listPhones));
+  phone
+    .command('test <id>')
+    .description('Send one a test notification')
+    .action(run.action(testPhone));
+  phone
+    .command('remove <id>')
+    .description('No longer tell one; it stays signed in')
+    .action(run.action(removePhone));
 }

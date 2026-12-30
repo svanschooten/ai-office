@@ -6,6 +6,7 @@ import type {
   MessageStatus,
 } from '@svanschooten/ai-office-core/message';
 import { Database } from './database';
+import { PhoneRepository } from './repositories/phones';
 import { ProjectRepository } from './repositories/projects';
 import { TeamRepository } from './repositories/teams';
 import { WorkerRepository } from './repositories/workers';
@@ -74,6 +75,7 @@ export class OfficeDatabase {
   readonly lessonProposals: LessonProposalRepository;
   readonly apiTokens: ApiTokenRepository;
   readonly authSessions: AuthSessionRepository;
+  readonly phones: PhoneRepository;
   readonly savePoints: SavePointRepository;
   readonly routines: RoutineRepository;
   readonly connections: ConnectionRepository;
@@ -110,6 +112,7 @@ export class OfficeDatabase {
     this.lessonProposals = new LessonProposalRepository(this.db);
     this.apiTokens = new ApiTokenRepository(this.db);
     this.authSessions = new AuthSessionRepository(this.db);
+    this.phones = new PhoneRepository(this.db);
     this.savePoints = new SavePointRepository(this.db);
     this.routines = new RoutineRepository(this.db);
     this.connections = new ConnectionRepository(this.db);

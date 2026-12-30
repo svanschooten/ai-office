@@ -44,6 +44,8 @@ const SecretsSchema = z.object({
     )
     .optional()
     .default({}),
+  /** Says to push services that a notification is from this office (ADR-039). */
+  web_push: z.object({ private_key: z.string().min(1) }).optional(),
 });
 
 export type GoogleClient = z.output<typeof ClientSchema>;
@@ -58,7 +60,7 @@ const HEADER = `Keys AI.Office keeps for you, by backend, search service and con
 Only your user can read this file, and the API never shows what is in it. Set
 and remove keys with \`ai-office backend connect\`, \`backend update --api-key\`,
 \`web-search connect\`, \`connection add\` or the web UI. The sign-ins with Google
-are here too.
+are here too, and the office's own key for notifications on your phone.
 `;
 
 /** Owner read and write only. */
@@ -70,6 +72,7 @@ export class SecretStore {
   private keys: Record<Section, Record<string, string>> = NO_KEYS;
   private google: GoogleClient | undefined;
   private signIns: Record<string, GoogleSignInKeys> = {};
+  private webPush: string | undefined;
   /** When the file was read, to pick up a change made by hand. */
   private readAt: number | undefined;
   private wrong: string | undefined;
@@ -169,6 +172,74 @@ export class SecretStore {
     });
   }
 
+  /** The office's private key for push services, base64url, once it has one. */
+  webPushKey(): string | undefined {
+    this.refresh();
+    return this.webPush;
+  }
+
+  setWebPushKey(key: string): void {
+    this.write(doc =>
+      doc.setIn(['web_push'], doc.createNode({ private_key: key }))
+    );
+  }
+
+  /** Whose keys are here, for a list of what to enter again. */
+  held(): string[] {
+    this.refresh();
+    const of = (section: Section, what: string) =>
+      Object.keys(this.keys[section]).map(id => `${what} ${id}`);
+    return [
+      ...of('backends', 'backend'),
+      ...of('search', 'search service'),
+      ...of('connections', 'connection'),
+      ...(this.google === undefined ? [] : ['your Google client']),
+      ...Object.keys(this.signIns).map(id => `Google sign-in of ${id}`),
+    ];
+  }
+
+  /**
+   * Take out the keys of backends and connections that `stays` refuses, and
+   * say whose they were. A file that can't be read is not passed over.
+   */
+  keepOnly(
+    stays: (what: 'backend' | 'connection', id: string) => boolean
+  ): string[] {
+    const parsed = SecretsSchema.safeParse(
+      parseYamlDocument(this.source(), path.basename(this.filePath)).toJS() ??
+        {}
+    );
+    if (!parsed.success) {
+      throw new ConfigurationError(
+        `${path.basename(this.filePath)} is not as the office writes it`
+      );
+    }
+    const { backends, connections, sign_ins: signIns } = parsed.data;
+    const out: [place: string[], whose: string][] = [
+      ...Object.keys(backends)
+        .filter(id => !stays('backend', id))
+        .map((id): [string[], string] => [['backends', id], `backend ${id}`]),
+      ...Object.keys(connections)
+        .filter(id => !stays('connection', id))
+        .map((id): [string[], string] => [
+          ['connections', id],
+          `connection ${id}`,
+        ]),
+      ...Object.keys(signIns)
+        .filter(id => !stays('connection', id))
+        .map((id): [string[], string] => [
+          ['sign_ins', id],
+          `Google sign-in of ${id}`,
+        ]),
+    ];
+    if (out.length > 0) {
+      this.write(doc => {
+        for (const [place] of out) doc.deleteIn(place);
+      });
+    }
+    return out.map(([, whose]) => whose);
+  }
+
   private key(section: Section, id: string): string | undefined {
     this.refresh();
     const keys = this.keys[section];
@@ -229,6 +300,7 @@ export class SecretStore {
       this.keys = NO_KEYS;
       this.google = undefined;
       this.signIns = {};
+      this.webPush = undefined;
       this.readAt = undefined;
       this.wrong = undefined;
       return;
@@ -264,6 +336,7 @@ export class SecretStore {
       );
     this.google = data.google_client;
     this.signIns = data.sign_ins;
+    this.webPush = data.web_push?.private_key;
     this.keys = {
       backends: keysOf('backends'),
       search: keysOf('search'),

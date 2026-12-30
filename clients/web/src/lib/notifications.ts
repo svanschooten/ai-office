@@ -1,10 +1,11 @@
 /** Watching what there is to tell, and telling what is new once for all open tabs. */
 import type { Notifications } from '@svanschooten/ai-office-contract';
-import { onBeforeUnmount, watch } from 'vue';
+import { computed, onBeforeUnmount, watch, type ComputedRef } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useNotifications } from '@/api/queries';
+import { useNotifications, usePhone } from '@/api/queries';
 import { projectFloorId } from '@/office/model';
 import { allowSoundOnUse, readPopupState, setTitle, tell } from './notifier';
+import { isTold, subscription } from './push';
 import { remember, remembered } from './storage';
 
 type Item = Notifications['items'][number];
@@ -100,8 +101,15 @@ export function watchUse(): { inUse: () => Promise<boolean>; stop: () => void } 
   };
 }
 
+/** Whether the service worker tells what is new in this browser (`public/sw.js`). */
+export function useToldByWorker(): ComputedRef<boolean> {
+  const phone = usePhone(() => subscription.value !== null);
+  return computed(() => isTold(phone.data.value, subscription.value));
+}
+
 /** Tell what is new for as long as the component is there. */
 export function useNotifier(): void {
+  const byWorker = useToldByWorker();
   const query = useNotifications();
   const route = useRoute();
   const router = useRouter();
@@ -109,8 +117,7 @@ export function useNotifier(): void {
   const use = watchUse();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  function open(items: readonly Item[]) {
-    const project = items.length === 1 ? items[0]!.projectId : undefined;
+  function open(project: string | undefined) {
     if (project === undefined) void router.push('/inbox');
     // In the building the project is a floor
     else if (route.path === '/office') void router.push({ path: '/office', query: { floor: projectFloorId(project) } });
@@ -125,9 +132,11 @@ export function useNotifier(): void {
     news.seen(now);
     const { popup, sound } = now.ways;
     if (fresh.length === 0 || !(popup || sound)) return;
+    // The worker leaves it to a page that has the focus, and tells it itself otherwise
+    if (byWorker.value && !document.hasFocus()) return;
     const mine = await claim(fresh);
     if (mine.length === 0 || (await use.inUse())) return;
-    await tell(summarize(mine), { popup, sound }, { tag: mine.map(({ id }) => id).join(' '), onClick: () => open(mine) });
+    await tell(summarize(mine), { popup, sound }, { tag: mine.map(({ id }) => id).join(' '), onClick: () => open(mine.length === 1 ? mine[0]!.projectId : undefined) });
   }
 
   watch(
@@ -145,10 +154,18 @@ export function useNotifier(): void {
     { immediate: true }
   );
 
+  /** A tap on a notification that the worker showed. */
+  const tapped = ({ data }: MessageEvent<{ type?: string; projectId?: string } | null>) => {
+    if (data?.type === 'open-notification') open(data.projectId);
+  };
+  const worker = navigator.serviceWorker as ServiceWorkerContainer | undefined;
+  worker?.addEventListener('message', tapped);
+
   const stopSound = allowSoundOnUse();
   addEventListener('focus', readPopupState);
   onBeforeUnmount(() => {
     clearTimeout(timer);
+    worker?.removeEventListener('message', tapped);
     stopSound();
     use.stop();
     removeEventListener('focus', readPopupState);

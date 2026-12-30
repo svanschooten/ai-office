@@ -96,6 +96,7 @@ export const ProjectResource = z
         'budget',
         'project_manager',
         'recovered_after_crash',
+        'restored',
         'office_folder',
         'text_rule',
       ])
@@ -1005,6 +1006,41 @@ export const NotificationsResource = z
   })
   .meta({ id: 'Notifications' });
 
+/** A phone, or another browser, that is told while the web UI is closed. */
+export const PhoneResource = z
+  .object({
+    id: z.string(),
+    /** Such as `Chrome on Android`, as the browser itself says. */
+    browser: z.string(),
+    /** The name of the token it is signed in with. */
+    token: z.string(),
+    /** Whether its sign-in lasts for as long as it is used. */
+    remembered: z.boolean(),
+    /** Whether it is the one that asks. */
+    current: z.boolean(),
+    createdAt: z.string(),
+    /** When its sign-in ends, and its notifications with it. */
+    expiresAt: z.string(),
+  })
+  .meta({ id: 'Phone' });
+
+export const ThisPhoneResource = z
+  .object({
+    /** The office's public key, for `PushManager.subscribe`. */
+    publicKey: z.string(),
+    /** Set when this browser is told. */
+    phone: PhoneResource.optional(),
+  })
+  .meta({ id: 'ThisPhone' });
+
+export const PhoneTestResource = z
+  .object({
+    /** Whether its push service took it; the phone may still be off. */
+    sent: z.boolean(),
+    why: z.string().optional(),
+  })
+  .meta({ id: 'PhoneTest' });
+
 const positionFields = {
   id: z.string(),
   name: z.string(),
@@ -1284,6 +1320,42 @@ export const BenchmarkPreviewResource = z
   })
   .meta({ id: 'BenchmarkPreview' });
 
+const BackupFields = {
+  /** The name of its file. */
+  name: z.string(),
+  madeAt: z.string(),
+  bytes: z.number(),
+  /** Whether this office made it. */
+  own: z.boolean(),
+};
+
+/** A backup in the folder for them (ADR-037). */
+export const BackupResource = z.object(BackupFields).meta({ id: 'Backup' });
+
+/** A backup that was read whole and is fine, and what is in it. */
+export const CheckedBackupResource = z
+  .object({
+    ...BackupFields,
+    /** The version of the office that made it. */
+    office: z.string(),
+    /** Whether this version of the office can open it. */
+    usable: z.boolean(),
+    /** How many files are in it beside the database. */
+    files: z.number(),
+    /** The keys that aren't in it, to enter again after restoring it. */
+    keys: z.array(z.string()),
+    /** Where the projects were: their folders aren't in it. */
+    projects: z.array(
+      z.object({ name: z.string().optional(), folder: z.string() })
+    ),
+  })
+  .meta({ id: 'CheckedBackup' });
+
+export const MadeBackupResource = CheckedBackupResource.extend({
+  /** The older ones that were not to be kept any more. */
+  removed: z.array(z.string()),
+}).meta({ id: 'MadeBackup' });
+
 export const MemoryFactResource = z
   .object({
     id: z.string(),
@@ -1501,6 +1573,40 @@ export const BackendTestResource = z
   })
   .meta({ id: 'BackendTest' });
 
+export const BackendCreditResource = z
+  .object({
+    state: z
+      .enum(['told', 'unread', 'other_key', 'not_told'])
+      .describe(
+        '`told`: with the amounts; `unread`: the provider tells, but it was never read; `other_key`: not with this key; `not_told`: not at all'
+      ),
+    amounts: z
+      .array(
+        z.object({
+          amount: z.number(),
+          /** `USD`, or what else the provider counts in. */
+          unit: z.string(),
+          /** Which credit it is, where there is more than one. */
+          note: z.string().optional(),
+        })
+      )
+      .optional(),
+    /** When the amounts were read. */
+    read_at: z.string().optional(),
+    problem: z.string().optional().describe('Why the last reading failed'),
+    why: z.string().optional().describe('Why it is not told'),
+    other_key: z
+      .string()
+      .optional()
+      .describe('What another key would tell, and what else it could do'),
+    links: z.array(z.object({ text: z.string(), url: z.string() })).optional(),
+    next_seconds: z
+      .number()
+      .optional()
+      .describe('When to ask again; without it, nothing will change'),
+  })
+  .meta({ id: 'BackendCredit' });
+
 const totals = {
   calls: z
     .number()
@@ -1669,6 +1775,18 @@ export const OfficeStatusResource = z
         })
       ),
       queuedProjects: z.array(z.string()),
+    }),
+    /** The sandboxes on this PC, and what waits for room. */
+    sandboxes: z.object({
+      running: z.number(),
+      waiting: z.number(),
+      maxSandboxes: z.number().nullable(),
+      /** In MB, less what those that just started may take; null if unknown. */
+      freeMemoryMb: z.number().nullable(),
+      /** What has to be free for another one to start; 0 if that is off. */
+      neededMemoryMb: z.number(),
+      /** What those that wait are short of. */
+      lacks: z.enum(['number', 'memory']).nullable(),
     }),
     ceo: CeoStateResource,
   })

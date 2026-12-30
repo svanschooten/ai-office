@@ -116,7 +116,7 @@ export function validateRootDirectory(
   const clash = dataFolderClash(real, denied);
   if (clash === 'inside') {
     throw new Error(
-      'rootDirectory may not be inside the AI.Office data folder'
+      'rootDirectory may not be inside the AI.Office data folder, nor where its logs or backups are'
     );
   }
   if (clash === 'around') {
