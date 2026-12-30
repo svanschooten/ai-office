@@ -1,0 +1,215 @@
+import type { FileText, FolderListing, SavePoint } from '@svanschooten/ai-office-contract';
+import { VueQueryPlugin } from '@tanstack/vue-query';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { diffLines, size, trail, visible } from '@/lib/files';
+
+const api = vi.hoisted(() => ({
+  getProjectsByIdSavePoints: vi.fn(),
+  getProjectsByIdChanges: vi.fn(),
+  getProjectsByIdChangesDownload: vi.fn(),
+  getProjectsByIdFiles: vi.fn(),
+  getProjectsByIdFilesText: vi.fn(),
+  getProjectsByIdFilesDownload: vi.fn(),
+}));
+vi.mock('@/api/client', () => ({ api, may: () => true, describeError: (e: unknown) => String(e) }));
+
+const { default: ProjectFiles } = await import('@/components/project/ProjectFiles.vue');
+
+const point = (id: string, more: Partial<SavePoint> = {}): SavePoint =>
+  ({ id, projectId: 'p1', createdAt: '2026-01-01T10:00:00Z', reason: 'task', taskId: `task-${id}`, files: 2, leftOut: [], leftOutCount: 0, ...more }) as SavePoint;
+
+const PATCH = 'diff --git a/app.js b/app.js\n--- a/app.js\n+++ b/app.js\n@@ -1,2 +1,2 @@\n-old\n+<b>new</b>\n same\n';
+const CHANGES = {
+  from: 'S1',
+  files: [
+    { path: 'app.js', change: 'changed', added: 1, removed: 1 },
+    { path: 'gone.txt', change: 'removed', added: 0, removed: 4 },
+    { path: 'logo.png', change: 'added' },
+  ],
+  count: 5,
+  added: 1,
+  removed: 5,
+};
+const LISTING: FolderListing = {
+  folder: '',
+  entries: [
+    { path: 'src', type: 'folder' },
+    { path: 'a.txt', type: 'file', size: 2048 },
+  ],
+  count: 2,
+  leftOut: [{ path: '.env', why: 'secret' }],
+};
+
+const saved: { name: string; blob: Blob }[] = [];
+let last: Blob;
+vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: (blob: Blob) => ((last = blob), 'blob:x'), revokeObjectURL: vi.fn() }));
+vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+  saved.push({ name: this.download, blob: last });
+});
+
+async function open() {
+  const view = mount(ProjectFiles, { props: { projectId: 'p1' }, global: { plugins: [VueQueryPlugin] } });
+  await flushPromises();
+  const press = async (text: string) => {
+    await view.findAll('button').find(b => b.text().includes(text))!.trigger('click');
+    await flushPromises();
+  };
+  return { view, press };
+}
+
+enableAutoUnmount(afterEach);
+beforeEach(() => {
+  saved.length = 0;
+  Object.values(api).forEach(f => f.mockReset());
+  api.getProjectsByIdSavePoints.mockResolvedValue({ items: [point('S1', { reason: 'start' }), point('S2'), point('S3')] });
+  api.getProjectsByIdChanges.mockImplementation((_id: string, query: { file?: string }) =>
+    Promise.resolve(query.file === undefined ? CHANGES : { ...CHANGES, patch: PATCH })
+  );
+  api.getProjectsByIdFiles.mockResolvedValue(LISTING);
+});
+
+describe('what changed in a project', () => {
+  it('compares with the start, and shows the lines of a file that is opened', async () => {
+    const { view, press } = await open();
+    expect(api.getProjectsByIdChanges.mock.calls.map(c => c[1])).toEqual([{ from: 'S1' }]);
+    expect(view.text()).toContain('5 files');
+    expect(view.text()).toContain('And 2 more');
+    await press('app.js');
+    expect(api.getProjectsByIdChanges.mock.lastCall![1]).toEqual({ from: 'S1', file: 'app.js', patch: 'true' });
+    expect(view.findAll('.diff span').map(s => [s.classes()[0], s.text()])).toEqual([
+      ['place', '@@ -1,2 +1,2 @@'],
+      ['removed', '-old'],
+      ['added', '+<b>new</b>'],
+      ['same', 'same'],
+    ]);
+    // Text, never a part of the page
+    expect(view.find('.diff b').exists()).toBe(false);
+  });
+
+  it('asks for no lines of a file that has none, and says when they are too many', async () => {
+    const { view, press } = await open();
+    await press('logo.png');
+    expect(api.getProjectsByIdChanges).toHaveBeenCalledTimes(1);
+    expect(view.text()).toContain('It isn’t text');
+    api.getProjectsByIdChanges.mockResolvedValue({ ...CHANGES, patchTooLarge: true });
+    await press('gone.txt');
+    expect(view.text()).toContain('too long to show');
+  });
+
+  it('compares two save points, the second always the later one', async () => {
+    const { view } = await open();
+    const [from, to] = view.findAll('select');
+    expect(to!.findAll('option').map(o => o.element.value)).toEqual(['', 'S2', 'S3']);
+    await to!.setValue('S2');
+    await flushPromises();
+    expect(api.getProjectsByIdChanges.mock.lastCall![1]).toEqual({ from: 'S1', to: 'S2' });
+    await from!.setValue('S2');
+    await flushPromises();
+    expect(to!.findAll('option').map(o => o.element.value)).toEqual(['', 'S3']);
+    expect(api.getProjectsByIdChanges.mock.lastCall![1]).toEqual({ from: 'S2' });
+  });
+
+  it('downloads the patch, a file, and one that is gone as it was', async () => {
+    api.getProjectsByIdChangesDownload.mockResolvedValue({ name: 'S1-now.patch', size: 2, content: btoa('\xff\x00') });
+    api.getProjectsByIdFilesDownload.mockResolvedValue({ name: 'f.html', size: 1, content: btoa('x') });
+    const { press } = await open();
+    await press('as a patch');
+    expect(api.getProjectsByIdChangesDownload).toHaveBeenCalledWith('p1', { from: 'S1' });
+    expect(saved[0]!.name).toBe('S1-now.patch');
+    expect([...new Uint8Array(await saved[0]!.blob.arrayBuffer())]).toEqual([255, 0]);
+    await press('app.js');
+    await press('Download the file');
+    expect(api.getProjectsByIdFilesDownload).toHaveBeenLastCalledWith('p1', { path: 'app.js' });
+    // Never a type that a browser would open
+    expect(saved[1]!.blob.type).toBe('application/octet-stream');
+    await press('gone.txt');
+    await press('as it was');
+    expect(api.getProjectsByIdFilesDownload).toHaveBeenLastCalledWith('p1', { path: 'gone.txt', at: 'S1' });
+  });
+
+  it('shows the signs in a name that can not be seen', async () => {
+    const path = 'a\u202Etxt.exe';
+    api.getProjectsByIdChanges.mockResolvedValue({ ...CHANGES, files: [{ path, change: 'added' }] });
+    api.getProjectsByIdFiles.mockResolvedValue({ ...LISTING, entries: [{ path, type: 'file', size: 1 }] });
+    const { view, press } = await open();
+    expect(view.get('.changes .path').text()).toBe('a\uFFFDtxt.exe');
+    await press('All files');
+    expect(view.get('.browser .path').text()).toBe('a\uFFFDtxt.exe');
+  });
+
+  it('names what a changed .gitignore hides, and why a download failed', async () => {
+    api.getProjectsByIdChanges.mockResolvedValue({
+      ...CHANGES,
+      ignored: { changed: ['.gitignore'], hidden: [{ path: 'dist/', files: 9 }], count: 9, atLeast: true },
+    });
+    api.getProjectsByIdChangesDownload.mockRejectedValue('The changes are too large');
+    const { view, press } = await open();
+    expect(view.get('.note').text()).toContain('at least 9 files');
+    expect(view.get('.note').text()).toContain('dist/ (9 files)');
+    await press('as a patch');
+    expect(view.text()).toContain('The changes are too large');
+  });
+});
+
+describe('all files of a project', () => {
+  it('goes through folders and shows a file as text', async () => {
+    const text: FileText = { path: 'src/a.html', size: 9, text: '<i>x\u202E</i>' };
+    api.getProjectsByIdFilesText.mockResolvedValue(text);
+    const { view, press } = await open();
+    await press('All files');
+    expect(view.text()).toContain('2.0 kB');
+    expect(view.text()).toContain('.env (can hold keys)');
+    api.getProjectsByIdFiles.mockResolvedValue({ ...LISTING, folder: 'src', entries: [{ path: 'src/a.html', type: 'file', size: 9 }], count: 1, leftOut: [] });
+    await press('src/');
+    expect(api.getProjectsByIdFiles.mock.lastCall![1]).toEqual({ folder: 'src' });
+    await press('a.html');
+    expect(api.getProjectsByIdFilesText.mock.lastCall![1]).toEqual({ path: 'src/a.html' });
+    expect(view.get('.text').element.textContent).toBe('<i>x\uFFFD</i>');
+    await press('src');
+    expect(view.find('.text').exists()).toBe(false);
+    await view.get('select').setValue('S2');
+    await flushPromises();
+    expect(api.getProjectsByIdFiles.mock.lastCall![1]).toEqual({ at: 'S2' });
+  });
+
+  it('downloads a file it does not show, but no link', async () => {
+    api.getProjectsByIdFilesText.mockResolvedValue({ path: 'a.txt', size: 900000, why: 'large' });
+    api.getProjectsByIdFilesDownload.mockResolvedValue({ name: 'a.txt', size: 1, content: btoa('x') });
+    const { view, press } = await open();
+    await press('All files');
+    await press('a.txt');
+    expect(view.text()).toContain('too long to show');
+    await press('Download');
+    expect(saved.map(s => s.name)).toEqual(['a.txt']);
+    api.getProjectsByIdFilesText.mockResolvedValue({ path: 'b', size: 1, why: 'link' });
+    api.getProjectsByIdFiles.mockResolvedValue({ ...LISTING, entries: [{ path: 'b', type: 'link' }] });
+    await view.get('select').setValue('S1');
+    await flushPromises();
+    await press('b');
+    expect(view.text()).toContain('It is a link');
+    expect(view.findAll('button').some(b => b.text() === 'Download')).toBe(false);
+  });
+
+  it('is what shows before the first save point, and when none could be made', async () => {
+    api.getProjectsByIdSavePoints.mockResolvedValue({ items: [] });
+    const first = await open();
+    expect(first.view.text()).toContain('a.txt');
+    await first.press('What changed');
+    expect(first.view.text()).toContain('when you approve the plan');
+    expect(api.getProjectsByIdChanges).not.toHaveBeenCalled();
+    api.getProjectsByIdSavePoints.mockResolvedValue({ items: [point('S1', { error: 'git is not installed' })] });
+    const second = await open();
+    await second.press('What changed');
+    expect(second.view.text()).toContain('git is not installed');
+  });
+});
+
+it('reads patches, sizes, folders and signs that can not be seen', () => {
+  expect(diffLines('diff --git a/x b/x\nold mode 100644\nnew mode 100755\n')).toEqual([]);
+  // A line that looks like the head of a file is a line
+  expect(diffLines('--- a/x\n+++ b/x\n@@ -1 +1 @@\n--- a\n+++ b\n').map(l => l.kind)).toEqual(['place', 'removed', 'added']);
+  expect([size(0), size(1023), size(1536), size(3 * 1024 * 1024)]).toEqual(['0 B', '1023 B', '1.5 kB', '3.0 MB']);
+  expect(trail('a/b')).toEqual([{ name: 'a', path: 'a' }, { name: 'b', path: 'a/b' }]);
+  expect(visible('a\r\n\tb\u001b[0m\u200b')).toBe('a\n\tb\uFFFD[0m\uFFFD');
+});

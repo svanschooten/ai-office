@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { ArrowLeft, LayoutDashboard, MessageSquare, SquareKanban, Users } from '@lucide/vue';
+import { ArrowLeft, Files, LayoutDashboard, MessageSquare, SquareKanban, Users } from '@lucide/vue';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import { computed } from 'vue';
 import { useProject, useSnapshot } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import WorkerCard from '@/components/WorkerCard.vue';
+import ProjectFiles from '@/components/project/ProjectFiles.vue';
 import ProjectHeader from '@/components/project/ProjectHeader.vue';
 import ProjectMessages from '@/components/project/ProjectMessages.vue';
 import ProjectOverview from '@/components/project/ProjectOverview.vue';
@@ -30,6 +31,7 @@ const team = computed(() => snapshot.data.value?.workers.filter(w => w.projectId
         <TabsList class="tabs-list" aria-label="Project">
           <TabsTrigger value="overview" class="tab"><LayoutDashboard aria-hidden="true" />Overview</TabsTrigger>
           <TabsTrigger value="board" class="tab"><SquareKanban aria-hidden="true" />Board</TabsTrigger>
+          <TabsTrigger value="files" class="tab"><Files aria-hidden="true" />Files</TabsTrigger>
           <TabsTrigger value="messages" class="tab"><MessageSquare aria-hidden="true" />Messages</TabsTrigger>
           <TabsTrigger value="team" class="tab">
             <Users aria-hidden="true" />Team <span class="mono muted">{{ team.length }}</span>
@@ -42,6 +44,10 @@ const team = computed(() => snapshot.data.value?.workers.filter(w => w.projectId
 
         <TabsContent value="board" class="tab-panel">
           <TaskBoard :project-id="id" />
+        </TabsContent>
+
+        <TabsContent value="files" class="tab-panel">
+          <ProjectFiles :project-id="id" />
         </TabsContent>
 
         <TabsContent value="messages" class="tab-panel">
