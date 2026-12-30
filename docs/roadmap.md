@@ -56,6 +56,11 @@ flowchart LR
 What is in each floor of the office building is in
 [design/GAME.md](../design/GAME.md). All of them are built.
 
+## How work goes
+
+1. **Claim it:** open a draft pull request that says what you will do and ticks only that
+   item here. What has an open pull request is taken, so look there first.
+
 ## Where things stand
 
 - **Done since the review of 2026-12-04:** the web server binding and
