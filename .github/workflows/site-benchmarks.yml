@@ -23,6 +23,11 @@ on:
 concurrency:
   group: site-benchmarks
 
+# Else each install fetches 236 MB for NVIDIA cards, which the office doesn't
+# use, and fails when that server does
+env:
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 jobs:
   publish:
     # A run by hand from another branch would publish what nobody merged

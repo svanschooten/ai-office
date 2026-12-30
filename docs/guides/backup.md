@@ -74,14 +74,14 @@ A service of your own user is started again too, with its web UI. With a service
 
 **On a new computer**, [install the office](../../README.md#quick-start) first, in the version of the backup or a newer one. Then give the backup's whole path, such as `/mnt/backup/ai-office/ai-office-….db.gz`.
 
-There the earlier backups count as those of another office, so the office leaves them alone. Delete the ones you no longer need yourself.
+When the office's folder has the same path there, such as with the same user name, the earlier backups count as its own, and older ones go as [you chose](#what-is-kept). So don't let the office on the old computer go on with the same folder for backups: each would remove those of the other. With another path they count as those of another office, which leaves them alone. Then delete the ones you no longer need yourself.
 
 ### What to do after it
 
 No project or routine goes on by itself. The office puts a list of what to look at in your inbox:
 
 - **Enter the keys** that are missing, and sign in with Google again. A key that is still there is used only for the address it was given for.
-- **Sign in again** on your other devices, with a new token. If they reached the office directly, it now listens only on its own computer. Make a token with `ai-office token create`, then set `server.host` again ([more](../deployment.md)).
+- **Sign in again** on your other devices, with a new token. If they reached the office directly, it now listens only on its own computer. Make a token with `ai-office token create --name <device> --scopes read,interact,approve`, then set `server.host` again ([more](../deployment.md)).
 - **Look at the projects** that were at work, and resume them. Their files may be newer than the backup.
 - **Resume the routines** you want.
 - Tools of connections ask you first again. Text rules, and what the office remembers of you, are those of the day of the backup, also what you changed or removed since.
@@ -99,7 +99,11 @@ ai-office stop
 ai-office backup restore --undo
 ```
 
-This also finishes a restore that was cut off, such as by a power cut. The set-aside folder holds your keys, so delete it once all is well.
+```bash
+ai-office start --web
+```
+
+This also finishes a restore that was cut off, such as by a power cut. The set-aside folder holds your keys, so delete it once all is well. After that you can't go back any more.
 
 ## Before an upgrade
 
