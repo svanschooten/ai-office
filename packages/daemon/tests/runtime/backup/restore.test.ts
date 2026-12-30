@@ -378,6 +378,23 @@ describe('undoing a restore', () => {
     expect(() => undoRestore(config.paths.home)).toThrow();
   });
 
+  it.each(['all of it', 'the database'])(
+    'changes nothing once %s was deleted from what was set aside',
+    async gone => {
+      // Was not there before, so an undo would take it away
+      fs.rmSync(inHome('config/names.txt'), { force: true });
+      const { aside } = await restoreBackup(backup, deps);
+      fs.writeFileSync(inHome('config/names.txt'), 'Ada');
+      const file = gone === 'the database' ? 'office.db' : '.';
+      fs.rmSync(path.join(aside, file), { recursive: true });
+      const before = state();
+
+      expect(() => undoRestore(config.paths.home)).toThrow('Nothing was');
+      expect(state()).toEqual(before);
+      refuseHalfRestored(config.paths.home);
+    }
+  );
+
   it('puts back one that was cut off, wherever that was', async () => {
     const before = state();
     let restored: Restored;
