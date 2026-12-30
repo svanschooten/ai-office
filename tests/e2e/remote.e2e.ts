@@ -800,6 +800,8 @@ describe('the CLI against a remote office', () => {
     // Of the machine they are typed on: `benchmark.e2e.ts` runs them
     note(['benchmark', 'run']);
     note(['benchmark', 'share']);
+    // Only on the office's own computer: `backup.e2e.ts` runs it
+    note(['backup', 'restore']);
     // The folders of the daemon's machine, from the laptop
     const { path: made, git } = await cli(
       'folder',
