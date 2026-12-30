@@ -1400,9 +1400,11 @@ Goal: involved where you want to be, and nowhere else.
 
 [Design](#small-jobs).
 
-- [ ] **One worker, no team or plan:** a command in the CLI, then in the web UI and at
-      the front desk of the building. The budget is a setting.
-- [ ] A job that is too large offers to become a project.
+- [x] **One worker, no team or plan:** a command in the CLI. The budget is a setting
+      ([ADR-031](../DESIGN.md)).
+- [x] A job that is too large offers to become a project.
+- [ ] Both in the web UI and at the front desk of the building.
+- [ ] The CEO may propose the short road for a new project; you choose it.
 
 ## Phase 24: Routines
 

@@ -76,6 +76,7 @@ describe('the command set', () => {
         'lessons',
         'budget',
       ],
+      job: ['start', 'list', 'continue', 'to-project'],
       approve: ['team', 'plan', 'staff'],
       reject: ['team', 'plan', 'staff'],
       ceo: ['show', 'update'],

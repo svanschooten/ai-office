@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Small jobs:** `ai-office job start "Summarize the PDF files in this folder"` has one worker do something, without a team or a plan to approve. The result comes in your inbox, to accept or have changed. If the worker is stuck it asks you, and `ai-office job to-project` makes a job that is too large a project. The setting `budgets.job` limits what each may use, at first 500,000 tokens. See [Small jobs](docs/operations.md#small-jobs). Not in the web UI and the building yet.
+- **What only waits for you makes room:** with `max_concurrent_teams` projects at work, a project that waits at a checkpoint or a small job that is stuck gives its place to the next one, as a plan that waits for approval did already.
 - **Checkpoints you choose:** say where you want to look before the work goes on: the design, every milestone, the final result, an amount of money, or in your own words. `ai-office project create --checkpoint design` or `ai-office checkpoint add` adds one. The office holds the tasks behind it until you approve, ask for a change or stop, and shows what changed since the one before. With `--notify` it only tells you. In the web UI and the building this comes later. See [Checkpoints](docs/operations.md#checkpoints).
 - **Checkpoints in the web UI and the building:** see what changed, and approve it or ask for a change, from the inbox, the project or its meeting table; add, change and drop them there, and with a new project.
 - **Checkpoints in the plan:** the project manager can propose up to two, each with a reason, for you to keep, change or drop when you approve the plan. `checkpoints.max_proposed` sets how many, `ai-office project checkpoints <number>` for one project, and `checkpoints.default` what every new project starts with.

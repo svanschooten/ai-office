@@ -68,7 +68,7 @@ import {
 } from './claims';
 import { createManagerTools } from './manager-tools';
 import { createTaskTools } from './task-tools';
-import { phaseTools } from './phase-tools';
+import { jobTools, phaseTools } from './phase-tools';
 import { TurnNotes } from '../turn-notes';
 import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templates';
 import { builtinMessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
@@ -634,7 +634,8 @@ export class WorkerInstance extends BaseAgent {
         this.position,
         this.now.variableDefaults,
         this.now.playbooks,
-        await this.objective()
+        await this.objective(),
+        await this.worksAlone()
       ),
       model: {
         backend: this.config.backend,
@@ -643,6 +644,18 @@ export class WorkerInstance extends BaseAgent {
       tools: wrappedTools,
     });
     this.toolNames = Object.keys(wrappedTools);
+  }
+
+  /** Whether it does a small job, without a team or a manager. */
+  private async worksAlone(): Promise<boolean> {
+    const id = this.config.current_project;
+    if (id === undefined) return false;
+    try {
+      return (await this.project?.(id))?.kind === 'job';
+    } catch {
+      // Logged for the objective, which needs the same
+      return false;
+    }
   }
 
   /** What its project is for; a manager has that from its kick-off. */
@@ -661,17 +674,17 @@ export class WorkerInstance extends BaseAgent {
   }
 
   /**
-   * The tools a project manager is offered in its project's phase, or
-   * undefined for all of them (and for any other worker).
+   * The tools a project manager is offered in its project's phase and the
+   * worker of a small job, or undefined for all of them.
    */
   private async toolsForPhase(
     projectId: string | undefined
   ): Promise<string[] | undefined> {
-    if (projectId === undefined || !isProjectManager(this.config)) {
-      return undefined;
-    }
+    if (projectId === undefined) return undefined;
     try {
       const project = await this.project?.(projectId);
+      if (project?.kind === 'job') return jobTools(this.toolNames);
+      if (!isProjectManager(this.config)) return undefined;
       const checkpoints = this.board?.checkpoints;
       return phaseTools(this.toolNames, project?.status, {
         propose:

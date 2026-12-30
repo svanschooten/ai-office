@@ -33,6 +33,11 @@ export class ProjectCheckpoints implements CheckpointService {
 
   add(projectId: ProjectId, input: NewCheckpoint): Promise<CheckpointView> {
     this.ctx.requireRunning();
+    if (this.ctx.office.getProject(projectId)?.kind === 'job') {
+      throw new ConflictError(
+        `${projectId} is a small job: its result comes to you when it is done, and nobody would hold its work for a checkpoint`
+      );
+    }
     return this.board.add(projectId, input);
   }
 

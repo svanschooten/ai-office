@@ -19,6 +19,7 @@ import { registerOpenCommand } from './commands/open';
 import { registerPlaybookCommands } from './commands/playbook';
 import { registerPositionCommands } from './commands/position';
 import { registerSessionCommands } from './commands/session';
+import { registerJobCommands } from './commands/job';
 import { registerProjectCommands } from './commands/project';
 import { registerFileCommands } from './commands/file';
 import { registerCheckpointCommands } from './commands/checkpoint';
@@ -89,6 +90,7 @@ export function buildCli(
   for (const register of [
     registerOfficeCommands,
     registerProjectCommands,
+    registerJobCommands,
     registerFolderCommands,
     registerApprovalCommands,
     registerCeoCommands,

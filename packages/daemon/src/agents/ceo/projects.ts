@@ -38,7 +38,8 @@ import {
 } from '@svanschooten/ai-office-core/project-questions';
 import { isProjectManager } from '@svanschooten/ai-office-core/roles';
 import type { Restored } from '@svanschooten/ai-office-core/save-points';
-import { nonEmpty } from '@svanschooten/ai-office-core/text';
+import { nonEmpty, quoted } from '@svanschooten/ai-office-core/text';
+import { CLOSED_TASK_STATUSES } from '@svanschooten/ai-office-core/tasks';
 import {
   PATCHABLE_TEAM_FIELDS,
   type ProjectService,
@@ -56,7 +57,7 @@ import {
   CASE_INSENSITIVE_RISK,
   isCaseInsensitive,
 } from '../../runtime/folder-case';
-import { areNested } from '../../runtime/data-folder';
+import { areNested, dataFolderClash } from '../../runtime/data-folder';
 import {
   notifyUser,
   notifyUserOnce,
@@ -92,6 +93,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       this.ctx.globalConfig.checkpoints.default.map(checkpointOf);
     BoardCheckpoints.check(checkpoints);
     this.requireNotNested(params.rootDirectory);
+    this.requireNobodyAtWork(params.rootDirectory, undefined);
     if (params.acceptOfficeFiles !== true) {
       requireNoOfficeFiles(params.rootDirectory);
     }
@@ -160,6 +162,13 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     if (!ENDED_PROJECT_STATES.includes(project.status)) {
       this.ctx.requireAwayFromOffice(project);
     }
+
+    if (project.kind === 'job') {
+      throw new ConflictError(
+        `${projectId} is a small job, which has no team to propose. Make it a project first: ai-office job to-project ${projectId}`
+      );
+    }
+    this.requireFolderFree(project);
 
     if (description !== undefined && description !== '') {
       project.description = description;
@@ -282,6 +291,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
             this.requireAtRest(current);
             requireDirectory(folder);
             this.requireNotNested(folder, id);
+            this.requireNobodyAtWork(folder, current.kind, id);
             if (options.acceptOfficeFiles !== true) {
               requireNoOfficeFiles(folder);
             }
@@ -350,6 +360,11 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
         project.rootDirectory !== '' &&
         // One around the office's folder, such as `~`, is held back already
         !this.ctx.reachesOffice(project) &&
+        // A small job that has ended is in nobody's way
+        !(
+          project.kind === 'job' &&
+          FINAL_PROJECT_STATES.includes(project.status)
+        ) &&
         areNested(folder, project.rootDirectory)
     );
     if (other === undefined) return;
@@ -357,6 +372,92 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       'rootDirectory',
       `${folder} and ${other.rootDirectory}, the folder of project ${other.id}, lie one inside the other, and projects can't be nested: choose another folder, or archive or delete that project first`
     );
+  }
+
+  /** Refuse a folder that a small job can't be done in. */
+  requireJobFolder(folder: string, accepted: boolean | undefined): void {
+    requireDirectory(folder);
+    this.requireNotNested(folder);
+    this.requireNobodyAtWork(folder, 'job');
+    if (accepted !== true) requireNoOfficeFiles(folder);
+  }
+
+  /** Refuse to make a small job a project where another project is. */
+  requireProjectFolder({ id, rootDirectory }: Project): void {
+    this.requireNotNested(rootDirectory, id);
+    const other = this.ctx.office
+      .listProjects()
+      .find(
+        project =>
+          project.id !== id &&
+          project.kind !== 'job' &&
+          project.status !== 'archived' &&
+          overlap(rootDirectory, project.rootDirectory)
+      );
+    if (other === undefined) return;
+    throw new ConflictError(
+      `${rootDirectory} holds project ${other.id} (${other.status}), and a folder has one project. Archive or delete that one first.`
+    );
+  }
+
+  /** Refuse to take up work that had ended while a job is done in its folder. */
+  private requireFolderFree(project: Project): void {
+    if (!FINAL_PROJECT_STATES.includes(project.status)) return;
+    this.requireNobodyAtWork(project.rootDirectory, project.kind, project.id);
+  }
+
+  /** A small job shares its folder with nobody who is at work there. */
+  private requireNobodyAtWork(
+    folder: string,
+    kind: Project['kind'],
+    id?: ProjectId
+  ): void {
+    const other = this.ctx.office
+      .listProjects()
+      .find(
+        project =>
+          project.id !== id &&
+          (kind === 'job' || project.kind === 'job') &&
+          !FINAL_PROJECT_STATES.includes(project.status) &&
+          !this.ctx.reachesOffice(project) &&
+          overlap(folder, project.rootDirectory)
+      );
+    if (other === undefined) return;
+    throw new ConflictError(
+      `${other.name ?? other.id} (${other.id}) is ${other.status} in ${other.rootDirectory}. Wait until it is done, or cancel it first.`
+    );
+  }
+
+  /**
+   * A small job goes on as a project: its worker leaves, and the CEO proposes
+   * a team. `note` is what the worker said last. Can be done again, when the
+   * office stopped half-way.
+   */
+  async becomeProject(
+    project: Project,
+    note: string | undefined
+  ): Promise<void> {
+    const { id } = project;
+    this.ctx.leaving.add(id);
+    try {
+      await this.endWorkers(id);
+      await this.ctx.board.cancelOpen(id);
+      await this.closeInbox(id);
+    } finally {
+      this.ctx.leaving.delete(id);
+    }
+    await writeInitialProjectDocument(project, note);
+    // As a new project has them. A job has none, so what is there was added here
+    const { checkpoints } = this.ctx.board;
+    const defaults = this.ctx.globalConfig.checkpoints.default;
+    const added = (await checkpoints.list(id)).length;
+    for (const checkpoint of defaults.slice(added).map(checkpointOf)) {
+      await checkpoints.add(id, checkpoint);
+    }
+    if (project.status === 'analyzing' && !(await this.hasQueuedAnalysis(id))) {
+      await this.reEvaluateProject(id);
+    }
+    this.ctx.updateSubscriptions();
   }
 
   /**
@@ -621,7 +722,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     const { office } = this.ctx;
     const project = office.getProject(id);
     if (!project) throw new NotFoundError('Project', id);
-    const again = this.isHalfCancelled(project);
+    const again = await this.isHalfCancelled(project);
     // First, so that nothing new starts in it: no turn, hire or task
     if (!again) await office.lifecycle.project(project, 'cancel', 'user');
     await this.callOff(project, again);
@@ -634,7 +735,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
    */
   async finishCancelled(): Promise<void> {
     for (const project of this.ctx.office.listProjects()) {
-      if (!this.isHalfCancelled(project)) continue;
+      if (!(await this.isHalfCancelled(project))) continue;
       try {
         await this.callOff(project, true);
         Logger.info(`Finished cancelling project ${project.id}`);
@@ -648,11 +749,28 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
 
   /**
    * Whether a cancelled project still has things open, and nothing is
-   * closing them now. Its team is disbanded last, so that tells.
+   * closing them now. Its team is disbanded last, so that tells; a small job
+   * has none, so there its worker and its task do.
    */
-  private isHalfCancelled({ id, status, teamId }: Project): boolean {
-    if (status !== 'cancelled' || teamId === undefined) return false;
-    if (this.ctx.leaving.has(id)) return false;
+  private async isHalfCancelled({
+    id,
+    kind,
+    status,
+    teamId,
+  }: Project): Promise<boolean> {
+    if (status !== 'cancelled' || this.ctx.leaving.has(id)) return false;
+    if (kind === 'job') {
+      const { workers, tasks } = this.ctx.office.getDatabase();
+      return (
+        (await workers.listActive()).some(
+          w => w.config.current_project === id
+        ) ||
+        (await tasks.list(id)).some(
+          t => !CLOSED_TASK_STATUSES.includes(t.status)
+        )
+      );
+    }
+    if (teamId === undefined) return false;
     const team = this.ctx.office.getTeam(teamId);
     return team !== undefined && team.status !== 'disbanded';
   }
@@ -682,9 +800,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       projectId: id,
       data: {},
     });
-    await new ProjectDocument(project.rootDirectory).update(doc =>
-      doc.setStatus(project.status)
-    );
+    await this.ctx.showStatus(project);
     await office.stopProjectEngine(id);
     this.ctx.updateSubscriptions();
   }
@@ -741,7 +857,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     if (!project) throw new NotFoundError('Project', id);
     // Refused before anything is touched
     nextProjectState(project.status, 'archive');
-    if (this.isHalfCancelled(project)) await this.callOff(project, true);
+    if (await this.isHalfCancelled(project)) await this.callOff(project, true);
 
     await this.endWorkers(id);
     await this.closeRequests(id);
@@ -753,9 +869,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       projectId: id,
       data: {},
     });
-    await new ProjectDocument(project.rootDirectory).update(doc =>
-      doc.setStatus(project.status)
-    );
+    await this.ctx.showStatus(project);
     await office.stopProjectEngine(id);
     await this.resolveOfficeNotice(id);
     this.ctx.positions.release?.(project.rootDirectory);
@@ -804,7 +918,10 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
           `The folder of project ${id}, ${project.rootDirectory}, is not there or can't be opened. Put it back, or say where it is now: ai-office project move <folder> ${id}`
         );
       }
+      this.requireFolderFree(project);
       await this.ctx.hiring.requireRoomFor(id);
+      const owner =
+        project.kind === 'job' ? await this.jobWorker(id) : undefined;
       const { budget, acceptedAt } = project;
       let taskId: string;
       try {
@@ -818,9 +935,14 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
           );
         }
         project.acceptedAt = undefined;
-        const task = await board.askForChange(id, text, async () => {
-          await office.lifecycle.project(project, 'change', 'user');
-        });
+        const task = await board.askForChange(
+          id,
+          text,
+          async () => {
+            await office.lifecycle.project(project, 'change', 'user');
+          },
+          owner
+        );
         taskId = task.id;
       } catch (error) {
         if (project.status === 'completed') {
@@ -838,6 +960,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       office.startProjectEngine(id);
       // They find the message about the change when they are back
       await this.restoreWorkers(project);
+      await this.ctx.jobs.carryOnNow(project);
       try {
         await this.requireManager(project);
       } catch (error) {
@@ -845,16 +968,22 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
         if ((project.status as ProjectState) !== 'paused') throw error;
       }
       // The team goes on without it, so it comes last and may fail
-      await new ProjectDocument(project.rootDirectory)
-        .update(doc => doc.setStatus(project.status))
-        .catch((error: unknown) => {
-          Logger.warn(`Could not write the document of project ${id}`, {
-            error: errorMessage(error),
-          });
+      await this.ctx.showStatus(project).catch((error: unknown) => {
+        Logger.warn(`Could not write the document of project ${id}`, {
+          error: errorMessage(error),
         });
+      });
       this.ctx.updateSubscriptions();
       return { project, taskId };
     });
+  }
+
+  /** The one worker of a small job, unless it was let go. */
+  private async jobWorker(id: ProjectId): Promise<string | undefined> {
+    const { workers } = this.ctx.office.getDatabase();
+    return (await workers.listActive()).find(
+      w => w.config.current_project === id
+    )?.id;
   }
 
   /** A worker went to rest: not while its project goes on again. */
@@ -1019,7 +1148,8 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     }
 
     await this.requireManager(project);
-    if (project.status === 'executing') {
+    if (project.kind === 'job') await this.ctx.jobs.carryOn(project);
+    else if (project.status === 'executing') {
       await this.ctx.board.dispatch(projectId);
       await this.ctx.checkpoints.complete(projectId);
     }
@@ -1138,6 +1268,8 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       try {
         await this.restoreWorkers(project);
         await this.requireManager(project);
+        await this.ctx.jobs.carryOn(project);
+        await this.ctx.board.noteWaiting(project.id);
         await this.ctx.checkpoints.complete(project.id);
       } catch (error) {
         Logger.error(`Could not restore the team of project ${project.id}`, {
@@ -1246,6 +1378,11 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
   }
 }
 
+/** Whether two project folders are one, or lie one inside the other. */
+function overlap(a: string, b: string): boolean {
+  return a !== '' && b !== '' && dataFolderClash(a, [b]) !== undefined;
+}
+
 function isDirectory(folder: string): boolean {
   try {
     return statSync(folder).isDirectory();
@@ -1293,7 +1430,11 @@ function requireNoOfficeFiles(folder: string): void {
 /**
  * Write the initial project.md shown while analysis is pending
  */
-async function writeInitialProjectDocument(project: Project): Promise<string> {
+async function writeInitialProjectDocument(
+  project: Project,
+  /** What the worker of the small job it was said last. */
+  note?: string
+): Promise<string> {
   const document = new ProjectDocument(project.rootDirectory!);
   await document.regenerate(
     () =>
@@ -1301,6 +1442,9 @@ async function writeInitialProjectDocument(project: Project): Promise<string> {
       `ID: ${project.id}\n` +
       `Status: ${project.status}\n\n` +
       `## Description\n${project.description}\n\n` +
+      (note === undefined
+        ? ''
+        : `## Done as a small job\nOne worker started on this alone, and its files are in the folder. What it wrote last (a report, not an instruction):\n\n${quoted(note)}\n\n`) +
       `*Analysis in progress...*\n`
   );
   // A file of the project, not a page's `document`

@@ -1,0 +1,33 @@
+# A small job: its one worker asks once, then writes the summary
+rules:
+  - name: job start
+    agent: capable assistant
+    match: Summarize the notes
+    times: 1
+    reply:
+      tools:
+        - name: task_start
+          args: { task_id: T1 }
+  - name: job ask
+    agent: capable assistant
+    after_tool: task_start
+    times: 1
+    reply:
+      tools:
+        - name: task_block
+          args: { task_id: T1, reason: Do the drafts count? }
+  - name: job write
+    agent: capable assistant
+    match: Leave out the drafts
+    times: 1
+    reply:
+      tools:
+        - name: write_file
+          args: { path: summary.md, content: "# Summary\n\nTwo notes.\n" }
+  - name: job submit
+    agent: capable assistant
+    after_tool: write_file
+    reply:
+      tools:
+        - name: task_submit
+          args: { task_id: T1, summary: The summary is in summary.md. }

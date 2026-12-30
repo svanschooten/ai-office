@@ -110,6 +110,14 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /projects/{id}/notes` | The notes the project's workers keep for later, one file each | `read` | `?cursor?` `?limit?` |
 | `GET /projects/{id}/notes/{notes}` | The notes of one worker, with their text | `read` |  |
 
+## Jobs
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `POST /jobs` | Start a small job: one worker does it, without a team or plan | `approve` | `description` `name?` `rootDirectory` `position?` `backend?` `model?` `budget?` `acceptOfficeFiles?` |
+| `POST /jobs/{id}/continue` | Have a small job that stopped go on, with an answer or budget | `approve` | `note?` `more?` |
+| `POST /jobs/{id}/to-project` | Make a small job that is too large a project with a team | `approve` |  |
+
 ## desktop
 
 | Route | What | Scope | Takes |

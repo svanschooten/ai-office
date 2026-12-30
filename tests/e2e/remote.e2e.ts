@@ -491,6 +491,16 @@ describe('the CLI against a remote office', () => {
     await cli('project', 'archive', finished);
   });
 
+  it('has one worker do a small job', async () => {
+    const notes = path.join(office.work, 'notes');
+    fs.mkdirSync(notes);
+    const { id } = await cli('job', 'start', 'Sum it up', '--dir', notes);
+    expect(await cli('job', 'list')).toMatchObject([{ id, kind: 'job' }]);
+    await cli('job', 'continue', id, 'Leave out the drafts');
+    expect((await cli('job', 'to-project', id)).kind).toBeUndefined();
+    await cli('project', 'cancel', id);
+  });
+
   it('manages tokens and the audit log', async () => {
     await cli('backend', 'usage');
     const tokens = await cli<{ id: string; name: string }[]>('token', 'list');

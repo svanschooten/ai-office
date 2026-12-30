@@ -602,6 +602,23 @@ export class TeamHiring implements HiringService, HiringSteps {
     }
   }
 
+  requireRoom(size: number): Promise<void> {
+    return this.checkHiringLimits(size);
+  }
+
+  async hireForJob(
+    project: Project,
+    slot: Pick<TeamSlot, 'template_id' | 'reason' | 'backend' | 'model'>
+  ): Promise<string> {
+    const worker = await this.hireWorker(
+      project,
+      `team-${project.id}`,
+      slot,
+      {}
+    );
+    return worker.getConfig().id;
+  }
+
   async requireRoomFor(projectId: ProjectId): Promise<void> {
     const total = this.ctx.globalConfig.max_total_workers;
     if (total === undefined) return;

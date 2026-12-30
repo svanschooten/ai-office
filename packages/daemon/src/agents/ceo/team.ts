@@ -12,6 +12,7 @@ import type {
 } from '@svanschooten/ai-office-core/message-templates';
 import { builtinMessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
 import {
+  JOB_TEMPLATE_ID,
   PM_TEMPLATE_ID,
   PositionRole,
   roleOf,
@@ -48,14 +49,21 @@ export function canOwnPlan(position: PositionLike | undefined): boolean {
 /** Coordinates several teams: no work next to a team's own manager. */
 const OPERATIONS_MANAGER_ID = 'manager';
 
+/** Not in a team: one works for itself, the other above several. */
+const NOT_IN_A_TEAM: readonly string[] = [
+  OPERATIONS_MANAGER_ID,
+  JOB_TEMPLATE_ID,
+];
+
 /**
  * Whether the CEO may pick a position for a team. The office adds the
  * project managers itself, and asked for one, a small model that doesn't see
- * it listed takes the operations manager. The user can still add that one.
+ * it listed takes the operations manager. The user can still add that one, or
+ * the assistant, who does small jobs alone.
  */
 export function mayPropose(position: PositionLike | undefined): boolean {
   return (
-    roleOf(position) === 'worker' && position?.id !== OPERATIONS_MANAGER_ID
+    roleOf(position) === 'worker' && !NOT_IN_A_TEAM.includes(position?.id ?? '')
   );
 }
 
