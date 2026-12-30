@@ -85,6 +85,8 @@ export interface HiringSteps {
   rejectTeam(teamId: TeamId): Promise<void>;
   /** Finish hiring a team whose assembly was cut short. */
   resumeStaffing(project: Project): Promise<void>;
+  /** Refuse to have a team that rests go on when that is too many workers. */
+  requireRoomFor(projectId: ProjectId): Promise<void>;
   /** The lead of a project in planning has its kick-off, or gets it now. */
   ensurePlanning(project: Project): Promise<void>;
 }

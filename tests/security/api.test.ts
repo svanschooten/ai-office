@@ -356,6 +356,7 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'patch /projects/:id': { name: 'x' },
   'put /projects/:id/budget': { tokens: 1 },
   'post /projects/:id/approve-plan': {},
+  'post /projects/:id/change': { change: 'x' },
   'post /projects/:id/answers': { question: 'Why?', answer: 'So' },
   'post /projects/:id/dismiss-ambiguity': { ambiguity: 'Unclear' },
   'post /projects/:id/reject-plan': { reason: 'x' },

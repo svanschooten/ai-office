@@ -173,7 +173,7 @@ export class Oversight implements ProjectOversight {
           ?.messages
       )}${notes === '' ? '' : `\n\n${notes}`}`,
       projectId: project.id,
-      metadata: { projectId: project.id },
+      metadata: { projectId: project.id, completed: project.id },
     });
     Logger.info(`Project ${project.id} completed`, { by: record.id });
     // The project is completed whether or not something is learned from it

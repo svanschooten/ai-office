@@ -426,6 +426,18 @@ describe('the CLI against a remote office', () => {
     await cli('worker', 'pause', other!.id);
     await cli('worker', 'resume', other!.id);
     await office.status(finished, 'completed');
+    expect((await cli('project', 'accept', finished)).acceptedAt).toBeDefined();
+    const asked = await cli(
+      'project',
+      'change',
+      'Another title',
+      finished,
+      '--cost',
+      '1',
+      '--yes'
+    );
+    expect(asked.project.status).toBe('executing');
+    await cli('project', 'cancel', finished);
     await cli('project', 'archive', finished);
   });
 

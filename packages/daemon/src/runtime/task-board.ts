@@ -10,7 +10,11 @@ import {
   NotFoundError,
   errorMessage,
 } from '@svanschooten/ai-office-core/errors';
-import { InvalidTransition } from '@svanschooten/ai-office-core/lifecycle';
+import {
+  ENDED_PROJECT_STATES,
+  InvalidTransition,
+  type ProjectState,
+} from '@svanschooten/ai-office-core/lifecycle';
 import { newId } from '@svanschooten/ai-office-core/ids';
 import { wrapExternal } from '@svanschooten/ai-office-core/external-content';
 import { Logger } from '@svanschooten/ai-office-core/logger';
@@ -63,6 +67,7 @@ import {
   required,
   stillFailed,
 } from './tasks/rules';
+import { changeAsked, changeTitle } from './tasks/user-change';
 import { againNote, returning, takenBack } from './tasks/take-back';
 import { TaskTeam } from './tasks/team';
 
@@ -342,6 +347,53 @@ export class TaskBoardService implements TaskBoard {
     });
     this.queue = run.catch(() => undefined);
     return run;
+  }
+
+  /**
+   * Put the change that the user asks for in a completed project on the board,
+   * and tell its manager. As an open task it can't be forgotten: the project
+   * isn't complete before it is closed. `goOn` makes the project run again.
+   */
+  askForChange(
+    projectId: ProjectId,
+    change: string,
+    goOn: () => Promise<void>
+  ): Promise<Task> {
+    return this.change(
+      projectId,
+      async tasks => {
+        const now = new Date().toISOString();
+        const task: TaskRecord = {
+          id: `T${await this.repo.nextNumber(projectId)}`,
+          projectId,
+          title: changeTitle(change),
+          description: `The user looked at the finished project, and asks for this change:\n\n${change}`,
+          status: 'todo',
+          dependsOn: [],
+          definitionOfDone:
+            'All that the user asks for here is in the result, and what worked before still works.',
+          createdBy: 'user',
+          createdAt: now,
+          updatedAt: now,
+        };
+        await this.save(task);
+        this.record('user', task, undefined);
+        await goOn();
+        tasks.push(task);
+        await this.messages.tellManager(
+          projectId,
+          'system',
+          {
+            subject: `The user asks for a change: ${task.title}`,
+            markdown: changeAsked(task.id, change),
+            metadata: { taskId: task.id },
+          },
+          'delegate'
+        );
+        return task;
+      },
+      ['completed']
+    );
   }
 
   /**
@@ -852,14 +904,19 @@ export class TaskBoardService implements TaskBoard {
    */
   private change<T>(
     projectId: ProjectId,
-    apply: (tasks: TaskRecord[]) => Promise<T>
+    apply: (tasks: TaskRecord[]) => Promise<T>,
+    /** Ended, and changed all the same. */
+    allowed: readonly ProjectState[] = []
   ): Promise<T> {
     const run = this.queue.then(async () => {
       const project = this.deps.project(projectId);
       if (project === undefined) {
         throw new NotFoundError('Project', projectId);
       }
-      if (['completed', 'archived', 'cancelled'].includes(project.status)) {
+      if (
+        ENDED_PROJECT_STATES.includes(project.status) &&
+        !allowed.includes(project.status)
+      ) {
         throw new AIOfficeError(`The project is ${project.status}`);
       }
       const tasks = await this.tasksOf(projectId);

@@ -24,6 +24,7 @@ export type ProjectEvent =
   | 'approve_plan'
   | 'reject_plan'
   | 'complete'
+  | 'change'
   | 'archive'
   | 'pause'
   | 'resume'
@@ -76,7 +77,8 @@ export const PROJECT_MACHINE: Machine<ProjectState, ProjectEvent> =
       reject_plan: 'planning',
     }),
     executing: fromActive({ complete: 'completed' }),
-    completed: { archive: 'archived' },
+    // The user asks for a change: the team goes on
+    completed: { change: 'executing', archive: 'archived' },
     archived: {},
     // `resume` is resolved by `resumeTarget`
     paused: { fail: 'failed', cancel: 'cancelled' },
@@ -110,7 +112,10 @@ export function nextProjectState(
   return transition(PROJECT_MACHINE, from, event);
 }
 
-/** States a project is done in; a failed one can still be re-evaluated. */
+/**
+ * States a project is done in. A failed one can still be re-evaluated, and a
+ * completed one goes on when the user asks for a change.
+ */
 export const ENDED_PROJECT_STATES: readonly ProjectState[] = [
   'completed',
   'cancelled',

@@ -23,6 +23,7 @@ import {
   TEAM_STATES,
   TeamState,
   nextProjectState,
+  type ProjectState,
 } from '@svanschooten/ai-office-core/lifecycle';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { trustedOfficeFiles } from '@svanschooten/ai-office-core/config/office-files';
@@ -750,6 +751,121 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     this.ctx.playbooks?.release?.(project.rootDirectory);
     this.ctx.updateSubscriptions();
     return project;
+  }
+
+  /** The user is content: only noted, as the project was complete already. */
+  async acceptProject(id: ProjectId): Promise<Project> {
+    this.ctx.requireRunning();
+    const project = this.completed(id, 'accept its result');
+    if (project.acceptedAt !== undefined) return project;
+    project.acceptedAt = new Date().toISOString();
+    await this.ctx.persistProject(id);
+    await this.closeCompletedNotice(id);
+    await this.ctx.events.emit({
+      type: 'project.accepted',
+      actor: 'user',
+      projectId: id,
+      data: {},
+    });
+    return project;
+  }
+
+  /**
+   * Have a completed project go on with a change: it is put on the board, and
+   * the team, which rests, comes back with what it remembers.
+   */
+  async askForChange(
+    id: ProjectId,
+    change: string,
+    more?: Pick<ProjectBudget, 'tokens' | 'cost'>
+  ): Promise<{ project: Project; taskId: string }> {
+    this.ctx.requireRunning();
+    const text = nonEmpty(change.trim());
+    if (text === undefined) {
+      throw new ValidationError('change', 'must say what to change');
+    }
+    return this.ctx.serialize(async () => {
+      const { office, board, events, scheduler } = this.ctx;
+      const project = this.completed(id, 'ask for a change');
+      this.ctx.requireAwayFromOffice(project);
+      await this.ctx.hiring.requireRoomFor(id);
+      const { budget, acceptedAt } = project;
+      let taskId: string;
+      try {
+        if (more !== undefined && scheduler.budgets !== undefined) {
+          project.budget = await scheduler.budgets.raised(project, more);
+        }
+        const over = await scheduler.budgets?.over(id);
+        if (over !== undefined) {
+          throw new LimitExceededError(
+            `Project ${id} is over its budget (${over}). Say what the change may use on top of that with --tokens or --cost; for the limit of a worker, raise it with: ai-office project budget --worker-tokens <number>`
+          );
+        }
+        project.acceptedAt = undefined;
+        const task = await board.askForChange(id, text, async () => {
+          await office.lifecycle.project(project, 'change', 'user');
+        });
+        taskId = task.id;
+      } catch (error) {
+        if (project.status === 'completed') {
+          Object.assign(project, { budget, acceptedAt });
+        }
+        throw error;
+      }
+      await this.closeCompletedNotice(id);
+      await events.emit({
+        type: 'project.change_requested',
+        actor: 'user',
+        projectId: id,
+        data: { taskId },
+      });
+      await new ProjectDocument(project.rootDirectory).update(doc =>
+        doc.setStatus(project.status)
+      );
+      office.startProjectEngine(id);
+      // They find the message about the change when they are back
+      await this.restoreWorkers(project);
+      try {
+        await this.requireManager(project);
+      } catch (error) {
+        // It waits for a new manager, which the user is asked about
+        if ((project.status as ProjectState) !== 'paused') throw error;
+      }
+      this.ctx.updateSubscriptions();
+      return { project, taskId };
+    });
+  }
+
+  /** A worker went to rest: not while its project goes on again. */
+  async wakeTeam(id: ProjectId): Promise<void> {
+    await this.ctx
+      .serialize(async () => {
+        const project = this.ctx.office.getProject(id);
+        if (project === undefined || this.ctx.isStopping) return;
+        if (!TEAM_PROJECT_STATES.includes(project.status)) return;
+        await this.restoreWorkers(project);
+      })
+      .catch((error: unknown) => {
+        Logger.error(`Could not bring back the team of project ${id}`, {
+          error: errorMessage(error),
+        });
+      });
+  }
+
+  private completed(id: ProjectId, to: string): Project {
+    const project = this.ctx.office.getProject(id);
+    if (!project) throw new NotFoundError('Project', id);
+    if (project.status !== 'completed') {
+      throw new ConflictError(
+        `Project ${id} is ${project.status}: you can ${to} once it is completed`
+      );
+    }
+    return project;
+  }
+
+  private async closeCompletedNotice(id: ProjectId): Promise<void> {
+    const { messages } = this.ctx.office.getDatabase();
+    await resolveNotices(messages, 'completed', id);
   }
 
   /**

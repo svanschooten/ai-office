@@ -135,6 +135,8 @@ export interface Project {
    * (ADR-025); `lessons.enabled` in config.yaml when unset.
    */
   draftLessons?: boolean | undefined;
+  /** When the user accepted the result; unset again by asking for a change. */
+  acceptedAt?: string | undefined;
   createdAt: string;
   updatedAt: string;
 }

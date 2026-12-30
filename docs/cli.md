@@ -338,9 +338,12 @@ Commands:
   re-evaluate [id]                Ask the CEO to analyse the project again
   cancel [id]                     Call off a project for good: work stops, workers leave,
                                   files and history stay
+  accept [id]                     Accept the result of a completed project
   archive [id]                    Archive a project that has ended: workers are
                                   terminated, history kept
   delete [id]                     Delete a project
+  change [options] <change> [id]  Ask for a change in a completed project, which then goes
+                                  on
   move <folder> [id]              Say where a project's folder is, after you moved or
                                   copied it there yourself; pause the project first
   team [id]                       Show the team proposed for a project, or the one it has
@@ -493,6 +496,23 @@ Examples:
   $ ai-office project cancel <id> --yes
 ```
 
+## ai-office project accept
+
+```text
+Usage: ai-office project accept [options] [id]
+
+Accept the result of a completed project
+
+Arguments:
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project accept
+```
+
 ## ai-office project archive
 
 ```text
@@ -525,6 +545,27 @@ Options:
 
 Examples:
   $ ai-office project delete <id> --yes
+```
+
+## ai-office project change
+
+```text
+Usage: ai-office project change [options] <change> [id]
+
+Ask for a change in a completed project, which then goes on
+
+Arguments:
+  change             What to change, or - to read it from stdin
+  id                 Project ID (default: --project or the current folder)
+
+Options:
+  --tokens <number>  Tokens it may use, on top of what the project used
+  --cost <dollars>   What it may cost, on top of what the project cost
+  -h, --help         display help for command
+
+Examples:
+  $ ai-office project change "Make the header blue" --cost 1
+  $ ai-office project change - <id> --yes < change.md
 ```
 
 ## ai-office project move
