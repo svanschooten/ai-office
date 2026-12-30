@@ -13,9 +13,12 @@ import {
   fakeEngine,
   nextWait,
   moveProtectedFolders,
+  GIT_CASES,
+  plantForGit,
   runTwoBesideEachOther,
   runWhileMountsDiffer,
   tempDir,
+  useLinkedDatabase,
   useLinkedSecret,
   warmUpDocker,
   writeAfterReplace,
@@ -762,6 +765,58 @@ describe.skipIf(!dockerAvailable)('ContainerRunner with docker', () => {
       expect(fs.readFileSync(path.join(project, '.env'), 'utf8')).toBe(
         'secret'
       );
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  it.each(GIT_CASES)(
+    'cannot plant a program for git in $name',
+    async one => {
+      const root = tempDir('container-git-uses');
+      try {
+        expect(await plantForGit(runner, root, one)).toEqual({
+          said: 'done\n',
+          ran: false,
+        });
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    },
+    180_000
+  );
+
+  it('keeps the files beside a database that a link leads to', async () => {
+    const project = tempDir('container-linked-database');
+    try {
+      const result = await useLinkedDatabase(runner, project);
+
+      expect(result.stdout).toBe('[]\nstays\n');
+      expect(fs.readdirSync(path.join(project, 'shut'))).toEqual(['b.db']);
+      expect(fs.readFileSync(path.join(project, 'open/a.db-wal'), 'utf8')).toBe(
+        'secret'
+      );
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  it("runs husky's scripts, and tells its installer to leave them", async () => {
+    const project = tempDir('container-husky');
+    try {
+      fs.mkdirSync(path.join(project, '.husky'));
+      fs.writeFileSync(
+        path.join(project, '.husky/pre-commit'),
+        'echo checked > checks; cat checks; echo "$HUSKY"'
+      );
+      const result = await runner.run({
+        cmd: 'sh',
+        args: ['.husky/pre-commit'],
+        workspace: project,
+        timeoutMs: 60_000,
+      });
+
+      expect(result.stdout).toBe('checked\n0\n');
     } finally {
       fs.rmSync(project, { recursive: true, force: true });
     }

@@ -24,8 +24,9 @@ vi.mock('@/api/settings', () => ({
 }));
 vi.mock('@/api/queries', () => ({ useSnapshot: () => ({ data: ref(undefined) }) }));
 const putPositionsById = vi.fn();
+const deletePositionsByIdOwnNetwork = vi.fn().mockResolvedValue({});
 vi.mock('@/api/client', () => ({
-  api: { putPositionsById },
+  api: { putPositionsById, deletePositionsByIdOwnNetwork },
   describeError: (e: unknown) => (e as Error).message,
 }));
 vi.mock('@tanstack/vue-query', () => ({ useQueryClient: () => ({ invalidateQueries: vi.fn() }) }));
@@ -42,8 +43,8 @@ tools:
   allowed: [web_search, old_tool]
 `;
 
-const position = (yaml: string) => ({
-  position: { name: 'Online', level: 'user', version: 'abcdefgh', file: 'f', warnings: [], yaml },
+const position = (yaml: string, config: object = {}) => ({
+  position: { name: 'Online', level: 'user', version: 'abcdefgh', file: 'f', warnings: [], yaml, config },
 });
 
 async function open(yaml = YAML) {
@@ -178,6 +179,17 @@ describe('PositionEditor', () => {
     agree!.click();
     await flushPromises();
     expect(putPositionsById.mock.lastCall?.[2]).toEqual({ confirm: 'execution.network' });
+  });
+
+  it('takes a yes for your own network back', async () => {
+    const yaml = `${YAML}execution:\n  network: own_network\n`;
+    const { view, button } = await open(yaml);
+    expect(view.text()).not.toContain('Take back');
+    detail.value = position(yaml, { execution: { network: 'own_network' } });
+    await flushPromises();
+    await button('Take back your yes').trigger('click');
+    await flushPromises();
+    expect(deletePositionsByIdOwnNetwork).toHaveBeenCalledTimes(1);
   });
 
   it('shows what the daemon finds wrong at its field', async () => {

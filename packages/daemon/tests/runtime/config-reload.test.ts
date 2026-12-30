@@ -555,6 +555,7 @@ execution:
       it.each([
         ['execution.network', { execution: { network: 'egress' } }],
         ['execution.network', { execution: { network: 'own_network' } }],
+        ['execution.quad9', { execution: { quad9: false } }],
         ['execution.runner', { execution: { runner: 'bwrap' } }],
         ['execution.image', { execution: { image: 'python:3.13' } }],
         ['execution.env', { execution: { env: { TOKEN: 'secret' } } }],

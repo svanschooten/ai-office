@@ -32,6 +32,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   ],
   'office keep': ['ai-office office keep', 'ai-office office keep --undo'],
   'office doctor': ['ai-office office doctor'],
+  'office quad9': ['ai-office office quad9', 'ai-office office quad9 off'],
   'office watch': [
     'ai-office office watch --types "task.*,project.*"',
     'ai-office office watch --json | jq .type',
@@ -279,7 +280,10 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'position list': ['ai-office position list --project <id>'],
   'position show': ['ai-office position show coder'],
   'position new': ['ai-office position new reviewer --from coder'],
-  'position allow-network': ['ai-office position allow-network tester'],
+  'position allow-network': [
+    'ai-office position allow-network tester',
+    'ai-office position allow-network tester --withdraw',
+  ],
   'position validate': ['ai-office position validate ./reviewer.yaml'],
   playbook: ['ai-office playbook list'],
   'playbook list': ['ai-office playbook list --project <id>'],
