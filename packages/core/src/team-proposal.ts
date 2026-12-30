@@ -19,7 +19,7 @@ export interface TeamSlot {
   model: string;
   reason: string;
   /** Set where a proposal is shown: its position opens the sandbox's network. */
-  network?: 'egress' | undefined;
+  network?: 'egress' | 'own_network' | undefined;
 }
 
 /** What is stored of a proposal, with its team. */

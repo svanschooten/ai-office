@@ -478,6 +478,7 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /messages': { to: 'ceo', markdown: 'x' },
   'post /inbox/:id/respond': { response: 'x' },
   'post /positions': { yaml: 'x' },
+  'post /positions/:id/own-network': { version: 'x' },
   'put /positions/:id': { yaml: 'x' },
   'post /backends': { id: 'y', type: 'ollama' },
   'patch /backends/:id': { priority: 1 },

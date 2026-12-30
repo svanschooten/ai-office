@@ -31,6 +31,7 @@ import type {
 } from '../../runtime/connections';
 import type { WebPolicy } from '../../tools/web-guard';
 import type { WebSearcher } from '../../tools/web-search';
+import { withYes } from '../../runtime/execution/own-network';
 import type { ExecutionService } from '../../runtime/execution/service';
 import {
   AgentMessage,
@@ -547,8 +548,9 @@ export class WorkerInstance extends BaseAgent {
       return undefined;
     }
     const offline =
-      (this.position.execution?.network ?? this.execution?.config.network) ===
-      'egress';
+      (this.position.execution?.network ??
+        this.execution?.config.network ??
+        'none') !== 'none';
     return async signal => {
       const execute = this.rerunTool?.()?.execute as
         | ((
@@ -1704,13 +1706,23 @@ export class WorkerInstance extends BaseAgent {
       );
       return undefined;
     }
+    const network = this.position.execution?.network;
     return {
-      runner,
+      runner:
+        network === 'own_network'
+          ? withYes(
+              runner,
+              this.config.position,
+              () =>
+                this.execution?.ownNetwork.has(this.config.template_version) ===
+                true
+            )
+          : runner,
       image: this.position.execution?.image,
       browserImage:
         this.position.execution?.browser_image ??
         this.execution?.config.browser_image,
-      network: this.position.execution?.network,
+      network,
     };
   }
 

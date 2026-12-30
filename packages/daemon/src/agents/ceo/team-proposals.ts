@@ -71,9 +71,8 @@ export class TeamProposals implements ProposalService, ProposalSteps {
         const config =
           given.find(c => c.id === slot.template_id) ??
           (await this.slotTemplate(slot, project.rootDirectory))?.config;
-        return config !== undefined && opensNetwork(config)
-          ? { ...slot, network: 'egress' as const }
-          : slot;
+        const network = config && opensNetwork(config);
+        return network === undefined ? slot : { ...slot, network };
       })
     );
     return { ...proposal, slots };

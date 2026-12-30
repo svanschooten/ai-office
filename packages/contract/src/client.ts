@@ -1099,6 +1099,7 @@ export type Position = {
   version: string;
   file: string;
   warnings: Array<string>;
+  ownNetworkWaits?: true | undefined;
 };
 
 export type PositionDetail = {
@@ -1110,6 +1111,7 @@ export type PositionDetail = {
   version: string;
   file: string;
   warnings: Array<string>;
+  ownNetworkWaits?: true | undefined;
   config: PositionTemplate;
   yaml: string;
 };
@@ -1222,8 +1224,8 @@ export type PositionTemplate = {
     | undefined;
   execution?:
     | {
-        /** egress lets the code its workers run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there. When unset, what config.yaml says: none, unless you set it. */
-        network?: 'none' | 'egress' | undefined;
+        /** egress lets the code its workers run reach the internet, and so send project files there, but not your own network or this machine. own_network lets it reach your router, other computers and, with bwrap, services on this machine too, once you allowed that for the position. When unset, what config.yaml says: none, unless you set it. */
+        network?: 'none' | 'egress' | 'own_network' | undefined;
         /** The container image their code and commands run in; the office's when unset */
         image?: string | undefined;
         /** What take_screenshot runs in, an image with Node.js and Chromium; the office's when unset */
@@ -1635,8 +1637,8 @@ export type Settings = {
     execution: {
       /** What runs the code of workers: auto takes Docker, else Podman. disabled runs none. */
       runner: 'auto' | 'docker' | 'podman' | 'bwrap' | 'disabled';
-      /** egress lets that code reach the internet and your local network. A position can say otherwise. */
-      network: 'none' | 'egress';
+      /** egress lets that code reach the internet, but not your own network or this machine. own_network lets it reach those too, such as your router and other computers. A position can say otherwise. */
+      network: 'none' | 'egress' | 'own_network';
       /** The container image it runs in. */
       image: string;
       /** What take_screenshot runs in: an image with Node.js and Chromium. */
@@ -2031,7 +2033,7 @@ export type TeamSlot = {
   backend: string;
   model: string;
   reason: string;
-  network?: 'egress' | undefined;
+  network?: 'egress' | 'own_network' | undefined;
 };
 
 export type ThisPhone = {
@@ -3241,10 +3243,18 @@ export type PostPositionsBody = {
   overwrite?: boolean | undefined;
 };
 
+export type PostPositionsQuery = {
+  confirm?: string | undefined;
+};
+
 export type PostPositionsResponse = Position;
 
 export type PutPositionsByIdBody = {
   yaml: string;
+};
+
+export type PutPositionsByIdQuery = {
+  confirm?: string | undefined;
 };
 
 export type PutPositionsByIdResponse = PositionDetail;
@@ -3254,6 +3264,16 @@ export type GetPositionsByIdQuery = {
 };
 
 export type GetPositionsByIdResponse = PositionDetail;
+
+export type PostPositionsByIdOwnNetworkBody = {
+  version: string;
+};
+
+export type PostPositionsByIdOwnNetworkQuery = {
+  project?: string | undefined;
+};
+
+export type PostPositionsByIdOwnNetworkResponse = Position;
 
 export type GetPlaybooksQuery = {
   cursor?: string | undefined;
@@ -3699,7 +3719,7 @@ export type PatchSettingsBody = {
           | 'disabled'
           | null
           | undefined;
-        network?: 'none' | 'egress' | null | undefined;
+        network?: 'none' | 'egress' | 'own_network' | null | undefined;
         image?: string | null | undefined;
         browser_image?: string | null | undefined;
         memory_mb?: number | null | undefined;
@@ -5737,10 +5757,12 @@ export abstract class ApiClient extends ApiTransport {
   /** Validate a custom template and save it for the user */
   postPositions(
     body: PostPositionsBody,
+    query: PostPositionsQuery = {},
     options: RequestOptions = {}
   ): Promise<PostPositionsResponse> {
     return this.request('POST', `/positions`, {
       body,
+      query,
       ...options,
       route: '/positions',
     });
@@ -5750,10 +5772,12 @@ export abstract class ApiClient extends ApiTransport {
   putPositionsById(
     id: string,
     body: PutPositionsByIdBody,
+    query: PutPositionsByIdQuery = {},
     options: RequestOptions = {}
   ): Promise<PutPositionsByIdResponse> {
     return this.request('PUT', `/positions/${encodeURIComponent(id)}`, {
       body,
+      query,
       ...options,
       route: '/positions/{id}',
     });
@@ -5770,6 +5794,20 @@ export abstract class ApiClient extends ApiTransport {
       ...options,
       route: '/positions/{id}',
     });
+  }
+
+  /** Let the workers of a template reach your own network */
+  postPositionsByIdOwnNetwork(
+    id: string,
+    body: PostPositionsByIdOwnNetworkBody,
+    query: PostPositionsByIdOwnNetworkQuery = {},
+    options: RequestOptions = {}
+  ): Promise<PostPositionsByIdOwnNetworkResponse> {
+    return this.request(
+      'POST',
+      `/positions/${encodeURIComponent(id)}/own-network`,
+      { body, query, ...options, route: '/positions/{id}/own-network' }
+    );
   }
 
   /** Playbooks, the files that are invalid or not used, and the positions that name one there is not */

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Upgrading
+
+- **`execution.network: egress` is now the internet only.** Programs that workers run no longer reach your router, other computers in the house or this one. If you had it set, the office tells you once in the inbox. To get the old behaviour back, choose *The internet and your own network* in the settings of the office or of a position, or write `network: own_network`, and agree to what it does. For a position file you change yourself, also run `ai-office position allow-network <id>`.
+- It needs `nft` (package `nftables`) on Linux, and with bubblewrap also `slirp4netns`. With Podman, rootless Docker or on a Mac it can't be guaranteed yet: programs with `egress` don't run there, and say why, until you choose `none` or `own_network`.
+
+### Added
+
+- **Internet without your own network,** for the programs that workers run: they can fetch packages and pages, and whatever a model tries, your home network stays out of reach. See [the guide](docs/guides/network.md).
 - **The web UI on your phone:** add it to your home screen, and turn on **Tell me on this phone** behind the bell to be told while it is closed, of the same things as in the browser. It needs an https address, such as the one of Tailscale Serve. The push service of the browser, such as Google's, passes a notification on and can't read it. `ai-office notifications phone` lists the phones, tests one and removes it, and signing a phone out ends its notifications. See [On your phone](docs/deployment.md#on-your-phone).
 - **What credit is left:** `ai-office backend credit` shows per backend what is left at its provider, and when that was read. The web UI and the building show it with the backends, read it again every 5 minutes while you look, and have a button to read it now ([the guide](docs/guides/credit.md)). Venice tells it with the key you gave, and OpenRouter usually does. Anthropic and OpenAI don't tell what is left: there the office says why, what an admin key would tell and could do, and where you see your credit yourself. It never asks for such a key.
 - **The threat model:** [one page](docs/threat-model.md) that says per threat what the office promises, what keeps it and which test proves it, and what it does not promise.
@@ -14,6 +22,7 @@
 - **A key or token you change or withdraw counts at once:** also for a worker in the middle of its turn, whose next request takes the new key, and for a key you change in `secrets.yaml` by hand. If the old key is refused after that, nobody is paused for it. Revoking a token or signing a browser out ends its live updates at once, and signing in again ends the earlier sign-in of that browser. After signing in with another Google client, the office withdraws the sign-in it replaced.
 - **Where a backend's key comes from:** `ai-office backend update <id> --clear-api-key-env` stops taking it from a variable. The office now says so when a variable is still used after you change or remove the stored key, also when that is `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, which it takes by itself.
 - **Forget your Google client** under **Settings, Tools** in the web UI and the building, also when no connection is left.
+- **A faster install on Linux and WSL2:** the guide says how to leave out a download of 236 MB for NVIDIA cards, which the office doesn't use.
 
 ## 0.7.1 (2026-12-30)
 

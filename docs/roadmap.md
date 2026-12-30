@@ -49,7 +49,7 @@ Goal: a broken disk or a bad upgrade costs you a day at most.
 Goal: whatever a model tries, it stays in its project.
 
 - [x] [The threat model](tickets/28-threat-model.md)
-- [ ] [Internet without your own network, for agents' code](tickets/28-internet-only.md)
+- [x] [Internet without your own network, for agents' code](tickets/28-internet-only.md)
 - [x] [A hostile worker](tickets/28-hostile-worker.md)
 - [ ] [The audit](tickets/28-audit.md)
 - [x] [Change or withdraw a key or token](tickets/28-withdraw-keys.md)
@@ -77,7 +77,7 @@ Goal: you can choose models and see progress on facts.
 - [ ] [Cost and time per completed project](tickets/30-cost-per-project.md)
 - [ ] [Reproduced results](tickets/30-reproduced-results.md)
 - [ ] [A light building](tickets/30-light-building.md)
-- [ ] [Notifications and opening files on Linux and Mac](tickets/30-linux-and-mac.md)
+- [ ] [Notifications and opening files on Linux](tickets/30-linux.md)
 - [ ] [Photos and files with what you type: trials and a design first](tickets/30-photos-and-files.md)
 - [ ] [Release 0.9.0](tickets/30-release-0.9.0.md)
 
@@ -89,6 +89,7 @@ Goal: a version you can rely on. Nothing new. [What it means](tickets/31-release
 - [ ] [Remove settings without effect and old ways](tickets/31-remove-old-ways.md)
 - [ ] [Try an upgrade and a restore](tickets/31-upgrade-and-restore.md)
 - [ ] [Somebody else installs it](tickets/31-someone-else.md)
+- [ ] [A round of checks on a Mac](tickets/31-mac.md)
 - [ ] [Read all documentation once](tickets/31-read-documentation.md)
 - [ ] [Release 1.0.0](tickets/31-release-1.0.0.md)
 

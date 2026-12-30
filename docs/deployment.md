@@ -175,7 +175,7 @@ On this machine, set `AI_OFFICE_HOST=10.0.0.5` and `AI_OFFICE_TOKEN` for the CLI
 Without `trusted_proxy`, the daemon still believes `X-Forwarded-*` from its own machine, so that a web server next to it can say which browser is asking.
 
 - That does not make it a TLS proxy: a `host` other machines can reach still needs `tls`. Nor does it make the daemon send HSTS; only its own TLS or a `trusted_proxy` does.
-- Set `trusted_proxy: false` to believe no one. Otherwise any process on the machine can claim an address, including agent code run with `execution.runner: bwrap` and `network: egress`, which shares the machine's network. Tokens are too long to guess, so this only lets such code dodge the per-address limit on failed sign-ins.
+- Set `trusted_proxy: false` to believe no one. Otherwise any process on the machine can claim an address, including agent code run with `execution.runner: bwrap` and `network: own_network`, which shares the machine's network. Tokens are too long to guess, so this only lets such code dodge the per-address limit on failed sign-ins.
 - The daemon believes only the last hop. If the web server itself sits behind a proxy it trusts (`--trusted-proxy`), the daemon sees that proxy's address for every browser. To count each browser on its own, list both: `trusted_proxy: [loopback, <the proxy's address>]`.
 - The connection between the web server and the daemon is not encrypted: keep it on a network you trust.
 

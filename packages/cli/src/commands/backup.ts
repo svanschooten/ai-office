@@ -244,7 +244,7 @@ const toLookAt = (restored: Restored): string[] => [
     ? []
     : [
         chalk.yellow(
-          `It listened on ${printable(restored.host)}, where other devices could reach it. Now only this computer can. To open it again: ai-office token create --name <device>, then set server.host.`
+          `It listened on ${printable(restored.host)}, where other devices could reach it. Now only this computer can. To open it again: ai-office token create --name <device> --scopes read,interact,approve, then set server.host.`
         ),
       ]),
   'Tools of connections ask you first again, and everyone has to sign in again.',

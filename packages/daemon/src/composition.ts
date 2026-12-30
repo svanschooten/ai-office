@@ -73,6 +73,9 @@ import { GoogleSignIn } from './runtime/google/sign-in';
 import { CEOWorker } from './agents/ceo/agent';
 import { liveSettingsOf } from './agents/worker/spawner';
 import type { ExecutionService } from './runtime/execution/service';
+import { EGRESS_TOLD, egressNotice } from './runtime/egress-notice';
+import { networkUsers } from './runtime/network-users';
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
 import { officeId } from './runtime/execution/office-id';
 import type { RoomLimits } from './runtime/execution/sandbox-room';
 import { HttpServer } from './api/http-server';
@@ -674,12 +677,15 @@ export function createOffice(
           ? templates.find(change.id, change.projectRoot)?.config
           : undefined;
       const shared = own === undefined ? undefined : templates.find(change.id);
-      const online = own !== undefined && opensNetwork(own);
+      const online = own === undefined ? undefined : opensNetwork(own);
       if (own !== undefined && (shared !== undefined || online)) {
         const root = change.projectRoot!;
-        const network = online
-          ? ', which **opens the network**: code its workers run can reach the internet, your local network and, with bwrap, services on this machine'
-          : '';
+        const network =
+          online === undefined
+            ? ''
+            : online === 'egress'
+              ? ', which **opens the network**: code its workers run can reach the internet, but not your own network'
+              : `, which **asks for your own network**: code its workers run could reach the internet, your router, other computers and, with bwrap, services on this machine. That waits for you: look at the template, then allow it with \`ai-office position allow-network ${change.id} --project ${office.listProjects().find(p => p.rootDirectory === root)?.id ?? '<project>'}\``;
         const replaces =
           shared === undefined
             ? ''
@@ -947,6 +953,22 @@ export function createOffice(
       requestTimeoutMs: server.requestTimeoutMs,
     }
   );
+  /** Once, at the first start of a version where `egress` is the internet only. */
+  const tellOfEgress = async () => {
+    if ((await database.state.get(EGRESS_TOLD)) !== undefined) return;
+    const office = global.execution.network === 'egress';
+    const users = await networkUsers(templates, database);
+    let notice = egressNotice(office, users, undefined);
+    if (notice !== undefined) {
+      const problem = await ceo.internetOnlyProblem();
+      // Told at the next start, if the office stops meanwhile
+      if (stopping !== undefined) return;
+      notice = egressNotice(office, users, problem)!;
+      await notifyUser(database.messages, notice);
+    }
+    await database.state.set(EGRESS_TOLD, 'yes');
+  };
+
   const app: OfficeApp = {
     office,
     events,
@@ -959,6 +981,7 @@ export function createOffice(
       // Tests bring models of their own, on backends that aren't set up
       if (options.models === undefined) checkNamedBackends(config);
       // Before the CEO starts workers that run code
+      await ceo.ownNetwork.load(database.state);
       ceo.claimSandboxes(await officeId(database.state, paths.home));
       // Before anything embeds: what still fails is told again
       await closeNotices('embeddingModel');
@@ -997,6 +1020,11 @@ export function createOffice(
           refusedNotice(options.refused, paths.configFile)
         );
       }
+      void tellOfEgress().catch(error =>
+        Logger.warn('Could not look who had the open network', {
+          error: errorMessage(error),
+        })
+      );
     },
     stop() {
       stopping ??= shutDown();

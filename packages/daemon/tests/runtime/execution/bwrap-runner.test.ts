@@ -68,15 +68,20 @@ describe('BwrapRunner arguments', () => {
     expect(args.slice(-2)).toEqual(['--', 'ls']);
   });
 
-  it('shares the network only for egress', async () => {
-    const args = await runner.buildArgs({
-      cmd: 'ls',
-      workspace,
-      timeoutMs: 1000,
-      network: 'egress',
-    });
-    expect(args).toContain('--share-net');
-    expect(args).toContain('/etc/resolv.conf');
+  it("shares this computer's network only for own_network", async () => {
+    const request = { cmd: 'ls', workspace, timeoutMs: 1000 };
+    const own = await runner.buildArgs({ ...request, network: 'own_network' });
+    expect(own).toContain('--share-net');
+    expect(own).toContain('/etc/resolv.conf');
+
+    // The internet only: never without the network made for it
+    const egress = { ...request, network: 'egress' as const };
+    await expect(runner.buildArgs(egress)).rejects.toThrow(
+      'network of its own'
+    );
+    const args = await runner.buildArgs(egress, [], '/net');
+    expect(args.join(' ')).toContain('--cap-drop ALL --seccomp 5');
+    expect(args.join(' ')).toContain('/net/resolv.conf /etc/resolv.conf');
   });
 
   it('starts nothing when cancelled while the files are looked through', async () => {
