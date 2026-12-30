@@ -44,6 +44,7 @@ export function testApiDeps(
     templates: unused('templates'),
     playbooks: unused('playbooks'),
     benchmarks: unused('benchmarks'),
+    benchmarkComparisons: unused('benchmarkComparisons'),
     benchmarkRunner: unused('benchmarkRunner'),
     desktop: unused('desktop'),
     desktopProofs: unused('desktopProofs'),

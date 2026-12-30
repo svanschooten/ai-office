@@ -268,6 +268,10 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 |---|---|---|---|
 | `GET /benchmarks` | Benchmark results: the published and shared ones and the office's own, and the files that are invalid | `read` | `?cursor?` `?limit?` |
 | `GET /benchmarks/{id}/share` | All that sharing one of the office's own results makes public, and where to send it; sends nothing | `read` |  |
+| `GET /benchmark-comparisons` | What you said of benchmark results side by side, by model and by test, and how many pairs are left | `read` |  |
+| `POST /benchmark-comparisons` | What two models made of the same test, without their names: the pair that waits for a verdict, or a new one | `interact` | `test?` |
+| `GET /benchmark-comparisons/{id}/file` | A file of one side: text, or a picture in base64 | `read` | `?side` `?path` |
+| `POST /benchmark-comparisons/{id}/verdict` | Say which is better, and learn which models made them; giving it again changes it | `interact` | `verdict` |
 | `GET /benchmark-runs` | Runs of the benchmark on the machine of the office, the newest first, also those started in a terminal | `read` |  |
 | `POST /benchmark-runs` | Start a run, one at a time: of the office's own configuration, unless base or swap says otherwise. It can cost money: see /benchmark-runs/preview | `admin` | `base?` `swap?` `tests?` `rounds?` `maxCost?` `hardware?` `contextTokens?` `by?` `note?` `resume?` |
 | `POST /benchmark-runs/preview` | What a run would do, take and cost; runs nothing | `admin` | `base?` `swap?` `tests?` `rounds?` `maxCost?` `hardware?` `contextTokens?` `by?` `note?` `resume?` |

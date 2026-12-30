@@ -298,10 +298,11 @@ describe('secrets', () => {
       expectClean(target, answer);
     }
     // The sweep means little unless the routes find what is asked for: these
-    // need an upgrade, a staff request, a waiting call, a backend that answers
-    // or a commit
+    // need an upgrade, a staff request, a waiting call, a backend that answers,
+    // a commit, or two results of a benchmark
     expect(unanswered.sort()).toEqual([
       '/backends/:id/models',
+      '/benchmark-comparisons/:id/file',
       '/connection-calls/:id',
       // Only while someone signs in
       '/connections/sign-in/:id',
@@ -482,6 +483,8 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /benchmark-runs': { rounds: 1 },
   'post /benchmark-runs/preview': { rounds: 1 },
   'post /benchmark-runs/stop': {},
+  'post /benchmark-comparisons': {},
+  'post /benchmark-comparisons/:id/verdict': { verdict: 'a' },
   'patch /workers/:id': { model: 'm' },
   'patch /settings': { max_total_workers: 3 },
   'put /settings/names': { names: ['Ann'] },

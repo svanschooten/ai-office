@@ -459,6 +459,15 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office benchmark run --tests quick --background',
     'ai-office benchmark run --resume <id>',
   ],
+  'benchmark compare': [
+    'ai-office benchmark compare',
+    'ai-office benchmark compare website --save ./compared',
+  ],
+  'benchmark verdict': [
+    'ai-office benchmark verdict <id> a',
+    'ai-office benchmark verdict <id> neither',
+  ],
+  'benchmark verdicts': ['ai-office benchmark verdicts'],
   'benchmark share': ['ai-office benchmark share <id>'],
   'benchmark status': [
     'ai-office benchmark status',

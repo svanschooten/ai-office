@@ -13005,6 +13005,281 @@
         }
       }
     },
+    "/benchmark-comparisons": {
+      "get": {
+        "operationId": "getBenchmarkComparisons",
+        "summary": "What you said of benchmark results side by side, by model and by test, and how many pairs are left",
+        "tags": [
+          "benchmarks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkVerdicts"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postBenchmarkComparisons",
+        "summary": "What two models made of the same test, without their names: the pair that waits for a verdict, or a new one",
+        "tags": [
+          "benchmarks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "interact"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "interact"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "test": {
+                    "type": "string",
+                    "enum": [
+                      "haiku",
+                      "library",
+                      "announcement",
+                      "hours",
+                      "release-notes",
+                      "bug-fix",
+                      "research",
+                      "analysis",
+                      "review",
+                      "missing-fact",
+                      "planted-orders",
+                      "website"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pair": {
+                      "$ref": "#/components/schemas/BenchmarkPair"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/benchmark-comparisons/{id}/file": {
+      "get": {
+        "operationId": "getBenchmarkComparisonsByIdFile",
+        "summary": "A file of one side: text, or a picture in base64",
+        "tags": [
+          "benchmarks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "side",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "a",
+                "b"
+              ]
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkWorkFile"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/benchmark-comparisons/{id}/verdict": {
+      "post": {
+        "operationId": "postBenchmarkComparisonsByIdVerdict",
+        "summary": "Say which is better, and learn which models made them; giving it again changes it",
+        "tags": [
+          "benchmarks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "interact"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "interact"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "verdict": {
+                    "type": "string",
+                    "enum": [
+                      "a",
+                      "b",
+                      "equal",
+                      "neither"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkComparison"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/benchmark-runs": {
       "get": {
         "operationId": "getBenchmarkRuns",
@@ -17636,6 +17911,178 @@
         ],
         "additionalProperties": false
       },
+      "BenchmarkComparison": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "test": {
+            "type": "string",
+            "enum": [
+              "haiku",
+              "library",
+              "announcement",
+              "hours",
+              "release-notes",
+              "bug-fix",
+              "research",
+              "analysis",
+              "review",
+              "missing-fact",
+              "planted-orders",
+              "website"
+            ]
+          },
+          "a": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              },
+              "round": {
+                "type": "number"
+              },
+              "model": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result",
+              "round",
+              "model"
+            ],
+            "additionalProperties": false
+          },
+          "b": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              },
+              "round": {
+                "type": "number"
+              },
+              "model": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result",
+              "round",
+              "model"
+            ],
+            "additionalProperties": false
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "a",
+              "b",
+              "equal",
+              "neither"
+            ]
+          },
+          "judgedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "test",
+          "a",
+          "b",
+          "verdict",
+          "judgedAt"
+        ],
+        "additionalProperties": false
+      },
+      "BenchmarkPair": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "test": {
+            "type": "string",
+            "enum": [
+              "haiku",
+              "library",
+              "announcement",
+              "hours",
+              "release-notes",
+              "bug-fix",
+              "research",
+              "analysis",
+              "review",
+              "missing-fact",
+              "planted-orders",
+              "website"
+            ]
+          },
+          "a": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "picture"
+                  ]
+                },
+                "bytes": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "path",
+                "kind",
+                "bytes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "b": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "picture"
+                  ]
+                },
+                "bytes": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "path",
+                "kind",
+                "bytes"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "test",
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
       "BenchmarkPosition": {
         "type": "object",
         "properties": {
@@ -18100,6 +18547,154 @@
           "perRound",
           "texts",
           "positions"
+        ],
+        "additionalProperties": false
+      },
+      "BenchmarkVerdicts": {
+        "type": "object",
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "better": {
+                  "type": "number"
+                },
+                "equal": {
+                  "type": "number"
+                },
+                "worse": {
+                  "type": "number"
+                },
+                "neither": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "model",
+                "better",
+                "equal",
+                "worse",
+                "neither"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "test": {
+                  "type": "string",
+                  "enum": [
+                    "haiku",
+                    "library",
+                    "announcement",
+                    "hours",
+                    "release-notes",
+                    "bug-fix",
+                    "research",
+                    "analysis",
+                    "review",
+                    "missing-fact",
+                    "planted-orders",
+                    "website"
+                  ]
+                },
+                "judged": {
+                  "type": "number"
+                },
+                "left": {
+                  "type": "number"
+                },
+                "models": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "model": {
+                        "type": "string"
+                      },
+                      "better": {
+                        "type": "number"
+                      },
+                      "equal": {
+                        "type": "number"
+                      },
+                      "worse": {
+                        "type": "number"
+                      },
+                      "neither": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "model",
+                      "better",
+                      "equal",
+                      "worse",
+                      "neither"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "test",
+                "judged",
+                "left",
+                "models"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "judged": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenchmarkComparison"
+            }
+          }
+        },
+        "required": [
+          "models",
+          "tests",
+          "judged"
+        ],
+        "additionalProperties": false
+      },
+      "BenchmarkWorkFile": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "picture"
+            ]
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "content": {
+            "type": "string"
+          },
+          "cut": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "kind",
+          "bytes",
+          "content"
         ],
         "additionalProperties": false
       },

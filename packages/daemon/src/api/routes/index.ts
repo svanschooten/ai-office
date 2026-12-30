@@ -1,6 +1,7 @@
 import type { Route } from '../route';
 import { authRoutes } from './auth';
 import { backupRoutes } from './backups';
+import { benchmarkComparisonRoutes } from './benchmark-comparisons';
 import { benchmarkRunRoutes } from './benchmark-runs';
 import { benchmarkRoutes } from './benchmarks';
 import { backendRoutes } from './backends';
@@ -62,6 +63,7 @@ export function apiRoutes(
     ...memoryRoutes(deps),
     ...gitRoutes(deps),
     ...benchmarkRoutes(deps),
+    ...benchmarkComparisonRoutes(deps),
     ...benchmarkRunRoutes(deps),
     ...messageTemplateRoutes(deps),
     ...backendRoutes(deps),

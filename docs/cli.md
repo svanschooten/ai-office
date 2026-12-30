@@ -3381,20 +3381,23 @@ Usage: ai-office benchmark [options] [command]
 Test your office or a model, and see how others did
 
 Options:
-  -h, --help               display help for command
+  -h, --help                display help for command
 
 Commands:
-  list                     List the results, the published ones and your own
-  show <id> [test]         Show a result, or how the results compare in one test
-  shared [on|off]          Whether the office fetches the results that others shared from
-                           the website of AI.Office
-  run [options]            Let your office do the tests, or with --base any model, each in
-                           a temporary office, and save the result
-  status [id]              The runs of the tests on the office's machine: which is
-                           running, and how far it is
-  stop [id]                Stop a run; what it has done is kept, and it can go on
-  share [options] [id...]  Show what sharing results of yours tells, and how to; without
-                           an id, which you have
+  list                      List the results, the published ones and your own
+  show <id> [test]          Show a result, or how the results compare in one test
+  shared [on|off]           Whether the office fetches the results that others shared from
+                            the website of AI.Office
+  run [options]             Let your office do the tests, or with --base any model, each
+                            in a temporary office, and save the result
+  status [id]               The runs of the tests on the office's machine: which is
+                            running, and how far it is
+  stop [id]                 Stop a run; what it has done is kept, and it can go on
+  share [options] [id...]   Show what sharing results of yours tells, and how to; without
+                            an id, which you have
+  compare [options] [test]  See what two models made of the same test, without their names
+  verdict <id> <verdict>    Say which of the two is better, and see what made them
+  verdicts                  How the models did in your own eyes
 
 Examples:
   $ ai-office benchmark list
@@ -3572,6 +3575,58 @@ Options:
 
 Examples:
   $ ai-office benchmark share <id>
+```
+
+## ai-office benchmark compare
+
+```text
+Usage: ai-office benchmark compare [options] [test]
+
+See what two models made of the same test, without their names
+
+Arguments:
+  test             Of this test only
+
+Options:
+  --save <folder>  Save both in a new folder, to open them there
+  -h, --help       display help for command
+
+Examples:
+  $ ai-office benchmark compare
+  $ ai-office benchmark compare website --save ./compared
+```
+
+## ai-office benchmark verdict
+
+```text
+Usage: ai-office benchmark verdict [options] <id> <verdict>
+
+Say which of the two is better, and see what made them
+
+Arguments:
+  id          The id that benchmark compare gave
+  verdict     a, b, equal, or neither when none is good enough
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office benchmark verdict <id> a
+  $ ai-office benchmark verdict <id> neither
+```
+
+## ai-office benchmark verdicts
+
+```text
+Usage: ai-office benchmark verdicts [options]
+
+How the models did in your own eyes
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office benchmark verdicts
 ```
 
 ## ai-office web-search
