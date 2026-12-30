@@ -106,6 +106,8 @@ export interface JobRecovery {
   carryOn(project: Project): Promise<void>;
   /** The same, from within `serialize`. */
   carryOnNow(project: Project): Promise<void>;
+  /** The same after the user resumed it, which settles why it stopped. */
+  resumed(project: Project): Promise<void>;
 }
 
 /** What the project lifecycle asks of the checkpoints. */

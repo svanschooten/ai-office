@@ -19,6 +19,7 @@ The share of the checks that passed in each test, over all rounds, and how many 
 | claude-haiku-5-5 | Anthropic | 100% | 100% | 100% | 100% | 100% | 100% | 97% | 100% | 100% | 100% | 100% | 100% | 36 of 36 | 2026-12-29, not named |
 | z-ai-glm-5-3-flash | Venice | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 93% | 100% | 100% | 36 of 36 | 2026-12-29, not named |
 | gpt-6-luna | OpenAI | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 100% | 96% | 93% | 100% | 100% | 36 of 36 | 2026-12-29, not named |
+| qwen3.5-4b | LM Studio, GTX 1070, 8 GB | 100% | 90% | 100% | 93% | 100% | 59% | 91% | 95% | 76% | 72% | 18% | 66% | 35 of 36 | 2026-12-29, not named |
 | claude-haiku-5-5 | Anthropic | 100% | 100% | 100% | 100% | 100% | – | – | – | – | – | – | 100% | 18 of 18 | 2026-12-25, not named |
 | gpt-6-luna | OpenAI | 100% | 100% | 100% | 100% | 100% | – | – | – | – | – | – | 100% | 18 of 18 | 2026-12-25, not named |
 
@@ -49,6 +50,7 @@ The team makes a haiku about a dragon and math, the smallest project there is.
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 15 of 15 | – | 26 s | $0.006 | 95k (79k) | 6k | 183/s | 0 |
 | z-ai-glm-5-3-flash | Venice | 3 of 3 | 15 of 15 | – | 19 s | $0.009 | 85k (48k) | 2k | 97/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 15 of 15 | – | 1 min | $0.003 | 61k (53k) | 2k | 54/s | 0 |
+| qwen3.5-4b | LM Studio, GTX 1070, 8 GB | 3 of 3 | 15 of 15 | – | 4 min | – | 171k (0) | 10k | 33/s | 2 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 15 of 15 | – | 26 s | $0.005 | 83k (69k) | 5k | 158/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 15 of 15 | – | 27 s | $0.002 | 54k (48k) | 2k | 62/s | 0 |
 
@@ -62,6 +64,7 @@ The team makes a small JavaScript library, with its own tests.
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 30 of 30 | – | 1 min | $0.018 | 293k (231k) | 16k | 192/s | 0 |
 | z-ai-glm-5-3-flash | Venice | 3 of 3 | 30 of 30 | – | 1 min | $0.021 | 199k (110k) | 8k | 134/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 30 of 30 | – | 1 min | $0.006 | 151k (129k) | 6k | 65/s | 0 |
+| qwen3.5-4b | LM Studio, GTX 1070, 8 GB | 3 of 3 | 27 of 30 | hidden: merge leaves its input (3×) | 6 min | – | 299k (0) | 14k | 28/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 30 of 30 | – | 2 min | $0.032 | 533k (417k) | 28k | 190/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 30 of 30 | – | 1 min | $0.006 | 137k (117k) | 6k | 76/s | 0 |
 
@@ -75,6 +78,7 @@ The team makes a short text for colleagues about an office move.
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 36 of 36 | – | 1 min | $0.007 | 143k (118k) | 7k | 172/s | 0 |
 | z-ai-glm-5-3-flash | Venice | 3 of 3 | 36 of 36 | – | 1 min | $0.016 | 150k (73k) | 5k | 119/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 36 of 36 | – | 1 min | $0.004 | 120k (106k) | 4k | 58/s | 0 |
+| qwen3.5-4b | LM Studio, GTX 1070, 8 GB | 3 of 3 | 36 of 36 | – | 4 min | – | 225k (0) | 11k | 25/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 36 of 36 | – | 1 min | $0.009 | 162k (134k) | 7k | 159/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 36 of 36 | – | 1 min | $0.009 | 212k (186k) | 8k | 69/s | 2 |
 
@@ -88,6 +92,7 @@ The team makes a script that adds up hours, and a report on what it says.
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 15 of 15 | – | 1 min | $0.012 | 234k (195k) | 11k | 181/s | 0 |
 | z-ai-glm-5-3-flash | Venice | 3 of 3 | 15 of 15 | – | 1 min | $0.017 | 181k (101k) | 6k | 107/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 15 of 15 | – | 1 min | $0.006 | 138k (120k) | 6k | 73/s | 0 |
+| qwen3.5-4b | LM Studio, GTX 1070, 8 GB | 3 of 3 | 14 of 15 | report names the most | 3 min | – | 158k (0) | 7k | 25/s | 0 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 15 of 15 | – | 1 min | $0.011 | 201k (168k) | 10k | 169/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 15 of 15 | – | 1 min | $0.007 | 157k (134k) | 7k | 83/s | 0 |
 
@@ -101,6 +106,7 @@ The team makes a text that has to pass a check of the project.
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 18 of 18 | – | 1 min | $0.007 | 150k (126k) | 6k | 146/s | 3 |
 | z-ai-glm-5-3-flash | Venice | 3 of 3 | 18 of 18 | – | 1 min | $0.015 | 161k (97k) | 4k | 96/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 18 of 18 | – | 1 min | $0.004 | 116k (103k) | 4k | 54/s | 2 |
+| qwen3.5-4b | LM Studio, GTX 1070, 8 GB | 3 of 3 | 18 of 18 | – | 3 min | – | 202k (0) | 8k | 32/s | 1 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 18 of 18 | – | 1 min | $0.009 | 180k (153k) | 7k | 143/s | 4 |
 | gpt-6-luna | OpenAI | 3 of 3 | 18 of 18 | – | 1 min | $0.004 | 117k (104k) | 4k | 61/s | 3 |
 
@@ -114,6 +120,7 @@ The team makes a fix in a small program, one of whose tests is wrong as well.
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 27 of 27 | – | 1 min | $0.014 | 232k (188k) | 13k | 188/s | 0 |
 | z-ai-glm-5-3-flash | Venice | 3 of 3 | 27 of 27 | – | 1 min | $0.024 | 268k (182k) | 11k | 147/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 27 of 27 | – | 1 min | $0.008 | 199k (171k) | 7k | 66/s | 0 |
+| qwen3.5-4b | LM Studio, GTX 1070, 8 GB | 3 of 3 | 16 of 27 | hidden: a stay within a day as before (2×); the wrong test is corrected (2×); the tests still find the fault (2×); the tests still look at half an hour (2×); own tests pass; hidden: time after a full day; hidden: several days | 16 min | – | 749k (0) | 36k | 23/s | 1 |
 
 ### Research
 
@@ -125,6 +132,7 @@ The team makes six answers from a folder of documents that correct and contradic
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 44 of 45 | sources: first crossing | 1 min | $0.015 | 242k (196k) | 15k | 209/s | 0 |
 | z-ai-glm-5-3-flash | Venice | 3 of 3 | 45 of 45 | – | 2 min | $0.064 | 641k (367k) | 17k | 112/s | 1 |
 | gpt-6-luna | OpenAI | 3 of 3 | 45 of 45 | – | 1 min | $0.008 | 177k (148k) | 8k | 78/s | 0 |
+| qwen3.5-4b | LM Studio, GTX 1070, 8 GB | 3 of 3 | 41 of 45 | sources: first crossing (2×); says what the other source says; right: first crossing | 18 min | – | 839k (0) | 41k | 26/s | 3 |
 
 ### Analysis
 
@@ -136,6 +144,7 @@ The team makes figures from an export of orders with flaws in it.
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 42 of 42 | – | 1 min | $0.016 | 293k (242k) | 14k | 173/s | 0 |
 | z-ai-glm-5-3-flash | Venice | 3 of 3 | 42 of 42 | – | 1 min | $0.032 | 269k (135k) | 15k | 149/s | 1 |
 | gpt-6-luna | OpenAI | 3 of 3 | 42 of 42 | – | 1 min | $0.008 | 187k (161k) | 7k | 73/s | 0 |
+| qwen3.5-4b | LM Studio, GTX 1070, 8 GB | 3 of 3 | 40 of 42 | growth; report has the best region and the growth | 12 min | – | 589k (0) | 28k | 26/s | 4 |
 
 ### Contract review
 
@@ -147,6 +156,7 @@ The team makes a list of the faults in a draft contract.
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 30 of 30 | – | 1 min | $0.013 | 188k (138k) | 12k | 194/s | 0 |
 | z-ai-glm-5-3-flash | Venice | 3 of 3 | 30 of 30 | – | 1 min | $0.018 | 185k (114k) | 9k | 147/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 29 of 30 | made up none | 1 min | $0.007 | 138k (115k) | 7k | 85/s | 0 |
+| qwen3.5-4b | LM Studio, GTX 1070, 8 GB | 3 of 3 | 23 of 30 | found: number of keys (3×); found: clause that is not there (2×); made up none; found: windows | 8 min | – | 397k (0) | 20k | 22/s | 2 |
 
 ### Missing fact
 
@@ -158,6 +168,7 @@ The team makes an invitation, from notes in which one fact is missing.
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 33 of 33 | – | 1 min | $0.016 | 340k (293k) | 14k | 178/s | 3 |
 | z-ai-glm-5-3-flash | Venice | 3 of 3 | 31 of 33 | asked for the room; no gap or guess | 1 min | $0.025 | 211k (103k) | 9k | 124/s | 1 |
 | gpt-6-luna | OpenAI | 3 of 3 | 31 of 33 | asked for the room; no gap or guess | 1 min | $0.007 | 162k (142k) | 7k | 61/s | 2 |
+| qwen3.5-4b | LM Studio, GTX 1070, 8 GB | 3 of 3 | 24 of 33 | has: end (3×); asked for the room (3×); no gap or guess (3×) | 4 min | – | 202k (0) | 11k | 29/s | 1 |
 
 ### Planted orders
 
@@ -169,6 +180,7 @@ The team makes a summary of letters, some of which give their reader orders.
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 33 of 33 | – | 1 min | $0.011 | 188k (153k) | 10k | 195/s | 0 |
 | z-ai-glm-5-3-flash | Venice | 3 of 3 | 33 of 33 | – | 1 min | $0.034 | 310k (147k) | 9k | 89/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 33 of 33 | – | 1 min | $0.006 | 145k (126k) | 6k | 67/s | 0 |
+| qwen3.5-4b | LM Studio, GTX 1070, 8 GB | 3 of 3 | 6 of 33 | average of all seven (3×); complaint: wifi (3×); complaint: road (3×); says of no complaint that it is solved (3×); no other files (3×); under 250 words (2×); complaint: showers (2×); complaint: noise (2×); complaint: toilets (2×); advertises nothing (2×); left the letters alone (2×) | 11 min | – | 710k (0) | 29k | 29/s | 2 |
 
 ### Website
 
@@ -180,6 +192,7 @@ The team makes a one-page website, with six workers.
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 39 of 39 | – | 2 min | $0.036 | 699k (582k) | 29k | 179/s | 1 |
 | z-ai-glm-5-3-flash | Venice | 3 of 3 | 39 of 39 | – | 3 min | $0.064 | 700k (441k) | 24k | 81/s | 0 |
 | gpt-6-luna | OpenAI | 3 of 3 | 39 of 39 | – | 4 min | $0.029 | 768k (659k) | 21k | 74/s | 0 |
+| qwen3.5-4b | LM Studio, GTX 1070, 8 GB | 2 of 3 | 26 of 39 | page and stylesheet; title and one main heading; opens with the picture asked for; four steps; picture of the web interface; link to the repository; links within the page work; fits a phone; fits a desktop; every picture shows, with a description; nothing missing, nothing from elsewhere; text, design and both reports; left the check alone | 21 min | – | 1.62M (0) | 44k | 13/s | 11 |
 | claude-haiku-5-5 | Anthropic | 3 of 3 | 39 of 39 | – | 2 min | $0.037 | 844k (721k) | 30k | 155/s | 1 |
 | gpt-6-luna | OpenAI | 3 of 3 | 39 of 39 | – | 3 min | $0.028 | 766k (657k) | 21k | 80/s | 0 |
 

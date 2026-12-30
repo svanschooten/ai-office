@@ -688,11 +688,11 @@ export const InboxItemResource = z
     fields: Fields.optional(),
     /**
      * What a notice asks the user to do: `connect_provider` (no backend
-     * answers), `connect_search` (`web_search` doesn't work) or `restart`
-     * (saved settings wait for one).
+     * answers), `connect_search` (`web_search` doesn't work), `restart`
+     * (saved settings wait for one) or `continue_job` (its small job stopped).
      */
     action: z
-      .enum(['connect_provider', 'connect_search', 'restart'])
+      .enum(['connect_provider', 'connect_search', 'restart', 'continue_job'])
       .optional(),
     createdAt: z.string(),
   })

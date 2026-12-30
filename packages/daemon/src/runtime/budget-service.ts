@@ -351,7 +351,13 @@ export class BudgetService {
           ? `\n\nIt is a small job. If it is more work than that, make it a project with a team: \`ai-office job to-project ${project.id}\`.`
           : ''),
       projectId: project.id,
-      metadata: { projectId: project.id, budget: spend.scope },
+      metadata: {
+        projectId: project.id,
+        budget: spend.scope,
+        ...(project.kind === 'job' && template === 'budget_reached'
+          ? { jobStopped: project.id }
+          : {}),
+      },
     });
   }
 

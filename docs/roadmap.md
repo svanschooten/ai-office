@@ -1311,9 +1311,8 @@ Goal: a benchmark without a clone of the source.
 The base runs take many hours and cost money. The two views and the page on the website
 need none: they start with the results that are there.
 
-- [ ] **Base runs** of the full set, three rounds each: Claude Haiku 5.5, GPT-6 Luna,
-      DeepSeek V4.1 Flash and GLM 5.3 Flash are done (2026-12-29); Qwen3.5 4B on the
-      GTX 1070 is not.
+- [x] **Base runs** of the full set, three rounds each: Claude Haiku 5.5, GPT-6 Luna,
+      DeepSeek V4.1 Flash, GLM 5.3 Flash, and Qwen3.5 4B on a GTX 1070 (2026-12-30).
 - [ ] **Swaps** between the 4B model and a cloud model, one position at a time.
 - [x] **By test and by model** in the web UI, with the filters, and the same on the
       building's benchmark board. Your own runs are shown from the start, with a badge;
@@ -1404,7 +1403,7 @@ Goal: involved where you want to be, and nowhere else.
 - [x] **One worker, no team or plan:** a command in the CLI. The budget is a setting
       ([ADR-031](../DESIGN.md)).
 - [x] A job that is too large offers to become a project.
-- [ ] Both in the web UI and at the front desk of the building.
+- [x] Both in the web UI and at the reception of the building.
 - [ ] The CEO may propose the short road for a new project; you choose it.
 
 ## Phase 24: Routines

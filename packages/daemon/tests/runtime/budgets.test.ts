@@ -184,6 +184,7 @@ describe('budgets', () => {
     expect(p.pauseReason).toBe('budget');
     const [notice] = await database.getInbox();
     expect(notice!.markdown).toContain('ai-office job to-project p1');
+    expect(notice!.metadata).toMatchObject({ jobStopped: 'p1' });
   });
 
   it('prices what came from the cache, or went into it, apart', async () => {

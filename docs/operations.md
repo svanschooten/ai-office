@@ -232,6 +232,13 @@ ai-office job to-project <id>
 - **One at a time in a folder:** a job doesn't start in a folder where a project or another job is at work.
 - **Nobody checks the work** but you: there is no project manager to do so. For work that matters, a project is better.
 
+In the web UI:
+
+- Start one with **Projects → Small job**, or in the building at the *Reception* in the lobby. An admin can also choose the position and the model there, under *More choices*.
+- When the worker is stuck or its budget ran out, answer it or let it use more in the **Inbox**, on the job's page, or in your tray in the penthouse. *Make it a project* is there too.
+- The job's page and the *Delivery table* have what the worker wrote, with *Accept* and *Ask for a change*.
+- To tell a worker something while it is at work, use *Messages* on the job's page, or the *Post box* on its floor.
+
 In the API it is `POST /api/v1/jobs`, with the scope `approve`. A job is in the list of projects, with `"kind": "job"`.
 
 ## Routines
