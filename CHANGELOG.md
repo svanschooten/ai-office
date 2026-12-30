@@ -5,6 +5,7 @@
 - **Results of finished projects:** `ai-office project results` compares them by time, time at work, cost, tokens and models.
 - **What stands still:** `ai-office office doctor` names the projects that are paused or wait for you, since when, why, and the command that gets each going again.
 - **Starting with a missing backend:** `ai-office start` now says that the backend of your CEO isn't set up, which file to change and how. For other settings that name one that isn't there, the log and `ai-office office doctor` say which.
+- **Fixed: messages between projects:** a worker could send a message to a worker of another project, so text could reach a model that its project's rule doesn't allow. Workers now reach only their own project, the CEO and you. A message of another project that a worker still has goes to no model that project doesn't allow, and your inbox names it.
 
 ## 0.7.0 (2026-12-30)
 
