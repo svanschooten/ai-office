@@ -3,6 +3,7 @@
  * approved, paused, resumed, cancelled, archived or deleted, and its team brought back
  * after a restart.
  */
+import { checkpointOf } from '@svanschooten/ai-office-core/checkpoints';
 import { BoardCheckpoints } from '../../runtime/tasks/checkpoints';
 import { statSync } from 'fs';
 import * as path from 'path';
@@ -86,7 +87,10 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     params: SubmitProjectParams
   ): Promise<{ projectId: ProjectId; projectUrl: string }> {
     this.ctx.requireRunning();
-    BoardCheckpoints.check(params.checkpoints ?? []);
+    const checkpoints =
+      params.checkpoints ??
+      this.ctx.globalConfig.checkpoints.default.map(checkpointOf);
+    BoardCheckpoints.check(checkpoints);
     this.requireNotNested(params.rootDirectory);
     if (params.acceptOfficeFiles !== true) {
       requireNoOfficeFiles(params.rootDirectory);
@@ -101,12 +105,13 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       description: params.description,
       rootDirectory: params.rootDirectory,
       status: 'analyzing',
+      maxCheckpoints: params.maxCheckpoints,
       createdAt: now,
       updatedAt: now,
     };
 
     await this.addProject(project);
-    for (const checkpoint of params.checkpoints ?? []) {
+    for (const checkpoint of checkpoints) {
       await this.ctx.board.checkpoints.add(projectId, checkpoint);
     }
     const projectUrl = await writeInitialProjectDocument(project);
@@ -198,6 +203,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
         }
         // Before anyone starts: what the team makes is compared with it
         await this.ctx.savePoints?.save(project.id, { reason: 'start' });
+        await this.ctx.board.checkpoints.planApproved(project.id);
       },
       plan
     );

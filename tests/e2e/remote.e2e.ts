@@ -268,6 +268,7 @@ describe('the CLI against a remote office', () => {
     await cli('project', 'show', done);
     await cli('project', 'status', done);
     await cli('project', 'lessons', 'on', done);
+    await cli('project', 'checkpoints', '3', done);
     // As the office drafts them; how it does is in the unit tests
     const database = new OfficeDatabase(path.join(office.home, 'office.db'));
     const draft = { projectId: done, taskId: 'T1', review: 'No sources.' };

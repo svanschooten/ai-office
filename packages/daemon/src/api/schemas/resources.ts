@@ -86,6 +86,8 @@ export const ProjectResource = z
     budget: Budget.optional(),
     /** Whether lessons are drafted from it; the office's setting if unset. */
     draftLessons: z.boolean().optional(),
+    /** The most checkpoints its plan may propose; the office's if unset. */
+    maxCheckpoints: z.number().int().optional(),
     /** When you accepted the result of a completed project. */
     acceptedAt: z.string().optional(),
     createdAt: z.string(),
@@ -252,6 +254,8 @@ export const CheckpointResource = z
     amount: z.number().optional(),
     /** Whether the work waits for you; if not, it only notifies. */
     approval: z.boolean(),
+    /** Why the project manager proposed it, in its words. */
+    reason: z.string().optional(),
     status: z.enum(CHECKPOINT_STATUSES),
     /** The tasks that must be finished for it. */
     after: z.array(z.string()),

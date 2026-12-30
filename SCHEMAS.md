@@ -179,7 +179,7 @@ The forbidden paths always include `.git/`, `.env`, `.env.*`, `.ai-office/projec
 | `ask_user`, `ask_worker`, `write_note` | Questions and long-term notes | when listed |
 | `notify_worker`, `respond`, `mark_handled` | Messaging | always |
 | `task_list_mine`, `task_start`, `task_block`, `task_submit` | Your own tasks | to every `worker` |
-| `task_create`, `task_assign`, `task_update`, `task_list`, `report_status`, `escalate`, `request_staff`, `project_complete`, `checkpoint_place` | Running a project | to every `project_manager` |
+| `task_create`, `task_assign`, `task_update`, `task_list`, `report_status`, `escalate`, `request_staff`, `project_complete`, `checkpoint_propose`, `checkpoint_place` | Running a project | to every `project_manager` |
 
 A position listing an unknown tool, or another role's, is invalid.
 
@@ -429,6 +429,10 @@ shutdown:
 
 stall:
   minutes: 30                     # quiet projects in planning or execution are chased; 0 turns it off
+
+checkpoints:
+  max_proposed: 2                 # most checkpoints a plan may propose; 0 for none
+  default: []                     # what each new project starts with: design, milestones, result, cost=5 or your own words
 
 lessons:
   enabled: false                  # draft lessons from the reviews of completed projects

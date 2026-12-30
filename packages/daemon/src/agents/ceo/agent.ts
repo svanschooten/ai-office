@@ -174,6 +174,7 @@ export class CEOWorker extends BaseAgent {
       messageBus: deps.messageBus,
       events: deps.events,
       project: id => deps.office.getProject(id),
+      maxProposed: () => deps.globalConfig.checkpoints.max_proposed,
       lessons: (position, root) =>
         deps.lessons?.forPosition(position, root) ?? [],
       checks: new TaskChecks({

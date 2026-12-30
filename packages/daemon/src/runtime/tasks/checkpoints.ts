@@ -5,12 +5,14 @@
  */
 import {
   CHECKPOINT_TEXTS,
+  checkpointOf,
   isPlaced,
   type Checkpoint,
   type CheckpointChanges,
   type CheckpointPlacer,
   type CheckpointView,
   type NewCheckpoint,
+  type ProposedCheckpoint,
 } from '@svanschooten/ai-office-core/checkpoints';
 import {
   AIOfficeError,
@@ -47,6 +49,7 @@ export interface BoardCheckpointsDeps {
   messages: TaskMessages;
   team: TaskTeam;
   project: (id: ProjectId) => Project | undefined;
+  maxProposed?: (() => number) | undefined;
   /** Change the board, after which its tasks move along. */
   change: <T>(
     projectId: ProjectId,
@@ -162,7 +165,12 @@ export class BoardCheckpoints implements CheckpointPlacer {
     const checkpoints = await this.repo.list(projectId);
     for (const checkpoint of checkpoints) {
       const { kind, status, approval, rounds } = checkpoint;
-      if (kind === 'cost' || status === 'waiting' || status === 'passed') {
+      if (
+        kind === 'cost' ||
+        status === 'waiting' ||
+        status === 'passed' ||
+        status === 'proposed'
+      ) {
         continue;
       }
       // Told of already, by the project being completed; and after the last
@@ -289,7 +297,7 @@ export class BoardCheckpoints implements CheckpointPlacer {
   /** What a manager that starts, or plans, is told of all of them. */
   async brief(projectId: ProjectId, planning = false): Promise<string> {
     const active = (await this.repo.list(projectId)).filter(
-      c => c.status !== 'passed'
+      c => c.status !== 'passed' && c.status !== 'proposed'
     );
     if (active.length === 0) return '';
     const lines = active.map(
@@ -328,6 +336,85 @@ export class BoardCheckpoints implements CheckpointPlacer {
 
   // What the manager does
 
+  mayPropose(projectId: ProjectId): number {
+    const project = this.deps.project(projectId);
+    return project?.status === 'planning' ? this.most(project) : 0;
+  }
+
+  private most(project: Project): number {
+    return project.maxCheckpoints ?? this.deps.maxProposed?.() ?? 0;
+  }
+
+  /** With the plan, for the user to keep, change or drop. */
+  propose(
+    actor: TaskActor,
+    proposed: readonly ProposedCheckpoint[]
+  ): Promise<CheckpointView[]> {
+    const { projectId } = actor;
+    return this.deps.change(projectId, async tasks => {
+      const { config, id } = await this.deps.team.manager(actor);
+      if (config.lead === false) {
+        throw new AIOfficeError(
+          'Only the lead project manager can propose checkpoints'
+        );
+      }
+      const project = this.deps.project(projectId);
+      if (project?.status !== 'planning') {
+        throw new AIOfficeError(
+          'Checkpoints are proposed with the plan, before the user has it'
+        );
+      }
+      const max = this.most(project);
+      if (proposed.length > max) {
+        throw new AIOfficeError(
+          `This plan may propose ${max === 0 ? 'no checkpoints' : `${max} at most`}. If it needs more, say so and why in the plan: the user can add them`
+        );
+      }
+      const all = await this.repo.list(projectId);
+      const kept = all.filter(c => c.status !== 'proposed');
+      const added: Checkpoint[] = [];
+      for (const { when, reason } of proposed) {
+        const checkpoint = made(projectId, checkpointOf(when));
+        requireNew(checkpoint, [...kept, ...added]);
+        requireRoom([...kept, ...added]);
+        const number = (await this.repo.nextNumber(projectId)) + added.length;
+        added.push({
+          ...checkpoint,
+          id: `C${number}`,
+          status: 'proposed',
+          reason: words(reason, 'reason', 'must say why'),
+        });
+      }
+      for (const old of all) {
+        if (old.status === 'proposed') await this.repo.drop(projectId, old.id);
+      }
+      for (const checkpoint of added) {
+        await this.repo.save(checkpoint);
+        this.record(checkpoint, 'proposed', { actor: `worker:${id}` });
+      }
+      return added.map(c => view(c, [...kept, ...added], tasks));
+    });
+  }
+
+  /** What the manager is told of proposing them; empty when it can't. */
+  proposeBrief(projectId: ProjectId): string {
+    const max = this.mayPropose(projectId);
+    if (max === 0) return '';
+    return `\n\nWhere being wrong would cost much of the work after it, the user can look before that goes on: often at the design or the outline. Propose ${max === 1 ? 'one such checkpoint' : `up to ${max} such checkpoints`} with checkpoint_propose before you submit the plan. A small project needs none.`;
+  }
+
+  /** The user approved the plan, with what it still proposes. */
+  async planApproved(projectId: ProjectId): Promise<void> {
+    await this.deps.change(projectId, async () => {
+      for (const checkpoint of await this.repo.list(projectId)) {
+        if (checkpoint.status !== 'proposed') continue;
+        checkpoint.status = 'open';
+        await this.repo.save(checkpoint);
+        this.record(checkpoint, 'added');
+      }
+    });
+  }
+
   /**
    * Say which tasks one is for. Made stricter afterwards, never looser. One
    * that was added while the work ran holds it all, until this says that it
@@ -346,6 +433,11 @@ export class BoardCheckpoints implements CheckpointPlacer {
       if (!isPlaced(checkpoint.kind)) {
         throw new AIOfficeError(
           `${checkpoint.id} has no tasks: the office sees by itself when it is reached`
+        );
+      }
+      if (checkpoint.status === 'proposed') {
+        throw new AIOfficeError(
+          `${checkpoint.id} counts once the user has approved the plan`
         );
       }
       if (checkpoint.status !== 'open' && checkpoint.status !== 'placed') {
@@ -413,11 +505,7 @@ export class BoardCheckpoints implements CheckpointPlacer {
     const checkpoint = made(projectId, input);
     return this.deps.change(projectId, async tasks => {
       const all = await this.repo.list(projectId);
-      if (all.length >= MAX_CHECKPOINTS) {
-        throw new ConflictError(
-          `A project can have ${MAX_CHECKPOINTS} checkpoints at most`
-        );
-      }
+      requireRoom(all);
       requireNew(checkpoint, all);
       checkpoint.id = `C${await this.repo.nextNumber(projectId)}`;
       const toAsk = isPlaced(checkpoint.kind) && this.underWay(projectId);
@@ -462,6 +550,8 @@ export class BoardCheckpoints implements CheckpointPlacer {
         checkpoint.early = true;
         checkpoint.comesAfter = undefined;
       }
+      // What the user changed is theirs, and stays when the plan is revised
+      if (checkpoint.status === 'proposed') checkpoint.status = 'open';
       if (text !== undefined) {
         if (checkpoint.kind !== 'own') {
           throw new ValidationError(
@@ -575,7 +665,7 @@ export class BoardCheckpoints implements CheckpointPlacer {
         pass(checkpoint);
       }
       await this.repo.save(checkpoint);
-      this.record(checkpoint, 'change_requested', task.id);
+      this.record(checkpoint, 'change_requested', { taskId: task.id });
       await this.deps.messages.tellManager(
         projectId,
         'system',
@@ -756,6 +846,7 @@ export class BoardCheckpoints implements CheckpointPlacer {
   private record(
     { projectId, id, status }: Checkpoint,
     what:
+      | 'proposed'
       | 'added'
       | 'changed'
       | 'dropped'
@@ -763,11 +854,14 @@ export class BoardCheckpoints implements CheckpointPlacer {
       | 'approved'
       | 'change_requested'
       | 'reopened',
-    taskId?: string
+    {
+      actor = what === 'reached' || what === 'reopened' ? 'system' : 'user',
+      taskId,
+    }: { actor?: string; taskId?: string } = {}
   ): void {
     emitSafely(this.deps.events, {
       type: 'project.checkpoint',
-      actor: what === 'reached' || what === 'reopened' ? 'system' : 'user',
+      actor,
       projectId,
       data: { checkpoint: id, what, status, taskId },
     });
@@ -845,9 +939,13 @@ function made(projectId: ProjectId, input: NewCheckpoint): Checkpoint {
 
 const spent = (amount: number) => `The project has cost $${amount}`;
 
-function words(text: string): string {
+function words(
+  text: string,
+  field = 'text',
+  missing = 'must say when it comes'
+): string {
   const said = text.replace(/\s+/g, ' ').trim();
-  if (said === '') throw new ValidationError('text', 'must say when it comes');
+  if (said === '') throw new ValidationError(field, missing);
   return said;
 }
 
@@ -873,6 +971,13 @@ function requireWork(
       `${both.join(', ')} must be finished for ${id}, so leave it out of 'meanwhile': that is for work that isn't needed for it`
     );
   }
+}
+
+function requireRoom(all: readonly Checkpoint[]): void {
+  if (all.length < MAX_CHECKPOINTS) return;
+  throw new ConflictError(
+    `A project can have ${MAX_CHECKPOINTS} checkpoints at most`
+  );
 }
 
 function requireNew(

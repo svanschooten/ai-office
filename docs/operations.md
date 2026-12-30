@@ -220,6 +220,14 @@ ai-office checkpoint add "before the web pages are built"
 
 With `--notify`, `checkpoint add` makes one that only tells you, while the work goes on.
 
+**The plan can propose some too,** two at most, each with a reason. You see them with the plan: `ai-office checkpoint drop` or `edit` changes one, and approving the plan keeps the others. One that you changed is yours, and stays when the plan is revised. How many it may propose is the setting `checkpoints.max_proposed`, 0 for none; long research may need more, and a small model is better off with 0. A project can have its own number, and your own checkpoints don't count:
+
+```bash
+ai-office project checkpoints 4
+```
+
+**To have the same ones in every new project,** put them in the setting `checkpoints.default`. With `--checkpoint`, a project starts with those you name instead, and with `--no-checkpoint` without any.
+
 **The office holds the work, not the model.** Once the tasks are on the board, the project manager says which of them must be finished for the checkpoint. Until then no task is handed out. After that all others wait for you, those made later too, except the ones that the manager says can go on meanwhile. With more than one checkpoint, only the next holds work back: once you answered it, the manager is asked for the tasks of the one after it. `ai-office checkpoint list` and `show` have which, and `show` also has the tasks that came along because the work for the checkpoint builds on them. If the manager is wrong, say it yourself:
 
 ```bash
