@@ -96,8 +96,10 @@ npm install -g ./packages/cli
 4. **Team Assembly** → CEO spawns workers in the project root sandbox.
 5. **Plan Creation** → The lead project manager writes the execution plan in `project.md`, with input from the team.
 6. **Plan Approval** → User reviews the plan and runs `ai-office approve plan`, or sends it back with `ai-office reject plan --reason "…"`. The answer counts only for the plan that was shown: if it changed meanwhile, it is refused.
-7. **Execution** → Team works, strictly sandboxed to the project root.
-8. **Completion** → When every task on the board is done or cancelled (and at least one is done), the lead project manager declares the project complete; you review, workers rest.
+7. **Execution** → Team works, strictly sandboxed to the project root. At a [checkpoint](docs/operations.md#checkpoints) you chose, the work waits until you have looked.
+8. **Completion** → When every task on the board is done or cancelled (and at least one is done), the lead project manager declares the project complete and workers rest. `ai-office save-point diff` shows what changed; you accept the result or ask for a change.
+
+For something small, `ai-office job start "…"` has one worker do it at once, without a team or a plan ([small jobs](docs/operations.md#small-jobs)). `ai-office routine add "…" --every monday --at 08:00` has it done at set times ([routines](docs/operations.md#routines)).
 
 ## Security Model
 
@@ -139,6 +141,7 @@ The ones you use most:
 | Start, stop and check the office | `ai-office start` (`--web` with the web UI), `stop`, `status`, `office doctor` |
 | Follow what happens | `ai-office office watch` |
 | Hand in a project | `ai-office project create "…"` |
+| Have something small done, now or at set times | `ai-office job start "…"`, `routine add "…"` |
 | Answer the office | `ai-office inbox`, `approve team`, `approve plan`, `reject plan --reason "…"` |
 | See the work | `ai-office board show`, `worker list`, `project show`, `project team`, `project plan` |
 | Talk to a worker | `ai-office worker chat <name>` |
@@ -149,7 +152,9 @@ The other groups:
 |---|---|
 | `project` | Answer its questions, pause, resume, budget, accept, ask for a change, cancel, archive and delete projects |
 | `worker`, `message` | Pause, terminate and reload workers; send and read messages |
+| `checkpoint`, `save-point`, `file` | Look in on the work, see what changed, go back |
 | `task`, `position` | Look at tasks; manage position templates |
+| `benchmark` | See how good a model is at the work of an office |
 | `backend`, `model` | Add and test model backends; token usage |
 | `folder` | See and make the folders a project can have |
 | `token`, `session`, `context`, `tls` | Access from browsers and other machines |
@@ -302,6 +307,8 @@ tools:
 - **Position Templates**: 18 shipped roles, and your own, reloaded as you edit them
 - **Named Workers**: human-readable names from a name pool
 - **Approval Gates**: no team change or plan execution without your consent
+- **Checkpoints**: the work waits where you want to look before it goes on
+- **Small Jobs and Routines**: one worker for something small, now or at set times
 - **Managed Runtime**: turns, a scheduler with per-backend limits, budgets, and recovery after restarts and crashes
 - **Sandboxed Execution**: code and commands run in a disposable container that only sees the project folder
 - **One Database**: projects, workers, messages and history in `office.db`
