@@ -63,12 +63,12 @@ Code and commands of a position's workers run in the [sandbox](../SCHEMAS.md#exe
 
 ```yaml
 execution:
-  network: egress          # none | egress
+  network: egress          # none | egress | own_network
   image: "python:3.13-slim"
   browser_image: "my-browser:1"   # what take_screenshot runs in
 ```
 
-`egress` lets code these workers run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there. A check can name its own `image` too.
+`egress` lets code these workers run reach the internet, and so send project files there, but not your own network or this machine. `own_network` lets it reach your router, other computers and, with bwrap, services on this machine too. That waits for your yes, for each version of the template: the web UI asks when you save it, and `ai-office position allow-network <id>` does for a file you changed yourself. A check can name its own `image` too.
 
 You can set this in the file, or with an `admin` token through the API and the web UI's position form. Through the API only an `admin` can, and the file tools of workers can't write to any `.ai-office/positions`. When a folder that already holds templates becomes a project's, the office lists them and asks you first. The event log records each saved version (`position.updated`), and `ai-office office doctor` lists the positions and hired workers that open the network. A project's own templates can open it too: your inbox says so, and a team proposal marks the slot. Read them before you approve a team in a project you didn't create.
 

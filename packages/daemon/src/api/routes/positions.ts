@@ -1,12 +1,17 @@
 import * as fs from 'fs';
 import { z } from 'zod';
-import type { Template } from '@svanschooten/ai-office-core/config/positions';
+import {
+  sandboxOf,
+  type Template,
+} from '@svanschooten/ai-office-core/config/positions';
 import { parseTemplate } from '@svanschooten/ai-office-core/config/template-validation';
 import {
   ConfigurationError,
+  ConflictError,
   NotFoundError,
   ValidationError,
 } from '@svanschooten/ai-office-core/errors';
+import { requireYes } from '../../runtime/execution/own-network';
 import { roleOf } from '@svanschooten/ai-office-core/roles';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route, Versioned } from '../route';
@@ -23,7 +28,12 @@ const ProjectQuery = z.strictObject({
   project: z.string().optional(),
 });
 
-function summary(template: Template) {
+const ConfirmQuery = z.strictObject({
+  /** `execution.network` once the user agreed that it reaches their own network: a refusal with `confirmation_required` says what that does. */
+  confirm: z.string().optional(),
+});
+
+function described(template: Template) {
   const { config, version, level, file, warnings } = template;
   return {
     id: config.id,
@@ -37,10 +47,10 @@ function summary(template: Template) {
   };
 }
 
-/** The id a template gives; refused, with what is wrong, if it is invalid. */
-function idOf(source: string): string {
+/** A template from a client; refused, with what is wrong, if it is invalid. */
+function read(source: string) {
   try {
-    return parseTemplate(source).config.id;
+    return parseTemplate(source).config;
   } catch (error) {
     if (!(error instanceof ConfigurationError)) throw error;
     throw new ValidationError('yaml', error.message, error.details);
@@ -50,6 +60,33 @@ function idOf(source: string): string {
 export function positionRoutes(deps: ApiDeps): Route[] {
   const tag = 'positions';
   const templates = () => deps.templates;
+  const ownNetwork = () => deps.ceo.ownNetwork;
+
+  const summary = (template: Template) => ({
+    ...described(template),
+    ...(ownNetwork().waiting(template)
+      ? { ownNetworkWaits: true as const }
+      : {}),
+  });
+
+  /**
+   * Save a template. One that reaches the user's own network needs their yes,
+   * unless what it replaces had it.
+   */
+  const save = async (
+    yaml: string,
+    { overwrite, confirm }: { overwrite: boolean; confirm: string | undefined }
+  ): Promise<Template> => {
+    const config = read(yaml);
+    const own = sandboxOf(config).network === 'own_network';
+    const before = templates().find(config.id);
+    if (own && !(overwrite && ownNetwork().has(before?.version))) {
+      requireYes(confirm);
+    }
+    const saved = templates().save(yaml, { overwrite });
+    if (own) await ownNetwork().allow(saved.version);
+    return saved;
+  };
 
   const rootOf = (project: string | undefined) =>
     project === undefined
@@ -112,12 +149,14 @@ export function positionRoutes(deps: ApiDeps): Route[] {
         yaml: Source,
         overwrite: z.boolean().optional(),
       }),
+      query: ConfirmQuery,
       status: 201,
       response: PositionResource,
-      handler: ({ body }) =>
+      handler: async ({ body, query }) =>
         summary(
-          templates().save(body.yaml, {
+          await save(body.yaml, {
             overwrite: body.overwrite === true,
+            confirm: query.confirm,
           })
         ),
     }),
@@ -128,19 +167,52 @@ export function positionRoutes(deps: ApiDeps): Route[] {
       tag,
       access: 'admin',
       params: IdParams,
+      query: ConfirmQuery,
       body: z.strictObject({ yaml: Source }),
       response: PositionDetailResource,
       version: position,
-      handler: ({ params, body }) => {
+      handler: async ({ params, body, query }) => {
         if (templates().find(params.id) === undefined) {
           throw new NotFoundError('Position', params.id);
         }
-        if (idOf(body.yaml) !== params.id) {
+        if (read(body.yaml).id !== params.id) {
           const message = `its id must be "${params.id}"`;
           throw new ValidationError('yaml', message, [{ path: 'id', message }]);
         }
-        templates().save(body.yaml, { overwrite: true });
+        await save(body.yaml, { overwrite: true, confirm: query.confirm });
         return detail(params.id, undefined);
+      },
+    }),
+    route({
+      method: 'post',
+      path: '/positions/:id/own-network',
+      summary: 'Let the workers of a template reach your own network',
+      tag,
+      access: 'admin',
+      params: IdParams,
+      query: ProjectQuery,
+      body: z.strictObject({
+        /** The version you looked at; another one needs a yes of its own. */
+        version: z.string(),
+      }),
+      response: PositionResource,
+      handler: async ({ params, query, body }) => {
+        const template = templates().find(params.id, rootOf(query.project));
+        if (template === undefined) {
+          throw new NotFoundError('Position', params.id);
+        }
+        if (template.version !== body.version) {
+          throw new ConflictError(
+            'The position changed meanwhile. Look at it again.'
+          );
+        }
+        if (sandboxOf(template.config).network !== 'own_network') {
+          throw new ConflictError(
+            'The position does not ask to reach your own network.'
+          );
+        }
+        await ownNetwork().allow(template.version);
+        return summary(template);
       },
     }),
     route({

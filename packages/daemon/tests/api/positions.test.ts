@@ -5,6 +5,7 @@ import * as path from 'path';
 import type { AddressInfo } from 'net';
 import { TemplateRegistry } from '@svanschooten/ai-office-core/config/template-registry';
 import { TOOL_IDS } from '@svanschooten/ai-office-core/tool-catalog';
+import { OwnNetwork } from '../../src/runtime/execution/own-network';
 import { HttpServer } from '../../src/api/http-server';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
 import { testApiDeps } from '../../../../tests/helpers/api-deps';
@@ -41,6 +42,7 @@ describe('/api/v1/positions', () => {
       testApiDeps({
         auth,
         templates,
+        ceo: { ownNetwork: new OwnNetwork() } as never,
         events: { emit: vi.fn().mockResolvedValue(undefined) } as never,
       })
     ).getApp();
@@ -96,6 +98,28 @@ describe('/api/v1/positions', () => {
       'system_prompt',
     ]);
     expect(await wrong('id: [')).toBeUndefined();
+  });
+
+  it('asks for a yes before a position reaches the own network', async () => {
+    const call = await serve();
+    const own = template('execution: { network: own_network }\n');
+    const refused = await call('PUT', '/positions/writer', own);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('confirmation_required');
+    expect(refused.body.error.details[0].message).toContain('router');
+    expect((await call('GET', '/positions/writer')).body.level).toBe('builtin');
+
+    const at = '/positions/writer?confirm=execution.network';
+    const saved = await call('PUT', at, own);
+    expect(saved.status).toBe(200);
+    expect(saved.body.ownNetworkWaits).toBeUndefined();
+    // What replaces it keeps the yes
+    const later = `${own}limits: { max_task_steps: 5 }\n`;
+    expect((await call('PUT', '/positions/writer', later)).status).toBe(200);
+    // The internet only needs none
+    const internet = own.replace('own_network', 'egress');
+    expect((await call('PUT', '/positions/writer', internet)).status).toBe(200);
+    expect((await call('PUT', '/positions/writer', own)).status).toBe(409);
   });
 
   it('keeps the id of a template', async () => {

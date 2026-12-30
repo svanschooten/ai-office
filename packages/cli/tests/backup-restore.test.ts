@@ -88,6 +88,7 @@ describe('backup restore', () => {
       'evil.sh',
       'api-key-variables.txt',
       'It listened on 0.0.0.0',
+      'token create --name <device> --scopes read',
       '/home/before-restore-1',
     ]) {
       expect(out).toContain(part);

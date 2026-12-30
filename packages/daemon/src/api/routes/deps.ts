@@ -34,12 +34,14 @@ import type { BackendUse } from '../../runtime/backend-users';
 import type { BudgetService } from '../../runtime/budget-service';
 import type { Phones } from '../../runtime/push/phones';
 import type { ConfigReloader } from '../../runtime/config-reload';
+import type { OwnNetwork } from '../../runtime/execution/own-network';
 import type { ExecutionStatus } from '../../runtime/execution/service';
 import type { WebSearcher } from '../../tools/web-search';
 import type { Desktop } from '../../runtime/desktop/service';
 import type { Scheduler } from '../../runtime/scheduler';
 import type { EventRepository } from '../../store/repositories/events';
 import type { MessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
+import type { BenchmarkComparisons } from '../../runtime/benchmark-comparisons';
 import type { BenchmarkRunner } from '../../runtime/benchmark-runner';
 import type { SharedBenchmarks } from '../../runtime/shared-benchmarks';
 import type { OfficeNotifications } from '../../agents/ceo/notifications';
@@ -72,6 +74,8 @@ export interface CeoApi {
   checkpoints: CheckpointService;
   getStatus(): { ceo: CEOState };
   getExecutionStatus(): Promise<ExecutionStatus>;
+  /** Behind `/positions/:id/own-network`. */
+  ownNetwork: OwnNetwork;
   getMessageQueue(): Promise<AgentMessage[]>;
   reloadWorker(target: string): Promise<Reloaded>;
 }
@@ -99,6 +103,11 @@ export interface ApiDeps {
   playbooks: PlaybookRegistry;
   /** Behind `/benchmarks`: the published and shared results and the office's own. */
   benchmarks: Pick<SharedBenchmarks, 'list' | 'share'>;
+  /** Behind `/benchmark-comparisons`. */
+  benchmarkComparisons: Pick<
+    BenchmarkComparisons,
+    'list' | 'next' | 'file' | 'judge'
+  >;
   /** Behind `/benchmark-runs`. */
   benchmarkRunner: Pick<BenchmarkRunner, 'list' | 'preview' | 'start' | 'stop'>;
   /** Behind `/lessons`. */

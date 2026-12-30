@@ -623,6 +623,14 @@ export function useDesktop() {
   });
 }
 
+/** What the user said of results side by side. */
+export function useBenchmarkVerdicts() {
+  return useQuery({
+    queryKey: keys.benchmarkVerdicts,
+    queryFn: ({ signal }) => api.getBenchmarkComparisons({ signal }),
+  });
+}
+
 /** Benchmark results, newest first. */
 export function useBenchmarks() {
   return useQuery({

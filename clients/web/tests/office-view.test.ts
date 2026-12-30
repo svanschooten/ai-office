@@ -143,6 +143,7 @@ vi.mock('@/api/queries', () => ({
     errors: computed(() => new Map(unread.value ? ids().map(id => [id, unread.value]) : [])),
   }),
   useBenchmarkRuns: () => ({ data: ref({ items: [], starting: false }), isLoading: ref(false) }),
+  useBenchmarkVerdicts: () => ({ data: ref({ models: [], tests: [], judged: [] }), error: ref(null) }),
   useBenchmarks: () => ({ data: ref({ results: [], invalid: [] }), error: ref(null) }),
   useNotesOf: (ids: () => string[]) => ({
     notes: computed(() => new Map(unread.value ? [] : ids().map(id => [id, notes.value.filter(() => id === 'p1')]))),

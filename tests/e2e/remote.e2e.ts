@@ -213,7 +213,21 @@ describe('the CLI against a remote office', () => {
     await cli('web-search', 'disconnect');
     await cli('position', 'list');
     await cli('position', 'show', 'writer');
-    await cli('position', 'new', 'reviewer', '--from', 'writer');
+    const { file } = await cli<{ file: string }>(
+      'position',
+      ...['new', 'reviewer', '--from', 'writer']
+    );
+    fs.appendFileSync(file, '\nexecution:\n  network: own_network\n');
+    await vi.waitFor(
+      async () =>
+        expect(await cli('position', 'show', 'reviewer')).toMatchObject({
+          ownNetworkWaits: true,
+        }),
+      { timeout: 20_000, interval: 500 }
+    );
+    expect(await cli('position', 'allow-network', 'reviewer')).toEqual({
+      allowed: true,
+    });
     await cli('position', 'validate');
     await cli('playbook', 'list');
     await cli('playbook', 'show', 'write-tests');
@@ -224,6 +238,14 @@ describe('the CLI against a remote office', () => {
     });
     await cli('benchmark', 'list');
     await cli('benchmark', 'show', 'haiku');
+    // The haikus of the results that come with the office
+    const pair = await cli('benchmark', 'compare', 'haiku');
+    expect(JSON.stringify(pair)).not.toMatch(/model|result/);
+    const judged = await cli('benchmark', 'verdict', pair.id, 'equal');
+    expect(judged.a.model).not.toBe(judged.b.model);
+    expect(await cli('benchmark', 'verdicts')).toMatchObject({
+      judged: [{ id: pair.id, verdict: 'equal' }],
+    });
     expect(await cli('benchmark', 'status')).toMatchObject({ items: [] });
     expect(await cli('benchmark', 'stop')).toBeNull();
     // What only the office's machine can tell

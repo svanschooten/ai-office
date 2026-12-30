@@ -6,6 +6,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 
 const script = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
 const ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36';
+const LAPTOP = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
 
 const page = (focused: boolean, url = 'https://office/inbox') => ({ focused, url, focus: vi.fn(), postMessage: vi.fn() });
@@ -66,7 +67,7 @@ it('always shows one on an iPhone, which else takes the permission away', async 
 
 it('opens the right page: one that is there, or a new one', async () => {
   const click = (projectId?: string) => ({ notification: { close: vi.fn(), data: { projectId } } });
-  const send = worker();
+  const send = worker(LAPTOP);
   await send('notificationclick', click('a/b'));
   expect(openWindow).toHaveBeenLastCalledWith('/projects/a%2Fb');
   pages = [page(false, 'https://office/sign-in?next=/')];
@@ -77,6 +78,19 @@ it('opens the right page: one that is there, or a new one', async () => {
   expect(pages[0]!.focus).toHaveBeenCalled();
   expect(pages[0]!.postMessage).toHaveBeenCalledWith({ type: 'open-notification', projectId: 'p1' });
   expect(openWindow).toHaveBeenCalledTimes(2);
+});
+
+it('opens the app on Android, not a tab that was left open', async () => {
+  const click = { notification: { close: vi.fn(), data: { projectId: 'p1' } } };
+  const send = worker(ANDROID);
+  pages = [page(false)];
+  await send('notificationclick', click);
+  expect(pages[0]!.focus).not.toHaveBeenCalled();
+  expect(openWindow).toHaveBeenLastCalledWith('/projects/p1');
+  pages = [page(false), page(true)];
+  await send('notificationclick', click);
+  expect(pages[1]!.postMessage).toHaveBeenCalledWith({ type: 'open-notification', projectId: 'p1' });
+  expect(openWindow).toHaveBeenCalledTimes(1);
 });
 
 it('takes pages from the office each time, and says when that can not be reached', async () => {

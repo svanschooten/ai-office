@@ -276,7 +276,7 @@ const defaultText = computed(() => {
       />
       <select v-else-if="kind.kind === 'choice'" :id="id" v-model="value" class="select" :aria-describedby="hintId" :disabled="readOnly">
         <option :value="undefined">{{ defaultText ? `Default (${defaultText})` : 'Not set' }}</option>
-        <option v-for="o in kind.options" :key="o" :value="o">{{ o }}</option>
+        <option v-for="o in kind.options" :key="o" :value="o">{{ kind.labels?.[o] ?? o }}</option>
       </select>
       <template v-else-if="pick === 'backend' || pick === 'model'">
         <BackendSelect v-if="pick === 'backend'" :id="id" v-model="named" none="Not set" :disabled="readOnly" />

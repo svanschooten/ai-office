@@ -208,7 +208,7 @@ A call through a connection is a `tool.call`, with the tool as `github__issue_re
 
 | Type | When | `data` |
 |---|---|---|
-| `position.updated` | A position template changed (admin) | `positionId`, `level`, `version?` (unset when removed), `network?` (`egress`), `images?` |
+| `position.updated` | A position template changed (admin) | `positionId`, `level`, `version?` (unset when removed), `network?` (`egress` or `own_network`), `images?` |
 
 ### Lessons
 

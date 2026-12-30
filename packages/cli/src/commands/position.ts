@@ -1,6 +1,7 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { validatePositionFiles } from '@svanschooten/ai-office-core/config/template-validation';
+import { ApiRequestError } from '@svanschooten/ai-office-contract';
 import { allPages, ApiClient, InvalidTemplate } from '../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
@@ -17,6 +18,28 @@ function renameTemplate(
   return name === undefined
     ? renamed
     : renamed.replace(/^name:.*$/m, `name: ${JSON.stringify(name)}`);
+}
+
+/** Save what may open your own network, asking first if it does. */
+async function withOwnNetwork<T>(
+  context: CommandContext,
+  action: string,
+  send: (query: { confirm?: string }) => Promise<T>
+): Promise<T | undefined> {
+  try {
+    return await send({});
+  } catch (error) {
+    if (
+      !(error instanceof ApiRequestError) ||
+      error.code !== 'confirmation_required'
+    ) {
+      throw error;
+    }
+    for (const { message } of error.details) context.info(message);
+    return (await context.confirm(action))
+      ? send({ confirm: error.details.map(d => d.path).join(',') })
+      : undefined;
+  }
 }
 
 /** The templates the daemon has, with the files it couldn't use. */
@@ -77,6 +100,13 @@ export function registerPositionCommands(program: Command, run: Runner) {
               `# ${template.level} ${template.version} ${template.file}`
             ),
             ...template.warnings.map(w => chalk.yellow(`# warning: ${w}`)),
+            ...(template.ownNetworkWaits === true
+              ? [
+                  chalk.yellow(
+                    `# asks to reach your own network, which you have not allowed: ai-office position allow-network ${id}`
+                  ),
+                ]
+              : []),
             template.yaml.trimEnd(),
           ],
         };
@@ -97,9 +127,13 @@ export function registerPositionCommands(program: Command, run: Runner) {
           options: { from: string; name?: string }
         ) => {
           const source = await context.client.getPositionsById(options.from);
-          const saved = await context.client.postPositions({
-            yaml: renameTemplate(source.yaml, id, options.name),
-          });
+          const yaml = renameTemplate(source.yaml, id, options.name);
+          const saved = await withOwnNetwork(context, `create ${id}`, query =>
+            context.client.postPositions({ yaml }, query)
+          );
+          if (saved === undefined) {
+            return { data: { created: false }, text: 'Nothing created.' };
+          }
           context.info('Edit it to taste; changes are picked up as you save.');
           return {
             data: saved,
@@ -107,6 +141,49 @@ export function registerPositionCommands(program: Command, run: Runner) {
           };
         }
       )
+    );
+
+  position
+    .command('allow-network')
+    .description(
+      "Let a position that asks for it reach your own network (--project for a project's own)"
+    )
+    .argument('<id>', 'Position id')
+    .action(
+      run.action(async (context: CommandContext, id: string) => {
+        const project = context.options.project;
+        const found = await context.client.getPositionsById(id, { project });
+        if (found.config.execution?.network !== 'own_network') {
+          throw new UsageError(
+            `${id} doesn't ask for your own network. Set execution.network: own_network in ${found.file} first.`
+          );
+        }
+        if (found.ownNetworkWaits === undefined) {
+          return {
+            data: { allowed: true },
+            text: `${id} may reach your own network already.`,
+          };
+        }
+        context.info(
+          `Code that workers of ${id} run can then reach your router, other computers and, with bwrap, services on this machine, and send what it finds there to the internet. The template is ${found.file}, and ai-office position show ${id} shows it.`
+        );
+        const allowed = await context.confirm(
+          `let ${id} reach your own network`
+        );
+        if (allowed) {
+          await context.client.postPositionsByIdOwnNetwork(
+            id,
+            { version: found.version },
+            { project }
+          );
+        }
+        return {
+          data: { allowed },
+          text: allowed
+            ? chalk.green(`${id} may reach your own network.`)
+            : 'Nothing changed.',
+        };
+      })
     );
 
   position
