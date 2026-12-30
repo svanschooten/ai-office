@@ -82,7 +82,7 @@ describe('a model server that is away', () => {
   const away = async () =>
     (await office.api().getOfficeStatus()).scheduler.unreachable;
   const eventually = async (check: () => Promise<void>) => {
-    for (const end = Date.now() + 60_000; ; ) {
+    for (const end = Date.now() + 60_000; ;) {
       try {
         return await check();
       } catch (error) {
