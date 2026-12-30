@@ -187,6 +187,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /workers` | Active workers and what they are doing | `read` | `?cursor?` `?limit?` |
+| `GET /projects/{id}/workers` | Everyone who worked on a project, also who left; who came back is there once | `read` | `?cursor?` `?limit?` |
 | `GET /workers/{id}` | A worker, by id or name | `read` |  |
 | `PATCH /workers/{id}` | Move a worker to another backend or model, from its next turn on | `admin` | `backend?` `model?` |
 | `GET /workers/{id}/queue` | A worker's message queue | `read` | `?cursor?` `?limit?` |

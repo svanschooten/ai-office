@@ -775,6 +775,12 @@ export const WorkerResource = z
   })
   .meta({ id: 'Worker' });
 
+export const TeamMemberResource = WorkerResource.extend({
+  earlierIds: z
+    .array(z.string())
+    .describe('What it was called by id before it left and came back'),
+}).meta({ id: 'TeamMember' });
+
 export const HistoryEntryResource = z
   .object({
     seq: z.number(),

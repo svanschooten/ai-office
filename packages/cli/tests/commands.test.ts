@@ -68,6 +68,7 @@ describe('the command set', () => {
         'delete',
         'change',
         'move',
+        'workers',
         'team',
         'plan',
         'questions',

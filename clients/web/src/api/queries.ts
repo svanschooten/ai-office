@@ -6,6 +6,7 @@ import { allPages, ApiRequestError, type Position, type PostProjectsByIdCommitsP
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/vue-query';
 import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import { api, may } from './client';
+import { withPast } from '@/lib/team';
 import { keys } from './keys';
 
 /**
@@ -80,6 +81,22 @@ export function useInbox() {
     queryKey: keys.inbox,
     queryFn: ({ signal }) => capped(query => api.getInbox(query, { signal })),
   });
+}
+
+/**
+ * Everyone who worked on a project, also who left. Those at work are as the
+ * snapshot has them; an office before 0.7.0 knows of no others.
+ */
+export function useTeam(id: () => string) {
+  const snapshot = useSnapshot();
+  const whole = useQuery({
+    queryKey: computed(() => keys.team(id())),
+    queryFn: ({ signal }) => capped(query => api.getProjectsByIdWorkers(id(), query, { signal })),
+    retry: false,
+  });
+  return computed(() =>
+    withPast(snapshot.data.value?.workers.filter(w => w.projectId === id()) ?? [], whole.data.value ?? [])
+  );
 }
 
 /** What to tell of, and how; an office before 0.5.0 has none. */
