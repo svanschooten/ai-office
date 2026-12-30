@@ -208,6 +208,9 @@ describe('Database migrations', () => {
 
   it('uses WAL mode for file databases', async () => {
     const db = await Database.open(tmpFile());
+    // Each change is on the disk before the office goes on
+    const { rows } = await db.execute('PRAGMA synchronous');
+    expect(rows[0]?.['synchronous']).toBe(2);
     const mode = await db.execute('PRAGMA journal_mode');
     expect(mode.rows[0]?.['journal_mode']).toBe('wal');
     await db.close();

@@ -138,7 +138,9 @@ export class Database implements Executor {
     onCreate?: (tx: Executor) => Promise<void>
   ): Promise<void> {
     await this.execute('PRAGMA journal_mode=WAL');
-    await this.execute('PRAGMA synchronous=NORMAL');
+    // What is done stays done when the power fails: else a call that was sent,
+    // or work that was finished just before, could be done again
+    await this.execute('PRAGMA synchronous=FULL');
     await this.execute(BUSY_TIMEOUT);
     await this.execute('PRAGMA foreign_keys=ON');
 
