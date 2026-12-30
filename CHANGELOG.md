@@ -16,6 +16,7 @@
 - **Compare benchmarks by test or by model:** the Benchmarks page and the board in the building compare all results in one test, or up to four models beside each other in every test. Where the rounds of a test differ, each has a mark, so you see how much a single round says. By model it also shows what another model did in one position. You can filter by where a model ran, and add swaps, the offices of others and earlier results. The page's address keeps what you chose, to link to it.
 - **Run the benchmark from the web UI:** the Benchmarks page and the building's board start a run, once they said how long it takes and what it can cost, show how far it is, and stop it. In a terminal the same with `ai-office benchmark run --background`, `benchmark status` and `benchmark stop`, also for an office on another machine. `--backend` tests a model of one of your backends, and `--dry-run` only says what a run would take.
 - **Results of two more models:** DeepSeek V4.1 Flash and GLM 5.3 Flash, at Venice, three rounds of all twelve tests each. See [the results](docs/benchmarks.md).
+- **Results of Qwen3.5 4B** on a graphics card of 8 GB, three rounds of all twelve tests. See [the results](docs/benchmarks.md).
 - **Go on with a benchmark that was stopped:** `ai-office benchmark run --resume <id>` does the tests that are left. A run also says beforehand what time and cost to expect, going by earlier results.
 - **Share your benchmark results:** the Benchmarks page and the building's board show you all that gets public, and help you to send it with your own GitHub account. In a terminal, `ai-office benchmark share <id> --pull-request` does it with GitHub's command `gh`, once you agree.
 - **Shared benchmark results:** your office shows the results that others shared, also those from after your version. It fetches them from the website of AI.Office when someone opens the benchmarks, at most once a day, and sends nothing about you or your office. This is on at first; switch it off under *Benchmarks*, or with `ai-office benchmark shared off`.
@@ -24,6 +25,7 @@
 - **A typo in a settings file no longer goes unnoticed:** `ai-office start`, `office doctor`, *Settings > Health* and the log name the fields the office doesn't know, such as `base_url` for `url`.
 - **The rounds of a benchmark:** `ai-office benchmark show <id> <test>` lists each round, and the API has them as `perRound`.
 - **A swap in a base run:** started in a folder with a `positions` folder of its own, such as that of your office, it said that templates had changed since the base run when they hadn't.
+- **Stopping the office during an analysis no longer fails the project:** the CEO analyses it again after the next start.
 
 ## 0.5.0 (2026-12-29)
 

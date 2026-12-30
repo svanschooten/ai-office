@@ -126,6 +126,28 @@ describe('office restarts', { timeout: 20_000 }, () => {
     return { projectId, release };
   };
 
+  it('analyses a project after a stop in the middle of that', async () => {
+    const first = await boot();
+    const answer = backend.reply;
+    backend.reply = () => new Promise<FakeReply>(() => undefined);
+    const root = `${home}-site`;
+    fs.mkdirSync(root, { recursive: true });
+    const { projectId } = await first.ceo.projects.submitProject({
+      description: 'Build a site',
+      rootDirectory: root,
+    });
+    await eventually(() => expect(asked('Build a site')).toBe(1));
+    await first.stop();
+    status(first, projectId, 'analyzing');
+
+    backend.reply = answer;
+    const second = await boot();
+    await eventually(() => status(second, projectId, 'proposed'));
+    expect(analyses).toBe(1);
+    const inbox = await second.office.getDatabase().messages.mailbox('user');
+    expect(inbox.filter(m => m.subject.includes('failed'))).toEqual([]);
+  });
+
   it('pauses an executing project after a crash, and resumes it', async () => {
     const first = await boot();
     const { projectId, release } = await executing(first);
