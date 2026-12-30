@@ -26,4 +26,5 @@ const options = OPTIONS.filter(o => o.id !== 'fullscreen' || hasFullscreen());
 .options { display: flex; align-items: center; }
 .segmented { display: flex; margin: 0 8px; }
 .segmented button { flex: 1; justify-content: center; }
+.button[aria-pressed='true'] { background: color-mix(in srgb, var(--accent-fill) 16%, transparent); border-color: var(--accent-fg); color: var(--accent-fg); }
 </style>

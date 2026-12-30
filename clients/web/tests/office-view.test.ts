@@ -34,7 +34,7 @@ vi.mock('@/office/game', () => ({
   startGame: (parent: HTMLElement, options: GameOptions) => {
     const game: FakeGame = { parent, options, shown: options.view, reactions: [], setDrawLess: vi.fn(), overview: vi.fn(), destroy: vi.fn() };
     games.push(game);
-    return { ...game, show: (view: View) => (game.shown = view), react: (r: Reaction) => game.reactions.push(r), setTheme: vi.fn(), setStill: vi.fn() };
+    return { ...game, show: (view: View) => (game.shown = view), react: (r: Reaction) => game.reactions.push(r), setTheme: vi.fn() };
   },
 }));
 
@@ -1061,6 +1061,25 @@ describe('OfficeView', () => {
       await show('tray');
       expect(view.find('.opened').exists()).toBe(false);
       view.unmount();
+    });
+
+    it('shows who walks through, with their name', async () => {
+      const { view } = await open('/office?floor=lobby');
+      const [game] = running();
+      await happens({ type: 'worker.hired', worker_id: 'w9', project_id: 'p1', data: { name: 'Cy', position: 'tester' } });
+      expect(game!.reactions).toMatchObject([{ kind: 'pass', who: 'w9', way: 'in' }]);
+      expect(view.find('.tag.name').exists()).toBe(false);
+      game!.options.onLabels([{ id: 'w9', x: 1, y: 2 }]);
+      await flushPromises();
+      expect(view.get('.tag.name').text()).toBe('Cytester, Atlas');
+      await happens({ type: 'worker.terminated', worker_id: 'w9', project_id: 'p1', data: { name: 'Cy' } });
+      expect(view.get('.tag.name').text()).toBe('Cyleaves Atlas');
+      view.unmount();
+      // Elsewhere nobody comes by
+      const again = await open('/office?floor=lounge');
+      await happens({ type: 'worker.hired', worker_id: 'w9', data: { name: 'Cy' } });
+      expect(running()[0]!.reactions).toEqual([]);
+      again.view.unmount();
     });
 
     it('goes dark with the daemon, and shows undeliverable mail and completed projects', async () => {
