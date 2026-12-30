@@ -262,15 +262,20 @@ export class ContainerRunner implements ExecutionRunner {
     return result;
   }
 
-  async internetOnlyProblem(): Promise<string | undefined> {
-    const holder = `ai-office-exec-${randomUUID()}-net`;
-    return problemOf(async () => {
-      try {
-        await this.openInternetOnly(holder, 0);
-      } finally {
-        await this.closeNetwork(holder);
-      }
-    });
+  /** Looks at what it needs; starting a container for it can take long. */
+  internetOnlyProblem(): Promise<string | undefined> {
+    return problemOf(async () => this.rulePrograms());
+  }
+
+  /** The programs of this computer that set the rules, and keep them. */
+  private rulePrograms(): { nft: string; sleep: string } {
+    if (this.kind === 'podman' || this.rootless) {
+      const engine = this.kind === 'podman' ? 'Podman' : 'rootless Docker';
+      throw new InternetOnlyError(`it isn't tried with ${engine} yet`);
+    }
+    // Only /usr is mounted: programs elsewhere aren't in there
+    const dirs = ['/usr/sbin', '/usr/bin'];
+    return { nft: hostTool('nft', dirs), sleep: hostTool('sleep', dirs) };
   }
 
   /**
@@ -282,13 +287,7 @@ export class ContainerRunner implements ExecutionRunner {
     holder: string,
     timeoutMs: number
   ): Promise<void> {
-    if (this.kind === 'podman' || this.rootless) {
-      const engine = this.kind === 'podman' ? 'Podman' : 'rootless Docker';
-      throw new InternetOnlyError(`it isn't tried with ${engine} yet`);
-    }
-    // Only /usr is mounted: programs elsewhere aren't in there
-    const sbin = ['/usr/sbin', '/usr/bin'];
-    const [nft, sleep] = [hostTool('nft', sbin), hostTool('sleep', sbin)];
+    const { nft, sleep } = this.rulePrograms();
     const must = async (args: string[], stdin?: string) => {
       const done = await this.engine(args, stdin);
       if (done.exitCode === 0) return;
