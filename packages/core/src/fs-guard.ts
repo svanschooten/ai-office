@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { isInFolder as isInside, isInGitFolder } from './git-folders';
 
 /**
  * Shared file-system guard for every tool that touches the project directory.
@@ -106,14 +107,6 @@ export function policyFromWorkspace(
         ? workspace.max_size_mb * 1024 * 1024
         : undefined,
   };
-}
-
-function isInside(root: string, target: string): boolean {
-  const rel = path.relative(root, target);
-  return (
-    rel === '' ||
-    (rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel))
-  );
 }
 
 /**
@@ -299,13 +292,20 @@ function directorySize(dir: string): number {
   return total;
 }
 
-/** Throws when writing `bytes` to `target` would break the size limits. */
+/**
+ * Throws when writing `bytes` to `target` would break the size limits, or
+ * change a git folder: git runs what its settings and hooks say. Every write
+ * for a worker comes by here.
+ */
 export function assertWriteAllowed(
   root: string,
   target: string,
   bytes: number,
   policy: FsPolicy | undefined
 ): void {
+  if (isInGitFolder(fs.realpathSync(root), target)) {
+    throw new FsGuardError('Path is in a git folder, which only git changes');
+  }
   const maxFile = policy?.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
   if (bytes > maxFile) {
     throw new FsGuardError(`File exceeds the ${maxFile} byte limit`);

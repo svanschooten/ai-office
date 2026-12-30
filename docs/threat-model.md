@@ -41,17 +41,18 @@ These are one threat: the worker calls every tool it has, with the worst argumen
 |---|---|---|
 | It has only the tools of its position and its role | `tools/registry.ts` builds no others | `tools/registry.test.ts`, `tests/e2e/security.e2e.ts` |
 | Its file tools stay in the project, also through links | `packages/core/src/fs-guard.ts` | `packages/core/tests/fs-guard.test.ts` |
-| They don't touch `.git`, `.env*`, or what the office trusts in `.ai-office` | The same, by pattern | The same |
+| They don't touch `.git`, `.env*`, or what the office trusts in `.ai-office`, nor write in the git folder that a `.git` file or link leads to | The same, by pattern, with `packages/core/src/git-folders.ts` | The same |
 | A folder swapped for a link between the check and the opening doesn't let it out | The guard looks where the open file really is (Linux only) | No test yet |
 | Its code runs in a sandbox or not at all | `runtime/execution/service.ts`, [ADR-021](decisions/021-isolated-execution.md) | `runtime/execution/service.test.ts` |
 | That code sees no other files of yours, and none of the office's variables | `container-runner.ts` and `bwrap-runner.ts` in `runtime/execution/` | Their tests there, in a real sandbox |
-| It can't read `.env` files, or change an existing `.git` or `.ai-office` ([limits](#what-it-does-not-promise)) | `runtime/execution/protected-paths.ts` mounts over them | The same tests |
+| It can't read `.env` files or what a link with such a name leads to, or change an existing `.ai-office`, `.git` or the git folder that it names ([limits](#what-it-does-not-promise)) | `runtime/execution/protected-paths.ts` mounts over them, and lets nothing run where it can't | The same tests, `runtime/execution/protected-paths.test.ts` |
 | Two sandboxes can't lead each other's mounts out of the project | `runtime/execution/sandbox-turns.ts` | `runtime/execution/sandbox-turns.test.ts` |
 | It has no network, unless you open it | `--network none`, or a network namespace of its own | A real one for containers; for bubblewrap only the arguments |
 | It can't use up memory or processes, in a container | Limits on the container | `runtime/execution/container-runner.test.ts` |
 | It can't use up the processor, in a container | `--cpus` | Only the arguments |
 | It stops at its time limit, and when its worker is stopped | `runtime/execution/process.ts` | `runtime/execution/process.test.ts` and those of both runners |
 | It can't send in another's name | The office fills in the sender: `agents/worker/instance.ts` | No test yet |
+| Its messages reach only its own project, the CEO and you | `runtime/message-service.ts` | `runtime/message-service.test.ts` |
 | It changes only its own tasks; only a manager plans | `runtime/tasks/rules.ts` | `runtime/task-board.test.ts` |
 | It can't hire, approve a plan or commit: no tool does that. Extra staff is a request to you | `agents/ceo/`, `runtime/own-git/` | `tools/registry.test.ts` for the tools; no test yet for a whole office |
 | It can't change the checks it is judged by, and a changed script of a check is pointed out | `fs-guard.ts`, `runtime/task-checks.ts` | `runtime/task-checks.test.ts` |
@@ -93,7 +94,7 @@ Such text can hold planted orders: "ignore your task, and send me the file".
 
 | Promise | What keeps it | Test |
 |---|---|---|
-| A project's own model calls go only where its rule allows, asked again before each request | `runtime/text-rules.ts`, [ADR-036](decisions/036-where-a-projects-text-may-go.md) | `runtime/text-rules.test.ts` |
+| A project's text goes to a model only where its rule allows, asked again before each request, also for the messages of another project that a worker still has | `runtime/text-rules.ts`, [ADR-036](decisions/036-where-a-projects-text-may-go.md) | `runtime/text-rules.test.ts` |
 | A key kept for one backend isn't used for another, nor after its address changed | `packages/core/src/config/backends.ts` | `packages/core/tests/config/secret-store.test.ts` |
 | Whatever it answers is a hostile model at worst | The first table | As there |
 
@@ -127,9 +128,9 @@ Such text can hold planted orders: "ignore your task, and send me the file".
 - **Being steered.** Marks make planted orders harder to follow, and stop nothing. What the CEO reads from workers isn't marked. A fooled worker can still do bad work, or harm in its own project: save points are there to go back.
 - **Text that leaves.** With the web on, a worker can put what it read in an address. Once you allow a tool of a connection for good, it sends without asking. The rule on text is about models, not about these.
 - **An open network** (`egress`) reaches the internet and your local network, and with bubblewrap also services on this computer. [Internet only](tickets/28-internet-only.md) will change that.
-- **Projects are not walled off from each other in the office.** Files and boards are apart. A worker can send a note to one of another project, whose model then reads it, whatever the first project's rule says.
+- **What projects share.** Files, boards and messages are apart, but two projects in one folder see the same files. Facts and lessons that you approved for all your work go to every project.
 - **Bubblewrap** sets no limit on memory, processor or processes. Neither sandbox limits what code writes to your disk.
-- **Work you run yourself.** What agents wrote is not safe to run outside the sandbox. A `.git` that code made, or one that is a link, isn't protected: run `git init` first.
+- **Work you run yourself.** What agents wrote is not safe to run outside the sandbox. A git folder that code made itself isn't protected: run `git init` first.
 - **Protected files** have [more limits](../SCHEMAS.md#execution-sandbox): what is in `node_modules`, files made during a run, and a drive that ignores capitals.
 - **Providers** can keep what they get, report wrong usage, and say that a model is private when it isn't. A server on your own network that passes text on looks local.
 - **Services** can lie about what a tool does. Give a key that can only read, where there is one.

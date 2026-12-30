@@ -7,6 +7,7 @@ import * as path from 'path';
 
 const ROADMAP = 'docs/roadmap.md';
 const DECISIONS = 'DESIGN.md';
+const OPERATIONS = 'docs/operations.md';
 const markdown = (folder: string): string[] =>
   fs
     .readdirSync(folder)
@@ -14,15 +15,17 @@ const markdown = (folder: string): string[] =>
     .map(name => path.join(folder, name));
 const read = (file: string): string => fs.readFileSync(file, 'utf8');
 
-/** As GitHub names the headings of a file. */
-const anchors = (file: string): string[] =>
-  [...read(file).matchAll(/^#+ (.*)$/gm)].map(([, heading]) =>
+/** As GitHub names the headings of a file, and the anchors set by hand. */
+const anchors = (file: string): string[] => [
+  ...[...read(file).matchAll(/^#+ (.*)$/gm)].map(([, heading]) =>
     heading!
       .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
       .toLowerCase()
       .replace(/[^\p{L}\p{N}\s_-]/gu, '')
       .replace(/\s/g, '-')
-  );
+  ),
+  ...[...read(file).matchAll(/<a id="([^"]+)">/g)].map(([, id]) => id!),
+];
 
 it('has one line for each ticket', () => {
   const linked = [
@@ -44,10 +47,25 @@ it('has one line for each decision, with its number and its title', () => {
   );
 });
 
+it('names each guide in the guide for running the office', () => {
+  const linked = [
+    ...read(OPERATIONS).matchAll(/\]\((guides\/[^)#]+\.md)/g),
+  ].map(([, guide]) => `docs/${guide}`);
+  expect([...new Set(linked)].sort()).toEqual(markdown('docs/guides').sort());
+});
+
 it.each([
   ROADMAP,
   DECISIONS,
   'docs/threat-model.md',
+  OPERATIONS,
+  'README.md',
+  'SCHEMAS.md',
+  'CHANGELOG.md',
+  'docs/tutorial.md',
+  'docs/events.md',
+  'docs/positions.md',
+  ...markdown('docs/guides'),
   ...markdown('docs/tickets'),
   ...markdown('docs/archive'),
   ...markdown('docs/decisions'),

@@ -106,20 +106,24 @@ export class ConversationRepository {
 
   /**
    * The model's latest entry in each of the `limit` threads it worked in
-   * most recently, other than `threadId`; newest first.
+   * most recently, other than `threadId`; newest first. With `projectId`,
+   * no thread of another project.
    */
   async latestElsewhere(
     workerId: string,
     threadId: string,
-    limit: number
+    limit: number,
+    projectId?: string
   ): Promise<ConversationEntry[]> {
     const result = await this.db.execute({
       sql: `SELECT c.* FROM conversations c
             JOIN (SELECT thread_id, MAX(seq) AS seq FROM conversations
                   WHERE worker_id = ? AND thread_id != ? AND role = 'assistant'
+                    AND (? IS NULL OR thread_id = 'project:' || ?
+                         OR thread_id NOT LIKE 'project:%')
                   GROUP BY thread_id) latest ON latest.seq = c.seq
             ORDER BY c.seq DESC LIMIT ?`,
-      args: [workerId, threadId, limit],
+      args: [workerId, threadId, projectId ?? null, projectId ?? null, limit],
     });
     return result.rows.map(toEntry);
   }
