@@ -11,7 +11,8 @@ COPY packages/cli/package.json packages/cli/tsconfig.json packages/cli/
 # not in this image: its dependencies, all for its build, are pruned, and its
 # links removed
 COPY clients/web/package.json clients/web/
-RUN npm ci
+# Without the files for NVIDIA cards, 272 MB that the office doesn't use
+RUN ONNXRUNTIME_NODE_INSTALL=skip npm ci
 COPY packages ./packages
 RUN npm run build && npm prune --omit=dev \
   && rm -f node_modules/@svanschooten/ai-office-web node_modules/.bin/ai-office-web
