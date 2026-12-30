@@ -7,6 +7,7 @@ import {
   planVersion,
 } from '@svanschooten/ai-office-core/project-document';
 import { shownQuestions } from '@svanschooten/ai-office-core/project-questions';
+import { TEXT_RULES } from '@svanschooten/ai-office-core/text-rule';
 import { ProposalPatchSchema } from '@svanschooten/ai-office-core/team-proposal';
 import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
 import { ApiError } from '../errors';
@@ -68,6 +69,8 @@ const ProjectPatchBody = z.strictObject({
   draftLessons: z.boolean().nullable().optional(),
   /** Leave out what the office remembers of you, from the next turn on. */
   withoutMemory: z.boolean().optional(),
+  /** Which models may get its text; it is paused when a worker's may not. */
+  textRule: z.enum(TEXT_RULES).optional(),
   /** Leave the sign-off out of commits of its work. */
   withoutSignOff: z.boolean().optional(),
   /** For its plan; null follows `checkpoints.max_proposed`. */
@@ -215,6 +218,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
           connections: body.connections,
           web: body.web,
           withoutMemory: body.withoutMemory,
+          textRule: body.textRule,
         }),
     }),
     route({
@@ -233,7 +237,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       method: 'patch',
       path: '/projects/:id',
       summary:
-        "Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, or whether commits of its work have a sign-off",
+        "Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, which models may get its text, or whether commits of its work have a sign-off",
       tag,
       access: 'approve',
       forProjects: ({ params }) => params.id,

@@ -38,13 +38,13 @@ import type {
   ConnectionRecord,
   ConnectionRepository,
 } from '../store/repositories/connections';
-import {
-  toTool,
-  type CallResult,
-  type Connections,
-  type ConnectionUser,
-  type OfferedTool,
-  type OfficeAnswer,
+import { toTool } from './connection-tool';
+import type {
+  CallResult,
+  Connections,
+  ConnectionUser,
+  OfferedTool,
+  OfficeAnswer,
 } from './connections';
 import type { UserNotice } from './user-notices';
 
@@ -386,7 +386,7 @@ export class ConnectionCalls implements ConnectionCallService {
     await this.deps.answered(call.id);
     await this.record(call, 'closed', 'system');
     if (tellWorker) {
-      await this.tell(call, `${whichCall(call)} was not sent: ${why}.`);
+      await this.tell(call, `Nothing was sent for ${whichCall(call)}: ${why}.`);
     }
   }
 

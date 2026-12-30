@@ -2,12 +2,10 @@
  * The connections of the office (ADR-033): what the user added and agreed
  * to, which project has it, and each call a worker makes through one.
  */
-import { createHash } from 'node:crypto';
 import type {
   Connection,
   ConnectionGrant,
   ConnectionService,
-  ConnectionTool,
   NewConnection,
   Outgoing,
   ProjectConnections,
@@ -24,16 +22,13 @@ import {
   ValidationError,
   errorMessage,
 } from '@svanschooten/ai-office-core/errors';
-import {
-  canonicalJson,
-  type EventSink,
-} from '@svanschooten/ai-office-core/events';
+import { type EventSink } from '@svanschooten/ai-office-core/events';
 import type {
   ConnectionRecord,
   ConnectionRepository,
-  ToolRecord,
 } from '../store/repositories/connections';
 import { ConnectionCalls, type CallDeps } from './connection-calls';
+import { asks, toolIdOf, toTool, versionOf } from './connection-tool';
 import type { UserNotice } from './user-notices';
 import {
   SignInNeededError,
@@ -74,9 +69,6 @@ const MAX_FAILURES = 3;
 /** How long it is then left alone. */
 const ASIDE_MS = 5 * 60_000;
 
-/** Most of a tool's name that every provider takes. */
-const MAX_TOOL_ID = 64;
-
 /** The worker that asks. */
 export interface ConnectionUser {
   workerId: string;
@@ -109,7 +101,6 @@ export interface OutsideAccess {
   web: boolean;
 }
 
-/** What a worker asks of the connections. */
 /** Gives a project what it starts with. */
 export type ConnectionGiver = Pick<ConnectionService, 'give'> & {
   /** Throws when a project in this folder can't have these. */
@@ -119,6 +110,7 @@ export type ConnectionGiver = Pick<ConnectionService, 'give'> & {
   ): Promise<void>;
 };
 
+/** What a worker asks of the connections. */
 export interface ConnectionAccess {
   access(user: ConnectionUser): Promise<OutsideAccess>;
   call(
@@ -135,49 +127,6 @@ export interface ConnectionAccess {
     kind: 'browse' | 'search',
     target: string
   ): Promise<void>;
-}
-
-const hash = (text: string) => createHash('sha256').update(text).digest('hex');
-
-export const versionOf = (tool: ToolDefinition): string =>
-  hash(canonicalJson(tool)).slice(0, 16);
-
-/** A name every provider takes; one that had to change gets a mark of its own. */
-export function toolIdOf(connection: string, tool: string): string {
-  const id = `${connection}__${tool}`;
-  if (id.length <= MAX_TOOL_ID && /^[A-Za-z0-9_-]+$/.test(id)) return id;
-  const plain = id.replace(/[^A-Za-z0-9_-]/g, '_');
-  return `${plain.slice(0, MAX_TOOL_ID - 9)}_${hash(id).slice(0, 8)}`;
-}
-
-const asks = (ask: boolean | undefined, { claim }: ToolDefinition) =>
-  ask ?? claim !== 'reads';
-
-export function toTool({
-  offered,
-  agreed,
-  enabled,
-  ask,
-}: ToolRecord): ConnectionTool {
-  const now = offered ?? agreed!;
-  const version = versionOf(now);
-  const same = agreed !== undefined && versionOf(agreed) === version;
-  return {
-    ...now,
-    version,
-    ask: asks(ask, now),
-    state:
-      offered === undefined
-        ? 'gone'
-        : agreed === undefined
-          ? 'new'
-          : !same
-            ? 'changed'
-            : enabled
-              ? 'on'
-              : 'off',
-    ...(agreed === undefined || same ? {} : { agreed }),
-  };
 }
 
 export interface ConnectionDeps {

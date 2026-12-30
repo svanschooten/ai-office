@@ -1,4 +1,5 @@
 import type { Message } from './message';
+import type { TextRule } from './text-rule';
 import type { ProjectState } from './lifecycle/project';
 import type { WorkerState as WorkerLifecycleState } from './lifecycle/worker';
 
@@ -38,6 +39,8 @@ export interface ModelInfo {
   description?: string;
   contextWindow?: number;
   capabilities?: string[];
+  /** What the provider says, where it does: whether it keeps no text. */
+  private?: boolean;
 }
 
 /**
@@ -101,9 +104,14 @@ export interface AgentMessage<T = unknown> extends Partial<Message> {
  * `project_manager`: it lost one, and waits for a replacement.
  * `recovered_after_crash`: the office stopped uncleanly while it was at work.
  * `office_folder`: its folder reached the office's own.
+ * `text_rule`: a worker's model may not get its text.
  */
 export type PauseReason =
-  'budget' | 'project_manager' | 'recovered_after_crash' | 'office_folder';
+  | 'budget'
+  | 'project_manager'
+  | 'recovered_after_crash'
+  | 'office_folder'
+  | 'text_rule';
 
 /**
  * Represents a project in the system
@@ -140,6 +148,8 @@ export interface Project {
   draftLessons?: boolean | undefined;
   /** Its agents don't get what the office remembers of the user (ADR-034). */
   withoutMemory?: boolean | undefined;
+  /** Which models may get its text (ADR-036); any when unset. */
+  textRule?: TextRule | undefined;
   /** Commits of its work say nothing of the office (ADR-035). */
   withoutSignOff?: boolean | undefined;
   /**

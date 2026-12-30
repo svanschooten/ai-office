@@ -22,6 +22,8 @@ describe('LessonDrafter', () => {
   const emit = vi.fn();
   const embed = vi.fn();
   let answer: object[];
+  /** Projects whose text may go to the lead's model only. */
+  let kept: string[];
 
   const drafter = () =>
     new LessonDrafter({
@@ -37,6 +39,7 @@ describe('LessonDrafter', () => {
         expect(validate?.(result)).toBeUndefined();
         return result;
       },
+      mayUse: (id, { model }) => !kept.includes(id) || model === 'own',
       beforeStep: async () => undefined,
       maxTokensPerCall: () => undefined,
     });
@@ -89,6 +92,7 @@ describe('LessonDrafter', () => {
     settings = { enabled: true, backend: 'fake', model: 'small' };
     existing = [];
     answer = [];
+    kept = [];
     emit.mockReset().mockResolvedValue(undefined);
     const hash = new HashEmbedder();
     embed.mockReset().mockImplementation((text: string) => hash.embed(text));
@@ -205,6 +209,16 @@ describe('LessonDrafter', () => {
     expect(alike!.similar).toEqual({ id: 'bbbb', text: COPY });
   });
 
+  it('drafts nothing when no model may read the project', async () => {
+    await task('T1', 'done');
+    await review('T1', 'Sort a copy.');
+    answer = [entry(COPY)];
+    kept = ['p1'];
+    await drafter().draft('p1');
+    expect(backend.requests).toEqual([]);
+    expect(await proposals()).toEqual([]);
+  });
+
   describe('with a lesson the user turned down', () => {
     beforeEach(async () => {
       // From a project that was deleted since
@@ -228,6 +242,14 @@ describe('LessonDrafter', () => {
       expect(prompt()).toContain('X1 (coder): Write a comment above every');
       expect(await proposals()).toEqual([]);
       expect(emit.mock.calls.map(([e]) => e.type)).toEqual(['lesson.dropped']);
+    });
+
+    it('keeps it from a model that may not read its project', async () => {
+      kept = ['gone'];
+      await drafter().draft('p1');
+      expect(prompt()).not.toContain('Write a comment');
+      // Compared on this computer
+      expect(await proposals()).toEqual([]);
     });
 
     it('leaves it to the user when they can not be compared', async () => {

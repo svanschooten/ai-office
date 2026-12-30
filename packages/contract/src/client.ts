@@ -43,6 +43,8 @@ export type Backend = {
       >
     | undefined;
   vision_models?: Array<string> | undefined;
+  private_models?: Array<string> | undefined;
+  local: boolean;
   has_api_key: boolean;
   api_key_source: 'env' | 'secret' | 'literal' | 'none';
   literal_api_key_stored: boolean;
@@ -852,6 +854,7 @@ export type Model = {
   description?: string | undefined;
   contextWindow?: number | undefined;
   capabilities?: Array<string> | undefined;
+  private?: boolean | undefined;
 };
 
 export type Notes = {
@@ -1209,10 +1212,12 @@ export type Project = {
     | 'project_manager'
     | 'recovered_after_crash'
     | 'office_folder'
+    | 'text_rule'
     | undefined;
   budget?: ProjectBudget | undefined;
   draftLessons?: boolean | undefined;
   withoutMemory?: boolean | undefined;
+  textRule?: 'anywhere' | 'private' | 'local' | undefined;
   withoutSignOff?: boolean | undefined;
   maxCheckpoints?: number | undefined;
   acceptedAt?: string | undefined;
@@ -1407,6 +1412,7 @@ export type Routine = {
         positions?: Array<string> | undefined;
       }>
     | undefined;
+  textRule?: 'anywhere' | 'private' | 'local' | undefined;
   web?: boolean | undefined;
   status: 'on' | 'paused' | 'stopped';
   failures: number;
@@ -1582,6 +1588,10 @@ export type Settings = {
       backend?: string | undefined;
       /** The model on it; the CEO's when unset. */
       model?: string | undefined;
+    };
+    privacy: {
+      /** Which models may get the text of a new project: any, those on your computer or network and those marked private, or local ones only. Each project can have its own. */
+      text_rule: 'anywhere' | 'private' | 'local';
     };
     git: {
       /** Say below the message of a commit how the office made it */
@@ -2154,6 +2164,7 @@ export type PostProjectsBody = {
       }>
     | undefined;
   web?: boolean | undefined;
+  textRule?: 'anywhere' | 'private' | 'local' | undefined;
   withoutMemory?: boolean | undefined;
 };
 
@@ -2171,6 +2182,7 @@ export type PatchProjectsByIdBody = {
   acceptOfficeFiles?: boolean | undefined;
   draftLessons?: boolean | null | undefined;
   withoutMemory?: boolean | undefined;
+  textRule?: 'anywhere' | 'private' | 'local' | undefined;
   withoutSignOff?: boolean | undefined;
   maxCheckpoints?: number | null | undefined;
 };
@@ -2388,6 +2400,7 @@ export type PostJobsBody = {
       }>
     | undefined;
   web?: boolean | undefined;
+  textRule?: 'anywhere' | 'private' | 'local' | undefined;
   acceptOfficeFiles?: boolean | undefined;
   withoutMemory?: boolean | undefined;
 };
@@ -2442,6 +2455,7 @@ export type PostRoutinesBody = {
       }>
     | undefined;
   web?: boolean | undefined;
+  textRule?: 'anywhere' | 'private' | 'local' | undefined;
   acceptOfficeFiles?: boolean | undefined;
 };
 
@@ -2472,6 +2486,7 @@ export type PatchRoutinesByIdBody = {
     | null
     | undefined;
   web?: boolean | undefined;
+  textRule?: 'anywhere' | 'private' | 'local' | null | undefined;
   acceptOfficeFiles?: boolean | undefined;
 };
 
@@ -3329,6 +3344,7 @@ export type PostBackendsBody = {
       >
     | undefined;
   vision_models?: Array<string> | undefined;
+  private_models?: Array<string> | undefined;
   id: string;
 };
 
@@ -3374,6 +3390,7 @@ export type PatchBackendsByIdBody = {
     | null
     | undefined;
   vision_models?: Array<string> | null | undefined;
+  private_models?: Array<string> | null | undefined;
 };
 
 export type PatchBackendsByIdResponse = Backend;
@@ -3541,6 +3558,12 @@ export type PatchSettingsBody = {
         propose?: boolean | null | undefined;
         backend?: string | null | undefined;
         model?: string | null | undefined;
+      }
+    | null
+    | undefined;
+  privacy?:
+    | {
+        text_rule?: 'anywhere' | 'private' | 'local' | null | undefined;
       }
     | null
     | undefined;
@@ -4023,7 +4046,7 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, or whether commits of its work have a sign-off */
+  /** Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, which models may get its text, or whether commits of its work have a sign-off */
   patchProjectsById(
     id: string,
     body: PatchProjectsByIdBody | undefined = {},

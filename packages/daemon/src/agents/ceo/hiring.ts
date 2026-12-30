@@ -189,6 +189,14 @@ export class TeamHiring implements HiringService, HiringSteps {
     validateSlots(proposal.slots, (_id, slot) =>
       slot === undefined ? undefined : pinned.get(slot.slot_id)
     );
+    for (const { slot_id, backend, model } of proposal.slots) {
+      this.ctx.requireMayRead(
+        proposed.textRule ?? 'anywhere',
+        backend,
+        model,
+        `slot ${slot_id}`
+      );
+    }
     await this.checkHiringLimits(proposal.slots.length);
 
     Logger.info('Approving team proposal', {
@@ -390,7 +398,7 @@ export class TeamHiring implements HiringService, HiringSteps {
       >,
     assignment: { lead?: boolean; workstream?: string | undefined }
   ): Promise<WorkerInstance> {
-    const { config, globalConfig } = this.ctx;
+    const { globalConfig } = this.ctx;
     const template = await this.ctx.proposals.slotTemplate(
       slot,
       project.rootDirectory
@@ -400,6 +408,14 @@ export class TeamHiring implements HiringService, HiringSteps {
     }
     const position = template.config;
     const role = roleOf(position);
+    const usual = this.ctx.modelFor(position, project.textRule);
+    const { backend = usual.backend, model = usual.model } = slot;
+    this.ctx.requireMayRead(
+      project.textRule ?? 'anywhere',
+      backend,
+      model,
+      position.name
+    );
     const name = this.ctx.nameAllocator.allocate(
       globalConfig.name_collision_strategy
     );
@@ -412,8 +428,8 @@ export class TeamHiring implements HiringService, HiringSteps {
       spawnReason: slot.reason.slice(0, 500),
       slotId: slot.slot_id,
       version: template.version,
-      backend: slot.backend ?? position.default_backend ?? config.backend,
-      model: slot.model ?? position.default_model ?? config.model,
+      backend,
+      model,
       role,
       lead: role === 'project_manager' ? assignment.lead === true : undefined,
       workstream: assignment.workstream,
@@ -459,6 +475,14 @@ export class TeamHiring implements HiringService, HiringSteps {
       w => w.config.team === teamId && w.id !== request.replaces
     ).length;
     await this.checkHiringLimits(request.count, current, request.replaces);
+    // Before the manager that is replaced has left
+    const { backend, model } = this.ctx.modelFor(position, project.textRule);
+    this.ctx.requireMayRead(
+      project.textRule ?? 'anywhere',
+      backend,
+      model,
+      position.name
+    );
     if (!(await requests.setStatus(requestId, 'proposed', 'approved'))) {
       throw new InvalidTransition('staff request', 'answered', 'approve');
     }

@@ -340,12 +340,22 @@ export class BackendService {
         throw new Error(`Failed to fetch models: ${response.statusText}`);
       }
 
-      const data = (await response.json()) as { data: Array<{ id: string }> };
+      const data = (await response.json()) as {
+        data: Array<{
+          id: string;
+          model_spec?: { privacy?: unknown } | null;
+        }>;
+      };
 
       return data.data.map(m => ({
         id: m.id,
         name: m.id,
         provider: config.type,
+        // Venice says it of each: `private`, or `anonymized` when it passes
+        // the text on to another provider without your name
+        ...(typeof m.model_spec?.privacy === 'string'
+          ? { private: m.model_spec.privacy === 'private' }
+          : {}),
       }));
     } catch (error) {
       throw new BackendError(

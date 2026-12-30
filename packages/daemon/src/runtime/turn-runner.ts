@@ -26,6 +26,7 @@ import { notifyUser, UserNotice } from './user-notices';
 import { BackendUnavailableError, ModelCallError } from './model-errors';
 import { INTERRUPTED, TurnInterrupted, isUrgent } from './interrupts';
 import { BudgetExhaustedError } from './budget-service';
+import { TextRuleError } from './text-rules';
 import {
   effectivePriority,
   selectTurnInput,
@@ -91,6 +92,7 @@ class StoreReadError extends Error {
 export function isPermanent(error: unknown): boolean {
   return (
     error instanceof UnhandledMessageError ||
+    error instanceof TextRuleError ||
     (error instanceof ModelCallError && error.failure.kind === 'fatal')
   );
 }
@@ -427,7 +429,8 @@ export class TurnRunner {
       if (
         signal?.aborted === true ||
         error instanceof TurnInterrupted ||
-        error instanceof BudgetExhaustedError
+        error instanceof BudgetExhaustedError ||
+        error instanceof TextRuleError
       ) {
         // Stopped part way: the next turn is told to check what was done
         await this.postponeTurn(agent, turn, INTERRUPTED);
