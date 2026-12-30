@@ -1802,7 +1802,9 @@ you approved it, so the plan can't say which tasks come before a checkpoint.
 
 - Something of one project, with an id (`C1`), when it comes, in your own words or
   from a short list, and whether the work waits for your approval. Without that, it
-  only notifies you.
+  only notifies you, and never holds any work: what waits, below, is only for one with
+  approval. If the manager didn't say which tasks it is for, you hear of it when the
+  project is completed.
 - There are none by default. You add them when you create the project, with the plan
   or while it runs, and you can change and drop each until it is answered. Those the
   plan proposes have a reason, and count from when you approve the plan.
@@ -1816,6 +1818,10 @@ you approved it, so the plan can't say which tasks come before a checkpoint.
 - **Until then, no task is handed out.** So a manager that forgets it gets no work
   done, instead of work that you wanted to see first. It is told so with every task it
   makes, and when it still doesn't say it, you are asked.
+- **This is for the next one only.** The tasks for a later one are often not known yet, so
+  that one holds nothing back before its turn comes: when the one before it is answered.
+  Little can run ahead of it, as until then only the tasks for the next one are handed
+  out. The manager can name the tasks for a later one sooner.
 - **All other tasks wait,** those that are made later too, except what the tasks for
   the checkpoint depend on. The manager can name tasks that may go on meanwhile, and
   the checkpoint shows you which. Forgetting one costs time, and not your say.
@@ -1835,10 +1841,13 @@ you approved it, so the plan can't say which tasks come before a checkpoint.
 - **Every milestone** starts again after your answer: the manager says which tasks are
   for the next one. It ends when no tasks are left.
 - **The final result** comes when the manager completes the project and the required
-  checks passed, before the project counts as completed.
+  checks passed, before the project counts as completed. Approving it completes the
+  project and accepts its result, so you aren't asked the same twice.
 - **An amount** is counted by the office from what the models cost. When it is reached,
   no task is handed out any more; a turn that runs ends first. It needs models with a
-  price. A budget still pauses the project; this only asks.
+  price. A budget still pauses the project; this only asks. It comes once: for a next
+  amount you add another. It has no tasks, so a change that you ask for there is a
+  task like any other, and the work goes on.
 - A project can't be completed with one that waits for your approval. One that was
   never reached is asked about then.
 
