@@ -19,6 +19,10 @@ import {
   type GitUse,
   type Repository,
 } from '@svanschooten/ai-office-core/git-folders';
+import {
+  rememberHiddenLinks,
+  type HiddenLink,
+} from '@svanschooten/ai-office-core/hidden-links';
 import { assertMountablePath, UnprotectablePathError } from './types';
 
 /**
@@ -141,7 +145,8 @@ function refuseLink(rel: string): never {
  * What git goes by outside its own folder is read-only too, such as the folder
  * with the hooks; where that is a folder that isn't there yet, it is made.
  *
- * What a link with a hidden name leads to is hidden, and a link named `.git`
+ * What a link with a hidden name leads to is hidden, also once the link is
+ * gone, and a link named `.git`
  * or `.ai-office` is refused. Other links are skipped: inside the sandbox they
  * resolve against the sandbox filesystem, which only contains the workspace.
  */
@@ -157,7 +162,7 @@ export async function findProtectedPaths(
   const locked = new Set<string>();
   const gits: Array<{ rel: string; mode: ProtectedPath['mode'] }> = [];
   /** What links with a hidden name lead to. */
-  const toHide: string[] = [];
+  const toHide: HiddenLink[] = [];
   /** Links in the office folder with the name of a database. */
   const databases: string[] = [];
   /** Folders that git takes for a repository, without a `.git`. */
@@ -253,7 +258,8 @@ export async function findProtectedPaths(
       refuseLink(rel);
     }
     const hit = patterns.filter(p => matchesForbidden(rel, p));
-    if (hit.every(isReadOnlyPattern)) return;
+    const pattern = hit.find(p => !isReadOnlyPattern(p));
+    if (pattern === undefined) return;
     if (DATABASE.test(rel)) {
       databases.push(rel);
       return;
@@ -262,7 +268,12 @@ export async function findProtectedPaths(
       const real = fs.realpathSync(path.join(workspace, rel));
       // The sandbox has nothing from outside the project
       if (real !== workspace && isInFolder(workspace, real)) {
-        toHide.push(path.relative(workspace, real).split(path.sep).join('/'));
+        const target = path.relative(workspace, real);
+        toHide.push({
+          link: rel,
+          pattern,
+          target: target.split(path.sep).join('/'),
+        });
       }
     } catch {
       // It leads nowhere
@@ -420,7 +431,35 @@ export async function findProtectedPaths(
   }
 
   await walk(workspace, '');
-  for (const rel of toHide) mountLate(rel, 'hidden');
+  // Before code can remove the links. What is hidden by its own name stays so
+  const byName = (rel: string) =>
+    DEFAULT_FORBIDDEN_PATHS.some(
+      p => !isReadOnlyPattern(p) && matchesForbidden(rel, p)
+    );
+  let remembered: HiddenLink[];
+  try {
+    remembered = rememberHiddenLinks(
+      workspace,
+      toHide.filter(({ target }) => !byName(target))
+    );
+  } catch (error) {
+    throw new UnprotectablePathError(
+      `Nothing runs in the sandbox: ${(error as Error).message}`
+    );
+  }
+  for (const { pattern, target } of [...toHide, ...remembered]) {
+    if (!patterns.includes(pattern)) continue;
+    let real: string;
+    try {
+      real = fs.realpathSync(path.join(workspace, target));
+    } catch {
+      // Not there now
+      continue;
+    }
+    if (real !== workspace && isInFolder(workspace, real)) {
+      mountLate(relOf(real), 'hidden');
+    }
+  }
   for (const rel of databases) {
     const link = path.join(workspace, rel);
     const { path: database, links } = followPath(
