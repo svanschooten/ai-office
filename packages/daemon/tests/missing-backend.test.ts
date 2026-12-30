@@ -13,10 +13,6 @@ import { diagnose } from '../src/doctor';
 import { OfficeDatabase } from '../src/store/office-database';
 import { ExecutionService } from '../src/runtime/execution/service';
 import { stubEmbedder } from '../../../tests/helpers/office';
-import {
-  missingBackendMessage,
-  namedBySettings,
-} from '../src/runtime/backends/missing-backend';
 
 describe('missing backend at start', () => {
   let home: string;
@@ -53,47 +49,38 @@ describe('missing backend at start', () => {
     }
   };
 
-  it('names default_backend in config.yaml and the backends there are', async () => {
-    config.global.default_backend = 'lmstudio';
+  it('says which file to change when the CEO has no backend', async () => {
+    config.backends.add('ollama', { type: 'ollama' });
     config.backends.remove('lmstudio');
+    const own = path.join(config.paths.positionsDir, 'ceo.yaml');
 
     const message = await failure();
-
+    expect(message).toContain(`its CEO uses the backend "lmstudio"`);
     expect(message).toContain(
-      "The office can't start: the backend `lmstudio` isn't set up."
+      `Set up in ${config.paths.backendsFile}: ollama.`
     );
-    expect(message).toContain('default_backend in config.yaml names it.');
-    expect(message).toContain('backend in ceo.yaml names it.');
-    expect(message).toContain('No backends are set up yet.');
-    expect(message).toContain('To fix it, add a backend');
+    expect(message).toContain(`set backend and model in ${own}.`);
+    // These need an office that runs
+    expect(message).not.toContain('ai-office ');
+
+    // Only the bundled one is there at first
+    const [, bundled] = /copy it from (.*ceo\.yaml)\./.exec(message)!;
+    fs.mkdirSync(path.dirname(own), { recursive: true });
+    fs.copyFileSync(bundled!, own);
+    expect(await failure()).not.toContain('copy it from');
   });
 
   it('says when no backend is set up at all', async () => {
     config.backends.remove('lmstudio');
 
     const message = await failure();
-
-    expect(message).toContain('No backends are set up yet.');
-    expect(message).toContain('backend in ceo.yaml names it.');
-    expect(message).toContain('`ai-office backend add`');
-  });
-
-  it('lists the other backends when there are some', async () => {
-    config.backends.add('ollama', { type: 'ollama' });
-    config.backends.remove('lmstudio');
-
-    const message = await failure();
-
-    expect(message).toContain('The only backend set up is `ollama`.');
-    // Every place has to be changed, or startup still stops on ceo.yaml
-    const fix = message.split('\n').pop() ?? '';
-    expect(fix).toContain('default_backend in config.yaml');
-    expect(fix).toContain('backend in ceo.yaml');
-    expect(fix).toContain('position files');
-    expect(fix).toContain('at another backend');
-    expect(fix).toContain(
-      'add `lmstudio` again with `ai-office backend add lmstudio --type <type>`.'
+    expect(message).toContain(
+      `There is no backend in ${config.paths.backendsFile}.`
     );
+    expect(message).toContain('Put "lmstudio" back in that file.');
+    expect(message).not.toContain('ceo.yaml');
+    const [, examples] = /file\. (.*) has examples/.exec(message)!;
+    expect(fs.existsSync(examples!)).toBe(true);
   });
 
   it('still starts a healthy configuration', async () => {
@@ -120,15 +107,10 @@ describe('missing backend at start', () => {
     } finally {
       await app.stop();
     }
-    const said = warned.mock.calls.map(call => String(call[0])).join('\n');
-    expect(said).toContain(
-      "The backend `gone` isn't set up, so this setting doesn't work yet."
-    );
-    expect(said).toContain('default_backend in config.yaml names it.');
-    expect(said).toContain('context.summary_backend in config.yaml names it.');
-    expect(said).toContain('lessons.backend in config.yaml names it.');
-    expect(said).toContain('memory.backend in config.yaml names it.');
-    expect(said).toContain('The only backend set up is `lmstudio`.');
+    const said = warned.mock.calls.map(call => String(call[0]));
+    expect(said.filter(line => line.includes('"gone"'))).toEqual([
+      `The backend "gone" isn't set up, so what uses it will fail. It is named by default_backend in config.yaml, context.summary_backend in config.yaml, lessons.backend in config.yaml, memory.backend in config.yaml. Add it with 'ai-office backend add gone', or name another one there.`,
+    ]);
   });
 
   it('lets the doctor name default_backend, not a position', async () => {
@@ -140,64 +122,6 @@ describe('missing backend at start', () => {
 
     expect(backend?.status).toBe('warn');
     expect(backend?.message).toContain('default_backend in config.yaml');
-    expect(backend?.message).not.toContain('Named by a position');
-  });
-});
-
-describe('missingBackendMessage', () => {
-  it('lists every setting that names the backend', () => {
-    const message = missingBackendMessage(
-      'cloud',
-      [
-        { setting: 'default_backend', file: 'config.yaml' },
-        { setting: 'backend', file: 'ceo.yaml' },
-      ],
-      ['local'],
-      true
-    );
-    expect(message).toBe(
-      [
-        "The office can't start: the backend `cloud` isn't set up.",
-        'default_backend in config.yaml names it. backend in ceo.yaml names it.',
-        'The only backend set up is `local`.',
-        'To fix it, point default_backend in config.yaml and backend in ceo.yaml at another backend, or add `cloud` again with `ai-office backend add cloud --type <type>`.',
-      ].join('\n')
-    );
-  });
-
-  it('names every setting to change when no backend is set up', () => {
-    const message = missingBackendMessage(
-      'cloud',
-      [
-        { setting: 'default_backend', file: 'config.yaml' },
-        { setting: 'backend', file: 'ceo.yaml' },
-      ],
-      [],
-      true
-    );
-    expect(message).toContain('No backends are set up yet.');
-    expect(message).toContain(
-      'To fix it, add a backend with `ai-office backend add`, then set default_backend in config.yaml and backend in ceo.yaml to its name.'
-    );
-  });
-
-  it('finds the settings and files that name a backend', () => {
-    const config = {
-      global: {
-        default_backend: 'cloud',
-        context: { summary_backend: 'cloud' },
-        lessons: { backend: 'cloud' },
-        memory: { backend: 'cloud' },
-      },
-      ceo: { backend: 'cloud' },
-      positions: { templates: () => [] },
-    } as unknown as OfficeConfig;
-    expect(namedBySettings(config, 'cloud')).toEqual([
-      { setting: 'default_backend', file: 'config.yaml' },
-      { setting: 'context.summary_backend', file: 'config.yaml' },
-      { setting: 'lessons.backend', file: 'config.yaml' },
-      { setting: 'memory.backend', file: 'config.yaml' },
-      { setting: 'backend', file: 'ceo.yaml' },
-    ]);
+    expect(backend?.message).toContain('backend in ceo.yaml');
   });
 });

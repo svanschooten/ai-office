@@ -424,7 +424,7 @@ describe('a tool that asks', () => {
       });
       expect(mcp.said).toEqual([{ action: 'accept', content: {} }]);
       expect(told).toHaveLength(1);
-      expect(told[0]!.markdown).toContain('they said yes');
+      expect(told[0]!.markdown).toContain('they answered');
       expect(told[0]!.markdown).toContain('Added');
       expect((await question(id)).status).toBe('completed');
       await expect(reply(id, { yes: true })).rejects.toThrow(
