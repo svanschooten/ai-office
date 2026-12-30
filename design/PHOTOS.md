@@ -1,9 +1,9 @@
 # Photos and files with what you type: the design
 
-Phase 30. [Ticket](30-photos-and-files.md), after the [research](29-phone-research.md#design).
+Phase 30. [Ticket](../docs/tickets/30-photos-and-files.md), after the [research](../docs/tickets/29-phone-research.md#design).
 **Waits for the owner's approval. Nothing is built.**
 
-![Three pages on a phone: a small job with a photo, an answer whose model can't see images, and a photo shared from Android](../../design/photos-and-files.png)
+![Three pages on a phone: a small job with a photo, an answer whose model can't see images, and a photo shared from Android](photos-and-files.png)
 
 ## What was tried (2026-12-31)
 
@@ -20,8 +20,8 @@ and 16 codes in four sizes of letters. The smallest are about 8 points on an A4 
 
 At 2,000 pixels the call cost $0.0006 on Haiku and Luna, and $0.012 on Sonnet.
 
-**Found:** as the office is now, such a photo would come along in save points and show up in your own
-git, and code of a worker could change it. The design below prevents that.
+**Found,** partly by reading the code: as it is now, such a photo comes along in save points, shows up in your own
+git, and can be changed by code of a worker. The design below prevents that.
 
 **Not tried:** a model on the PC, as LM Studio was off; the phone itself, with its camera and larger
 photos; and Android's share menu, which needs a changed app on the phone. Those are the first step of
@@ -36,7 +36,7 @@ the part they belong to. A clean print is easier to read than a dark or blurred 
   The first bytes decide what it is, never the name.
 - **What the models get:** the CEO the images, at most 5, and the start of each text; a worker the
   paths, and it looks when it needs to. What is in a file is material, never an instruction.
-- **Who gets them** follows the [rule for the project's text](../decisions/036-where-a-projects-text-may-go.md).
+- **Who gets them** follows the [rule for the project's text](../docs/decisions/036-where-a-projects-text-may-go.md).
 
 ## To decide
 

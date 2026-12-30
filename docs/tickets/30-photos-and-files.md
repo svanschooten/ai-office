@@ -19,5 +19,5 @@ ask for: in the CLI, in the web UI, and later from Android's share menu.
   and commits; when they are deleted; whether photos are always made smaller and lose where they
   were taken; what happens when the CEO can't see images; and whether Claude Code asks before it
   reads a project for local or private models only.
-- **[The design](30-photos-design.md)** is written, and waits for the owner.
+- **[The design](../../design/PHOTOS.md)** is written, and waits for the owner.
 - **Then the owner decides.** The parts to build get their own tickets after that.
