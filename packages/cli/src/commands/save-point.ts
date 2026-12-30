@@ -251,7 +251,7 @@ async function restore(
   const { status } = await context.client.getProjectsById(projectId);
   if (status !== 'paused') {
     throw new ConflictError(
-      `The project is ${status}: only a paused project can go back. ${status === 'completed' ? 'See what changed with: ai-office save-point diff' : `Pause it with: ai-office project pause ${projectId}`}`
+      `The project is ${status}: only a paused project can go back. ${status === 'completed' ? 'See what changed with: ai-office save-point diff. To have the team go on: ai-office project change' : `Pause it with: ai-office project pause ${projectId}`}`
     );
   }
   for (const line of previewLines(preview)) context.info(line);

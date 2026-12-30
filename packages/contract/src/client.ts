@@ -239,6 +239,11 @@ export type CeoState = {
   queueDepth: number;
 };
 
+export type ChangeAsked = {
+  project: Project;
+  taskId: string;
+};
+
 export type Check = {
   name: string;
   status: 'ok' | 'warn' | 'fail';
@@ -310,6 +315,8 @@ export type ApiEvent = {
     | 'project.plan_rejected'
     | 'project.checks'
     | 'project.completed'
+    | 'project.accepted'
+    | 'project.change_requested'
     | 'project.saved'
     | 'project.restored'
     | 'project.cancelled'
@@ -537,6 +544,8 @@ export type LogEntry = {
     | 'project.plan_rejected'
     | 'project.checks'
     | 'project.completed'
+    | 'project.accepted'
+    | 'project.change_requested'
     | 'project.saved'
     | 'project.restored'
     | 'project.cancelled'
@@ -998,6 +1007,7 @@ export type Project = {
     | undefined;
   budget?: ProjectBudget | undefined;
   draftLessons?: boolean | undefined;
+  acceptedAt?: string | undefined;
   createdAt: string;
   updatedAt: string;
 };
@@ -1801,6 +1811,20 @@ export type PostProjectsByIdPauseResponse = Project;
 export type PostProjectsByIdCancelResponse = Project;
 
 export type PostProjectsByIdArchiveResponse = Project;
+
+export type PostProjectsByIdAcceptResponse = Project;
+
+export type PostProjectsByIdChangeBody = {
+  change: string;
+  more?:
+    | {
+        tokens?: number | undefined;
+        cost?: number | undefined;
+      }
+    | undefined;
+};
+
+export type PostProjectsByIdChangeResponse = ChangeAsked;
 
 export type PostProjectsByIdResumeResponse = Success;
 
@@ -3184,6 +3208,30 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('POST', `/projects/${encodeURIComponent(id)}/archive`, {
       ...options,
       route: '/projects/{id}/archive',
+    });
+  }
+
+  /** Accept the result of a completed project */
+  postProjectsByIdAccept(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdAcceptResponse> {
+    return this.request('POST', `/projects/${encodeURIComponent(id)}/accept`, {
+      ...options,
+      route: '/projects/{id}/accept',
+    });
+  }
+
+  /** Ask for a change in a completed project, which then goes on */
+  postProjectsByIdChange(
+    id: string,
+    body: PostProjectsByIdChangeBody,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdChangeResponse> {
+    return this.request('POST', `/projects/${encodeURIComponent(id)}/change`, {
+      body,
+      ...options,
+      route: '/projects/{id}/change',
     });
   }
 

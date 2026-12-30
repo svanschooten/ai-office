@@ -27,6 +27,7 @@ import {
   MessagePriority,
   type Project,
   type ProjectBudget,
+  type ProjectId,
   type TeamId,
 } from '@svanschooten/ai-office-core/types';
 import { isProjectManager } from '@svanschooten/ai-office-core/roles';
@@ -584,7 +585,7 @@ export class TeamHiring implements HiringService, HiringSteps {
     /** A worker that leaves as these are hired. */
     leaving?: string
   ): Promise<void> {
-    const { globalConfig, office } = this.ctx;
+    const { globalConfig } = this.ctx;
     const perTeam = globalConfig.max_workers_per_team;
     if (perTeam !== undefined && inTeam + size > perTeam) {
       throw new LimitExceededError(
@@ -593,19 +594,39 @@ export class TeamHiring implements HiringService, HiringSteps {
     }
     const total = globalConfig.max_total_workers;
     if (total === undefined) return;
+    const working = await this.workingBesides(leaving);
+    if (working + size > total) {
+      throw new LimitExceededError(
+        `Hiring ${size} workers would make ${working + size}; max_total_workers is ${total}`
+      );
+    }
+  }
+
+  async requireRoomFor(projectId: ProjectId): Promise<void> {
+    const total = this.ctx.globalConfig.max_total_workers;
+    if (total === undefined) return;
+    const team = (
+      await this.ctx.office.getDatabase().workers.listActive()
+    ).filter(w => w.config.current_project === projectId).length;
+    const working = await this.workingBesides();
+    if (working + team > total) {
+      throw new LimitExceededError(
+        `The team of ${team} would make ${working + team} workers; max_total_workers is ${total}`
+      );
+    }
+  }
+
+  /** How many workers have a project that goes on. */
+  private async workingBesides(leaving?: string): Promise<number> {
+    const { office } = this.ctx;
     const hired = await office.getDatabase().workers.listActive();
-    const working = hired.filter(w => {
+    return hired.filter(w => {
       if (w.id === leaving) return false;
       const project = w.currentProject ?? w.config.current_project;
       const status =
         project === undefined ? undefined : office.getProject(project)?.status;
       return status === undefined || !FINAL_PROJECT_STATES.includes(status);
     }).length;
-    if (working + size > total) {
-      throw new LimitExceededError(
-        `Hiring ${size} workers would make ${working + size}; max_total_workers is ${total}`
-      );
-    }
   }
 }
 

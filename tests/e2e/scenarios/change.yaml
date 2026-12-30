@@ -1,0 +1,21 @@
+# The user asks for a change in the completed project
+rules:
+  - name: assign the change
+    agent: lead Project Manager
+    match: asks for this change
+    capture:
+      task: "on the board as (T\\d+)"
+      writer: "\\(writer\\): use '(worker-[a-z0-9-]+)'"
+    reply:
+      tools:
+        - name: task_assign
+          args: { task_id: '${task}', owner: '${writer}' }
+  - name: start the change
+    agent: content writer
+    match: asks for this change
+    capture:
+      task: "\\b(T\\d+)\\b"
+    reply:
+      tools:
+        - name: task_start
+          args: { task_id: '${task}' }

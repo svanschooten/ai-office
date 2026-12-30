@@ -1368,8 +1368,9 @@ Goal: see what was made, and go on from there.
       a large one as numbers, and downloads.
 - [ ] **Open on the desktop:** the file browser and the editor of this computer, WSL
       included. Off for a browser elsewhere, tested through an SSH tunnel too.
-- [ ] **Accept, or ask for a change,** after which a completed project goes on. First
-      in the CLI, then in the clients, with the delivery table.
+- [x] **Accept, or ask for a change, in the CLI:** a completed project goes on at once,
+      with its own team and a budget for the change. No new plan to approve.
+- [ ] **The same in the web UI and the building,** with the delivery table.
 
 ## Phase 22: Checkpoints you choose
 

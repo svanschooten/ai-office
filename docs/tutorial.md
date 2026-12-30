@@ -172,6 +172,18 @@ ai-office project status
 ai-office events verify
 ```
 
+Look at the result in the folder. To have something changed, say what: the team goes on with it.
+
+```bash
+ai-office project change "Make the title larger"
+```
+
+If it is as you want it, accept and archive it:
+
+```bash
+ai-office project accept
+```
+
 ```bash
 ai-office project archive
 ```

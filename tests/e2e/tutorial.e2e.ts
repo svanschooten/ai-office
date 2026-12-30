@@ -19,7 +19,7 @@ describe('the tutorial', () => {
   let office: TestOffice;
   beforeAll(async () => {
     office = await TestOffice.create({
-      scenario: ['user-question.yaml', 'happy.yaml'],
+      scenario: ['user-question.yaml', 'change.yaml', 'happy.yaml'],
     });
     await office.stop();
   });
@@ -43,6 +43,8 @@ describe('the tutorial', () => {
         worker = (await office.worker('writer')).name;
       },
       'project status': () => office.status(project, 'completed'),
+      // Once the team made the change that was asked for
+      'project accept': () => office.status(project, 'completed'),
     };
 
     expect(commands.length).toBeGreaterThan(15);
