@@ -131,7 +131,12 @@ export class Backups {
           await pipeline(
             fs.createReadStream(copy),
             createGzip(),
-            fs.createWriteStream(partial, { flags: 'wx', mode: 0o600 })
+            // On the disk before older ones go: it may be pulled out after that
+            fs.createWriteStream(partial, {
+              flags: 'wx',
+              mode: 0o600,
+              flush: true,
+            })
           );
         });
         const checked = await this.read(partial, name, own);
