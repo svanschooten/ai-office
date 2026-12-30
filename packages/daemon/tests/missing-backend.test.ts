@@ -1,0 +1,127 @@
+/** Plain messages when a setting names a backend that isn't set up. */
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import {
+  loadOfficeConfig,
+  OfficeConfig,
+} from '@svanschooten/ai-office-core/config';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { createOffice } from '../src/composition';
+import { diagnose } from '../src/doctor';
+import { OfficeDatabase } from '../src/store/office-database';
+import { ExecutionService } from '../src/runtime/execution/service';
+import { stubEmbedder } from '../../../tests/helpers/office';
+
+describe('missing backend at start', () => {
+  let home: string;
+  let config: OfficeConfig;
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-missing-'));
+    fs.rmSync(home, { recursive: true });
+    config = loadOfficeConfig({ home, env: {} });
+    config.server.port = 0;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  const build = () =>
+    createOffice(config, {
+      database: new OfficeDatabase(':memory:'),
+      embeddings: stubEmbedder(),
+      execution: new ExecutionService({ runner: 'disabled' } as any),
+    });
+
+  const failure = async (): Promise<string> => {
+    const app = build();
+    try {
+      return await app.start().then(
+        () => '',
+        (error: Error) => error.message
+      );
+    } finally {
+      await app.stop().catch(() => undefined);
+    }
+  };
+
+  it('says which file to change when the CEO has no backend', async () => {
+    config.backends.add('ollama', { type: 'ollama' });
+    config.backends.remove('lmstudio');
+    const own = path.join(config.paths.positionsDir, 'ceo.yaml');
+
+    const message = await failure();
+    expect(message).toContain(`its CEO uses the backend "lmstudio"`);
+    expect(message).toContain(
+      `Set up in ${config.paths.backendsFile}: ollama.`
+    );
+    expect(message).toContain(`set backend and model in ${own}.`);
+    // These need an office that runs
+    expect(message).not.toContain('ai-office ');
+
+    // Only the bundled one is there at first
+    const [, bundled] = /copy it from (.*ceo\.yaml)\./.exec(message)!;
+    fs.mkdirSync(path.dirname(own), { recursive: true });
+    fs.copyFileSync(bundled!, own);
+    expect(await failure()).not.toContain('copy it from');
+  });
+
+  it('says when no backend is set up at all', async () => {
+    config.backends.remove('lmstudio');
+
+    const message = await failure();
+    expect(message).toContain(
+      `There is no backend in ${config.paths.backendsFile}.`
+    );
+    expect(message).toContain('Put "lmstudio" back in that file.');
+    expect(message).not.toContain('ceo.yaml');
+    const [, examples] = /file\. (.*) has examples/.exec(message)!;
+    expect(fs.existsSync(examples!)).toBe(true);
+  });
+
+  it('still starts a healthy configuration', async () => {
+    const app = build();
+    try {
+      await app.start();
+      expect(app.ceo.getStatus().isActive).toBe(true);
+    } finally {
+      await app.stop();
+    }
+  });
+
+  it('warns, and still starts, for settings that only fail when used', async () => {
+    const warned = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+    config.global.default_backend = 'gone';
+    config.global.context.summary_backend = 'gone';
+    config.global.lessons.backend = 'gone';
+    config.global.memory.backend = 'gone';
+
+    const app = build();
+    try {
+      await app.start();
+      expect(app.ceo.getStatus().isActive).toBe(true);
+    } finally {
+      await app.stop();
+    }
+    const said = warned.mock.calls.map(call => String(call[0]));
+    expect(said.filter(line => line.includes('"gone"'))).toEqual([
+      `The backend "gone" isn't set up, so what uses it will fail. It is named by default_backend in config.yaml, context.summary_backend in config.yaml, lessons.backend in config.yaml, memory.backend in config.yaml. Add it with 'ai-office backend add gone --type <type>', or name another one there.`,
+    ]);
+  });
+
+  it('lets the doctor name default_backend, not a position', async () => {
+    config.backends.add('ollama', { type: 'ollama' });
+    config.backends.remove('lmstudio');
+
+    const checks = await diagnose({ home, env: {} });
+    const backend = checks.find(c => c.name === 'backend lmstudio');
+
+    expect(backend?.status).toBe('warn');
+    expect(backend?.message).toContain('default_backend in config.yaml');
+    expect(backend?.message).toContain('backend in ceo.yaml');
+  });
+});

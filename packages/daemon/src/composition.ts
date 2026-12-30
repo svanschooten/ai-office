@@ -29,6 +29,7 @@ import {
   BackendService,
   ModelResolver,
 } from './runtime/backends/backend-service';
+import { checkNamedBackends } from './runtime/backends/missing-backend';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { ENDED_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
 import { Office } from './agents/office';
@@ -896,6 +897,8 @@ export function createOffice(
       // Refused before anything runs
       await database.initializeSchema();
       await assertSafeBinding(server, () => auth.tokens.hasClientToken());
+      // Tests bring models of their own, on backends that aren't set up
+      if (options.models === undefined) checkNamedBackends(config);
       // Before the CEO starts workers that run code
       ceo.claimSandboxes(await officeId(database.state, paths.home));
       // Before anything embeds: what still fails is told again
