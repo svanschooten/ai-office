@@ -28,6 +28,7 @@ import {
   runTwoBesideEachOther,
   runWhileMountsDiffer,
   tempDir,
+  useLinkedSecret,
   writeAfterReplace,
 } from './helpers';
 
@@ -286,6 +287,20 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
       expect(link).toMatchObject({ exitCode: null, unprotectable: true });
       expect(link.stderr).toMatch(/\.git is a link/);
       expect(fs.existsSync(path.join(project, 'ran'))).toBe(false);
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  });
+
+  it('hides what a link named .env leads to', async () => {
+    const project = tempDir('bwrap-linked-env');
+    try {
+      const result = await useLinkedSecret(runner, project);
+
+      expect(result.stdout).toBe('[]\nstays\nstays\n');
+      expect(fs.readFileSync(path.join(project, '.env'), 'utf8')).toBe(
+        'secret'
+      );
     } finally {
       fs.rmSync(project, { recursive: true, force: true });
     }

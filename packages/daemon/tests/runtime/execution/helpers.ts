@@ -171,6 +171,26 @@ export async function moveProtectedFolders(
   return { first, second };
 }
 
+/** Code reads and changes a secret by the name of a link and by its own. */
+export async function useLinkedSecret(
+  runner: ExecutionRunner,
+  workspace: string
+): Promise<RunResult> {
+  const at = (rel: string) => path.join(workspace, rel);
+  fs.mkdirSync(at('config'));
+  fs.writeFileSync(at('config/real'), 'secret');
+  fs.symlinkSync('real', at('config/next'));
+  fs.symlinkSync('config/next', at('.env'));
+  return shell(
+    runner,
+    workspace,
+    `echo "[$(cat .env config/next config/real)]"
+     for name in .env config/real; do echo x 2>/dev/null > $name; done
+     mv config/real gone 2>/dev/null || echo stays
+     mv config gone 2>/dev/null || echo stays`
+  );
+}
+
 /**
  * Code tries to change and to move the git folder that a `.git` file names,
  * and then the same project has a link in place of that file.
