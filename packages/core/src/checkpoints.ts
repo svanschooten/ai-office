@@ -69,6 +69,8 @@ export interface Checkpoint {
 
 /** As the clients see it, with what it means for the board just now. */
 export interface CheckpointView extends Checkpoint {
+  /** The tasks that came along, as those it is for build on them. */
+  needs: string[];
   /** The unfinished tasks that can't start because of it. */
   holds: string[];
   /** Those it is for that were cancelled. */
@@ -105,14 +107,24 @@ export interface CheckpointService {
     changes: CheckpointChanges
   ): Promise<CheckpointView>;
   drop(projectId: ProjectId, id: string): Promise<void>;
-  approve(projectId: ProjectId, id: string): Promise<CheckpointView>;
+  /** `reachedAt` is that of what the user saw: one reached again is refused. */
+  approve(
+    projectId: ProjectId,
+    id: string,
+    reachedAt?: string
+  ): Promise<CheckpointView>;
   askForChange(
     projectId: ProjectId,
     id: string,
-    change: string
+    change: string,
+    reachedAt?: string
   ): Promise<{ checkpoint: CheckpointView; taskId: string }>;
   /** The project is paused; the checkpoint stays unanswered. */
-  stop(projectId: ProjectId, id: string): Promise<CheckpointView>;
+  stop(
+    projectId: ProjectId,
+    id: string,
+    reachedAt?: string
+  ): Promise<CheckpointView>;
 }
 
 /** What a manager, and the office around it, needs of them. */

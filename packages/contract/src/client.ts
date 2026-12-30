@@ -260,6 +260,7 @@ export type Checkpoint = {
   status: 'open' | 'placed' | 'waiting' | 'passed';
   after: Array<string>;
   meanwhile: Array<string>;
+  needs: Array<string>;
   holds: Array<string>;
   cancelled: Array<string>;
   rounds: number;
@@ -2111,15 +2112,24 @@ export type PatchProjectsByIdCheckpointsByCheckpointResponse = Checkpoint;
 
 export type DeleteProjectsByIdCheckpointsByCheckpointResponse = Success;
 
+export type PostProjectsByIdCheckpointsByCheckpointApproveBody = {
+  reachedAt?: string | undefined;
+};
+
 export type PostProjectsByIdCheckpointsByCheckpointApproveResponse = Checkpoint;
 
 export type PostProjectsByIdCheckpointsByCheckpointChangeBody = {
   change: string;
+  reachedAt?: string | undefined;
 };
 
 export type PostProjectsByIdCheckpointsByCheckpointChangeResponse = {
   checkpoint: Checkpoint;
   taskId: string;
+};
+
+export type PostProjectsByIdCheckpointsByCheckpointStopBody = {
+  reachedAt?: string | undefined;
 };
 
 export type PostProjectsByIdCheckpointsByCheckpointStopResponse = Checkpoint;
@@ -3753,12 +3763,17 @@ export abstract class ApiClient extends ApiTransport {
   postProjectsByIdCheckpointsByCheckpointApprove(
     id: string,
     checkpoint: string,
+    body: PostProjectsByIdCheckpointsByCheckpointApproveBody | undefined = {},
     options: RequestOptions = {}
   ): Promise<PostProjectsByIdCheckpointsByCheckpointApproveResponse> {
     return this.request(
       'POST',
       `/projects/${encodeURIComponent(id)}/checkpoints/${encodeURIComponent(checkpoint)}/approve`,
-      { ...options, route: '/projects/{id}/checkpoints/{checkpoint}/approve' }
+      {
+        body,
+        ...options,
+        route: '/projects/{id}/checkpoints/{checkpoint}/approve',
+      }
     );
   }
 
@@ -3784,12 +3799,17 @@ export abstract class ApiClient extends ApiTransport {
   postProjectsByIdCheckpointsByCheckpointStop(
     id: string,
     checkpoint: string,
+    body: PostProjectsByIdCheckpointsByCheckpointStopBody | undefined = {},
     options: RequestOptions = {}
   ): Promise<PostProjectsByIdCheckpointsByCheckpointStopResponse> {
     return this.request(
       'POST',
       `/projects/${encodeURIComponent(id)}/checkpoints/${encodeURIComponent(checkpoint)}/stop`,
-      { ...options, route: '/projects/{id}/checkpoints/{checkpoint}/stop' }
+      {
+        body,
+        ...options,
+        route: '/projects/{id}/checkpoints/{checkpoint}/stop',
+      }
     );
   }
 

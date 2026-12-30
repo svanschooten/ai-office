@@ -214,13 +214,13 @@ ai-office checkpoint add "before the web pages are built"
 |------|----------|
 | `design` | when the design is ready |
 | `milestones` | at each milestone, and again after your answer |
-| `result` | when the project manager completes the project and the required checks passed; approving it completes the project |
+| `result` | when the project manager completes the project and the required checks passed; approving it completes the project and accepts its result. It comes again when there is work after it |
 | `cost=5` | when its models cost that many dollars; this needs models with a [price](../SCHEMAS.md) |
 | your own words | when you say |
 
 With `--notify`, `checkpoint add` makes one that only tells you, while the work goes on.
 
-**The office holds the work, not the model.** Once the tasks are on the board, the project manager says which of them must be finished for the checkpoint. Until then no task is handed out. After that all others wait for you, those made later too, except the ones that the manager says can go on meanwhile. `ai-office checkpoint list` and `show` have which. If the manager is wrong, say it yourself:
+**The office holds the work, not the model.** Once the tasks are on the board, the project manager says which of them must be finished for the checkpoint. Until then no task is handed out. After that all others wait for you, those made later too, except the ones that the manager says can go on meanwhile. With more than one checkpoint, only the next holds work back: once you answered it, the manager is asked for the tasks of the one after it. `ai-office checkpoint list` and `show` have which, and `show` also has the tasks that came along because the work for the checkpoint builds on them. If the manager is wrong, say it yourself:
 
 ```bash
 ai-office checkpoint edit C1 --after T1,T2 --meanwhile T5
@@ -237,6 +237,8 @@ ai-office checkpoint show
 - `ai-office checkpoint approve` has the work go on.
 - `ai-office checkpoint change "<what to change>"` puts your words on the board as a task. The checkpoint comes again once that is done; one for an amount doesn't.
 - `ai-office checkpoint stop` pauses the project. The checkpoint still waits for you when you resume it.
+
+In the API, send the `reachedAt` of the checkpoint you looked at with your answer. It is refused with `conflict` when the checkpoint was reached again since then.
 
 A project isn't completed while a checkpoint waits for you, and asks about those it never reached at its end. You can change and drop each one until you answered it. Agents can't. When you go back to a [save point](#save-points), a checkpoint whose tasks are open again comes again.
 

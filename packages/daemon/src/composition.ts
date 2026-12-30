@@ -424,6 +424,7 @@ export function createOffice(
       Array.from(office.getActiveWorkers().values()).some(
         w => w.getConfig().current_project === id && w.isGenerating
       ),
+    waitsAtCheckpoint: id => ceo.board.checkpoints.onlyWaits(id),
     unplaced: id => ceo.board.checkpoints.overdue(id),
     minutes: global.stall.minutes,
   });

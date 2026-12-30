@@ -401,7 +401,9 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /projects/:id/save-points/:savePoint/restore': { version: 'x' },
   'post /projects/:id/checkpoints': { kind: 'design' },
   'patch /projects/:id/checkpoints/:checkpoint': { approval: false },
+  'post /projects/:id/checkpoints/:checkpoint/approve': { reachedAt: 'x' },
   'post /projects/:id/checkpoints/:checkpoint/change': { change: 'x' },
+  'post /projects/:id/checkpoints/:checkpoint/stop': { reachedAt: 'x' },
   'patch /projects/:id/team': { status: 'approved' },
   'patch /projects/:id/team-proposal': {
     operations: [{ op: 'set_pm_count', count: 1 }],

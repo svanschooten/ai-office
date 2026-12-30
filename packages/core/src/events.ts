@@ -33,7 +33,7 @@ export interface EventDataMap {
   'project.accepted': Record<string, never>;
   /** You asked for a change, which is on the board as `taskId`. */
   'project.change_requested': { taskId: string };
-  /** One of its checkpoints changed; `reached` is by the office. */
+  /** One of its checkpoints changed; `reached` and `reopened` are by the office. */
   'project.checkpoint': {
     checkpoint: string;
     what:
@@ -42,7 +42,9 @@ export interface EventDataMap {
       | 'dropped'
       | 'reached'
       | 'approved'
-      | 'change_requested';
+      | 'change_requested'
+      /** There is work for it again after it was reached. */
+      | 'reopened';
     /** What it is after that. */
     status: string;
     /** The change asked for, on the board. */

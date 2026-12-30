@@ -27,7 +27,14 @@ import type { OfficeDatabase } from '../../store/office-database';
 import type { TaskRecord } from '../../store/repositories/tasks';
 import { emitSafely } from '../event-bus';
 import { notifyUser } from '../user-notices';
-import { holds, isClosed, isReached, neededFor } from './holds';
+import {
+  canGoOn,
+  holds,
+  isClosed,
+  isReached,
+  neededFor,
+  toPlaceNow,
+} from './holds';
 import type { TaskMessages } from './messages';
 import { find } from './rules';
 import type { TaskTeam } from './team';
@@ -84,7 +91,10 @@ export class BoardCheckpoints implements CheckpointPlacer {
     const checkpoints = await this.repo.list(project.id);
     if (checkpoints.length === 0) return new Map();
     // More to do: the manager has to say again that the project is complete
-    if (!tasks.every(isClosed)) await this.forgetCompletion(project.id);
+    if (!tasks.every(isClosed)) {
+      await this.forgetCompletion(project.id);
+      await this.resultChanged(project.id, checkpoints);
+    }
     if (project.status === 'executing') {
       for (const checkpoint of checkpoints) {
         if (!isReached(checkpoint, tasks)) continue;
@@ -92,6 +102,31 @@ export class BoardCheckpoints implements CheckpointPlacer {
       }
     }
     return holds(checkpoints, tasks);
+  }
+
+  /**
+   * There is work after the user was asked about the result, or answered: they
+   * see it again with that, when the project is completed.
+   */
+  async resultChanged(
+    projectId: ProjectId,
+    checkpoints?: readonly Checkpoint[]
+  ): Promise<void> {
+    for (const checkpoint of checkpoints ?? (await this.repo.list(projectId))) {
+      const { kind, status } = checkpoint;
+      if (kind !== 'result') continue;
+      if (status !== 'waiting' && status !== 'passed') continue;
+      checkpoint.status = 'open';
+      await this.repo.save(checkpoint);
+      this.record(checkpoint, 'reopened');
+    }
+  }
+
+  /** Whether the user approved the final result, as it is now. */
+  async resultApproved(projectId: ProjectId): Promise<boolean> {
+    return (await this.repo.list(projectId)).some(
+      c => c.kind === 'result' && c.approval && c.status === 'passed'
+    );
   }
 
   /**
@@ -103,17 +138,12 @@ export class BoardCheckpoints implements CheckpointPlacer {
     tasks: readonly TaskRecord[]
   ): Promise<void> {
     for (const checkpoint of await this.repo.list(projectId)) {
-      const { status, kind, after } = checkpoint;
+      const { status, after } = checkpoint;
       if (status !== 'waiting' && status !== 'passed') continue;
-      if (kind === 'result') {
-        if (tasks.every(isClosed)) continue;
-        checkpoint.status = 'open';
-      } else if (tasks.some(t => after.includes(t.id) && !isClosed(t))) {
-        checkpoint.status = 'placed';
-      } else {
-        continue;
-      }
+      if (!tasks.some(t => after.includes(t.id) && !isClosed(t))) continue;
+      checkpoint.status = 'placed';
       await this.repo.save(checkpoint);
+      this.record(checkpoint, 'reopened');
     }
   }
 
@@ -190,6 +220,17 @@ export class BoardCheckpoints implements CheckpointPlacer {
     return waitsAt(await this.repo.list(projectId));
   }
 
+  /**
+   * Whether nothing goes on before the user answers. There may be work left
+   * that doesn't wait for them.
+   */
+  async onlyWaits(projectId: ProjectId): Promise<boolean> {
+    const checkpoints = await this.repo.list(projectId);
+    if (!checkpoints.some(c => c.status === 'waiting')) return false;
+    const tasks = await this.deps.database.tasks.list(projectId);
+    return canGoOn(checkpoints, tasks).length === 0;
+  }
+
   /** Whether the manager has a use for the tool that places them. */
   async toPlace(projectId: ProjectId): Promise<boolean> {
     return (await this.repo.list(projectId)).some(
@@ -201,21 +242,27 @@ export class BoardCheckpoints implements CheckpointPlacer {
   /** The same, only when open tasks wait for that. */
   async overdue(projectId: ProjectId): Promise<string | undefined> {
     if (this.deps.project(projectId)?.status !== 'executing') return undefined;
-    const waits = (await this.repo.list(projectId)).some(
-      c => isPlaced(c.kind) && c.status === 'open' && c.approval
-    );
-    if (!waits) return undefined;
+    if (toPlaceNow(await this.repo.list(projectId)).length === 0) {
+      return undefined;
+    }
     const tasks = await this.deps.database.tasks.list(projectId);
     return tasks.every(isClosed) ? undefined : this.unplaced(projectId);
   }
 
-  /** What the manager is told while nobody said where one is. */
-  async unplaced(projectId: ProjectId): Promise<string | undefined> {
-    const open = (await this.repo.list(projectId)).filter(
-      ({ kind, status }) => isPlaced(kind) && status === 'open'
+  /**
+   * What the manager is told while nobody said where one is, for those whose
+   * turn it is and those that hold nothing.
+   */
+  private async unplaced(projectId: ProjectId): Promise<string | undefined> {
+    const checkpoints = await this.repo.list(projectId);
+    const now = toPlaceNow(checkpoints);
+    const open = checkpoints.filter(
+      c =>
+        now.includes(c) ||
+        (!c.approval && isPlaced(c.kind) && c.status === 'open')
     );
     if (open.length === 0) return undefined;
-    const held = open.some(c => c.approval);
+    const held = now.length > 0;
     return (
       `The user wants to look at the work at ${open.map(quoted).join(' and ')}. ` +
       `Say which tasks must be finished for it, with checkpoint_place, once those are on the board.` +
@@ -251,18 +298,28 @@ export class BoardCheckpoints implements CheckpointPlacer {
     if (planning) {
       return `${what}\n\nPlan the work so that each has a clear moment, and say in the plan where it is. The office asks the user when it is reached; you don't have to.`;
     }
-    const open = active.filter(c => isPlaced(c.kind) && c.status === 'open');
-    if (open.length === 0) return what;
-    const held = open.some(c => c.approval);
+    const unplaced = active.filter(
+      c => isPlaced(c.kind) && c.status === 'open'
+    );
+    if (unplaced.length === 0) return what;
+    const now = toPlaceNow(active);
+    const open = unplaced.filter(c => now.includes(c) || !c.approval);
+    const later = unplaced.filter(c => !open.includes(c));
+    const held = now.length > 0;
     return [
       what,
-      `\n\nSay for ${open.map(c => c.id).join(' and ')} which tasks must be finished for it, with checkpoint_place, once those are on the board.`,
+      open.length === 0
+        ? ''
+        : `\n\nSay for ${open.map(c => c.id).join(' and ')} which tasks must be finished for it, with checkpoint_place, once those are on the board.`,
       held
         ? " No task is handed out before that. All other tasks wait for the user's answer, those you make later too; name those that can go on without it in 'meanwhile'."
         : '',
       open.some(c => c.kind === 'milestones')
         ? ' Of the milestones, place the first one now: you are asked for the next one after it.'
         : '',
+      later.length === 0
+        ? ''
+        : `\n\nThe tasks for ${later.map(c => c.id).join(' and ')} can wait until the user has answered the one before: you are asked for them then. If you know them already, say them now.`,
     ].join('');
   }
 
@@ -413,12 +470,15 @@ export class BoardCheckpoints implements CheckpointPlacer {
       }
       if (approval !== undefined) checkpoint.approval = approval;
       const goesOn = !checkpoint.approval && checkpoint.status === 'waiting';
+      const before = toPlaceNow(await this.repo.list(projectId));
       if (goesOn) pass(checkpoint);
       await this.repo.save(checkpoint);
       this.record(checkpoint, 'changed');
       if (goesOn) {
         const finished = tasks.every(isClosed);
         await this.goOn(checkpoint, 'The user no longer waits at', finished);
+      } else {
+        await this.askForNew(checkpoint, before, tasks);
       }
       return this.view(checkpoint, tasks);
     });
@@ -428,18 +488,25 @@ export class BoardCheckpoints implements CheckpointPlacer {
     return this.deps.change(projectId, async tasks => {
       const checkpoint = await this.get(projectId, id);
       requireUnanswered(checkpoint);
+      const before = toPlaceNow(await this.repo.list(projectId));
       await this.repo.drop(projectId, checkpoint.id);
       this.record(checkpoint, 'dropped');
       if (checkpoint.status === 'waiting') {
         await this.goOn(checkpoint, 'The user dropped', tasks.every(isClosed));
+      } else {
+        await this.askForNew(checkpoint, before, tasks);
       }
     });
   }
 
-  approve(projectId: ProjectId, id: string): Promise<CheckpointView> {
+  approve(
+    projectId: ProjectId,
+    id: string,
+    reachedAt?: string
+  ): Promise<CheckpointView> {
     return this.deps.change(projectId, async tasks => {
       const checkpoint = await this.get(projectId, id);
-      requireWaiting(checkpoint);
+      requireWaiting(checkpoint, reachedAt);
       pass(checkpoint);
       await this.repo.save(checkpoint);
       this.record(checkpoint, 'approved');
@@ -452,11 +519,12 @@ export class BoardCheckpoints implements CheckpointPlacer {
   askForChange(
     projectId: ProjectId,
     id: string,
-    change: string
+    change: string,
+    reachedAt?: string
   ): Promise<{ checkpoint: CheckpointView; taskId: string }> {
     return this.deps.change(projectId, async tasks => {
       const checkpoint = await this.get(projectId, id);
-      requireWaiting(checkpoint);
+      requireWaiting(checkpoint, reachedAt);
       const text = nonEmpty(change.trim());
       if (text === undefined) {
         throw new ValidationError('change', 'must say what to change');
@@ -555,9 +623,13 @@ export class BoardCheckpoints implements CheckpointPlacer {
       await this.askNext(checkpoint, verb);
       return;
     }
+    const following = finished
+      ? undefined
+      : placeNext(await this.repo.list(projectId));
     const next = finished
       ? 'Every task is closed: if all is there that the project asks for, complete it with project_complete.'
-      : 'The tasks that waited for it are handed out. If more is to be done, put it on the board.';
+      : (following ??
+        'The tasks that waited for it are handed out. If more is to be done, put it on the board.');
     await this.deps.messages.tellManager(
       projectId,
       'system',
@@ -570,10 +642,40 @@ export class BoardCheckpoints implements CheckpointPlacer {
     );
   }
 
+  /**
+   * One was dropped or changed before it was reached, and now it is the turn
+   * of the next: ask the manager for its tasks.
+   */
+  private async askForNew(
+    { projectId }: Checkpoint,
+    before: readonly Checkpoint[],
+    tasks: readonly TaskRecord[]
+  ): Promise<void> {
+    if (this.deps.project(projectId)?.status !== 'executing') return;
+    if (tasks.every(isClosed)) return;
+    const now = toPlaceNow(await this.repo.list(projectId));
+    const added = now.filter(c => !before.some(b => b.id === c.id));
+    if (added.length === 0) return;
+    await this.deps.messages.tellManager(
+      projectId,
+      'system',
+      {
+        subject: `Checkpoint ${added.map(c => c.id).join(' and ')} is next: which tasks are for it?`,
+        markdown: placeNext(added)!,
+        metadata: { checkpoint: added[0]!.id },
+      },
+      'delegate'
+    );
+  }
+
   /** One that waits for an answer. */
-  async waitingAt(projectId: ProjectId, id: string): Promise<CheckpointView> {
+  async waitingAt(
+    projectId: ProjectId,
+    id: string,
+    reachedAt?: string
+  ): Promise<CheckpointView> {
     const checkpoint = await this.get(projectId, id);
-    requireWaiting(checkpoint);
+    requireWaiting(checkpoint, reachedAt);
     return this.view(
       checkpoint,
       await this.deps.database.tasks.list(projectId)
@@ -582,12 +684,17 @@ export class BoardCheckpoints implements CheckpointPlacer {
 
   /** The next milestone. */
   private async askNext(checkpoint: Checkpoint, verb: string): Promise<void> {
+    const others = placeNext(
+      (await this.repo.list(checkpoint.projectId)).filter(
+        c => c.id !== checkpoint.id
+      )
+    );
     await this.deps.messages.tellManager(
       checkpoint.projectId,
       'system',
       {
         subject: `${verb} a milestone: which tasks are for the next one?`,
-        markdown: `${verb} the work at checkpoint ${quoted(checkpoint)}. Say which tasks must be finished for the next milestone, with checkpoint_place; put them on the board first if they aren't.${checkpoint.approval ? ' No task is handed out before that.' : ''} If all the work is done, complete the project.`,
+        markdown: `${verb} the work at checkpoint ${quoted(checkpoint)}. Say which tasks must be finished for the next milestone, with checkpoint_place; put them on the board first if they aren't.${checkpoint.approval ? ' No task is handed out before that.' : ''} If all the work is done, complete the project.${others === undefined ? '' : `\n\n${others}`}`,
         metadata: { checkpoint: checkpoint.id },
       },
       'delegate'
@@ -621,12 +728,13 @@ export class BoardCheckpoints implements CheckpointPlacer {
       | 'dropped'
       | 'reached'
       | 'approved'
-      | 'change_requested',
+      | 'change_requested'
+      | 'reopened',
     taskId?: string
   ): void {
     emitSafely(this.deps.events, {
       type: 'project.checkpoint',
-      actor: what === 'reached' ? 'system' : 'user',
+      actor: what === 'reached' || what === 'reopened' ? 'system' : 'user',
       projectId,
       data: { checkpoint: id, what, status, taskId },
     });
@@ -644,6 +752,9 @@ function view(
   return {
     ...checkpoint,
     holds: held.map(([id]) => id),
+    needs: [...neededFor(checkpoint.after, tasks)].filter(
+      id => !checkpoint.after.includes(id)
+    ),
     cancelled: tasks
       .filter(t => t.status === 'cancelled' && checkpoint.after.includes(t.id))
       .map(t => t.id),
@@ -747,8 +858,24 @@ function requireUnanswered({ id, status }: Checkpoint): void {
   }
 }
 
-function requireWaiting({ id, status }: Checkpoint): void {
-  if (status === 'waiting') return;
+/** What the manager is told once it is the turn of one without tasks. */
+function placeNext(checkpoints: readonly Checkpoint[]): string | undefined {
+  const next = toPlaceNow(checkpoints);
+  if (next.length === 0) return undefined;
+  return `The next one is ${next.map(quoted).join(' and ')}. Say which tasks must be finished for it, with checkpoint_place; put them on the board first if they aren't. No task is handed out before that.`;
+}
+
+/** An answer to what somebody saw earlier isn't one to what waits now. */
+function requireWaiting(
+  { id, status, reachedAt }: Checkpoint,
+  seen?: string
+): void {
+  if (status === 'waiting') {
+    if (seen === undefined || seen === reachedAt) return;
+    throw new ConflictError(
+      `Checkpoint ${id} was reached again since you looked at it: look again before you answer`
+    );
+  }
   throw new ConflictError(
     status === 'passed'
       ? `Checkpoint ${id} was answered already`

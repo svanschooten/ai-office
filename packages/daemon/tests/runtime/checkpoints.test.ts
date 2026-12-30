@@ -9,7 +9,7 @@ import type { Project } from '@svanschooten/ai-office-core/types';
 import { MessageService } from '../../src/runtime/message-service';
 import { StallMonitor } from '../../src/runtime/stall-monitor';
 import { TaskBoardService } from '../../src/runtime/task-board';
-import { holds } from '../../src/runtime/tasks/holds';
+import { canGoOn, holds, toPlaceNow } from '../../src/runtime/tasks/holds';
 import { OfficeDatabase } from '../../src/store/office-database';
 
 describe('which tasks wait', () => {
@@ -47,6 +47,47 @@ describe('which tasks wait', () => {
     expect(held([at('C1', { status: 'open' })], tasks)).toEqual({
       T1: ['C1'],
     });
+  });
+
+  it('holds nothing for a later one before its turn', () => {
+    const tasks = [task('T1'), task('T2')];
+    const later = at('C2', { status: 'open' });
+    const next = (...all: Checkpoint[]) => toPlaceNow(all).map(c => c.id);
+    expect(held([at('C1', { after: ['T1'] }), later], tasks)).toEqual({
+      T2: ['C1'],
+    });
+    expect(next(at('C1', { status: 'waiting' }), later)).toEqual([]);
+    expect(next(at('C1', { status: 'open' }), later)).toEqual(['C1']);
+    expect(next(at('C1', { status: 'passed' }), later)).toEqual(['C2']);
+    expect(next(at('C1', { approval: false }), later)).toEqual(['C2']);
+    expect(next(at('C1', { kind: 'cost', status: 'open' }), later)).toEqual([
+      'C2',
+    ]);
+    // Placing the later one doesn't get around the first
+    expect(
+      held([at('C1', { status: 'open' }), at('C2', { after: ['T2'] })], tasks)
+    ).toMatchObject({ T1: ['C1', 'C2'], T2: ['C1'] });
+    // Milestones have no end: one answer, and the next has its turn as well
+    const milestones = at('C1', { kind: 'milestones', status: 'open' });
+    expect(next(milestones, later)).toEqual(['C1']);
+    expect(next({ ...milestones, rounds: 1 }, later)).toEqual(['C1', 'C2']);
+  });
+
+  it('knows what can go on while it waits', () => {
+    const checkpoints = [
+      at('C1', { status: 'waiting', after: ['T1'], meanwhile: ['T3', 'T4'] }),
+    ];
+    const tasks = [
+      task('T1', [], 'done'),
+      task('T2'),
+      task('T3'),
+      // May go on, but builds on one that waits
+      task('T4', ['T2']),
+      task('T5', [], 'in_progress'),
+    ];
+    expect(
+      canGoOn(checkpoints, tasks).map(t => (t as { id: string }).id)
+    ).toEqual(['T3', 'T5']);
   });
 
   it('holds nothing once passed, or when it only notifies', () => {
@@ -266,6 +307,96 @@ describe('checkpoints on the board', () => {
     ).toEqual(['added', 'reached', 'approved']);
   });
 
+  it('lets the work for the first start, and asks for the second after it', async () => {
+    await checkpoints.add('design');
+    await checkpoints.add('own', { text: 'the outline' });
+    const brief = await board.checkpoints.brief('p1');
+    expect(brief).toContain('Say for C1 which tasks');
+    expect(brief).toContain('The tasks for C2 can wait');
+    await create('design');
+    await create('outline');
+    await checkpoints.place('C1', ['T1']);
+    expect(await statuses()).toEqual({ T1: 'ready', T2: 'todo' });
+    expect(await board.checkpoints.overdue('p1')).toBeUndefined();
+    expect(await board.checkpoints.noteOn('p1', 'T2')).toContain('T2 waits');
+    await finish('T1');
+    await board.checkpoints.approve('p1', 'C1');
+    // Now it is the turn of the second
+    expect((await toLead()).markdown).toContain('C2 ("the outline")');
+    expect(await get('C2')).toMatchObject({ status: 'open', holds: ['T2'] });
+    expect(await board.checkpoints.overdue('p1')).toContain('C2');
+    await checkpoints.place('C2', ['T2']);
+    expect((await statuses())['T2']).toBe('ready');
+  });
+
+  it('asks for the second when you drop the first', async () => {
+    await checkpoints.add('design');
+    await checkpoints.add('own', { text: 'the outline' });
+    await create('one');
+    await checkpoints.place('C1', ['T1']);
+    await board.checkpoints.drop('p1', 'C1');
+    expect((await toLead()).subject).toContain('Checkpoint C2 is next');
+    expect((await toLead()).markdown).toContain('checkpoint_place');
+  });
+
+  it('shows what came along as its work builds on it', async () => {
+    await checkpoints.add('design');
+    await create('design');
+    await create('build');
+    await checkpoints.place('C1', ['T1']);
+    expect((await get('C1')).needs).toEqual([]);
+    await board.update(lead, 'T1', { dependsOn: ['T2'] });
+    expect(await get('C1')).toMatchObject({ needs: ['T2'], holds: [] });
+  });
+
+  it('refuses an answer to what was there before', async () => {
+    await checkpoints.add('design');
+    await create('design');
+    await checkpoints.place('C1', ['T1']);
+    await finish('T1');
+    const { reachedAt } = await get('C1');
+    await board.checkpoints.askForChange('p1', 'C1', 'Blue', reachedAt);
+    await board.assign(lead, 'T2', 'Ada');
+    await new Promise(resolve => setTimeout(resolve, 2));
+    await finish('T2');
+    for (const answer of [
+      () => board.checkpoints.approve('p1', 'C1', reachedAt),
+      () => board.checkpoints.askForChange('p1', 'C1', 'Red', reachedAt),
+      () => board.checkpoints.waitingAt('p1', 'C1', reachedAt),
+    ]) {
+      await expect(answer()).rejects.toThrow('reached again');
+    }
+    await board.checkpoints.approve('p1', 'C1', (await get('C1')).reachedAt);
+    expect(await get('C1')).toMatchObject({ status: 'passed' });
+  });
+
+  it('shows the result again when there was work after it', async () => {
+    await checkpoints.add('result');
+    await create('all');
+    await finish('T1');
+    await board.checkpoints.atTheEnd('p1');
+    await create('one more');
+    expect(await get('C1')).toMatchObject({ status: 'open' });
+    await finish('T2');
+    expect(await board.checkpoints.atTheEnd('p1')).toContain('C1');
+    await board.checkpoints.approve('p1', 'C1');
+    expect(await board.checkpoints.resultApproved('p1')).toBe(true);
+    await create('and another');
+    expect(await board.checkpoints.resultApproved('p1')).toBe(false);
+    expect(
+      events
+        .filter(e => e.type === 'project.checkpoint')
+        .map(e => (e.data as { what: string }).what)
+    ).toEqual([
+      'added',
+      'reached',
+      'reopened',
+      'reached',
+      'approved',
+      'reopened',
+    ]);
+  });
+
   it('comes again after a change you asked for', async () => {
     await checkpoints.add('own', { text: 'the first page' });
     await create('page');
@@ -456,6 +587,7 @@ describe('checkpoints on the board', () => {
       messageBus: messages,
       projects: () => [project],
       isBusy: () => false,
+      waitsAtCheckpoint: id => board.checkpoints.onlyWaits(id),
       unplaced: id => board.checkpoints.overdue(id),
       minutes: 30,
       now: () => now,
@@ -474,5 +606,12 @@ describe('checkpoints on the board', () => {
     now += 120 * 60_000;
     await monitor.check();
     expect((await mail('worker:worker-lead')).length).toBe(before);
+
+    // With work that could go on, it is one all the same
+    await create('meanwhile');
+    await board.checkpoints.edit('p1', 'C1', { meanwhile: ['T2'] });
+    now = Date.now() + 180 * 60_000;
+    await monitor.check();
+    expect((await toLead()).markdown).toContain('No task of project p1');
   });
 });

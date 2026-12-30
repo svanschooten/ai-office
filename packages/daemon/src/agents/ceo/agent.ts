@@ -203,6 +203,7 @@ export class CEOWorker extends BaseAgent {
       messageBus: deps.messageBus,
       events: deps.events,
       completed: projectId => this.queueLessons(projectId),
+      accept: projectId => this.projects.acceptProject(projectId),
     });
     this.lessonDrafter = new LessonDrafter({
       database: deps.office.getDatabase(),

@@ -5595,6 +5595,23 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reachedAt": {
+                    "type": "string",
+                    "maxLength": 40
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Success",
@@ -5669,6 +5686,10 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 20000
+                  },
+                  "reachedAt": {
+                    "type": "string",
+                    "maxLength": 40
                   }
                 },
                 "required": [
@@ -5755,6 +5776,23 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reachedAt": {
+                    "type": "string",
+                    "maxLength": 40
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Success",
@@ -13380,6 +13418,12 @@
               "type": "string"
             }
           },
+          "needs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "holds": {
             "type": "array",
             "items": {
@@ -13422,6 +13466,7 @@
           "status",
           "after",
           "meanwhile",
+          "needs",
           "holds",
           "cancelled",
           "rounds",

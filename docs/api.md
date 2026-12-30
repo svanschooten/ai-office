@@ -103,9 +103,9 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /projects/{id}/checkpoints` | Add a checkpoint | `approve` | `kind` `text?` `amount?` `approval?` |
 | `PATCH /projects/{id}/checkpoints/{checkpoint}` | Change a checkpoint you have not answered, also which tasks it is for | `approve` | `text?` `amount?` `approval?` `after?` `meanwhile?` |
 | `DELETE /projects/{id}/checkpoints/{checkpoint}` | Drop a checkpoint: nothing waits for it any more | `approve` |  |
-| `POST /projects/{id}/checkpoints/{checkpoint}/approve` | Approve the work at a checkpoint, which then goes on | `approve` |  |
-| `POST /projects/{id}/checkpoints/{checkpoint}/change` | Ask for a change at a checkpoint, and look again after it | `approve` | `change` |
-| `POST /projects/{id}/checkpoints/{checkpoint}/stop` | Pause the project at a checkpoint, and answer it later | `approve` |  |
+| `POST /projects/{id}/checkpoints/{checkpoint}/approve` | Approve the work at a checkpoint, which then goes on | `approve` | `reachedAt?` |
+| `POST /projects/{id}/checkpoints/{checkpoint}/change` | Ask for a change at a checkpoint, and look again after it | `approve` | `change` `reachedAt?` |
+| `POST /projects/{id}/checkpoints/{checkpoint}/stop` | Pause the project at a checkpoint, and answer it later | `approve` | `reachedAt?` |
 | `GET /projects/{id}/notes` | The notes the project's workers keep for later, one file each | `read` | `?cursor?` `?limit?` |
 | `GET /projects/{id}/notes/{notes}` | The notes of one worker, with their text | `read` |  |
 

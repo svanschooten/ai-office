@@ -256,6 +256,8 @@ export const CheckpointResource = z
     after: z.array(z.string()),
     /** Tasks that may go on while it isn't answered. */
     meanwhile: z.array(z.string()),
+    /** The tasks that came along, as those it is for build on them. */
+    needs: z.array(z.string()),
     /** The unfinished tasks that can't start because of it. */
     holds: z.array(z.string()),
     /** Those it is for that were cancelled. */

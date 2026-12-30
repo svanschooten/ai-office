@@ -1842,7 +1842,8 @@ you approved it, so the plan can't say which tasks come before a checkpoint.
   for the next one. It ends when no tasks are left.
 - **The final result** comes when the manager completes the project and the required
   checks passed, before the project counts as completed. Approving it completes the
-  project and accepts its result, so you aren't asked the same twice.
+  project and accepts its result, so you aren't asked the same twice. When there is work
+  after it was reached, or a check fails, it comes again with that.
 - **An amount** is counted by the office from what the models cost. When it is reached,
   no task is handed out any more; a turn that runs ends first. It needs models with a
   price. A budget still pauses the project; this only asks. It comes once: for a next
