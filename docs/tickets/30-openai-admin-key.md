@@ -7,7 +7,7 @@ API key that calls the models, and an optional admin key that only reads the cos
 have to be two: [an admin key](https://developers.openai.com/api/docs/guides/admin-apis)
 "cannot be used for non-administration endpoints", so it can't call models.
 
-This replaces, for OpenAI, what [What credit is left](29-credit-left.md) decided: that there
+This replaces, for OpenAI, what was decided with what credit is left, in phase 29: that there
 is no place to give such a key. For Anthropic that stays: the office links to its page.
 
 ## Research first

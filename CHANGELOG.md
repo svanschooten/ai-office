@@ -2,7 +2,18 @@
 
 ## Unreleased
 
-### Upgrading
+## 0.8.0 (2026-12-31)
+
+An office that looks after the PC it runs on, and that you can reach from your phone.
+
+- **On your phone:** add the web UI to your home screen, and get a notification when the office needs you, also while it is closed.
+- **Backups:** each day, checked, without your keys, and restored with one command, also on a new computer.
+- **When something stops:** the office waits for a model server that is away, and goes on after sleep, a crash or a power failure.
+- **A safer sandbox:** programs of workers can use the internet without reaching your own network, and more of your files stay closed to them. Update if your workers run code that you don't trust.
+
+### Upgrading from 0.7
+
+Stop the office, run `npm install -g @svanschooten/ai-office@latest`, and start it again with `ai-office start --web`. If it runs as a service, restart that instead. The first start copies the database, brings it up to date and makes it smaller; 0.7 can't open it after that ([how](docs/operations.md#upgrading)).
 
 - **`execution.network: egress` is now the internet only.** Programs that workers run no longer reach your router, other computers in the house or this one. If you had it set, the office tells you once in the inbox. To get the old behaviour back, choose *The internet and your own network* in the settings of the office or of a position, or write `network: own_network`, and agree to what it does. For a position file you change yourself, also run `ai-office position allow-network <id>`.
 - It needs `nft` (package `nftables`) on Linux, and with bubblewrap also `slirp4netns`. With Podman, rootless Docker or on a Mac it can't be guaranteed yet: programs with `egress` don't run there, and say why, until you choose `none` or `own_network`.
@@ -16,7 +27,6 @@
 - **Who looks up names** for programs with the internet only: Quad9, or with `ai-office office quad9 off` this computer's own name server. It is also in the settings of the web UI and the building. See [the difference](docs/guides/network.md#who-looks-up-names).
 - **Take back a yes for your own network:** `ai-office position allow-network <id> --withdraw`, or the button at the position in the web UI and the building.
 - **The internet only, with the office in a container:** its image now has what that needs.
-- **No way past the sandbox to Windows:** with bubblewrap, a program without a network could still open a socket to the host of a virtual machine, such as Windows under WSL. It can't any more.
 - **When the PC, WSL or a model stops:** [a new guide](docs/guides/when-things-stop.md) says for each case what the office does and what you do. These were fixed along the way:
   - After a power failure, what the office had saved is still there. Before, the last changes could be lost, and a save point that was cut off could stop the next ones.
   - After the PC slept, the office goes on within a minute, and doesn't take the hours of sleep for a worker or task that stands still, or for a model that was too slow.
@@ -24,26 +34,29 @@
   - Stopping the office while it starts now stops it in order.
   - A web search or the shared benchmark results no longer hang when the other side never finishes its answer.
 - **The web UI on your phone:** add it to your home screen, and turn on **Tell me on this phone** behind the bell to be told while it is closed, of the same things as in the browser. It needs an https address, such as the one of Tailscale Serve. The push service of the browser, such as Google's, passes a notification on and can't read it. `ai-office notifications phone` lists the phones, tests one and removes it, and signing a phone out ends its notifications. See [On your phone](docs/deployment.md#on-your-phone).
-- **File tools check the file they really opened**, also for protected files, on Linux and in WSL. What a link named `.env` leads to in the project stays closed to them, as it is to code in the sandbox.
 - **What credit is left:** `ai-office backend credit` shows per backend what is left at its provider, and when that was read. The web UI and the building show it with the backends, read it again every 5 minutes while you look, and have a button to read it now ([the guide](docs/guides/credit.md)). Venice tells it with the key you gave, and OpenRouter usually does. Anthropic and OpenAI don't tell what is left: there the office says why, what an admin key would tell and could do, and where you see your credit yourself. It never asks for such a key.
 - **The threat model:** [one page](docs/threat-model.md) that says per threat what the office promises, what keeps it and which test proves it, and what it does not promise.
 - **Backups in the browser:** turn them on, make one and look in one under Settings → Health, and in the building's control panel.
 - **Compare benchmark results yourself:** under Benchmarks in the web UI and the building, or with `ai-office benchmark compare`, you see what two models made of the same test, without their names, and say which is better. Works at once for haikus and for websites your office made; for other tests a run now keeps the files each team made. What you say stays in your office.
-- **Backends that redirect:** the office now sends requests for a model only to the address you set, and follows no redirect from there. When a server redirects, the backend stops with a message that names the address to set instead.
 - **A smaller database:** the first start removes a search index that was hardly ever used. In an office with 13 projects the database went from 570 to 35 MB. The copy from before the upgrade has the old size, until the next upgrade.
 - **Backups:** once you choose a folder with `ai-office backup folder`, the office makes a backup each day while it runs, checks it, and keeps the ones you want. Your keys are never in it. Before a new version changes the database, the office makes one copy by itself.
 - **Restore a backup:** `ai-office backup restore` puts the office back, also on a new computer. Routines and projects at work are paused after it, and everyone signs in again. Before you say yes it names other addresses of models, the folders of projects and what its settings open. The office of before is set aside, and `--undo` brings it back.
 - **Limits for your PC:** `scheduler.max_sandboxes` is how many sandboxes run at once, and `scheduler.min_free_memory_mb` how much memory stays free before another starts. A command that finds no room waits, in order, and starts by itself. `ai-office status`, the web UI and the building say that it waits for room on this PC. Change both under **Settings, Office**; they apply at once. After the upgrade as many run as turns do (`max_parallel_turns`), and 512 MB stays free. See [Keep your PC usable](docs/guides/pc-limits.md).
-- **A key or token you change or withdraw counts at once:** also for a worker in the middle of its turn, whose next request takes the new key, and for a key you change in `secrets.yaml` by hand. If the old key is refused after that, nobody is paused for it. Revoking a token or signing a browser out ends its live updates at once, and signing in again ends the earlier sign-in of that browser. After signing in with another Google client, the office withdraws the sign-in it replaced.
 - **Where a backend's key comes from:** `ai-office backend update <id> --clear-api-key-env` stops taking it from a variable. The office now says so when a variable is still used after you change or remove the stored key, also when that is `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, which it takes by itself.
 - **Forget your Google client** under **Settings, Tools** in the web UI and the building, also when no connection is left.
 - **A faster install on Linux and WSL2:** the guide says how to leave out a download of 236 MB for NVIDIA cards, which the office doesn't use.
+- **The doctor names more:** also projects that failed or ask for your help, and those paused by the rule for their text.
 
 ### Fixed
 
 - **One project folder that can't be written in** no longer keeps the whole office from starting, such as one of another user, or after a restore on a new computer.
 - **What a link named `.env` leads to stays hidden,** also when the link is gone. The office keeps a list in `.ai-office/hidden.json`; remove an entry there to show the file to workers again. See [the sandbox](SCHEMAS.md#execution-sandbox).
 - **Your git hooks and settings:** the sandbox and the file tools now also protect what git takes from elsewhere in a project: the folder that `core.hooksPath` names, `.husky`, included settings, what links in `.git` lead to, and bare repositories. The files beside a linked worker database are protected too. Workers can still run the scripts for your hooks, but no longer change them: do that yourself. In the few cases that can't be protected nothing runs, and the message says what to do. See [the sandbox](SCHEMAS.md#execution-sandbox).
+- **File tools check the file they really opened**, also for protected files, on Linux and in WSL. What a link named `.env` leads to in the project stays closed to them, as it is to code in the sandbox.
+- **No way past the sandbox to Windows:** with bubblewrap, a program without a network could still open a socket to the host of a virtual machine, such as Windows under WSL. It can't any more.
+- **Backends that redirect:** the office now sends requests for a model only to the address you set, and follows no redirect from there. When a server redirects, the backend stops with a message that names the address to set instead.
+- **A key or token you change or withdraw counts at once:** also for a worker in the middle of its turn, whose next request takes the new key, and for a key you change in `secrets.yaml` by hand. If the old key is refused after that, nobody is paused for it. Revoking a token or signing a browser out ends its live updates at once, and signing in again ends the earlier sign-in of that browser. After signing in with another Google client, the office withdraws the sign-in it replaced.
+- **A worker paused for its backend** goes on by itself, also after what it waits for changed.
 
 ## 0.7.1 (2026-12-30)
 
