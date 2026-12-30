@@ -96,6 +96,9 @@ async function leave() {
   await signOut();
   await router.push('/sign-in');
 }
+
+/** The name the daemon gives the token of the office itself; it tells a user nothing. */
+const OWN_TOKEN = 'bootstrap';
 </script>
 
 <template>
@@ -169,7 +172,7 @@ async function leave() {
         <span class="grow" />
         <NotificationBell />
         <ThemeSwitch />
-        <span v-if="session.name" class="muted who">{{ session.name }}</span>
+        <span v-if="session.name && session.name !== OWN_TOKEN" class="muted who">{{ session.name }}</span>
         <button class="button ghost small" type="button" title="Sign out" @click="leave">
           <LogOut aria-hidden="true" /><span class="sr-only">Sign out</span>
         </button>
