@@ -19,7 +19,7 @@ The web UI of [AI.Office](https://github.com/svanschooten/ai-office): the office
 | Audit | The hash-chained event log and its verification |
 | Settings (admin) | Backends (add, change, test, models, remove, connect Anthropic or OpenAI), the CEO's model, position templates as a form or as YAML, message templates with a preview, the search service behind `web_search`, `config.yaml` as a form with a safe restart, the names of workers, the signed-in browsers and access tokens, and the health of the office (what is wrong first) and its log |
 
-The bell in the top bar says what you are told of while you look elsewhere, and how: a popup, a sound and the number in the title of the tab ([more](../../docs/operations.md#be-told-what-waits-for-you)).
+The bell in the top bar says what you are told of while you look elsewhere, and how: a popup, a sound and the number in the title of the tab ([more](../../docs/guides/notifications.md)).
 
 It can be added to the home screen of a phone, and told there while it is closed ([more](../../docs/deployment.md#on-your-phone)). `public/sw.js` does that; it keeps no pages or answers. The icons in `public/icons` are drawn from `favicon.svg`.
 

@@ -42,6 +42,7 @@ A new one takes the next number, as `docs/decisions/<number>-<name>.md`, and a l
 | [034](docs/decisions/034-what-the-office-remembers-of-you.md) | What the Office Remembers of You | Accepted |
 | [035](docs/decisions/035-your-own-git.md) | Your Own Git | Accepted |
 | [036](docs/decisions/036-where-a-projects-text-may-go.md) | Where a Project's Text May Go | Accepted |
+| [037](docs/decisions/037-backup-and-restore.md) | Backup and Restore | Accepted |
 | [039](docs/decisions/039-the-web-ui-on-your-phone.md) | The Web UI on Your Phone | Accepted |
 
 ## Patterns
