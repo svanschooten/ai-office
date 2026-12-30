@@ -26,15 +26,7 @@ a line here, in a pull request of its own. A fault that is fixed at once needs n
 When all of a phase is done, its tickets move to `archive/tickets/`, and its lines to the
 archive.
 
-## Phases 25 and 26: Connections, memory, your own git, and release 0.7.0
-
-Most of it is [done](archive/phases-20-to-26.md#phase-25-connections-and-memory).
-
-- [x] [Sign in with a browser, for Gmail and Google Calendar](tickets/25-browser-sign-in.md)
-- [x] [Answer a service that asks you something first](tickets/25-service-questions.md)
-- [x] [Release 0.7.0](tickets/26-release-0.7.0.md)
-
-## First after 0.7.0: shorter documents
+## First: shorter documents
 
 Goal: you and the agents find what you need without reading everything.
 
