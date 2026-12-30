@@ -127,7 +127,7 @@ export class SavePoints implements SavePointService {
         if (this.closed) return;
         let files: SavedFiles | string;
         try {
-          files = await this.saved(projectId).save();
+          files = await this.now(projectId);
         } catch (error) {
           files = errorMessage(error);
           Logger.warn(`Could not save the files of project ${projectId}`, {
@@ -235,6 +235,12 @@ export class SavePoints implements SavePointService {
     });
   }
 
+  /** The files as they are now, also when there is no save point yet. */
+  private async now(projectId: ProjectId): Promise<SavedFiles> {
+    const { length } = await this.points.list(projectId);
+    return this.saved(projectId).save(length === 0);
+  }
+
   /** Read the files of a save point, or those of now without making one. */
   private async files<T>(
     projectId: ProjectId,
@@ -253,7 +259,7 @@ export class SavePoints implements SavePointService {
       read(
         folder,
         point === undefined
-          ? await folder.save()
+          ? await this.now(projectId)
           : { id: point.id, tree: point.tree!, leftOut: point.leftOut }
       )
     );

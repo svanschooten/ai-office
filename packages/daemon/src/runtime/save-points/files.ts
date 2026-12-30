@@ -196,13 +196,18 @@ export class SavedFolder {
     return run;
   }
 
-  /** The files as they are now. */
-  async save(): Promise<SavedFiles> {
+  /**
+   * The files as they are now.
+   * @param first There is no save point yet, so what was only looked at before
+   * decides nothing: what is ignored or a repository now, is
+   */
+  async save(first = false): Promise<SavedFiles> {
     await this.prepare();
     const root = this.root();
     if (at(root)?.isDirectory() !== true) {
       throw new ConflictError(`The project's folder ${root} is not there`);
     }
+    if (first) await this.forgetLooks();
     const saved = names(await this.git(['ls-files', '-z']));
     const { others, ignored } = await this.unsaved(root);
     if (saved.length + others.length > this.limits.files) {
@@ -266,6 +271,23 @@ export class SavedFolder {
       ignored,
       ownRules: ownRules(root, [...ignored, ...leftOut.map(l => l.path)]),
     };
+  }
+
+  /** Of the files that were found before, keep only what is found anew. */
+  private async forgetLooks(): Promise<void> {
+    fs.rmSync(path.join(this.repository, REPOSITORIES), { force: true });
+    const known = names(await this.git(['ls-files', '-z']));
+    if (known.length === 0) return;
+    const found = new Set(
+      names(
+        await this.git(['ls-files', '-z', '-o', '--exclude-standard'], {
+          index: path.join(this.repository, 'no-index'),
+        })
+      )
+    );
+    await this.git(['update-index', '-z', '--force-remove', '--stdin'], {
+      input: listOf(known.filter(file => !found.has(file))),
+    });
   }
 
   /**
