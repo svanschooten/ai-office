@@ -1701,6 +1701,16 @@ Goal: it doesn't get in the way of your PC, and you see what is wrong, also on y
 - [ ] **More in the doctor:** whether the database is whole, the age of the last backup, and
       what can be resumed.
 - [ ] **Health in the web UI and the building,** from the same checks.
+- [ ] **What credit is left,** per backend in the CLI, the web UI and the building
+      (2026-12-30). Read again every 5 minutes while you look, with a button to do it now.
+      Three cases, each said where the amount would stand:
+      - The provider tells: the amount, and when it was read. Venice does with the key the
+        office has.
+      - It would with another key or more rights: why, and how to change that if you want to,
+        with links. Such a key can often do more than call models, so the office says what
+        it could do, and never asks for one it doesn't need. To find out for Anthropic,
+        whose reports of cost need an admin key, and for OpenAI.
+      - It doesn't tell at all, or the model runs on your own computer: a short why.
 - [ ] **What happens when** WSL or Windows stops, the PC sleeps, a model server goes away or
       the power fails: tried, fixed where needed, and written down.
 - [ ] **The web UI on your phone:** to add to the home screen, with notifications while it
