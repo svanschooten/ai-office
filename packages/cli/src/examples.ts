@@ -279,6 +279,13 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   ],
   'memory edit': ['ai-office memory edit M1 "I write American English"'],
   'memory remove': ['ai-office memory remove M1'],
+  'memory suggest': ['ai-office memory suggest on'],
+  'memory proposals': ['ai-office memory proposals'],
+  'memory approve': [
+    'ai-office memory approve P1',
+    'ai-office memory approve P1 --text "I write American English"',
+  ],
+  'memory reject': ['ai-office memory reject P1'],
   'lesson list': ['ai-office lesson list --position coder'],
   'lesson proposals': ['ai-office lesson proposals --project <id>'],
   'lesson approve': [

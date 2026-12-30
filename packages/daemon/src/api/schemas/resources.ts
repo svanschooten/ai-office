@@ -1022,6 +1022,19 @@ export const MemoryFactResource = z
   })
   .meta({ id: 'MemoryFact' });
 
+/** A fact the office drafted: no agent gets it before you approve it. */
+export const MemoryProposalResource = z
+  .object({
+    id: z.string(),
+    text: z.string(),
+    /** Your own words that it comes from. */
+    said: z.string(),
+    /** Where you typed them; that project may be gone. */
+    projectId: z.string(),
+    createdAt: z.string(),
+  })
+  .meta({ id: 'MemoryProposal' });
+
 export const LessonResource = z
   .object({
     /** Made from its text, so an edited lesson has another. */

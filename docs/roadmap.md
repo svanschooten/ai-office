@@ -1603,8 +1603,8 @@ Goal: involved where you want to be, and nowhere else.
       GitLab, with a key.
 - [ ] Signing in with a browser, for Gmail and Google Calendar.
 - [ ] **Memory:** facts to approve, change and delete, in the CLI and the clients
-      ([ADR-034](../DESIGN.md)). Those you write yourself work in the CLI; the clients, and
-      facts that the office proposes, follow.
+      ([ADR-034](../DESIGN.md)). Both those you write yourself and those the
+      office proposes work in the CLI; the clients follow.
 - [ ] **A rule per project** for where its text may go, with Venice tried as a backend.
 - [ ] A test that a benchmark run gets no connections and no memory.
 - [ ] **Tests with orders planted in what a connection brings in:** a worker that follows

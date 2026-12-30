@@ -14,7 +14,7 @@ import {
   Success,
   ThreadResource,
 } from '../schemas/resources';
-import { IdParams, done, requireProject } from './common';
+import { IdParams, done, requireProject, hearUser } from './common';
 import type { ApiDeps } from './deps';
 
 const MessageFilter = PageQuery.extend({
@@ -256,8 +256,10 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       params: IdParams,
       body: z.strictObject({ response: z.string().min(1) }),
       response: Success,
-      handler: async ({ params, body }) => {
+      handler: async ({ params, body, principal }) => {
+        const projectId = await projectOfItem(params.id);
         await ceo.inbox.respondToInbox(params.id, body.response);
+        await hearUser(deps, principal, projectId, body.response);
         return done;
       },
     }),
