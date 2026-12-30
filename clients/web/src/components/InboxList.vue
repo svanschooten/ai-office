@@ -22,6 +22,7 @@ const pending = usePendingStaff();
 const staff = computed(() => pending.data.value ?? []);
 const decisions = computed(() => projects.data.value?.filter(p => AWAITS_USER.includes(p.status)) ?? []);
 const projectName = (id: string | undefined) => projects.data.value?.find(p => p.id === id)?.name ?? id;
+const isPaused = (id: string | undefined) => projects.data.value?.find(p => p.id === id)?.status === 'paused';
 
 /** Less what is among the decisions already. */
 const messages = computed(() =>
@@ -59,7 +60,7 @@ const empty = computed(
 
   <section v-if="checkpoints.length" class="stack-3">
     <h2 v-if="only === undefined">Checkpoints</h2>
-    <CheckpointCard v-for="{ item, id } in checkpoints" :id="id" :key="item.id" :project-id="item.projectId!" :project="projectName(item.projectId)" />
+    <CheckpointCard v-for="{ item, id } in checkpoints" :id="id" :key="item.id" :project-id="item.projectId!" :project="projectName(item.projectId)" :paused="isPaused(item.projectId)" />
   </section>
 
   <section v-if="written.length" class="stack-3">

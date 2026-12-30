@@ -26,7 +26,8 @@ export const nothingTyped = (): TypedCheckpoint => ({ kind: 'design', text: '', 
 /** What it says, or what is still wrong with it. */
 export function readCheckpoint({ kind, text, amount, approval }: TypedCheckpoint): { value?: NewCheckpoint; problem?: string } {
   if (kind === 'own') {
-    return text.trim() === '' ? { problem: 'Say when you want to look.' } : { value: { kind, text: text.trim(), approval } };
+    const said = text.replace(/\s+/g, ' ').trim();
+    return said === '' ? { problem: 'Say when you want to look.' } : { value: { kind, text: said, approval } };
   }
   if (kind !== 'cost') return { value: { kind, approval } };
   const dollars = amount.trim() === '' ? Number.NaN : Number(amount);

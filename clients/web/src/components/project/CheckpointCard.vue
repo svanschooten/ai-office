@@ -11,7 +11,7 @@ import { useAction } from '@/lib/action';
 import { answers } from '@/lib/drafts';
 import FileChanges from './FileChanges.vue';
 
-const props = defineProps<{ projectId: string; id: string; /** Its project's name, where that isn't clear. */ project?: string | undefined }>();
+const props = defineProps<{ projectId: string; id: string; /** Its project's name, where that isn't clear. */ project?: string | undefined; /** Its project is paused: it goes on once that is resumed. */ paused?: boolean }>();
 
 const all = useCheckpoints(() => props.projectId);
 const checkpoint = computed(() => all.data.value?.find(c => c.id === props.id));
@@ -82,7 +82,8 @@ async function ask() {
               <span class="label">What should change?</span>
               <textarea v-model="answers[draft]" class="textarea" rows="3" maxlength="20000" />
             </label>
-            <p class="muted">The team makes the change first. Then you look again, before the rest goes on.</p>
+            <p v-if="checkpoint.kind === 'cost'" class="muted">The team makes the change, and goes on with the rest. You are not asked about this amount again.</p>
+            <p v-else class="muted">The team makes the change first. Then you look again, before the rest goes on.</p>
             <div class="row">
               <button type="submit" class="button primary" :disabled="busy || !(answers[draft] ?? '').trim()">Ask for this change</button>
               <button type="button" class="button ghost" @click="asking = false">Cancel</button>
@@ -91,8 +92,9 @@ async function ask() {
           <div v-else class="row">
             <button type="button" class="button ok" :disabled="busy" @click="approve"><Check aria-hidden="true" />Approve</button>
             <button type="button" class="button" :disabled="busy" @click="asking = true"><PenLine aria-hidden="true" />Ask for a change</button>
-            <button type="button" class="button ghost" :disabled="busy" @click="stop"><Pause aria-hidden="true" />Pause the project</button>
+            <button v-if="!paused" type="button" class="button ghost" :disabled="busy" @click="stop"><Pause aria-hidden="true" />Pause the project</button>
           </div>
+          <p v-if="paused" class="muted">The project is paused: it goes on once you resume it.</p>
           <ErrorNote :error="error" />
         </template>
       </template>

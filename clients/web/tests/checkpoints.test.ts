@@ -102,6 +102,16 @@ describe('one that waits for you', () => {
     expect(answers).toEqual({});
   });
 
+  it('says that an amount comes once, and cannot pause what is paused', async () => {
+    list.value = [checkpoint('C1', { kind: 'cost', amount: 2, status: 'waiting' })];
+    const { view, button } = open({ status: 'paused' });
+    expect(button('Pause the project')).toBeUndefined();
+    expect(view.text()).toContain('once you resume it');
+    await button('Ask for a change')!.trigger('click');
+    expect(view.text()).toContain('not asked about this amount again');
+    expect(view.text()).not.toContain('you look again');
+  });
+
   it('can pause the project, and is only shown to a token that may read', async () => {
     const first = open();
     await first.button('Pause the project')!.trigger('click');
@@ -156,6 +166,13 @@ describe('the list of a project', () => {
     await type(after!, 't2 t3');
     await send();
     expect(api.patchProjectsByIdCheckpointsByCheckpoint).toHaveBeenCalledWith('p1', 'C1', { approval: true, after: ['T2', 'T3'] });
+    // The manager can leave a milestone without its tasks
+    list.value = [checkpoint('C3', { kind: 'milestones' })];
+    await flushPromises();
+    await button('Change')!.trigger('click');
+    await flushPromises();
+    expect(dialog().textContent).toContain('Reached once these tasks are done');
+    await press('Cancel');
     // One the office sees by itself has no tasks to name
     list.value = [checkpoint('C2', { kind: 'result' })];
     await flushPromises();

@@ -53,7 +53,7 @@ const edit = (was: Checkpoint) => {
   };
 };
 /** The office itself sees when the others are reached. */
-const placed = computed(() => ['own', 'design'].includes(form.value?.was?.kind ?? '') && !planning.value);
+const placed = computed(() => ['own', 'design', 'milestones'].includes(form.value?.was?.kind ?? '') && !planning.value);
 
 async function save() {
   const { value } = read.value;
@@ -106,7 +106,7 @@ const limit = (event: Event) => {
       <button v-if="mayChange" type="button" class="button small" @click="add"><Plus aria-hidden="true" />Add</button>
     </header>
     <ErrorNote :error="query.error.value" />
-    <CheckpointCard v-for="c in waiting" :id="c.id" :key="`card-${c.id}`" :project-id="project.id" />
+    <CheckpointCard v-for="c in waiting" :id="c.id" :key="`card-${c.id}`" :project-id="project.id" :paused="project.status === 'paused'" />
     <p v-if="query.data.value && all.length === 0" class="muted">None: the team works on until the project is completed. Add one where you want to look first.</p>
     <p v-else-if="proposed" class="muted">Those proposed count once you approve the plan. Drop what you don’t want.</p>
     <ul v-if="all.length">
