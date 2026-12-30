@@ -85,7 +85,7 @@ No project or routine goes on by itself. The office puts a list of what to look 
 - **Look at the projects** that were at work, and resume them. Their files may be newer than the backup.
 - **Resume the routines** you want.
 - Tools of connections ask you first again. Text rules, and what the office remembers of you, are those of the day of the backup, also what you changed or removed since.
-- Messages to the CEO that waited when the backup was made are answered now, also if that was done before. The list says how many.
+- The CEO now answers the messages that waited for it when the backup was made, also if it did so before. The list says how many.
 
 ### Go back
 
