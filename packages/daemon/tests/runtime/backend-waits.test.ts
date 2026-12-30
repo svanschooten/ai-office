@@ -145,6 +145,18 @@ describe('BackendWaits', () => {
     expect(told).toHaveLength(1);
   });
 
+  it('tells it at a later look when it could not be told', async () => {
+    const waits = await office();
+    const { deps } = waits as unknown as { deps: { tell: unknown } };
+    const { tell } = deps;
+    deps.tell = () => Promise.reject(new Error('the disk is full'));
+    await waits.isAway('lmstudio', REFUSED);
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    deps.tell = tell;
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(told).toHaveLength(1);
+  });
+
   it('looks at once when something changed, such as the address', async () => {
     const waits = await office();
     await waits.isAway('lmstudio', REFUSED);

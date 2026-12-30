@@ -205,9 +205,16 @@ export class BackendWaits {
     ) {
       return;
     }
+    try {
+      await this.deps.tell(wait);
+    } catch (error) {
+      Logger.warn('Could not tell the user that a backend is away', {
+        error: errorMessage(error),
+      });
+      return; // Again at the next look
+    }
     this.told[wait.backend] = new Date(now).toISOString();
     this.keep();
-    await this.deps.tell(wait);
   }
 
   private keep(): void {
