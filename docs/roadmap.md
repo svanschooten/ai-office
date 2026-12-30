@@ -62,7 +62,7 @@ Goal: it doesn't get in the way of your PC, and you see what is wrong, also on y
 - [x] [More in the doctor](tickets/29-doctor.md)
 - [x] [Health in the web UI and the building](tickets/29-health.md)
 - [x] [What credit is left, per backend](tickets/29-credit-left.md)
-- [ ] [What happens when the PC, WSL or a model stops](tickets/29-when-things-stop.md)
+- [x] [What happens when the PC, WSL or a model stops](tickets/29-when-things-stop.md)
 - [x] [The web UI on your phone](tickets/29-phone-app.md)
 - [x] [Research: as easy as Claude Code on a phone](tickets/29-phone-research.md)
 - [ ] [Release 0.8.0](tickets/29-release-0.8.0.md)

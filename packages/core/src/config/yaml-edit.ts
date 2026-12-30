@@ -125,7 +125,12 @@ export function writeFileAtomic(
     `.${path.basename(filePath)}.${process.pid}.${Date.now()}.tmp`
   );
   try {
-    fs.writeFileSync(tmp, content, { encoding: 'utf8', mode, flag: 'wx' });
+    fs.writeFileSync(tmp, content, {
+      encoding: 'utf8',
+      mode,
+      flag: 'wx',
+      flush: true, // on the disk before the name is, for when the power fails
+    });
     fs.chmodSync(tmp, mode); // in case the umask stripped bits we asked for
     fs.renameSync(tmp, filePath);
   } catch (error) {

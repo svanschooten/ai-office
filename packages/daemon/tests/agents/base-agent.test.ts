@@ -1,5 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { looseSchemas, lookupFilters } from '../../src/agents/base-agent';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import {
+  CallDeadline,
+  looseSchemas,
+  lookupFilters,
+} from '../../src/agents/base-agent';
 import { LookupFilter } from '../../src/agents/lookup-filter';
 
 describe('tool schemas on a backend that is not OpenAI', () => {
@@ -45,5 +49,21 @@ describe('lookups kept in the prompt', () => {
     expect(lookupFilters('ollama')).toEqual(steps);
     expect(lookupFilters('anthropic', 'https://proxy.example')).toEqual(steps);
     expect(lookupFilters('anthropic')).toEqual([]);
+  });
+});
+
+describe('the deadline of a model call', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  it('does not count the time that the PC slept', async () => {
+    const deadline = new CallDeadline(60_000);
+    await vi.advanceTimersByTimeAsync(10_000);
+    vi.setSystemTime(Date.now() + 8 * 3_600_000);
+    await deadline.hold(Promise.resolve());
+    await vi.advanceTimersByTimeAsync(40_000);
+    expect(deadline.signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(deadline.signal.aborted).toBe(true);
   });
 });

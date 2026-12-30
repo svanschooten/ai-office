@@ -23,7 +23,7 @@ ai-office start
 
 The next start brings back the workers of active projects, each with the template version it was hired with, and work carries on.
 
-After a crash, projects that were staffing, planning or executing are paused, with a notice in your inbox. Check their files, then run `ai-office project resume`. Nothing is analysed again.
+After a crash, projects that were staffing, planning or executing are paused, with a notice in your inbox. Check their files, then run `ai-office project resume`. Nothing is analysed again. [More on this](guides/when-things-stop.md).
 
 ### When the office can't start with your settings
 
@@ -353,6 +353,10 @@ Short facts about you that every worker gets. [The guide](guides/memory.md).
 ## Where the text of a project may go
 
 To any model, to local and private ones, or to local ones only. [The guide](guides/text-rule.md).
+
+## When the PC, WSL or a model stops
+
+What the office does by itself after a power failure, sleep, or a model server that went away, and what you do. [The guide](guides/when-things-stop.md).
 
 ## What programs of your workers can reach
 

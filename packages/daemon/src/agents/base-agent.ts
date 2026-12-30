@@ -774,10 +774,13 @@ async function within(done: Promise<void>, graceMs?: number): Promise<void> {
   clearTimeout(timer);
 }
 
-/** How long a model call may still take; it stands still while held. */
-class CallDeadline {
+/**
+ * How long a model call may still take; it stands still while held. Not by the
+ * time of day, which jumps when the PC wakes up, as timers don't.
+ */
+export class CallDeadline {
   private readonly controller = new AbortController();
-  readonly signal = this.controller.signal;
+  readonly signal: AbortSignal = this.controller.signal;
   private left: number;
   private since = 0;
   private holds = 0;
@@ -792,7 +795,7 @@ class CallDeadline {
   hold<T>(work: Promise<T>): Promise<T> {
     if (this.holds++ === 0) {
       this.clear();
-      this.left -= Date.now() - this.since;
+      this.left -= performance.now() - this.since;
     }
     return work.finally(() => {
       if (--this.holds === 0) this.run();
@@ -805,7 +808,7 @@ class CallDeadline {
   }
 
   private run(): void {
-    this.since = Date.now();
+    this.since = performance.now();
     this.timer = setTimeout(
       () => this.controller.abort(),
       Math.max(0, this.left)

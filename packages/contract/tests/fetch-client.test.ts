@@ -312,4 +312,27 @@ describe('FetchApiClient', () => {
     expect(error).toBeInstanceOf(UnreachableError);
     expect(error.message).toContain('the stream went silent');
   });
+
+  it('gives up on an answer that never ends, when fetch forgets its signal', async () => {
+    const { response } = answer(200, '');
+    const never = () => new Promise<never>(() => undefined);
+    vi.stubGlobal('fetch', async () => ({
+      ...response,
+      text: never,
+      body: { getReader: () => ({ read: never, cancel: async () => {} }) },
+    }));
+    const client = new FetchApiClient({ baseUrl: 'https://office:5300' });
+    await expect(client.getHealth({ timeoutMs: 20 })).rejects.toThrow(
+      'no answer within 0.02s'
+    );
+
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(new Error('enough')), 20);
+    await expect(client.stream({}, stop.signal).next()).rejects.toThrow(
+      'enough'
+    );
+    await expect(
+      client.stream({}, new AbortController().signal, 20).next()
+    ).rejects.toThrow('the stream went silent');
+  });
 });

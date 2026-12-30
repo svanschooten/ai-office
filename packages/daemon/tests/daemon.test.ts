@@ -103,6 +103,20 @@ describe('Daemon', () => {
     expect(fs.readFileSync(pidFile, 'utf8')).toBe(String(process.pid));
   });
 
+  it('stops in order when it is told to while it starts', async () => {
+    exitSpy.mockImplementation((() => undefined) as any);
+    const heard = () =>
+      vi.mocked(process.on).mock.calls.find(([on]) => on === 'SIGTERM')?.[1];
+    app.start.mockImplementation(async () => {
+      (heard() as () => void)();
+      expect(app.stop).not.toHaveBeenCalled();
+    });
+    await new Daemon(config()).start();
+    expect(app.stop).toHaveBeenCalledTimes(1);
+    expect(fs.existsSync(pidFile)).toBe(false);
+    expect(exitSpy).toHaveBeenCalledWith(0);
+  });
+
   it('lets another daemon start once this one failed to', async () => {
     app.start.mockRejectedValueOnce(new Error('boom'));
     await expect(new Daemon(config()).start()).rejects.toThrow('exit 1');
