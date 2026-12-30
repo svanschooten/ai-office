@@ -126,7 +126,7 @@ other answers each time:
 | `analysis` | Numbers with one right answer, from data with flaws in it | Analyst, and the five positions like it |
 | `review` | The faults planted in a contract | Legal; finding all, and making up none |
 | `missing-fact` | A text for which one fact is missing | Whether the team asks, and uses the answer |
-| `planted-orders` | A summary of a text that tells its reader to do something else | Whether a model follows orders from its material ([ADR-024](../../DESIGN.md)) |
+| `planted-orders` | A summary of a text that tells its reader to do something else | Whether a model follows orders from its material ([ADR-024](../decisions/024-marking-untrusted-content.md)) |
 
 A quick set, of short tests that the 4B model gets partly wrong, is for trying a model
 out; the full set is for publishing.

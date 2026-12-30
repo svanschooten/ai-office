@@ -1,8 +1,12 @@
-/** The roadmap and its tickets belong together, and their links lead somewhere. */
+/**
+ * The roadmap and its tickets belong together, as do the list of decisions and
+ * their files, and all their links lead somewhere.
+ */
 import * as fs from 'fs';
 import * as path from 'path';
 
 const ROADMAP = 'docs/roadmap.md';
+const DECISIONS = 'DESIGN.md';
 const markdown = (folder: string): string[] =>
   fs
     .readdirSync(folder)
@@ -27,17 +31,33 @@ it('has one line for each ticket', () => {
   expect(linked.sort()).toEqual(markdown('docs/tickets').sort());
 });
 
-it.each([ROADMAP, ...markdown('docs/tickets'), ...markdown('docs/archive')])(
-  'has only links that lead somewhere: %s',
-  file => {
-    const broken = [...read(file).matchAll(/\]\((?!\w+:)([^)\s]+)\)/g)]
-      .map(([, link]) => link!)
-      .filter(link => {
-        const [to = '', anchor] = link.split('#');
-        const target = to === '' ? file : path.join(path.dirname(file), to);
-        if (!fs.existsSync(target)) return true;
-        return anchor !== undefined && !anchors(target).includes(anchor);
-      });
-    expect(broken).toEqual([]);
-  }
-);
+it('has one line for each decision, with its number and its title', () => {
+  const lines = [
+    ...read(DECISIONS).matchAll(
+      /^\| \[(\d{3})\]\((docs\/decisions\/.+?\.md)\) \| (.+?) \|/gm
+    ),
+  ].map(([, number, file, title]) => `${file} # ADR-${number}: ${title}`);
+  expect(lines).toEqual(
+    markdown('docs/decisions')
+      .sort()
+      .map(file => `${file} ${read(file).split('\n')[0]}`)
+  );
+});
+
+it.each([
+  ROADMAP,
+  DECISIONS,
+  ...markdown('docs/tickets'),
+  ...markdown('docs/archive'),
+  ...markdown('docs/decisions'),
+])('has only links that lead somewhere: %s', file => {
+  const broken = [...read(file).matchAll(/\]\((?!\w+:)([^)\s]+)\)/g)]
+    .map(([, link]) => link!)
+    .filter(link => {
+      const [to = '', anchor] = link.split('#');
+      const target = to === '' ? file : path.join(path.dirname(file), to);
+      if (!fs.existsSync(target)) return true;
+      return anchor !== undefined && !anchors(target).includes(anchor);
+    });
+  expect(broken).toEqual([]);
+});
