@@ -1,9 +1,5 @@
 import { z } from 'zod';
-import {
-  NotFoundError,
-  ValidationError,
-  errorMessage,
-} from '@svanschooten/ai-office-core/errors';
+import { NotFoundError } from '@svanschooten/ai-office-core/errors';
 import {
   ParsedDocument,
   ProjectDocument,
@@ -14,7 +10,6 @@ import { shownQuestions } from '@svanschooten/ai-office-core/project-questions';
 import { ProposalPatchSchema } from '@svanschooten/ai-office-core/team-proposal';
 import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
 import { ApiError } from '../errors';
-import { validateRootDirectory } from '../guards';
 import { PageQuery, byAge, pageOf, paginate } from '../pagination';
 import { Route, route, Versioned } from '../route';
 import {
@@ -30,7 +25,7 @@ import {
   TeamProposalResource,
   TeamResource,
 } from '../schemas/resources';
-import { BudgetBody, IdParams, done, requireProject } from './common';
+import { BudgetBody, IdParams, done, requireProject, safeRoot } from './common';
 import type { ApiDeps } from './deps';
 
 /**
@@ -92,8 +87,16 @@ const AnswerBody = z.strictObject({
   answer: z.string().trim().min(1),
 });
 
+/** A small job has no document, but its folder may hold a project's. */
+async function documentOf(
+  { kind, rootDirectory }: Project,
+  read: (document: ProjectDocument) => Promise<string | undefined>
+): Promise<string | undefined> {
+  return kind === 'job' ? undefined : read(new ProjectDocument(rootDirectory));
+}
+
 async function answersOf(project: Project) {
-  const text = await new ProjectDocument(project.rootDirectory).read();
+  const text = await documentOf(project, doc => doc.read());
   return {
     projectId: project.id,
     status: project.status,
@@ -122,14 +125,6 @@ export function projectRoutes(deps: ApiDeps): Route[] {
     schema: TeamProposalResource,
     key: ({ id }) => `proposal:${id}`,
     load: ({ id }) => ceo.proposals.getTeamProposal(id),
-  };
-
-  const safeRoot = (rootDirectory: string): string => {
-    try {
-      return validateRootDirectory(rootDirectory, deps.workspace);
-    } catch (error) {
-      throw new ValidationError('rootDirectory', errorMessage(error));
-    }
   };
 
   const staffRequest = (id: string) =>
@@ -189,7 +184,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
         ceo.projects.submitProject({
           description: body.description,
           name: body.name,
-          rootDirectory: safeRoot(body.rootDirectory),
+          rootDirectory: safeRoot(deps, body.rootDirectory),
           acceptOfficeFiles: body.acceptOfficeFiles,
         }),
     }),
@@ -234,7 +229,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
         const update = { ...fields } as Partial<Project>;
         if (body.draftLessons === null) update.draftLessons = undefined;
         if (body.rootDirectory !== undefined) {
-          update.rootDirectory = safeRoot(body.rootDirectory);
+          update.rootDirectory = safeRoot(deps, body.rootDirectory);
         }
         return ceo.projects.updateProject(params.id, update, {
           acceptOfficeFiles,
@@ -387,9 +382,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       response: PlanResource,
       handler: async ({ params }) => {
         const found = requireProject(deps, params.id);
-        const text = await new ProjectDocument(
-          found.rootDirectory
-        ).readLatest();
+        const text = await documentOf(found, doc => doc.readLatest());
         const plan = new ParsedDocument(text ?? '').get('Plan') ?? '';
         return {
           projectId: found.id,

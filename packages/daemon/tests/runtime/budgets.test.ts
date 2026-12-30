@@ -172,6 +172,20 @@ describe('budgets', () => {
     expect(totals.calls).toBeLessThan(calls);
   });
 
+  it('holds a small job to the budget of jobs, not of projects', async () => {
+    await setUp({ project: { tokens: 100_000 }, job: { tokens: 50 } });
+    const p = await project();
+    expect(await budgets.over('p1')).toBeUndefined();
+    p.kind = 'job';
+    loopForever();
+    await hire('alice');
+    await send('alice', 't1');
+    await eventually(() => expect(p.status).toBe('paused'));
+    expect(p.pauseReason).toBe('budget');
+    const [notice] = await database.getInbox();
+    expect(notice!.markdown).toContain('ai-office job to-project p1');
+  });
+
   it('prices what came from the cache, or went into it, apart', async () => {
     const cost = async (cachePrices?: object) => {
       await setUp({}, undefined, true, cachePrices);

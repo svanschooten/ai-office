@@ -63,6 +63,7 @@ Options:
 Commands:
   office              Run and check the office
   project             Manage projects
+  job                 Small jobs: one worker does it, without a team or a plan
   folder              See and make the folders a project can have
   approve             Approve a team, a plan or proposed staff
   reject              Reject a team, a plan or proposed staff
@@ -716,6 +717,104 @@ Options:
 
 Examples:
   $ ai-office project budget --tokens 2000000 --cost 5
+```
+
+## ai-office job
+
+```text
+Usage: ai-office job [options] [command]
+
+Small jobs: one worker does it, without a team or a plan
+
+Options:
+  -h, --help                      display help for command
+
+Commands:
+  start [options] <what>          Have one worker do something, by default in this folder
+  list                            List the small jobs
+  continue [options] <id> [note]  Have a job that stopped go on, or tell its worker
+                                  something
+  to-project <id>                 Make a job that is too large a project with a team
+
+Examples:
+  $ ai-office job start "Summarize the PDF files in this folder"
+```
+
+## ai-office job start
+
+```text
+Usage: ai-office job start [options] <what>
+
+Have one worker do something, by default in this folder
+
+Arguments:
+  what                What to do, or - to read it from stdin
+
+Options:
+  -n, --name <name>   Name of the job
+  -d, --dir <folder>  The folder to work in, on the daemon's machine (default: this one)
+  --position <id>     Who does it (default: assistant)
+  --backend <id>      Backend, instead of the position's own
+  --model <model>     Model, instead of the position's own
+  --tokens <number>   Tokens it may use (default: budgets.job of the settings)
+  --cost <dollars>    What it may cost (default: budgets.job of the settings)
+  -h, --help          display help for command
+
+Examples:
+  $ ai-office job start "Summarize the PDF files in this folder"
+  $ ai-office job start "Fix the broken links in the docs" --dir ~/code/shop --position coder --cost 0.50
+```
+
+## ai-office job list
+
+```text
+Usage: ai-office job list [options]
+
+List the small jobs
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office job list
+```
+
+## ai-office job continue
+
+```text
+Usage: ai-office job continue [options] <id> [note]
+
+Have a job that stopped go on, or tell its worker something
+
+Arguments:
+  id                 ID of the job: see ai-office job list
+  note               Your answer or a hint, or - to read it from stdin
+
+Options:
+  --tokens <number>  Tokens it may use on top of what it did
+  --cost <dollars>   What it may cost on top of what it did
+  -h, --help         display help for command
+
+Examples:
+  $ ai-office job continue <id> "Use the file from last month"
+  $ ai-office job continue <id> --cost 0.50
+```
+
+## ai-office job to-project
+
+```text
+Usage: ai-office job to-project [options] <id>
+
+Make a job that is too large a project with a team
+
+Arguments:
+  id          ID of the job: see ai-office job list
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office job to-project <id>
 ```
 
 ## ai-office folder

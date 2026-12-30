@@ -389,6 +389,8 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'patch /auth/session': { onComputer: true },
   'post /auth/sign-in-link': { remember: true },
   'post /tokens': { name: 'x', scopes: ['read'] },
+  'post /jobs': { description: 'x', rootDirectory: '/tmp/x' },
+  'post /jobs/:id/continue': { note: 'x' },
   'post /projects': { description: 'x', rootDirectory: '/tmp/x' },
   'post /folders': { path: '/tmp/x' },
   'patch /projects/:id': { name: 'x' },

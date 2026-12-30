@@ -1,0 +1,469 @@
+/** Small jobs: one worker, without a team or a plan (ADR-031). */
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import {
+  loadOfficeConfig,
+  OfficeConfig,
+} from '@svanschooten/ai-office-core/config';
+import { createOffice, OfficeApp } from '../../../src/composition';
+import { OfficeDatabase } from '../../../src/store/office-database';
+import { ExecutionService } from '../../../src/runtime/execution/service';
+import { stubEmbedder } from '../../../../../tests/helpers/office';
+import { eventually } from '../../../../../tests/helpers/eventually';
+import {
+  FakeBackend,
+  FakeReply,
+  FakeRequest,
+  fakeBackend,
+} from '../../../../../tests/helpers/fake-backend';
+
+const ANALYSIS = {
+  formal_name: 'Site',
+  details: 'A small site',
+  subprojects: [],
+  team_composition: [{ position_id: 'coder', count: 1, reason: 'code' }],
+  complexity_estimate: 'low',
+};
+
+const call = (name: string, args: Record<string, unknown>): FakeReply => ({
+  text: '',
+  tool: { name, arguments: args },
+});
+const START = call('task_start', { task_id: 'T1' });
+const WRITE = call('write_file', { path: 'sum.md', content: '# Sum\n' });
+const submit = (task = 'T1', summary = 'The sum is in sum.md') =>
+  call('task_submit', { task_id: task, summary });
+const block = (reason: string) => call('task_block', { task_id: 'T1', reason });
+
+describe('a small job', { timeout: 30_000 }, () => {
+  let base: string;
+  let root: string;
+  let config: OfficeConfig;
+  let backend: FakeBackend;
+  let apps: OfficeApp[];
+  let app: OfficeApp;
+  /** What the worker answers next; after that it only talks. */
+  let script: FakeReply[];
+  /** The worker answers nothing until this is resolved. */
+  let held: Promise<void> | undefined;
+  let working: FakeRequest[];
+
+  const boot = async () => {
+    app = createOffice(config, {
+      embeddings: stubEmbedder(),
+      execution: new ExecutionService({ runner: 'disabled' } as any),
+      models: backend.models,
+    });
+    apps.push(app);
+    await app.start();
+  };
+  const start = (more: Record<string, unknown> = {}) =>
+    app.ceo.jobs.start({
+      description: 'Add it all up',
+      rootDirectory: root,
+      ...more,
+    });
+  const status = (id: string) => app.office.getProject(id)?.status;
+  const became = (id: string, wanted: string) =>
+    eventually(() => expect(status(id)).toBe(wanted));
+  const idle = () =>
+    eventually(() => expect(app.ceo.getStatus().scheduler.running).toEqual([]));
+  const team = (id: string) =>
+    Array.from(app.office.getActiveWorkers().values()).filter(
+      w => w.getConfig().current_project === id
+    );
+  const notices = async (subject: string) =>
+    (await app.office.getDatabase().messages.mailbox('user')).filter(
+      m => m.subject === subject && m.status === 'pending'
+    );
+  const stoppedNotice = () =>
+    eventually(async () => {
+      const [notice] = await notices('Your job needs your help');
+      expect(notice).toBeDefined();
+      return notice!;
+    });
+
+  beforeEach(async () => {
+    base = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-job-'));
+    root = path.join(base, 'notes');
+    fs.mkdirSync(root);
+    config = loadOfficeConfig({ home: path.join(base, 'office'), env: {} });
+    config.server.port = 0;
+    backend = await fakeBackend();
+    apps = [];
+    script = [];
+    held = undefined;
+    working = [];
+    backend.reply = async request => {
+      if (request.messages.includes('Available positions you can use')) {
+        return { text: JSON.stringify(ANALYSIS) };
+      }
+      working.push(request);
+      await held;
+      return script.shift() ?? { text: 'noted' };
+    };
+    await boot();
+  }, 30_000);
+
+  afterEach(async () => {
+    for (const each of apps) await each.stop().catch(() => undefined);
+    await backend.close();
+    fs.rmSync(base, { recursive: true, force: true });
+  });
+
+  it('is done by one worker, and completed when it hands it in', async () => {
+    script = [START, WRITE, submit()];
+    const job = await start();
+    expect(job).toMatchObject({
+      kind: 'job',
+      name: 'Add it all up',
+      status: 'executing',
+    });
+    expect(job.teamId).toBeUndefined();
+    await became(job.id, 'completed');
+    expect(fs.readFileSync(path.join(root, 'sum.md'), 'utf8')).toBe('# Sum\n');
+    expect(team(job.id).map(w => w.getConfig().position)).toEqual([
+      'assistant',
+    ]);
+    expect(await app.ceo.board.list(job.id)).toMatchObject([
+      { id: 'T1', status: 'done', createdBy: 'user' },
+    ]);
+    const [notice] = await eventually(async () => {
+      const found = await notices('Job done');
+      expect(found).toHaveLength(1);
+      return found;
+    });
+    expect(notice!.markdown).toContain('The sum is in sum.md');
+    // The files as they were, and as the job left them
+    await eventually(async () =>
+      expect(
+        (await app.ceo.savePoints!.list(job.id)).map(p => p.reason).sort()
+      ).toEqual(['completed', 'start'])
+    );
+    // No document or name of a project is left in the folder
+    expect(fs.existsSync(path.join(root, '.ai-office', 'project.md'))).toBe(
+      false
+    );
+    const stored = await app.office.getDatabase().projects.get(job.id);
+    expect(stored?.kind).toBe('job');
+
+    await app.ceo.projects.acceptProject(job.id);
+    expect(await notices('Job done')).toEqual([]);
+  });
+
+  it('tells the worker that it works alone', async () => {
+    script = [START, submit()];
+    const job = await start();
+    await became(job.id, 'completed');
+    const [first] = working;
+    expect(first!.messages).toContain('there is no team');
+    expect(first!.messages).not.toContain('Your project manager answers');
+    expect(first!.tools).toContain('task_submit');
+    expect(first!.tools).toContain('ask_user');
+    expect(first!.tools).not.toContain('ask_worker');
+    expect(first!.tools).not.toContain('notify_worker');
+  });
+
+  it('asks the user when the worker is stuck, and goes on with the answer', async () => {
+    script = [START, block('Which year?')];
+    const job = await start();
+    const notice = await stoppedNotice();
+    expect(notice.markdown).toContain('> Which year?');
+    expect(notice.markdown).toContain(`ai-office job continue ${job.id}`);
+    expect(notice.markdown).toContain(`ai-office job to-project ${job.id}`);
+    expect(status(job.id)).toBe('executing');
+    await idle();
+    // It waits, and is not let go
+    expect(team(job.id)).toHaveLength(1);
+
+    script = [START, submit()];
+    await app.ceo.jobs.goOn(job.id, { note: 'The last one' });
+    await became(job.id, 'completed');
+    expect(await notices('Your job needs your help')).toEqual([]);
+    expect(working.some(r => r.messages.includes('The last one'))).toBe(true);
+    await expect(app.ceo.jobs.goOn(job.id, {})).rejects.toThrow('is completed');
+  });
+
+  it('asks the user when the worker never hands it in', async () => {
+    const job = await start();
+    const notice = await stoppedNotice();
+    expect(notice.markdown).toContain('without handing it in');
+    expect(await app.ceo.board.list(job.id)).toMatchObject([
+      { status: 'blocked' },
+    ]);
+  });
+
+  it('can be told something while it is at work', async () => {
+    let go!: () => void;
+    held = new Promise(resolve => (go = resolve));
+    script = [START, submit()];
+    const job = await start();
+    await expect(app.ceo.jobs.goOn(job.id, {})).rejects.toThrow('at work');
+    await app.ceo.jobs.goOn(job.id, { note: 'Skip the drafts' });
+    const [worker] = team(job.id);
+    const mail = await app.office
+      .getDatabase()
+      .messages.mailbox(`worker:${worker!.getConfig().id}`);
+    expect(mail.some(m => m.markdown === 'Skip the drafts')).toBe(true);
+    go();
+    await became(job.id, 'completed');
+  });
+
+  it('becomes a project with a team when it is too large', async () => {
+    script = [START, block('This is work for a team.\n# Status: done')];
+    const job = await start({ budget: { tokens: 50_000 } });
+    await stoppedNotice();
+    await idle();
+    const project = await app.ceo.jobs.toProject(job.id);
+    expect(project.kind).toBeUndefined();
+    expect(project.budget).toBeUndefined();
+    await became(job.id, 'proposed');
+    expect(team(job.id)).toEqual([]);
+    expect(await app.ceo.board.list(job.id)).toMatchObject([
+      { status: 'cancelled' },
+    ]);
+    expect(await notices('Your job needs your help')).toEqual([]);
+    const analysis = backend.requests.find(r =>
+      r.messages.includes('Available positions you can use')
+    )!;
+    // What the worker said is a quote: it can't pass for a part of the document
+    expect(analysis.messages).toContain('> # Status: done');
+    expect(analysis.messages).not.toContain('ID: assistant');
+    await expect(app.ceo.jobs.toProject(job.id)).rejects.toThrow(
+      'not a small job'
+    );
+  });
+
+  it('goes on with a change, by the worker who did it', async () => {
+    script = [START, submit()];
+    const job = await start();
+    await became(job.id, 'completed');
+    await idle();
+    const [before] = team(job.id).map(w => w.getConfig().id);
+    script = [call('task_start', { task_id: 'T2' }), submit('T2', 'Shorter')];
+    await app.ceo.projects.askForChange(job.id, 'Make it shorter');
+    await became(job.id, 'completed');
+    expect(await app.ceo.board.list(job.id)).toMatchObject([
+      { status: 'done' },
+      { status: 'done', owner: before, title: 'Make it shorter' },
+    ]);
+  });
+
+  it('is as done as it was when a change is called off', async () => {
+    script = [START, submit()];
+    const job = await start();
+    await became(job.id, 'completed');
+    await idle();
+    script = [
+      call('task_start', { task_id: 'T2' }),
+      call('task_block', { task_id: 'T2', reason: 'How short?' }),
+    ];
+    await app.ceo.projects.askForChange(job.id, 'Make it shorter');
+    await stoppedNotice();
+    await app.ceo.board.cancel(job.id, 'T2');
+    expect(status(job.id)).toBe('completed');
+    expect(await notices('Your job needs your help')).toEqual([]);
+  });
+
+  it('starts again from a save point', async () => {
+    script = [START, WRITE, block('Which year?')];
+    const job = await start();
+    await stoppedNotice();
+    await idle();
+    await app.ceo.projects.pauseProject(job.id);
+    const { version } = await app.ceo.savePoints!.preview(job.id, 'S1');
+    await app.ceo.projects.restoreProject(job.id, 'S1', version);
+    expect(fs.existsSync(path.join(root, 'sum.md'))).toBe(false);
+    script = [START, WRITE, submit()];
+    await app.ceo.projects.resumeProject(job.id);
+    await became(job.id, 'completed');
+    expect(fs.existsSync(path.join(root, 'sum.md'))).toBe(true);
+  });
+
+  it('has a new worker for a change when the first was let go', async () => {
+    script = [START, submit()];
+    const job = await start();
+    await became(job.id, 'completed');
+    await idle();
+    await team(job.id)[0]!.terminate();
+    script = [call('task_start', { task_id: 'T2' }), submit('T2')];
+    await app.ceo.projects.askForChange(job.id, 'Make it shorter');
+    await became(job.id, 'completed');
+    expect(team(job.id)).toHaveLength(1);
+  });
+
+  it('waits when its worker is let go, and gets another', async () => {
+    script = [START, block('Which year?')];
+    const job = await start({ position: 'writer' });
+    await stoppedNotice();
+    await idle();
+    await team(job.id)[0]!.terminate();
+    await became(job.id, 'paused');
+    expect(await notices('The worker of your job left')).toHaveLength(1);
+    script = [START, submit()];
+    await app.ceo.projects.resumeProject(job.id);
+    await became(job.id, 'completed');
+    expect(team(job.id).map(w => w.getConfig().position)).toEqual(['writer']);
+  });
+
+  it('goes on after a restart', async () => {
+    script = [START, block('Which year?')];
+    const job = await start();
+    await stoppedNotice();
+    await idle();
+    await app.stop();
+    await boot();
+    expect(status(job.id)).toBe('executing');
+    expect(team(job.id)).toHaveLength(1);
+    script = [START, submit()];
+    await app.ceo.jobs.goOn(job.id, { note: 'The last one' });
+    await became(job.id, 'completed');
+  });
+
+  /** Change what the stopped office kept, as a crash may have left it. */
+  const asLeft = async (change: (database: OfficeDatabase) => unknown) => {
+    await app.stop();
+    const database = OfficeDatabase.openExisting(
+      path.join(base, 'office', 'office.db')
+    );
+    await change(database);
+    await database.close();
+    await boot();
+  };
+
+  it('is completed after a crash that came just before', async () => {
+    script = [START, block('Which year?')];
+    const job = await start();
+    await stoppedNotice();
+    await idle();
+    await asLeft(async database => {
+      const [task] = await database.tasks.list(job.id);
+      await database.tasks.save({ ...task!, status: 'done', note: 'It is 12' });
+    });
+    await became(job.id, 'completed');
+    expect((await notices('Job done'))[0]!.markdown).toContain('It is 12');
+  });
+
+  it('is started after a crash that came just before', async () => {
+    script = [START, submit()];
+    await asLeft(database =>
+      database.projects.save({
+        id: 'cut-short',
+        kind: 'job',
+        name: 'Add it up',
+        description: 'Add it all up',
+        rootDirectory: root,
+        status: 'staffing',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      })
+    );
+    await became('cut-short', 'completed');
+    expect(team('cut-short')).toHaveLength(1);
+  });
+
+  it('is called off for good', async () => {
+    script = [START, block('Which year?')];
+    const job = await start();
+    await stoppedNotice();
+    await idle();
+    await expect(app.ceo.board.cancel(job.id, 'T1')).rejects.toThrow(
+      `ai-office project cancel ${job.id}`
+    );
+    await app.ceo.projects.cancelProject(job.id);
+    expect(status(job.id)).toBe('cancelled');
+    expect(team(job.id)).toEqual([]);
+    await expect(app.ceo.projects.cancelProject(job.id)).rejects.toThrow();
+    await app.ceo.projects.archiveProject(job.id);
+  });
+
+  it('is stopped at its budget, which can be raised', async () => {
+    script = [START, block('Which year?')];
+    const job = await start({ budget: { tokens: 100_000 } });
+    await stoppedNotice();
+    await idle();
+    await app.office.getDatabase().usage.insert({
+      backend: 'fake',
+      model: 'm',
+      projectId: job.id,
+      workerId: team(job.id)[0]!.getConfig().id,
+      steps: 1,
+      inputTokens: 100_000,
+      outputTokens: 0,
+      cachedTokens: 0,
+      durationMs: 1,
+      cost: 0,
+      ok: true,
+    });
+    await expect(
+      app.ceo.jobs.goOn(job.id, { note: 'The last one' })
+    ).rejects.toThrow('over its budget');
+    script = [START, submit()];
+    await app.ceo.jobs.goOn(job.id, {
+      note: 'The last one',
+      more: { tokens: 100_000 },
+    });
+    await became(job.id, 'completed');
+  });
+
+  describe('is refused', () => {
+    it('in a folder where a job is at work, and may follow it', async () => {
+      script = [START, block('Which year?')];
+      const job = await start();
+      await expect(start()).rejects.toThrow('is executing in');
+      const inside = path.join(root, 'sub');
+      fs.mkdirSync(inside);
+      await expect(start({ rootDirectory: inside })).rejects.toThrow('nested');
+      await expect(
+        app.ceo.projects.submitProject({
+          description: 'x',
+          rootDirectory: root,
+        })
+      ).rejects.toThrow('is executing in');
+      await stoppedNotice();
+      await idle();
+      script = [START, submit()];
+      await app.ceo.jobs.goOn(job.id, { note: 'x' });
+      await became(job.id, 'completed');
+      await idle();
+
+      script = [START, block('Again?')];
+      const next = await start();
+      await expect(
+        app.ceo.projects.askForChange(job.id, 'Shorter')
+      ).rejects.toThrow(next.id);
+      expect(status(job.id)).toBe('completed');
+    });
+
+    it('without a folder, a position or something to do', async () => {
+      await expect(
+        start({ rootDirectory: path.join(base, 'none') })
+      ).rejects.toThrow('is not a folder');
+      await expect(start({ position: 'nobody' })).rejects.toThrow(
+        'no position "nobody"'
+      );
+      await expect(start({ position: 'project-manager' })).rejects.toThrow(
+        'manages a team'
+      );
+      await expect(start({ description: ' ' })).rejects.toThrow('what to do');
+      expect(app.office.listProjects()).toEqual([]);
+    });
+
+    it('where the folder holds office files the user has not seen', async () => {
+      const positions = path.join(root, '.ai-office', 'positions');
+      fs.mkdirSync(positions, { recursive: true });
+      fs.writeFileSync(path.join(positions, 'own.yaml'), 'id: own\n');
+      await expect(start()).rejects.toThrow('already holds files');
+    });
+
+    it('a new analysis, as it has no team', async () => {
+      script = [START, block('Which year?')];
+      const job = await start();
+      await expect(app.ceo.projects.reEvaluateProject(job.id)).rejects.toThrow(
+        `job to-project ${job.id}`
+      );
+    });
+  });
+});

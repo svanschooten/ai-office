@@ -7,6 +7,7 @@
 
 import {
   AIOfficeError,
+  ConflictError,
   NotFoundError,
   errorMessage,
 } from '@svanschooten/ai-office-core/errors';
@@ -21,6 +22,7 @@ import { Logger } from '@svanschooten/ai-office-core/logger';
 import {
   CheckResult,
   MAX_CHECK_BOUNCES,
+  checkLine,
   failedChecks,
   renderChecks,
 } from '@svanschooten/ai-office-core/checks';
@@ -80,12 +82,29 @@ export interface TaskBoardDeps {
   checks?: TaskChecks | undefined;
   /** The lessons for a position (ADR-025), sent along with its tasks. */
   lessons?: LessonsFor | undefined;
+  /** What the office does about a small job, which has no manager. */
+  jobs?: JobSteps | undefined;
+}
+
+export interface JobSteps {
+  /** Its worker handed it in, and its checks pass. */
+  done(projectId: ProjectId): Promise<void>;
+  /** Its worker can't go on. */
+  stopped(task: Task): Promise<void>;
 }
 
 /** Statuses a PM can set that leave a pending hand-out with its owner. */
 const STILL_HANDED_OUT: readonly TaskStatus[] = ['in_progress', 'blocked'];
 /** How often a task goes back to an owner whose turn ended without it. */
 const MAX_CARRY_ONS = 2;
+/** When a small job is done, for its worker. */
+const JOB_DONE =
+  'All that the user asks for is done, and nothing else is changed. The summary you hand in is what the user reads: it says what you did and where it is. If the user asks for an answer instead of a file, the summary is that answer, in full.';
+
+/** Where a small job goes when it is handed in: nobody reviews it. */
+const jobStatus = (failed: readonly CheckResult[]): TaskStatus =>
+  failed.length === 0 ? 'done' : 'blocked';
+
 /** A file its owner writes counts for a task in these. */
 const WORKED_ON: readonly TaskStatus[] = ['ready', 'in_progress', 'blocked'];
 
@@ -148,6 +167,71 @@ export class TaskBoardService implements TaskBoard {
       await this.save(task);
       this.record(actor.workerId, task, undefined);
       return task;
+    });
+  }
+
+  /**
+   * Give a small job to its worker: put it on the board, or hand over what is
+   * still open of it. It can be done again.
+   */
+  giveJob(
+    projectId: ProjectId,
+    workerId: string,
+    description: string
+  ): Promise<void> {
+    return this.change(projectId, async tasks => {
+      if (tasks.length === 0) {
+        const now = new Date().toISOString();
+        const task: TaskRecord = {
+          id: `T${await this.repo.nextNumber(projectId)}`,
+          projectId,
+          title: changeTitle(description),
+          description,
+          owner: workerId,
+          status: 'todo',
+          dependsOn: [],
+          definitionOfDone: JOB_DONE,
+          createdBy: 'user',
+          createdAt: now,
+          updatedAt: now,
+        };
+        tasks.push(task);
+        await this.save(task);
+        this.record('user', task, undefined);
+        return;
+      }
+      for (const task of tasks) {
+        if (CLOSED_TASK_STATUSES.includes(task.status)) continue;
+        if (task.owner === workerId) continue;
+        const from = task.status;
+        task.owner = workerId;
+        if (from !== 'blocked') task.status = 'todo';
+        this.counts.forgetCarryOns(task);
+        await this.touch('system', task, from);
+      }
+    });
+  }
+
+  /** The user helps a small job on that stopped. False when it had not. */
+  goOnWithJob(
+    projectId: ProjectId,
+    note: string | undefined
+  ): Promise<boolean> {
+    return this.change(projectId, async tasks => {
+      const stopped = tasks.filter(t => t.status === 'blocked');
+      for (const task of stopped) {
+        await this.messages.withdraw(task);
+        this.counts.forget(task);
+        forgetBounces(task);
+        task.status = 'todo';
+        task.note =
+          note === undefined
+            ? 'The user asks you to try again.'
+            : `The user answers: ${note}`;
+        task.noteBy = undefined;
+        await this.touch('user', task, 'blocked');
+      }
+      return stopped.length > 0;
     });
   }
 
@@ -307,11 +391,19 @@ export class TaskBoardService implements TaskBoard {
   }
 
   /** The user calls off a task; its project manager hears of it. */
-  cancel(projectId: ProjectId, taskId: string): Promise<Task> {
-    return this.change(projectId, async tasks => {
+  async cancel(projectId: ProjectId, taskId: string): Promise<Task> {
+    const cancelled = await this.change(projectId, async tasks => {
       const task = find(tasks, taskId);
       if (CLOSED_TASK_STATUSES.includes(task.status)) {
         throw new InvalidTransition('task', task.status, 'cancel');
+      }
+      if (
+        this.isJob(projectId) &&
+        !tasks.some(other => other.status === 'done')
+      ) {
+        throw new ConflictError(
+          `${task.id} is all there is of this small job. Call the job off instead: ai-office project cancel ${projectId}`
+        );
       }
       await this.messages.withdraw(task);
       const from = task.status;
@@ -324,6 +416,9 @@ export class TaskBoardService implements TaskBoard {
       });
       return task;
     });
+    // A change that is called off: the job is as done as it was
+    if (this.isJob(projectId)) await this.deps.jobs?.done(projectId);
+    return cancelled;
   }
 
   /**
@@ -357,7 +452,9 @@ export class TaskBoardService implements TaskBoard {
   askForChange(
     projectId: ProjectId,
     change: string,
-    goOn: () => Promise<void>
+    goOn: () => Promise<void>,
+    /** Who does it, in a small job: it has no manager to give it out. */
+    owner?: string
   ): Promise<Task> {
     return this.change(
       projectId,
@@ -367,7 +464,8 @@ export class TaskBoardService implements TaskBoard {
           id: `T${await this.repo.nextNumber(projectId)}`,
           projectId,
           title: changeTitle(change),
-          description: `The user looked at the finished project, and asks for this change:\n\n${change}`,
+          description: `The user looked at the finished ${this.isJob(projectId) ? 'job' : 'project'}, and asks for this change:\n\n${change}`,
+          owner,
           status: 'todo',
           dependsOn: [],
           definitionOfDone:
@@ -594,7 +692,17 @@ export class TaskBoardService implements TaskBoard {
       },
       signal
     );
-    return this.work(actor, taskId, 'submit', note, message, results);
+    const task = await this.work(
+      actor,
+      taskId,
+      'submit',
+      note,
+      message,
+      results
+    );
+    // After the board let go of it, as the project is completed on the board
+    if (task.status === 'done') await this.deps.jobs?.done(actor.projectId);
+    return task;
   }
 
   /**
@@ -803,6 +911,11 @@ export class TaskBoardService implements TaskBoard {
     }
   }
 
+  /** Whether the project is a small job, which has no project manager. */
+  private isJob(projectId: ProjectId): boolean {
+    return this.deps.project(projectId)?.kind === 'job';
+  }
+
   private get repo() {
     return this.deps.database.tasks;
   }
@@ -860,13 +973,23 @@ export class TaskBoardService implements TaskBoard {
           return task;
         }
       }
-      task.status = to;
+      const job = this.isJob(actor.projectId);
+      const failed = failedChecks(task.checkRun);
+      task.status = job && to === 'review' ? jobStatus(failed) : to;
       const from = `worker:${actor.workerId}` as const;
       if (note !== undefined) {
         task.note = note;
         task.noteBy = from;
       }
+      if (job && move === 'submit' && failed.length > 0) {
+        task.note = `Its checks keep failing: ${failed.map(checkLine).join('; ')}`;
+        task.noteBy = undefined;
+      }
       await this.touch(actor.workerId, task, previous);
+      if (job) {
+        if (task.status === 'blocked') await this.deps.jobs?.stopped(task);
+        return task;
+      }
       if (move !== 'start') {
         const verb = move === 'block' ? 'blocked' : 'submitted';
         // The worker's own words are material for the manager (ADR-024)
@@ -1009,6 +1132,8 @@ export class TaskBoardService implements TaskBoard {
 
   /** Show the board in project.md. */
   private async render(project: Project, tasks: Task[]): Promise<void> {
+    // It has no document, and its folder may hold that of a project
+    if (project.kind === 'job') return;
     try {
       const names = new Map(
         (await this.deps.database.workers.list()).map(w => [

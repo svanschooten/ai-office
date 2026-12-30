@@ -256,6 +256,49 @@ describe('the project of a folder', () => {
     });
   });
 
+  it('has one worker do a small job in the folder', async () => {
+    fs.mkdirSync(at('notes'));
+    // Nobody starts on it
+    app.office.setMaxConcurrentTeams(0);
+    const what = ['job', 'start', 'Sum it up', '--name', 'Sums'];
+    const started = await run(at('notes'), [...what, '--tokens', '9000']);
+    expect(started.code, started.err).toBe(EXIT.ok);
+    expect(started.out).toContain('It may use 9000 tokens.');
+    const job = app.office.listProjects().find(p => p.kind === 'job')!;
+    expect(job).toMatchObject({
+      name: 'Sums',
+      rootDirectory: at('notes'),
+      budget: { tokens: 9000 },
+    });
+    expect(started.out).toContain(`Job started: ${job.id}`);
+    // The folder isn't named after it
+    expect(fs.existsSync(at('notes', '.ai-office', 'project.json'))).toBe(
+      false
+    );
+    expect((await run(at('notes'), what)).code).toBe(EXIT.conflict);
+
+    const listed = await run(at('notes'), ['job', 'list']);
+    expect(listed.out).toContain('Sums');
+    expect(listed.out).not.toContain(site);
+    expect((await run(at('notes'), ['project', 'show', job.id])).out).toContain(
+      'Small job: Sums'
+    );
+    const early = await run(at('notes'), ['project', 'change', 'x', job.id]);
+    expect(early.err).toContain(`job continue ${job.id}`);
+
+    const none = await run(at('notes'), ['job', 'continue', job.id]);
+    expect(none.code).toBe(EXIT.conflict);
+    const told = await run(at('notes'), ['job', 'continue', job.id, 'Shorter']);
+    expect(told.out).toContain('The job goes on.');
+    const larger = await run(at('notes'), ['job', 'to-project', job.id]);
+    expect(larger.out).toContain('It is a project now');
+    await eventually(() =>
+      expect(app.office.getProject(job.id)!.status).toBe('proposed')
+    );
+    const wrong = await run(at('site'), ['job', 'to-project', site]);
+    expect(wrong.code).toBe(EXIT.conflict);
+  });
+
   it('believes an archived project, and a folder reached by a link', async () => {
     fs.symlinkSync(at('site'), at('link'));
     await app.ceo.projects.pauseProject(site);

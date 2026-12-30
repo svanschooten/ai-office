@@ -194,7 +194,7 @@ A position listing an unknown tool, or another role's, is invalid.
 
 ### Shipped positions
 
-`analyst`, `architect`, `civil-engineer`, `coder`, `designer`, `economist`, `hr`, `legal`, `manager`, `marketer`, `math`, `mechanical-engineer`, `physicist`, `project-manager`, `proofreader`, `researcher`, `tester`, `writer`. `ai-office position show <id>` prints one.
+`analyst`, `architect`, `assistant`, `civil-engineer`, `coder`, `designer`, `economist`, `hr`, `legal`, `manager`, `marketer`, `math`, `mechanical-engineer`, `physicist`, `project-manager`, `proofreader`, `researcher`, `tester`, `writer`. `ai-office position show <id>` prints one. The `assistant` does [small jobs](docs/operations.md#small-jobs), and the CEO doesn't propose it for a team.
 
 ## Checks
 
@@ -458,6 +458,7 @@ benchmarks:
 
 budgets:
   # project: { tokens: 2000000, cost: 5 }   # no default
+  job: { tokens: 500000 }                   # each small job without a budget of its own
   # daily: { cost: 20 }                     # whole office, per day (UTC)
   warn_at: 0.8
   turn:

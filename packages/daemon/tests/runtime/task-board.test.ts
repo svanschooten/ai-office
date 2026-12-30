@@ -1283,6 +1283,26 @@ describe('task board', () => {
       expect(told[0]!.markdown).toContain('waits for your approval');
     });
 
+    it('tells the user of a small job at once, unless it waits for them', async () => {
+      const jobs = async () =>
+        (await database.getInbox()).filter(m => m.subject === 'Job stalled');
+      project.kind = 'job';
+      await after(11);
+      await after(11);
+      await after(600);
+      expect(await pings()).toBe(0);
+      expect(await escalations()).toBe(0);
+      expect(await jobs()).toHaveLength(1);
+      expect((await jobs())[0]!.markdown).toContain('ai-office job continue');
+
+      await board.giveJob('p1', ada.workerId, 'Sum it up');
+      await board.start(ada, 'T1');
+      await board.block(ada, 'T1', 'Which year?');
+      now = Date.now();
+      await after(600);
+      expect(await jobs()).toHaveLength(1);
+    });
+
     it('leaves a plan that waits for the user alone', async () => {
       project.status = 'awaiting_plan_approval';
       await after(60);

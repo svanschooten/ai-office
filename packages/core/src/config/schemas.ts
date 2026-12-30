@@ -299,6 +299,8 @@ const LimitSchema = z.object({
 const BudgetsConfigSchema = z.object({
   /** For a project without a budget of its own. */
   project: LimitSchema.optional(),
+  /** For a small job without a budget of its own. */
+  job: LimitSchema.optional().default({ tokens: 500_000 }),
   /** For the whole office, per day (UTC). */
   daily: LimitSchema.optional(),
   /** The share of a budget at which the user is warned. */

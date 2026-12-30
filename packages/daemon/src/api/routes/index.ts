@@ -9,6 +9,7 @@ import type { ApiDeps } from './deps';
 import { desktopRoutes } from './desktop';
 import { eventRoutes } from './events';
 import { folderRoutes } from './folders';
+import { jobRoutes } from './jobs';
 import { lessonRoutes } from './lessons';
 import { messageRoutes } from './messages';
 import { messageTemplateRoutes } from './message-templates';
@@ -35,6 +36,7 @@ export function apiRoutes(
     ...authRoutes(deps),
     ...eventRoutes(deps),
     ...projectRoutes(deps),
+    ...jobRoutes(deps),
     ...savePointRoutes(deps),
     ...desktopRoutes(deps),
     ...folderRoutes(deps),

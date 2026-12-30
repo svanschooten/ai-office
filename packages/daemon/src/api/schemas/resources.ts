@@ -58,6 +58,8 @@ const Budget = z
 export const ProjectResource = z
   .object({
     id: z.string(),
+    /** `job` is a small job: one worker, without a team or a plan. */
+    kind: z.literal('job').optional(),
     name: z.string().optional(),
     description: z.string(),
     rootDirectory: z.string(),

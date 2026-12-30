@@ -348,6 +348,8 @@ export function createOffice(
     if (
       event.type === 'task.updated' &&
       event.data.to === 'done' &&
+      // A small job is completed with it
+      office.getProject(projectId)?.kind !== 'job' &&
       event.actor.startsWith('worker:')
     ) {
       const { taskId } = event.data;
@@ -863,6 +865,7 @@ function localUrl(host: string, port: number, secure: boolean): string {
 function budgetSettings(global: OfficeConfig['global']): BudgetSettings {
   return {
     project: global.budgets.project,
+    job: global.budgets.job,
     daily: global.budgets.daily,
     warnAt: global.budgets.warn_at,
     turn: {

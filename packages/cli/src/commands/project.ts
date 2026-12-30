@@ -1,10 +1,7 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { ApiClient, allPages, Project } from '../api/client';
-import {
-  ApiRequestError,
-  type ProjectAnswers,
-} from '@svanschooten/ai-office-contract';
+import type { ProjectAnswers } from '@svanschooten/ai-office-contract';
 import { readManifest } from '@svanschooten/ai-office-core/project-document';
 import { shownQuestions } from '@svanschooten/ai-office-core/project-questions';
 import { ConflictError } from '@svanschooten/ai-office-core/errors';
@@ -13,16 +10,19 @@ import { budgetOf, budgetOptions, positive, spendLines } from '../budget';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';
 import { printable, table } from '../format';
+import { withOfficeFiles } from '../office-files';
 import { compareFolder, moveHint } from '../project-folder';
 import { proposalLines } from './approve-team';
 import { onDaemon } from './folder';
 
-const listProjects = (client: ApiClient) =>
+export const listProjects = (client: ApiClient) =>
   allPages(query => client.getProjects(query));
 
 function summary(project: Project): string[] {
   return [
-    chalk.bold(`Project: ${project.name ?? 'Unnamed'}`),
+    chalk.bold(
+      `${project.kind === 'job' ? 'Small job' : 'Project'}: ${project.name ?? 'Unnamed'}`
+    ),
     `ID: ${project.id}`,
     `Status: ${chalk.cyan(project.status)}${project.acceptedAt === undefined ? '' : ` (accepted ${project.acceptedAt})`}`,
     `Directory: ${project.rootDirectory}`,
@@ -80,37 +80,6 @@ function details(project: Project): string[] {
       ? []
       : ['', `Drafts lessons: ${project.draftLessons ? 'yes' : 'no'}`]),
   ];
-}
-
-/**
- * Send what gives a project a folder; when that holds files the office will
- * follow, only once the user has seen which and agrees. Undefined when not.
- */
-async function withOfficeFiles<T>(
-  context: CommandContext,
-  folder: string,
-  send: (accepted: { acceptOfficeFiles?: true }) => Promise<T>
-): Promise<T | undefined> {
-  try {
-    return await send({});
-  } catch (error) {
-    if (
-      !(error instanceof ApiRequestError) ||
-      error.code !== 'confirmation_required'
-    ) {
-      throw error;
-    }
-    const files = error.details.map(
-      ({ path: file, message }) => `${printable(file)} (${printable(message)})`
-    );
-    context.info(
-      `The folder already holds files the office will follow, which agents may have written. A position template can give workers tools and the network.`
-    );
-    const agreed = await context.confirm(
-      `use the office files in ${printable(folder)}: ${files.join(', ')}`
-    );
-    return agreed ? send({ acceptOfficeFiles: true }) : undefined;
-  }
 }
 
 async function submit(
@@ -187,8 +156,12 @@ async function change(
   const text = await context.text(given);
   const found = await context.client.getProjectsById(projectId);
   if (found.status !== 'completed') {
+    const until =
+      found.kind === 'job'
+        ? `tell its worker: ai-office job continue ${projectId} "<your message>"`
+        : `tell its manager: ai-office message send pm:${projectId} "<your message>"`;
     throw new ConflictError(
-      `The project is ${found.status}: you can ask for a change once it is completed. Until then, tell its manager: ai-office message send pm:${projectId} "<your message>"`
+      `The ${found.kind ?? 'project'} is ${found.status}: you can ask for a change once it is completed. Until then, ${until}`
     );
   }
   const usage = await context.client.getUsage({ project: projectId });
@@ -207,7 +180,7 @@ async function change(
         : 'There is no limit to what the change may use. Set one with --cost or --tokens.'
   );
   return context.ifConfirmed(
-    `have the team of ${found.name ?? projectId} go on with this change`,
+    `have the ${found.kind === 'job' ? 'worker' : 'team'} of ${found.name ?? projectId} go on with this change`,
     async () => {
       const data = await context.client.postProjectsByIdChange(projectId, {
         change: text,
@@ -396,6 +369,7 @@ export function registerProjectCommands(program: Command, run: Runner) {
                   projects.map(p => ({
                     ID: p.id,
                     Name: p.name ?? 'Unnamed',
+                    Kind: p.kind ?? 'project',
                     Status:
                       p.acceptedAt === undefined
                         ? p.status

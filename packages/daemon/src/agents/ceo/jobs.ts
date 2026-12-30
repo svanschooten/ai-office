@@ -1,0 +1,351 @@
+/**
+ * Small jobs (ADR-031): a project of one worker, without an analysis, a team
+ * or a plan. Starting one is the user's approval. It ends when its worker
+ * hands it in and its checks pass; when the worker can't go on, the user is
+ * asked to help, or to make it a project.
+ */
+import { newId } from '@svanschooten/ai-office-core/ids';
+import {
+  AIOfficeError,
+  ConflictError,
+  LimitExceededError,
+  NotFoundError,
+  UnprocessableError,
+  ValidationError,
+  errorMessage,
+} from '@svanschooten/ai-office-core/errors';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import { JOB_TEMPLATE_ID, roleOf } from '@svanschooten/ai-office-core/roles';
+import type {
+  JobService,
+  StartJobParams,
+} from '@svanschooten/ai-office-core/services';
+import {
+  CLOSED_TASK_STATUSES,
+  type Task,
+} from '@svanschooten/ai-office-core/tasks';
+import { nonEmpty, quoted } from '@svanschooten/ai-office-core/text';
+import type {
+  Project,
+  ProjectBudget,
+  ProjectId,
+} from '@svanschooten/ai-office-core/types';
+import type { JobSteps } from '../../runtime/task-board';
+import { changeTitle } from '../../runtime/tasks/user-change';
+import { notifyUser, resolveNotices } from '../../runtime/user-notices';
+import type { CeoContext, JobRecovery } from './context';
+import type { ProjectLifecycle } from './projects';
+
+/** Who does a job: kept, for a worker that is hired later or again. */
+interface Hire {
+  position: string;
+  backend: string;
+  model: string;
+}
+
+const hireKey = (id: ProjectId) => `job:${id}`;
+
+export class SmallJobs implements JobService, JobSteps, JobRecovery {
+  constructor(
+    private readonly ctx: CeoContext,
+    private readonly projects: ProjectLifecycle
+  ) {}
+
+  start(params: StartJobParams): Promise<Project> {
+    return this.ctx.serialize(async () => {
+      this.ctx.requireRunning();
+      const description = nonEmpty(params.description.trim());
+      if (description === undefined) {
+        throw new ValidationError('description', 'must say what to do');
+      }
+      const root = params.rootDirectory;
+      this.projects.requireJobFolder(root, params.acceptOfficeFiles);
+      const hire = this.hireFor(params);
+      await this.ctx.hiring.requireRoom(1);
+
+      const now = new Date().toISOString();
+      const given = nonEmpty(params.name);
+      const project: Project = {
+        id: newId(),
+        kind: 'job',
+        name: given ?? changeTitle(description),
+        namedByUser: given !== undefined,
+        description,
+        rootDirectory: root,
+        budget: params.budget,
+        status: 'staffing',
+        createdAt: now,
+        updatedAt: now,
+      };
+      const { state } = this.ctx.office.getDatabase();
+      await state.set(hireKey(project.id), JSON.stringify(hire));
+      try {
+        await this.projects.addProject(project);
+        await this.begin(project);
+      } catch (error) {
+        // Nothing was done yet, so nothing of it stays
+        await this.projects.deleteProject(project.id).catch((again: unknown) =>
+          Logger.warn(`Could not remove job ${project.id}`, {
+            error: errorMessage(again),
+          })
+        );
+        throw error;
+      }
+      return project;
+    });
+  }
+
+  async goOn(
+    id: ProjectId,
+    {
+      note,
+      more,
+    }: {
+      note?: string | undefined;
+      more?: Pick<ProjectBudget, 'tokens' | 'cost'> | undefined;
+    }
+  ): Promise<Project> {
+    this.ctx.requireRunning();
+    const project = this.job(id);
+    if (project.status === 'completed') {
+      throw new ConflictError(
+        `Job ${id} is completed. To have something changed: ai-office project change "<what to change>" ${id}`
+      );
+    }
+    if (project.status !== 'executing' && project.status !== 'paused') {
+      throw new ConflictError(`Job ${id} is ${project.status}`);
+    }
+    const { budgets } = this.ctx.scheduler;
+    if (more !== undefined && budgets !== undefined) {
+      const raised = await budgets.raised(project, more);
+      await this.projects.applyBudget(project, raised);
+    }
+    const over = await budgets?.over(id);
+    if (over !== undefined) {
+      throw new LimitExceededError(
+        `Job ${id} is over its budget (${over}). Say what it may use on top of that with --tokens or --cost`
+      );
+    }
+    const text = nonEmpty(note?.trim());
+    const paused = project.status === 'paused';
+    if (paused) await this.ctx.projects.resumeProject(id);
+    const stopped = await this.ctx.board.goOnWithJob(id, text);
+    if (!stopped && !paused && text === undefined && more === undefined) {
+      throw new ConflictError(
+        `Job ${id} is at work already. To tell its worker something, add it as a note`
+      );
+    }
+    const { messages } = this.ctx.office.getDatabase();
+    await resolveNotices(messages, 'jobStopped', id);
+    if (stopped) await this.ctx.board.dispatch(id);
+    else if (text !== undefined) await this.tellWorker(project, text);
+    return project;
+  }
+
+  toProject(id: ProjectId): Promise<Project> {
+    return this.ctx.serialize(async () => {
+      this.ctx.requireRunning();
+      const project = this.job(id);
+      this.ctx.requireAwayFromOffice(project);
+      this.projects.requireProjectFolder(project);
+      const tasks = await this.ctx.office.getDatabase().tasks.list(id);
+      const { kind, budget } = project;
+      // The job's budget is no measure for a team
+      Object.assign(project, { kind: undefined, budget: undefined });
+      try {
+        await this.ctx.office.lifecycle.project(project, 'to_project', 'user');
+      } catch (error) {
+        Object.assign(project, { kind, budget });
+        throw error;
+      }
+      const note = tasks
+        .filter(
+          t => t.note !== undefined && t.noteBy?.startsWith('worker:') === true
+        )
+        .at(-1)?.note;
+      await this.projects.becomeProject(project, note);
+      return project;
+    });
+  }
+
+  async done(projectId: ProjectId): Promise<void> {
+    try {
+      await this.ctx.oversight.completeJob(projectId);
+      const { messages } = this.ctx.office.getDatabase();
+      await resolveNotices(messages, 'jobStopped', projectId);
+    } catch (error) {
+      // Its work is in; resuming the job or a restart completes it
+      Logger.error(`Could not complete job ${projectId}`, {
+        error: errorMessage(error),
+      });
+    }
+  }
+
+  async stopped(task: Task): Promise<void> {
+    const { projectId } = task;
+    const project = this.ctx.office.getProject(projectId);
+    if (project === undefined) return;
+    await this.ask(
+      project,
+      'Your job needs your help',
+      `The worker can't go on with "${project.name ?? projectId}".\n\n${quoted(task.note ?? 'It did not say why.')}`,
+      'needs your help'
+    );
+  }
+
+  /** Its worker is gone: the job waits until the user has it go on. */
+  async workerLeft(projectId: ProjectId): Promise<void> {
+    const project = this.ctx.office.getProject(projectId);
+    if (project?.kind !== 'job' || project.status !== 'executing') return;
+    await this.ctx.office.pauseProject(projectId);
+    await this.ask(
+      project,
+      'The worker of your job left',
+      `The worker of "${project.name ?? projectId}" was let go, so the job is paused. If you have it go on, another worker takes over.`,
+      'has no worker any more'
+    );
+  }
+
+  carryOn(project: Project): Promise<void> {
+    return this.ctx.serialize(() => this.carryOnNow(project));
+  }
+
+  async carryOnNow(project: Project): Promise<void> {
+    if (project.kind !== 'job') return;
+    if (project.status === 'staffing') {
+      await this.begin(project);
+      return;
+    }
+    if (project.status !== 'executing') return;
+    const tasks = await this.ctx.office.getDatabase().tasks.list(project.id);
+    if (
+      tasks.length > 0 &&
+      tasks.every(t => CLOSED_TASK_STATUSES.includes(t.status))
+    ) {
+      await this.done(project.id);
+      return;
+    }
+    await this.giveOut(project);
+  }
+
+  /** From staffing to work: what is there already is not done again. */
+  private async begin(project: Project): Promise<void> {
+    const { savePoints, office } = this.ctx;
+    // Before the worker starts: what it makes is compared with it
+    const saved = await savePoints?.list(project.id);
+    if (saved?.length === 0) {
+      await savePoints?.save(project.id, { reason: 'start' });
+    }
+    await this.worker(project);
+    await office.lifecycle.project(project, 'start_job', 'user');
+    this.ctx.updateSubscriptions();
+    await this.giveOut(project);
+  }
+
+  private async giveOut(project: Project): Promise<void> {
+    const worker = await this.worker(project);
+    const { board } = this.ctx;
+    await board.giveJob(project.id, worker, project.description);
+    await board.dispatch(project.id);
+  }
+
+  /** The id of the job's worker, hired if there is none (any more). */
+  private async worker(project: Project): Promise<string> {
+    const database = this.ctx.office.getDatabase();
+    const hired = (await database.workers.listActive()).find(
+      w => w.config.current_project === project.id
+    );
+    if (hired !== undefined) return hired.id;
+    await this.ctx.hiring.requireRoom(1);
+    const kept = await database.state.get(hireKey(project.id));
+    const hire =
+      kept === undefined
+        ? this.hireFor({ rootDirectory: project.rootDirectory })
+        : (JSON.parse(kept) as Hire);
+    return this.ctx.hiring.hireForJob(project, {
+      template_id: hire.position,
+      backend: hire.backend,
+      model: hire.model,
+      reason: 'A small job',
+    });
+  }
+
+  /** Who is to do it. Throws when that can't be. */
+  private hireFor(
+    params: Pick<
+      StartJobParams,
+      'rootDirectory' | 'position' | 'backend' | 'model'
+    >
+  ): Hire {
+    const id = params.position ?? JOB_TEMPLATE_ID;
+    const position = this.ctx.positions.find(id, params.rootDirectory)?.config;
+    if (position === undefined) {
+      throw new UnprocessableError(`There is no position "${id}"`);
+    }
+    if (roleOf(position) !== 'worker') {
+      throw new UnprocessableError(
+        `"${id}" manages a team: choose a position that does the work itself`
+      );
+    }
+    const { config } = this.ctx;
+    const hire = {
+      position: id,
+      backend: params.backend ?? position.default_backend ?? config.backend,
+      model: params.model ?? position.default_model ?? config.model,
+    };
+    try {
+      this.ctx.models(hire.backend, hire.model);
+    } catch (error) {
+      throw new UnprocessableError(errorMessage(error));
+    }
+    return hire;
+  }
+
+  private job(id: ProjectId): Project {
+    const project = this.ctx.office.getProject(id);
+    if (project === undefined) throw new NotFoundError('Job', id);
+    if (project.kind !== 'job') {
+      throw new ConflictError(`${id} is a project, not a small job`);
+    }
+    return project;
+  }
+
+  private async tellWorker(project: Project, note: string): Promise<void> {
+    const { messageBus, office } = this.ctx;
+    const [worker] = (await office.getDatabase().workers.listActive()).filter(
+      w => w.config.current_project === project.id
+    );
+    if (worker === undefined) {
+      throw new AIOfficeError(`Job ${project.id} has no worker to tell`);
+    }
+    await messageBus.publish({
+      id: newId(),
+      from: 'user',
+      to: `worker:${worker.id}`,
+      intent: 'inform',
+      subject: 'A note from the user about the job',
+      markdown: note,
+      projectId: project.id,
+      metadata: { projectId: project.id },
+      createdAt: new Date().toISOString(),
+    });
+  }
+
+  /** Put it to the user, with the ways on. Never throws. */
+  private async ask(
+    { id, name }: Project,
+    subject: string,
+    markdown: string,
+    told: string
+  ): Promise<void> {
+    const { messages } = this.ctx.office.getDatabase();
+    await resolveNotices(messages, 'jobStopped', id);
+    await notifyUser(messages, {
+      notify: { kind: 'questions', text: `${name ?? id} ${told}` },
+      subject,
+      markdown: `${markdown}\n\nHave it go on, with an answer or a hint: \`ai-office job continue ${id} "<your answer>"\`. If it is too large for one worker, make it a project with a team: \`ai-office job to-project ${id}\`. Or call it off: \`ai-office project cancel ${id}\`.`,
+      projectId: id,
+      metadata: { projectId: id, jobStopped: id },
+    });
+  }
+}

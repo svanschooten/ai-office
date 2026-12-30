@@ -998,6 +998,7 @@ export type PositionTemplate = {
 
 export type Project = {
   id: string;
+  kind?: 'job' | undefined;
   name?: string | undefined;
   description: string;
   rootDirectory: string;
@@ -1366,6 +1367,10 @@ export type Settings = {
             cost?: number | undefined;
           }
         | undefined;
+      job: {
+        tokens?: number | undefined;
+        cost?: number | undefined;
+      };
       daily?:
         | {
             tokens?: number | undefined;
@@ -2045,6 +2050,38 @@ export type GetStaffRequestsByIdResponse = StaffRequest;
 export type PostStaffRequestsByIdApproveResponse = Success;
 
 export type PostStaffRequestsByIdRejectResponse = Success;
+
+export type PostJobsBody = {
+  description: string;
+  name?: string | undefined;
+  rootDirectory: string;
+  position?: string | undefined;
+  backend?: string | undefined;
+  model?: string | undefined;
+  budget?:
+    | {
+        tokens?: number | undefined;
+        cost?: number | undefined;
+      }
+    | undefined;
+  acceptOfficeFiles?: boolean | undefined;
+};
+
+export type PostJobsResponse = Project;
+
+export type PostJobsByIdContinueBody = {
+  note?: string | undefined;
+  more?:
+    | {
+        tokens?: number | undefined;
+        cost?: number | undefined;
+      }
+    | undefined;
+};
+
+export type PostJobsByIdContinueResponse = Project;
+
+export type PostJobsByIdToProjectResponse = Project;
 
 export type GetProjectsByIdFilesQuery = {
   folder?: string | undefined;
@@ -2903,6 +2940,13 @@ export type PatchSettingsBody = {
             }
           | null
           | undefined;
+        job?:
+          | {
+              tokens?: number | null | undefined;
+              cost?: number | null | undefined;
+            }
+          | null
+          | undefined;
         daily?:
           | {
               tokens?: number | null | undefined;
@@ -3660,6 +3704,38 @@ export abstract class ApiClient extends ApiTransport {
       `/staff-requests/${encodeURIComponent(id)}/reject`,
       { ...options, route: '/staff-requests/{id}/reject' }
     );
+  }
+
+  /** Start a small job: one worker does it, without a team or plan */
+  postJobs(
+    body: PostJobsBody,
+    options: RequestOptions = {}
+  ): Promise<PostJobsResponse> {
+    return this.request('POST', `/jobs`, { body, ...options, route: '/jobs' });
+  }
+
+  /** Have a small job that stopped go on, with an answer or budget */
+  postJobsByIdContinue(
+    id: string,
+    body: PostJobsByIdContinueBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostJobsByIdContinueResponse> {
+    return this.request('POST', `/jobs/${encodeURIComponent(id)}/continue`, {
+      body,
+      ...options,
+      route: '/jobs/{id}/continue',
+    });
+  }
+
+  /** Make a small job that is too large a project with a team */
+  postJobsByIdToProject(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostJobsByIdToProjectResponse> {
+    return this.request('POST', `/jobs/${encodeURIComponent(id)}/to-project`, {
+      ...options,
+      route: '/jobs/{id}/to-project',
+    });
   }
 
   /** What a folder of a project holds, now or at a save point */

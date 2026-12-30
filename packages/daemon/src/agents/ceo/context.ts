@@ -3,6 +3,7 @@
  * CEO's running state, and the queue that team changes take one at a time.
  * The CEO creates one and hands it to each of its services.
  */
+import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
 import { ENDED_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
 import {
   ConflictError,
@@ -89,6 +90,21 @@ export interface HiringSteps {
   requireRoomFor(projectId: ProjectId): Promise<void>;
   /** The lead of a project in planning has its kick-off, or gets it now. */
   ensurePlanning(project: Project): Promise<void>;
+  /** Refuse to hire this many when that is too many workers. */
+  requireRoom(size: number): Promise<void>;
+  /** Hire the one worker of a small job; returns its id. */
+  hireForJob(
+    project: Project,
+    slot: Pick<TeamSlot, 'template_id' | 'reason' | 'backend' | 'model'>
+  ): Promise<string>;
+}
+
+/** What the project lifecycle asks of the small jobs. */
+export interface JobRecovery {
+  /** Finish starting it, hire a worker that is missing, or complete it. */
+  carryOn(project: Project): Promise<void>;
+  /** The same, from within `serialize`. */
+  carryOnNow(project: Project): Promise<void>;
 }
 
 /** What team hiring asks of the proposals. */
@@ -168,6 +184,7 @@ export class CeoContext {
   projects!: ProjectSteps;
   hiring!: HiringSteps;
   proposals!: ProposalSteps;
+  jobs!: JobRecovery;
 
   /** Team approvals and changes run one after the other, so limits hold. */
   private queue: Promise<unknown> = Promise.resolve();
@@ -221,6 +238,15 @@ export class CeoContext {
         `Project ${project.id} is held back. ${this.heldBack(project)}`
       );
     }
+  }
+
+  /** Show a project's status in its document, which a small job has none of. */
+  async showStatus({ kind, rootDirectory, status }: Project): Promise<void> {
+    // The folder of a job may hold the document of a project
+    if (kind === 'job') return;
+    await new ProjectDocument(rootDirectory).update(doc =>
+      doc.setStatus(status)
+    );
   }
 
   /** Refuse while the CEO is not running. */

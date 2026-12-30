@@ -20,6 +20,8 @@ export type ProjectEvent =
   | 'analyzed'
   | 'approve_team'
   | 'team_ready'
+  | 'start_job'
+  | 'to_project'
   | 'plan_submitted'
   | 'approve_plan'
   | 'reject_plan'
@@ -68,7 +70,8 @@ export const PROJECT_MACHINE: Machine<ProjectState, ProjectEvent> =
       reevaluate: 'analyzing',
       approve_team: 'staffing',
     }),
-    staffing: fromActive({ team_ready: 'planning' }),
+    // A small job has no plan: its one worker starts at once
+    staffing: fromActive({ team_ready: 'planning', start_job: 'executing' }),
     planning: fromActive({
       plan_submitted: 'awaiting_plan_approval',
     }),
@@ -76,12 +79,13 @@ export const PROJECT_MACHINE: Machine<ProjectState, ProjectEvent> =
       approve_plan: 'executing',
       reject_plan: 'planning',
     }),
-    executing: fromActive({ complete: 'completed' }),
+    // A small job that is too large becomes a project
+    executing: fromActive({ complete: 'completed', to_project: 'analyzing' }),
     // The user asks for a change: the team goes on
     completed: { change: 'executing', archive: 'archived' },
     archived: {},
     // `resume` is resolved by `resumeTarget`
-    paused: { fail: 'failed', cancel: 'cancelled' },
+    paused: { fail: 'failed', cancel: 'cancelled', to_project: 'analyzing' },
     failed: { reevaluate: 'analyzing', archive: 'archived' },
     cancelled: { archive: 'archived' },
   });

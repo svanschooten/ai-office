@@ -54,6 +54,17 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office project create "A blog with markdown support"',
     'ai-office project create "A shop" --name shop --dir ~/code/shop',
   ],
+  job: ['ai-office job start "Summarize the PDF files in this folder"'],
+  'job start': [
+    'ai-office job start "Summarize the PDF files in this folder"',
+    'ai-office job start "Fix the broken links in the docs" --dir ~/code/shop --position coder --cost 0.50',
+  ],
+  'job list': ['ai-office job list'],
+  'job continue': [
+    'ai-office job continue <id> "Use the file from last month"',
+    'ai-office job continue <id> --cost 0.50',
+  ],
+  'job to-project': ['ai-office job to-project <id>'],
   folder: ['ai-office folder list'],
   'folder list': ['ai-office folder list', 'ai-office folder list ~/code'],
   'folder create': ['ai-office folder create ~/code/shop'],

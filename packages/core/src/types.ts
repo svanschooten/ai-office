@@ -109,6 +109,8 @@ export type PauseReason =
  */
 export interface Project {
   id: ProjectId;
+  /** `job` is a small job: one worker does it, without a team or plan. */
+  kind?: 'job' | undefined;
   name?: string | undefined;
   /** The user gave it its name: a new analysis leaves that. */
   namedByUser?: boolean | undefined;

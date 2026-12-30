@@ -22,6 +22,7 @@ import type {
 import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
 import type { EventSink } from '@svanschooten/ai-office-core/events';
 import { CLOSED_TASK_STATUSES, Task } from '@svanschooten/ai-office-core/tasks';
+import { checkLine } from '@svanschooten/ai-office-core/checks';
 import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templates';
 import type { PositionCatalog } from '@svanschooten/ai-office-core/config/positions';
 import type {
@@ -116,7 +117,7 @@ export class Oversight implements ProjectOversight {
         'Only the lead project manager can complete the project; report to the lead instead'
       );
     }
-    const { office, events, board } = this.deps;
+    const { office, board } = this.deps;
     // Checks on a project that can't be completed anyway would be for nothing
     let tasks = await board.settle(project.id, async now => {
       mayComplete(project, now);
@@ -140,21 +141,11 @@ export class Oversight implements ProjectOversight {
         return [now, true];
       });
     } while (!completed);
-    await events.emit({
-      type: 'project.completed',
-      actor: `worker:${record.id}`,
-      projectId: project.id,
-      data: {},
-    });
-    await new ProjectDocument(project.rootDirectory).update(doc =>
-      doc.setStatus(project.status)
+    await this.close(project, `worker:${record.id}`, () =>
+      new ProjectDocument(project.rootDirectory).update(doc =>
+        doc.setStatus(project.status)
+      )
     );
-    // Nobody searches its documents any more; reopening it starts again
-    await office.stopProjectEngine(project.id).catch((error: unknown) => {
-      Logger.warn(`Could not stop indexing project ${project.id}`, {
-        error: errorMessage(error),
-      });
-    });
     const notes = completionNotes(tasks, final);
     await notifyUser(office.getDatabase().messages, {
       notify: {
@@ -179,6 +170,56 @@ export class Oversight implements ProjectOversight {
     // The project is completed whether or not something is learned from it
     await this.deps.completed?.(project.id).catch((error: unknown) => {
       Logger.warn(`Could not have lessons drafted from ${project.id}`, {
+        error: errorMessage(error),
+      });
+    });
+  }
+
+  /**
+   * A small job is completed by its worker handing it in: its checks ran
+   * then, and it has no manager to look at it.
+   */
+  async completeJob(projectId: ProjectId): Promise<void> {
+    const { office, board } = this.deps;
+    const project = office.getProject(projectId);
+    if (project?.kind !== 'job') throw new NotFoundError('Job', projectId);
+    const last = await board.settle(projectId, async tasks => {
+      mayComplete(project, tasks);
+      await office.lifecycle.project(project, 'complete', 'system');
+      return tasks.filter(t => t.status === 'done').at(-1);
+    });
+    await this.close(project, 'system');
+    const name = project.name ?? projectId;
+    const checked = (last?.checkRun?.results ?? []).map(
+      result => `- ${checkLine(result)}`
+    );
+    await notifyUser(office.getDatabase().messages, {
+      notify: { kind: 'finished', text: `${name} is done` },
+      subject: 'Job done',
+      markdown: `Your job "${name}" is done.\n\n${last?.note ?? ''}${checked.length === 0 ? '' : `\n\nIts checks:\n${checked.join('\n')}`}\n\nAccept it with \`ai-office project accept ${projectId}\`, or have something changed: \`ai-office project change "<what to change>" ${projectId}\`.`,
+      projectId,
+      metadata: { projectId, completed: projectId },
+    });
+    Logger.info(`Job ${projectId} completed`, { by: last?.owner });
+  }
+
+  /** What follows when the work in a project is completed. */
+  private async close(
+    project: Project,
+    actor: string,
+    show?: () => Promise<unknown>
+  ): Promise<void> {
+    const { office, events } = this.deps;
+    await events.emit({
+      type: 'project.completed',
+      actor,
+      projectId: project.id,
+      data: {},
+    });
+    await show?.();
+    // Nobody searches its documents any more; reopening it starts again
+    await office.stopProjectEngine(project.id).catch((error: unknown) => {
+      Logger.warn(`Could not stop indexing project ${project.id}`, {
         error: errorMessage(error),
       });
     });
