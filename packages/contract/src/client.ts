@@ -388,6 +388,17 @@ export type FileChanges = {
   removed: number;
   patch?: string | undefined;
   patchTooLarge?: true | undefined;
+  ignored?:
+    | {
+        changed: Array<string>;
+        hidden: Array<{
+          path: string;
+          files: number;
+        }>;
+        count: number;
+        atLeast?: true | undefined;
+      }
+    | undefined;
 };
 
 export type Folder = {
@@ -651,6 +662,7 @@ export type Notification = {
     | 'budgets'
     | 'problems'
     | 'finished'
+    | 'gitignore'
     | 'other';
   text: string;
   projectId?: string | undefined;
@@ -665,6 +677,7 @@ export type Notifications = {
     budgets: boolean;
     problems: boolean;
     finished: boolean;
+    gitignore: boolean;
     other: boolean;
   };
   ways: {
@@ -1100,6 +1113,17 @@ export type SavePoint = {
     why: 'large' | 'secret' | 'repository' | 'unreadable';
   }>;
   leftOutCount: number;
+  ignored?:
+    | {
+        changed: Array<string>;
+        hidden: Array<{
+          path: string;
+          files: number;
+        }>;
+        count: number;
+        atLeast?: true | undefined;
+      }
+    | undefined;
   error?: string | undefined;
 };
 
@@ -1218,6 +1242,8 @@ export type Settings = {
         problems: boolean;
         /** A project that is completed */
         finished: boolean;
+        /** A change to .gitignore by a team, as it hides files from the changes and the save points */
+        gitignore: boolean;
         /** What can wait, such as lessons to look at or settings that need a restart */
         other: boolean;
       };
@@ -2609,6 +2635,7 @@ export type PatchSettingsBody = {
               budgets?: boolean | null | undefined;
               problems?: boolean | null | undefined;
               finished?: boolean | null | undefined;
+              gitignore?: boolean | null | undefined;
               other?: boolean | null | undefined;
             }
           | null

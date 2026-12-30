@@ -1653,6 +1653,10 @@ name programs for git to run, in its hooks, filters, diff drivers and
   itself would save only a reference, and none of the work.
 - A file that was saved before stays in it when a later `.gitignore` names it, so
   a worker can't take it out of the comparison that way.
+- The office compares every `.gitignore` with how it was at the first save point, and
+  names those that changed and the files that hides. The text of one that ignores itself,
+  as tools write in a folder of their own, is kept next to the save point and not in it:
+  going back would remove it, and make all in that folder part of the project.
 - `.env` and `.env.*` are never saved, also without a `.gitignore`: a copy of a
   key in a second place, shown in a comparison, is worse than a key that has to
   be typed again.

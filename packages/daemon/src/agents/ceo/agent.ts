@@ -42,6 +42,8 @@ import {
 } from '../../runtime/turn-runner';
 import { toAgentMessage } from '../../store/repositories/agent-queue';
 import { Office } from '../office';
+import { notifyUser } from '../../runtime/user-notices';
+import type { SavePoint } from '@svanschooten/ai-office-core/save-points';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
 import { ProjectManager } from './project-manager';
@@ -188,6 +190,8 @@ export class CEOWorker extends BaseAgent {
             project: id => deps.office.getProject(id),
             takeBack: (projectId, point) =>
               this.board.takeBack(projectId, point),
+            ignoreChanged: (projectId, changed, point) =>
+              this.tellOfIgnored(projectId, changed, point),
           });
     this.oversight = new Oversight({
       board: this.board,
@@ -517,6 +521,36 @@ export class CEOWorker extends BaseAgent {
   private async enqueueMessage(message: AgentMessage): Promise<void> {
     await this.office.getDatabase().enqueueMessage(message);
     this.wake();
+  }
+
+  /** Tell the user, who asked to be told, that a `.gitignore` changed. */
+  private async tellOfIgnored(
+    projectId: ProjectId,
+    changed: readonly string[],
+    { id, ignored }: SavePoint
+  ): Promise<void> {
+    if (!this.globalConfig.notifications.kinds.gitignore) return;
+    const name = this.office.getProject(projectId)?.name ?? projectId;
+    const code = (text: string) => `\`${text.replace(/[`\n\r]/g, '')}\``;
+    const files = changed.slice(0, 10).map(file => `- ${code(file)}`);
+    const { count = 0, hidden = [], atLeast } = ignored ?? {};
+    const some = hidden.slice(0, 10).map(({ path }) => code(path));
+    await notifyUser(this.office.getDatabase().messages, {
+      notify: {
+        kind: 'gitignore',
+        text: `A .gitignore of ${name} changed`,
+      },
+      subject: `A .gitignore of ${name} changed`,
+      markdown: [
+        `Changed before save point ${id}:`,
+        files.join('\n'),
+        count === 0
+          ? 'No files are hidden by changes since the start.'
+          : `Since the start, such changes hide ${atLeast === true ? 'at least ' : ''}${count} ${count === 1 ? 'file' : 'files'} from the changes and the save points, such as ${some.join(', ')}.`,
+        `See all of it with \`ai-office save-point diff --project ${projectId}\`.`,
+      ].join('\n\n'),
+      projectId,
+    });
   }
 
   /** Have lessons drafted from a completed project that opted in. */

@@ -411,6 +411,12 @@
               "x-example": "Website is completed",
               "type": "boolean"
             },
+            "gitignore": {
+              "default": false,
+              "description": "A change to .gitignore by a team, as it hides files from the changes and the save points",
+              "x-example": "A .gitignore of Website changed",
+              "type": "boolean"
+            },
             "other": {
               "default": false,
               "description": "What can wait, such as lessons to look at or settings that need a restart",

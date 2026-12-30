@@ -50,6 +50,30 @@ function leftOutLines(points: readonly SavePoint[]): string[] {
   ];
 }
 
+/** What a team can hide from you by naming it in a `.gitignore`. */
+function ignoredLines(
+  ignored: FileChanges['ignored'],
+  since: string,
+  max = MAX_FILES
+): string[] {
+  if (ignored === undefined) return [];
+  const { changed, hidden, count, atLeast } = ignored;
+  const files = `${atLeast === true ? 'at least ' : ''}${plural(count, 'file')}`;
+  const shown = hidden.slice(0, max);
+  const more = count - shown.reduce((total, { files: n }) => total + n, 0);
+  return [
+    '',
+    chalk.yellow(
+      `Changed since ${since}: ${changed.slice(0, 5).map(printable).join(', ')}${changed.length > 5 ? ` and ${changed.length - 5} more` : ''}. ${count === 0 ? 'It hides no files.' : `That hides ${files} from the changes and save points:`}`
+    ),
+    ...shown.map(
+      h =>
+        `  ${printable(h.path)}${h.path.endsWith('/') ? ` (${plural(h.files, 'file')})` : ''}`
+    ),
+    ...(more > 0 ? [`  and ${plural(more, 'more file')}`] : []),
+  ];
+}
+
 function changeLines(changes: FileChanges, max = Infinity): string[] {
   const shown = changes.files.slice(0, max);
   const color = {
@@ -107,6 +131,10 @@ async function list(context: CommandContext): Promise<Outcome> {
         }))
       ),
       ...leftOutLines(points),
+      ...ignoredLines(
+        points.filter(p => p.error === undefined).at(-1)?.ignored,
+        points.find(p => p.error === undefined)?.id ?? ''
+      ),
     ],
   };
 }
@@ -128,7 +156,13 @@ async function diff(
   );
   const range = `${data.from} and ${data.to ?? 'now'}`;
   if (data.count === 0) {
-    return { data, text: `Nothing changed between ${range}.` };
+    return {
+      data,
+      text: [
+        `Nothing changed between ${range}.`,
+        ...ignoredLines(data.ignored, data.from),
+      ],
+    };
   }
   if (data.patchTooLarge === true) {
     context.info(
@@ -140,6 +174,7 @@ async function diff(
     text: [
       `Between ${range}: ${changeLines(data)[0]!}`,
       ...changeLines(data).slice(1),
+      ...ignoredLines(data.ignored, data.from),
       ...(data.patch === undefined ? [] : ['', ...patchLines(data.patch)]),
     ],
   };

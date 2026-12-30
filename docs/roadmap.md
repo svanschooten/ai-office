@@ -1361,7 +1361,7 @@ Goal: see what was made, and go on from there.
       git runs, and what may be started ([ADR-029](../DESIGN.md)).
 - [x] **Save points,** with `list`, `diff` and going back in the CLI, the tasks on the
       board included.
-- [ ] **Changes to `.gitignore`** since the start of the project, reported with the files
+- [x] **Changes to `.gitignore`** since the start of the project, reported with the files
       they hide; a setting to be notified of them, off by default, in the CLI, the web UI
       and the building.
 - [ ] **Files and changes** in the API, the web UI and the building: a small diff there,

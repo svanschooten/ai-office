@@ -37,6 +37,12 @@ export const NOTIFICATION_KINDS = {
     description: 'A project that is completed',
     example: 'Website is completed',
   },
+  gitignore: {
+    standard: false,
+    description:
+      'A change to .gitignore by a team, as it hides files from the changes and the save points',
+    example: 'A .gitignore of Website changed',
+  },
   other: {
     standard: false,
     description:

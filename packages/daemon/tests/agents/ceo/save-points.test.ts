@@ -384,6 +384,51 @@ describe('save points of a project', { timeout: 30_000 }, () => {
     );
   });
 
+  it('say what a changed .gitignore hides, and notify of it when asked', async () => {
+    const app = await boot();
+    const id = await begun(app);
+    const { kinds } = app.ceo.globalConfig.notifications;
+    const notices = async () =>
+      (await app.ceo.notifications.read()).items.filter(
+        ({ kind }) => kind === 'gitignore'
+      );
+    expect(kinds.gitignore).toBe(false);
+    await finish(app, id, 'the page', () => {
+      put('.gitignore', 'dist/\n');
+      fs.mkdirSync(path.join(root, 'dist'));
+      put('dist/page.js', 'x');
+    });
+    await eventually(async () =>
+      expect(await savePoints(app, id)).toHaveLength(2)
+    );
+    const hides = {
+      changed: ['.gitignore'],
+      hidden: [{ path: 'dist/', files: 1 }],
+      count: 1,
+    };
+    const all = await app.ceo.savePoints!.list(id);
+    expect(all.map(p => p.ignored)).toEqual([undefined, hides]);
+    const changes = (options: { from?: string; to?: string; file?: string }) =>
+      app.ceo.savePoints!.changes(id, options);
+    expect((await changes({})).ignored).toEqual(hides);
+    expect((await changes({ to: 'S2' })).ignored).toEqual(hides);
+    expect((await changes({ from: 'S2' })).ignored).toBeUndefined();
+    expect((await changes({ file: '.gitignore' })).ignored).toBeUndefined();
+
+    kinds.gitignore = true;
+    // Told already, had it been on: only a new change counts
+    await finish(app, id, 'the style', () => put('style.css', 'x'));
+    await eventually(async () =>
+      expect(await savePoints(app, id)).toHaveLength(3)
+    );
+    await finish(app, id, 'the script', () => put('.gitignore', '*.css\n'));
+    await eventually(async () => expect(await notices()).toHaveLength(1));
+    const inbox = await app.office.getDatabase().getInbox();
+    const notice = inbox.find(m => m.subject.startsWith('A .gitignore of'));
+    expect(notice?.markdown).toContain('Changed before save point S4');
+    kinds.gitignore = false;
+  });
+
   it('go with a deleted project, and say why there are none', async () => {
     const app = await boot();
     const id = await begun(app);

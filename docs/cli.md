@@ -1316,8 +1316,8 @@ Usage: ai-office notifications on [options] <names...>
 Switch kinds of notifications, or ways to tell them, on
 
 Arguments:
-  names       Any of approvals, questions, answers, budgets, problems, finished, other,
-              popup, sound, title
+  names       Any of approvals, questions, answers, budgets, problems, finished,
+              gitignore, other, popup, sound, title
 
 Options:
   -h, --help  display help for command
@@ -1334,8 +1334,8 @@ Usage: ai-office notifications off [options] <names...>
 Switch kinds of notifications, or ways to tell them, off
 
 Arguments:
-  names       Any of approvals, questions, answers, budgets, problems, finished, other,
-              popup, sound, title
+  names       Any of approvals, questions, answers, budgets, problems, finished,
+              gitignore, other, popup, sound, title
 
 Options:
   -h, --help  display help for command
@@ -1356,8 +1356,8 @@ Arguments:
 
 Options:
   --kind <kind>  Show an example of this kind (choices: "approvals", "questions",
-                 "answers", "budgets", "problems", "finished", "other", default:
-                 "approvals")
+                 "answers", "budgets", "problems", "finished", "gitignore", "other",
+                 default: "approvals")
   -h, --help     display help for command
 
 Examples:
