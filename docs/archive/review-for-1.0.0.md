@@ -19,7 +19,7 @@ the code, and the reviewer refined the advice with what we found.
   the sandbox unless you open it.
 - As many rounds of a benchmark as you like, with time, cost, tokens and tasks sent back in
   each result.
-- Most of the rules for connections, in [ADR-033](../../DESIGN.md).
+- Most of the rules for connections, in [ADR-033](../decisions/033-connections.md).
 
 ### What was missing
 

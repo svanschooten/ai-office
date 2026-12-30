@@ -170,7 +170,7 @@ failures in a row. Its history shows each run with its result and cost.
 - **Connections** go through MCP, the common way to give an agent tools. Each tool is
   *allowed*, *ask first* or *off*; whatever sends or changes something starts at *ask
   first*. What a connection says about its own tools is not trusted, and what it brings
-  in is [untrusted content](../../DESIGN.md) (ADR-024). Text from outside, private data and
+  in is [untrusted content](../decisions/024-marking-untrusted-content.md) (ADR-024). Text from outside, private data and
   a way to send together are how data leaks. So the office asks before a tool sends, until
   you have it remember your answer for that tool, and it keeps what went out for you to
   check. A project gets only the connections you gave it.
@@ -280,7 +280,7 @@ Goal: see what was made, and go on from there.
 [Design](#results-and-changes).
 
 - [x] An ADR for save points and for opening files on the desktop: what is saved, how
-      git runs, and what may be started ([ADR-029](../../DESIGN.md)).
+      git runs, and what may be started ([ADR-029](../decisions/029-save-points-and-opening-files-on-the-desktop.md)).
 - [x] **Save points,** with `list`, `diff` and going back in the CLI, the tasks on the
       board included.
 - [x] **Changes to `.gitignore`** since the start of the project, reported with the files
@@ -304,7 +304,7 @@ Goal: involved where you want to be, and nowhere else.
 [Design](#checkpoints).
 
 - [x] An ADR: what a checkpoint is, and how the office holds the tasks behind it
-      ([ADR-030](../../DESIGN.md)).
+      ([ADR-030](../decisions/030-checkpoints-you-choose.md)).
 - [x] **Your own checkpoints,** from the list or in your own words, with or without
       approval: when creating a project, with the plan and while it runs, in the API and
       the CLI.
@@ -323,7 +323,7 @@ Goal: involved where you want to be, and nowhere else.
 [Design](#small-jobs).
 
 - [x] **One worker, no team or plan:** a command in the CLI. The budget is a setting
-      ([ADR-031](../../DESIGN.md)).
+      ([ADR-031](../decisions/031-small-jobs.md)).
 - [x] A job that is too large offers to become a project.
 - [x] Both in the web UI and at the reception of the building.
 - [x] The CEO may propose the short road for a new project; you choose it.
@@ -333,7 +333,7 @@ Goal: involved where you want to be, and nowhere else.
 [Design](#routines).
 
 - [x] **At set times,** in the CLI: add, pause, run now, and the history with results and
-      costs ([ADR-032](../../DESIGN.md)).
+      costs ([ADR-032](../decisions/032-routines.md)).
 - [x] The same in the web UI and on the calendar of the building.
 - [x] A budget per run, one run at a time, and what happens after a missed or failed one.
 - [x] Release 0.6.0 (2026-12-30), with all of phases 17 to 24: documentation, tutorial, website, versions,
@@ -344,7 +344,7 @@ Goal: involved where you want to be, and nowhere else.
 [Design](#connections-and-memory).
 
 - [x] An ADR first, on what may go in and out, where an MCP server runs and where its
-      keys are kept ([ADR-033](../../DESIGN.md)).
+      keys are kept ([ADR-033](../decisions/033-connections.md)).
 - [x] **Connections that only read,** in the CLI: GitHub and GitLab, with a key.
 - [x] Given from the start, to a small job, a project or the runs of a routine.
 - [x] The same in the web UI and the building.
@@ -352,9 +352,9 @@ Goal: involved where you want to be, and nowhere else.
 - [x] [Signing in with a browser](tickets/25-browser-sign-in.md), for Gmail and Google Calendar.
 - [x] [Answering a service](tickets/25-service-questions.md) that asks you something first.
 - [x] **Memory:** facts to approve, change and delete, in the CLI and the clients
-      ([ADR-034](../../DESIGN.md)). Both those you write yourself and those the
+      ([ADR-034](../decisions/034-what-the-office-remembers-of-you.md)). Both those you write yourself and those the
       office proposes, which is off at first.
-- [x] **A rule per project** for where its text may go ([ADR-036](../../DESIGN.md)), in the CLI,
+- [x] **A rule per project** for where its text may go ([ADR-036](../decisions/036-where-a-projects-text-may-go.md)), in the CLI,
       the web UI and the building. Venice was tried as a backend with the benchmarks.
 - [x] A test that a benchmark run gets no connections and no memory.
 - [x] **Tests with orders planted in what a connection brings in:** a worker that follows
@@ -365,7 +365,7 @@ Goal: involved where you want to be, and nowhere else.
 [Design](#your-own-git).
 
 - [x] An ADR first: which git runs with whose settings and hooks, what is asked and when,
-      and what the message says by default ([ADR-035](../../DESIGN.md)).
+      and what the message says by default ([ADR-035](../decisions/035-your-own-git.md)).
 - [x] **Commit a project's work** to a branch of your repository: in the CLI, then in the
       web UI and the building, with the files, the message and the branch to look at first.
 - [x] **The sign-off:** a template with variables, on by default, with a switch for the
