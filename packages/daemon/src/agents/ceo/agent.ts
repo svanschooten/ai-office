@@ -301,7 +301,8 @@ export class CEOWorker extends BaseAgent {
     this.inbox = new OfficeInbox(this.context, this.checkpoints);
     this.notifications = new OfficeNotifications(
       this.context,
-      this.checkpoints
+      this.checkpoints,
+      this.routines
     );
     this.requests = new CeoRequests({
       office: deps.office,

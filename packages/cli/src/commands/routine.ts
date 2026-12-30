@@ -79,6 +79,12 @@ const local = (at: string | undefined) =>
         minute: '2-digit',
       });
 
+/** One that is past waits: the office looks every few seconds. */
+const nextOf = ({ nextAt }: Routine) =>
+  nextAt !== undefined && Date.parse(nextAt) < Date.now() - 60_000
+    ? `${local(nextAt)}, waits until its folder is free`
+    : local(nextAt);
+
 const dollars = (cost: number) => (cost === 0 ? '-' : `$${cost.toFixed(4)}`);
 
 const may = ({ budget, kind }: Routine) => {
@@ -163,7 +169,7 @@ async function list(context: CommandContext): Promise<Outcome> {
               Name: printable(r.name),
               When: describeSchedule(r.schedule),
               Status: r.status,
-              Next: local(r.nextAt),
+              Next: nextOf(r),
               'Last run':
                 r.lastRun === undefined
                   ? '-'
@@ -202,7 +208,7 @@ async function show(context: CommandContext, id: string): Promise<Outcome> {
       chalk.bold(`${routine.id}: ${printable(routine.name)}`),
       `What: ${printable(routine.description)}`,
       `When: ${describeSchedule(routine.schedule)}`,
-      `Status: ${routine.status}${routine.nextAt === undefined ? '' : `, next ${local(routine.nextAt)}`}`,
+      `Status: ${routine.status}${routine.nextAt === undefined ? '' : `, next ${nextOf(routine)}`}`,
       `Folder: ${printable(routine.rootDirectory)}`,
       `As: ${routine.kind === 'job' ? `a small job by ${position ?? 'the assistant'}` : 'a project with a team'}${backend === undefined && model === undefined ? '' : ` (${[backend, model].filter(Boolean).join('/')})`}`,
       `Each run may use: ${may(routine)}`,

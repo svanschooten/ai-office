@@ -8,6 +8,7 @@ import {
   type OfficeConfig,
 } from '@svanschooten/ai-office-core/config';
 import type { RoutinePlan } from '@svanschooten/ai-office-core/routines';
+import { OfficeNotifications } from '../../../src/agents/ceo/notifications';
 import { Routines } from '../../../src/agents/ceo/routines';
 import { createOffice, type OfficeApp } from '../../../src/composition';
 import { ExecutionService } from '../../../src/runtime/execution/service';
@@ -117,6 +118,17 @@ describe('routines', { timeout: 30_000 }, () => {
     (await app.office.getDatabase().messages.mailbox('user')).filter(
       m => m.status === 'pending' && m.subject.includes(text)
     );
+  /** What the user is notified of, with the routines of this test. */
+  const toldOf = async (id: string) =>
+    (
+      await new OfficeNotifications(
+        (app.ceo as never as { context: never }).context,
+        app.ceo.checkpoints,
+        routines
+      ).read()
+    ).items
+      .filter(n => n.projectId === id)
+      .map(n => n.text);
   const newest = async () => (await routines.runs('R1'))[0]!;
 
   it('starts a small job when its time comes, and keeps what became of it', async () => {
@@ -175,6 +187,35 @@ describe('routines', { timeout: 30_000 }, () => {
     expect((await newest()).note).toContain('still at work');
     expect((await routines.get('R1')).failures).toBe(0);
     await expect(routines.run('R1')).rejects.toThrow("isn't done");
+  });
+
+  it('waits for others in its folder, which is no failure', async () => {
+    await add();
+    await add({ name: 'Other' });
+    script = [START, SUBMIT];
+    await later(1);
+    // Both are due, and the first is at work
+    expect(await outcomes('R2')).toEqual([]);
+    const due = new Date(2099, 0, 6, 8, 0);
+    expect(new Date((await routines.get('R2')).nextAt!)).toEqual(due);
+    await became((await newest()).projectId, 'completed');
+    // Its last words would take a line of the next script
+    await eventually(() =>
+      expect(app.ceo.getStatus().scheduler.running).toEqual([])
+    );
+
+    script = [START, SUBMIT];
+    await routines.look();
+    const [other] = await routines.runs('R2');
+    expect(other).toMatchObject({ dueAt: due.toISOString() });
+    await became(other!.projectId, 'completed');
+    await routines.look();
+    expect(await outcomes('R2')).toEqual(['completed']);
+    expect(await routines.get('R2')).toMatchObject({
+      status: 'on',
+      failures: 0,
+      nextAt: new Date(2099, 0, 7, 8, 0).toISOString(),
+    });
   });
 
   it('stops after three times in a row that the last one waits for you', async () => {
@@ -262,11 +303,15 @@ describe('routines', { timeout: 30_000 }, () => {
       status: 'analyzing',
       budget: { cost: 2 },
     });
+    const told = () => toldOf(projectId!);
     await became(projectId, 'proposed');
-    await eventually(async () => {
-      await routines.look();
-      expect(status(projectId)).toBe('executing');
-    });
+    // The routine approves both, so there is nothing to tell
+    expect(await told()).toEqual([]);
+    await routines.look();
+    await became(projectId, 'awaiting_plan_approval');
+    expect(await told()).toEqual([]);
+    await routines.look();
+    await became(projectId, 'executing');
     expect(await outcomes()).toEqual(['running']);
     expect((await newest()).dueAt).toBeUndefined();
 
@@ -276,18 +321,16 @@ describe('routines', { timeout: 30_000 }, () => {
       { kind: 'cost', status: 'open' },
     ]);
     await checkpoints.spent(projectId!, 1);
-    const told = async () =>
-      (await app.ceo.notifications.read()).items.filter(
-        n => n.projectId === projectId && n.text.includes('checkpoint')
-      );
-    expect(await told()).toHaveLength(1);
+    expect(await told()).toEqual([expect.stringContaining('checkpoint')]);
     await later(1);
     expect(await newest()).toMatchObject({ outcome: 'skipped' });
     expect((await newest()).note).toContain('waits for you');
     expect(status(projectId)).toBe('executing');
     await expect(routines.run('R1')).rejects.toThrow("isn't done");
     await checkpoints.approve(projectId!, 'C1');
-    expect(await told()).toEqual([]);
+    expect(await told()).not.toContainEqual(
+      expect.stringContaining('checkpoint')
+    );
   });
 
   it('leaves a team it cannot hire to you', async () => {
@@ -304,6 +347,9 @@ describe('routines', { timeout: 30_000 }, () => {
     await routines.look();
     expect(status(projectId)).toBe('proposed');
     expect(await notices('could not be approved')).toHaveLength(1);
+    expect(await toldOf(projectId!)).toContainEqual(
+      expect.stringMatching(/^The team for .* waits for your approval$/)
+    );
     await later(1);
     expect(await newest()).toMatchObject({ outcome: 'skipped' });
     expect((await newest()).note).toContain('waits for you');
@@ -331,6 +377,10 @@ describe('routines', { timeout: 30_000 }, () => {
 
   it('can be changed, paused and removed', async () => {
     await add({ budget: { tokens: 5 }, position: 'writer' });
+    // The limit that isn't named stays
+    expect((await routines.edit('R1', { budget: { cost: 3 } })).budget).toEqual(
+      { tokens: 5, cost: 3 }
+    );
     const changed = await routines.edit('r1', {
       name: ' Total ',
       budget: null,

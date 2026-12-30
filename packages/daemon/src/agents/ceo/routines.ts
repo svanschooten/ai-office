@@ -127,6 +127,22 @@ export class Routines implements RoutineService {
     });
   };
 
+  /** Projects whose team and plan are approved here, not by the user. */
+  async approving(): Promise<ReadonlySet<string>> {
+    const kinds = new Map((await this.repo.list()).map(r => [r.id, r.kind]));
+    const ids = (await this.repo.running())
+      .filter(run => kinds.get(run.routineId) === 'project')
+      .map(run => run.projectId)
+      .filter(id => id !== undefined)
+      .filter(id => {
+        const left = this.left.get(id);
+        return (
+          left === undefined || left !== this.ctx.office.getProject(id)?.status
+        );
+      });
+    return new Set(ids);
+  }
+
   // What the user does
 
   async list(): Promise<RoutineView[]> {
@@ -176,6 +192,10 @@ export class Routines implements RoutineService {
           .filter(([, value]) => value !== undefined)
           .map(([field, value]) => [field, value ?? undefined])
       ) as Partial<RoutinePlan>;
+      // A limit that isn't named stays, as with the budget of a project
+      if (given.budget !== undefined) {
+        given.budget = { ...routine.budget, ...given.budget };
+      }
       const checked = this.checked({ ...routine, ...given });
       Object.assign(routine, checked);
       if (
@@ -262,10 +282,18 @@ export class Routines implements RoutineService {
     const { nextAt, status } = routine;
     if (status !== 'on' || nextAt === undefined) return;
     if (Date.parse(nextAt) > this.now().getTime()) return;
+    const busy = await this.atWork(routine);
+    // Others in its folder, another routine say: it stays due until they are
+    // done
+    if (
+      busy === undefined &&
+      this.projects.atWorkIn(routine.rootDirectory) !== undefined
+    ) {
+      return;
+    }
     // Moved on first: whatever happens now, it doesn't happen again
     routine.nextAt = this.next(routine.schedule);
     await this.repo.save(routine);
-    const busy = await this.atWork(routine);
     if (busy === undefined) {
       await this.begin(routine, nextAt);
       return;

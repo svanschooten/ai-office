@@ -1989,7 +1989,8 @@ aren't there when it starts, so what you agreed to beforehand has to be enough.
   add or change one. For a project it has to have a budget, as the office then approves the
   team and the plan of each run itself. A small job falls back on `budgets.job`.
 - What a run asks still comes to you: questions, staff, and a team or plan that can't be
-  approved. The office never answers in your place.
+  approved. The office never answers in your place. You aren't notified of a team or plan
+  that the routine approves.
 - A project it starts has the checkpoints of any new project (ADR-030): your default ones
   and those of its plan. You chose them for a reason, so a run waits for you at each, and
   no other starts beside it.
@@ -2006,6 +2007,8 @@ aren't there when it starts, so what you agreed to beforehand has to be enough.
 - One run at a time. While the last one is at work, the next is skipped, and the history
   says so. The office writes a run down before it starts it, so after a crash it may miss
   one but doesn't do one twice.
+- While something else is at work in the folder, another routine or a project of yours, it
+  stays due and starts when that is done. That is no failure.
 - The project or job of an earlier run is archived when the next starts, as a folder has
   one project and you don't want a list with one of every day. Files and history stay.
 
