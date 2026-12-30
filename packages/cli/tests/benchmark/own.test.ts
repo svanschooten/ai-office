@@ -52,6 +52,7 @@ describe('your own office in the benchmark', () => {
       workspace_roots: ['/secret/place'],
       context: { summary_model: 'small', max_entry_chars: 5 },
       web: { search: { service: 'tavily' } },
+      memory: { propose: true },
     });
     write('config/secrets.yaml', {
       backends: { cloud: { api_key: 'stored-key' } },
