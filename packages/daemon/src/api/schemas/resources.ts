@@ -1549,6 +1549,36 @@ export const UsageResource = z
   })
   .meta({ id: 'Usage' });
 
+const ProjectResultResource = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    /** The last recorded completion, if known. */
+    completedAt: z.string().nullable(),
+    /** Milliseconds from creation to completion, or null if not known. */
+    elapsedMs: z.number().nullable(),
+    /** Milliseconds in which at least one agent had a turn. */
+    activeMs: z.number(),
+    totals: z.object({
+      ...totals,
+      /** Estimated US dollars for priced calls only. */
+      cost: z.number(),
+    }),
+    models: z.array(
+      z.object({
+        backend: z.string(),
+        model: z.string(),
+        /** Number of calls whose cost is not known. */
+        unpricedCalls: z.number(),
+      })
+    ),
+  })
+  .meta({ id: 'ProjectResult' });
+
+export const ProjectResultsResource = z
+  .object({ items: z.array(ProjectResultResource) })
+  .meta({ id: 'ProjectResults' });
+
 export const EventResource = z
   .object({
     seq: z.number(),

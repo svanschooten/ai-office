@@ -29,7 +29,9 @@ import { getConfigDir } from '@svanschooten/ai-office-core/paths';
 import type { Check } from '@svanschooten/ai-office-core/diagnosis';
 import { ACTIVE_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
 import type { Project } from '@svanschooten/ai-office-core/types';
+import { checkStandingStill } from './standing-still';
 import { BackendService } from './runtime/backends/backend-service';
+import { namedBy } from './runtime/backends/missing-backend';
 import { ExecutionService } from './runtime/execution/service';
 import type { ExecutionStatus } from './runtime/execution/service';
 import {
@@ -85,6 +87,7 @@ function modelsInUse(config: OfficeConfig): Map<string, Set<string>> {
     config.global.context.summary_model
   );
   add(config.global.lessons.backend, config.global.lessons.model);
+  add(config.global.memory.backend, config.global.memory.model);
   return used;
 }
 
@@ -153,7 +156,10 @@ async function checkBackends(config: OfficeConfig): Promise<Check[]> {
     ...checks,
     ...keys,
     ...unknown.map(id =>
-      warn(`backend ${id}`, 'Named by a position, but not configured')
+      warn(
+        `backend ${id}`,
+        `Not set up, but named by ${namedBy(config, id).join(', ')}`
+      )
     ),
   ];
 }
@@ -679,7 +685,8 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
         : [await checkPositionNetwork(config, database)]),
       ...(await checkProjectChecks(database).catch(() => [])),
       ...(await checkProjectFolders(home, database).catch(() => [])),
-      ...(await checkFolderCase(database).catch(() => []))
+      ...(await checkFolderCase(database).catch(() => [])),
+      ...(await checkStandingStill(database))
     );
   } finally {
     await own?.close();
