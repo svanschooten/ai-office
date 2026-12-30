@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **The threat model:** [one page](docs/threat-model.md) that says per threat what the office promises, what keeps it and which test proves it, and what it does not promise.
+
 ## 0.7.0 (2026-12-30)
 
 Let your workers use GitHub, your mail and your calendar, tell the office once what holds for all your work, and get the result in your own git.

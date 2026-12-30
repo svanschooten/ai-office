@@ -47,6 +47,7 @@ it('has one line for each decision, with its number and its title', () => {
 it.each([
   ROADMAP,
   DECISIONS,
+  'docs/threat-model.md',
   ...markdown('docs/tickets'),
   ...markdown('docs/archive'),
   ...markdown('docs/decisions'),
