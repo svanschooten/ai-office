@@ -224,6 +224,14 @@ describe('the CLI against a remote office', () => {
     });
     await cli('benchmark', 'list');
     await cli('benchmark', 'show', 'haiku');
+    // The haikus of the results that come with the office
+    const pair = await cli('benchmark', 'compare', 'haiku');
+    expect(JSON.stringify(pair)).not.toMatch(/model|result/);
+    const judged = await cli('benchmark', 'verdict', pair.id, 'equal');
+    expect(judged.a.model).not.toBe(judged.b.model);
+    expect(await cli('benchmark', 'verdicts')).toMatchObject({
+      judged: [{ id: pair.id, verdict: 'equal' }],
+    });
     expect(await cli('benchmark', 'status')).toMatchObject({ items: [] });
     expect(await cli('benchmark', 'stop')).toBeNull();
     // What only the office's machine can tell
