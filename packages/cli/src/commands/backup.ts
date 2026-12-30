@@ -175,6 +175,9 @@ interface RestorePlan {
   folders: PlannedFolder[];
   backends: { id: string; address: string; now?: string }[];
   privateModels: string[];
+  positions: { id: string; isNew: boolean; more: string[] }[];
+  otherPositions: number;
+  connections: { id: string; address: string; tools: string[] }[];
   refused: string[];
   checksum: string;
 }
@@ -259,6 +262,27 @@ function planned(plan: RestorePlan): string[] {
     ...warn(
       fresh ? 'Marked as private models:' : 'Marked private, and not so now:',
       privateModels
+    ),
+    ...warn(
+      fresh
+        ? 'Positions that may do more than those that come with the office:'
+        : 'Positions that may do more than now:',
+      plan.positions.map(
+        ({ id, isNew, more }) =>
+          `${id}${isNew ? ' (new)' : ''}: ${more.join('; ')}`
+      )
+    ),
+    ...(plan.otherPositions === 0
+      ? []
+      : [
+          `${plan.otherPositions} other position${plan.otherPositions === 1 ? ' has' : 's have'} other instructions, and may do no more.`,
+        ]),
+    ...warn(
+      'Connections that are new, elsewhere or with more tools on; each tool asks you first:',
+      plan.connections.map(
+        ({ id, address, tools }) =>
+          `${id}: ${address}${tools.length === 0 ? '' : `, with ${tools.join(', ')}`}`
+      )
     ),
     ...warn(
       "Folders that a new project couldn't have. A project there that is at work or proposed stays paused:",

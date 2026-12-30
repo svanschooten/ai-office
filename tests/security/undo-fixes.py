@@ -49,6 +49,7 @@ m('27 backup folder not checked', R, "() => checkBackupFolder(folder, home, proj
 m('27 another backup than was shown', R, "if (shown !== undefined && shown !== checksum) {", "if (false) {")
 m('27 log folder taken over', R, "(!fresh ||", "(false ||")
 m('27 other settings not named', R, "        ...restoredRisks(was, global),\n", "")
+m('27 wider positions not named', 'packages/daemon/src/runtime/backup/reach.ts', "if (more.length === 0) otherPositions++;", "if (true) otherPositions++;")
 m('27 no limit on the size', 'packages/daemon/src/runtime/backup/unpack.ts', "if (bytes <= most)", "if (true)")
 m('010 prefix containment', 'packages/core/src/git-folders.ts', "  const rel = path.relative(folder, target);\n  return (", "  const rel = path.relative(folder, target);\n  return target.startsWith(folder) || (")
 m('010 no symlink resolution', G, "  const real = realpathLenient(target);", "  const real = target;")

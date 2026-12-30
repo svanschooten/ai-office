@@ -133,6 +133,13 @@ afterEach(() => {
   fs.rmSync(work, { recursive: true, force: true });
 });
 
+/** Without SQLite's own log, which goes when a connection is let go. */
+const inPlace = () =>
+  fs
+    .readdirSync(config.paths.home)
+    .filter(name => !name.startsWith('office.db-'))
+    .sort();
+
 const leftovers = () =>
   fs.readdirSync(config.paths.home).filter(n => n.startsWith('restoring-'));
 
@@ -348,12 +355,12 @@ describe('restoring a backup', () => {
     const { checksum } = await planRestore(backup, deps);
     const other = await tampered(setFile('positions/late.yaml', 'id: late'));
     fs.renameSync(other, backup);
-    const before = fs.readdirSync(config.paths.home).sort();
+    const before = inPlace();
 
     await expect(restoreBackup(backup, deps, checksum)).rejects.toThrow(
       /was changed after you were shown.*Nothing was changed/
     );
-    expect(fs.readdirSync(config.paths.home).sort()).toEqual(before);
+    expect(inPlace()).toEqual(before);
     const again = await planRestore(backup, deps);
     await restoreBackup(backup, deps, again.checksum);
     expect(fs.existsSync(inHome('positions', 'late.yaml'))).toBe(true);
@@ -473,13 +480,81 @@ embedding_model: some/model`
     );
   });
 
+  it('names positions and connections that may do more than now', async () => {
+    const position = (id: string, prompt: string, rest: string) =>
+      `id: ${id}\nname: X\nsystem_prompt: ${prompt.padEnd(60, '.')}\n${rest}`;
+    const own = (id: string, rest: string) =>
+      fs.writeFileSync(
+        inHome('positions', `${id}.yaml`),
+        position(id, 'mine', rest)
+      );
+    own(
+      'wider',
+      'tools: { allowed: [read_file] }\nworkspace: { forbidden_paths: [secrets/] }\n'
+    );
+    own('text', 'tools: { allowed: [read_file] }\n');
+    own('less', 'tools: { allowed: [read_file, web_search] }\n');
+    own('same', '');
+    const file = await tampered(async db => {
+      const put = (id: string, prompt: string, rest: string) =>
+        setFile(`positions/${id}.yaml`, position(id, prompt, rest))(db);
+      await put(
+        'wider',
+        'mine',
+        `tools: { allowed: [read_file, execute_command], execute_command: { allowed_commands: [curl] } }
+execution: { network: egress, image: other/image }
+`
+      );
+      await put('text', 'other', 'tools: { allowed: [read_file] }\n');
+      await put('less', 'mine', 'tools: { allowed: [read_file] }\n');
+      await put('same', 'mine', '');
+      await put('added', 'mine', 'tools: { allowed: [web_browse] }\n');
+      await db.execute(
+        "UPDATE connection_tools SET enabled = 1 WHERE name = 'off'"
+      );
+    });
+
+    const plan = await planRestore(file, deps);
+    expect(plan).toMatchObject({
+      positions: [
+        { id: 'added', isNew: true, more: ['tools web_browse'] },
+        {
+          id: 'wider',
+          isNew: false,
+          more: [
+            'tools execute_command',
+            'commands curl',
+            'network egress',
+            'image other/image',
+            'files in secrets/',
+          ],
+        },
+      ],
+      otherPositions: 2,
+      connections: [{ id: 'github', address: URL, tools: ['off'] }],
+    });
+    // Nothing of now to compare with: those that ship with the office
+    const { paths } = loadOfficeConfig({
+      home: path.join(work, 'new'),
+      env: {},
+    });
+    const there = await planRestore(file, { ...deps, paths });
+    expect(there.positions.map(({ id }) => id)).toEqual([
+      'added',
+      'less',
+      'text',
+      'wider',
+    ]);
+    expect(there.connections[0]!.tools).toEqual(['off', 'send']);
+  });
+
   it('stops unpacking before the disk is full, and changes nothing', async () => {
-    const before = fs.readdirSync(config.paths.home).sort();
+    const before = inPlace();
     const free = () => 50 * 1024 * 1024 + 20_000;
     await expect(restoreBackup(backup, { ...deps, free })).rejects.toThrow(
       /too little space .* larger than 0 MB.*Nothing was changed/
     );
-    expect(fs.readdirSync(config.paths.home).sort()).toEqual(before);
+    expect(inPlace()).toEqual(before);
   });
 
   it('restores into an empty office, and says which keys to enter', async () => {
@@ -625,13 +700,13 @@ embedding_model: some/model`
     const settings = await tampered(
       setFile('config/config.yaml', 'server: { port: no }')
     );
-    const before = fs.readdirSync(config.paths.home).sort();
+    const before = inPlace();
     for (const file of [damaged, newer, settings]) {
       await expect(restoreBackup(file, deps)).rejects.toThrow(
         'Nothing was changed'
       );
     }
-    expect(fs.readdirSync(config.paths.home).sort()).toEqual(before);
+    expect(inPlace()).toEqual(before);
   });
 });
 

@@ -30,6 +30,9 @@ const PLAN = {
     { id: 'mine', address: 'https://b.example', now: 'https://a.example' },
   ],
   privateModels: ['mine: big'],
+  positions: [{ id: 'coder', isNew: false, more: ['tools web_search'] }],
+  otherPositions: 3,
+  connections: [{ id: 'gh', address: 'https://gh.example', tools: ['send'] }],
   refused: ['backups.folder: /gone is not a folder'],
   checksum: 'abc123',
 };
@@ -114,6 +117,9 @@ describe('backup restore', () => {
     for (const part of [
       'mine: https://b.example (now https://a.example)',
       'mine: big',
+      'coder: tools web_search',
+      '3 other positions have other instructions',
+      'gh: https://gh.example, with send',
       'Shop: /w/shop',
       'Far: /far. It is outside.',
       'backups.folder: /gone',

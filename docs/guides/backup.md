@@ -71,6 +71,7 @@ If the office runs as a service, stop that instead: `systemctl --user stop ai-of
 It reads the whole backup before it changes anything, and asks you to confirm. Before that it names what to look at:
 
 - settings that open the office further than now, let more be spent, or have web searches go to another service;
+- positions that may do more than now, such as with more tools or the internet, and connections that are new or have more tools on;
 - models at another address than now, or newly marked as private;
 - the folders its projects work in, and those that a new project couldn't have, with the reason;
 - the folder for backups in it, if you have none now. If you have one, that stays, as does the folder of the log.

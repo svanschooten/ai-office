@@ -74,7 +74,8 @@ project was large enough for the index to be used, so the office no longer has o
   another address for a backend or a connection, its key or Google sign-in is not used until
   you give it again.
 - **Before the yes it names what comes along:** settings that open, send or spend more
-  than those of now, such as another service for web searches; model
+  than those of now, such as another service for web searches; positions that may do more, with
+  a count of those with other instructions; connections with more tools; model
   backends that are new or at another address, models marked private that aren't now, and the
   folders of projects. On a new computer there is nothing to compare with, so it names them all.
 - Folders of projects are checked as for a new project. In one that fails, a project that was

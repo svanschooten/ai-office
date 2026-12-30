@@ -180,6 +180,8 @@ async function copyRows(tx: Executor): Promise<void> {
 export interface KnownConnection {
   url: string;
   keyEnv: string | undefined;
+  /** The tools that are on. */
+  tools: string[];
 }
 
 /** The connections of an office, as they are now. */
@@ -189,12 +191,21 @@ export async function connectionsIn(
   const db = new Database(file, { readOnly: true });
   try {
     const { rows } = await db.execute(
-      'SELECT id, url, key_env FROM connections'
+      'SELECT id, url, key_env FROM connections ORDER BY id'
+    );
+    const { rows: tools } = await db.execute(
+      'SELECT connection, name FROM connection_tools WHERE enabled = 1 ORDER BY name'
     );
     return new Map(
       rows.map(row => [
         str(row, 'id'),
-        { url: address(str(row, 'url')), keyEnv: optStr(row, 'key_env') },
+        {
+          url: address(str(row, 'url')),
+          keyEnv: optStr(row, 'key_env'),
+          tools: tools
+            .filter(tool => str(tool, 'connection') === str(row, 'id'))
+            .map(tool => str(tool, 'name')),
+        },
       ])
     );
   } finally {

@@ -53,6 +53,7 @@ import {
 import { notifyUser } from '../user-notices';
 import { About } from './backups';
 import { isOfficeFile } from './files';
+import { reachOf, type Reach } from './reach';
 import { restoredRisks } from './settings-risks';
 import { unpackBackup } from './unpack';
 
@@ -127,7 +128,7 @@ export function refuseHalfRestored(home: string): void {
 }
 
 /** What is in a backup, for the user to agree to. */
-export interface RestorePlan {
+export interface RestorePlan extends Reach {
   file: string;
   madeAt: string;
   /** The version of the office that made it. */
@@ -144,6 +145,8 @@ export interface RestorePlan {
   backends: { id: string; address: string; now?: string | undefined }[];
   /** Models it marks private that aren't marked so now. */
   privateModels: string[];
+  /** Connections that are new or at another address, or have more tools on. */
+  connections: { id: string; address: string; tools: string[] }[];
   /** Its folders for backups and the log that can't be used, and what is instead. */
   refused: string[];
   /** Of what is in it: `restoreBackup` wants the same. */
@@ -192,7 +195,7 @@ export async function planRestore(
   refuseHalfRestored(deps.paths.home);
   return inStaging(deps.paths.home, async staging => {
     const unpacked = await unpack(file, staging, deps);
-    return (await prepare(file, unpacked, deps)).plan;
+    return (await prepare(file, unpacked, staging, deps)).plan;
   });
 }
 
@@ -210,7 +213,12 @@ export async function restoreBackup(
   return inStaging(paths.home, async staging => {
     const unpacked = await unpack(file, staging, deps, shown);
     const { copy, about, schema, files } = unpacked;
-    const { settings, plan, held } = await prepare(file, unpacked, deps);
+    const { settings, plan, held } = await prepare(
+      file,
+      unpacked,
+      staging,
+      deps
+    );
 
     const ready = path.join(staging, 'office');
     const wanted = [...files].filter(([name]) => isOfficeFile(name));
@@ -417,6 +425,7 @@ function current<T extends z.ZodType>(
 async function prepare(
   file: string,
   { copy, about, checksum, files }: Awaited<ReturnType<typeof unpack>>,
+  staging: string,
   deps: RestoreDeps
 ): Promise<{
   settings: Settings;
@@ -480,10 +489,32 @@ async function prepare(
           .map(({ name, folder }) => planned(`routine ${name}`, folder)),
       ],
       ...otherModels(parsed, (fresh ? undefined : backendsNow(paths)) ?? {}),
+      ...reachOf(
+        files,
+        fresh ? undefined : paths.positionsDir,
+        global.execution,
+        staging
+      ),
+      connections: moreConnections(
+        await connectionsIn(copy),
+        await knownConnections(paths)
+      ),
       refused,
       checksum,
     },
   };
+}
+
+function moreConnections(
+  is: ReadonlyMap<string, KnownConnection>,
+  was: ReadonlyMap<string, KnownConnection>
+): RestorePlan['connections'] {
+  return [...is].flatMap(([id, { url, tools }]) => {
+    const before = was.get(id);
+    const same = before?.url === url;
+    const more = same ? tools.filter(t => !before.tools.includes(t)) : tools;
+    return same && more.length === 0 ? [] : [{ id, address: url, tools: more }];
+  });
 }
 
 /**
