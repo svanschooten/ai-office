@@ -9,6 +9,7 @@ import SpendMeters from '@/components/SpendMeters.vue';
 import StaffRequestCard from '@/components/StaffRequestCard.vue';
 import BudgetForm from '@/components/project/BudgetForm.vue';
 import PlanPanel from '@/components/project/PlanPanel.vue';
+import ProjectResult from '@/components/project/ProjectResult.vue';
 import ProjectQuestions from '@/components/project/ProjectQuestions.vue';
 import TeamProposalPanel from '@/components/project/TeamProposalPanel.vue';
 import { cost, tokens } from '@/lib/format';
@@ -29,6 +30,10 @@ const nameOf = (worker: string) => props.team.find(w => w.id === worker)?.name;
 <template>
   <div class="two-col">
     <div class="stack-3">
+      <section v-if="project.status === 'completed'" class="panel stack">
+        <h2>Result</h2>
+        <ProjectResult :project="project" />
+      </section>
       <TeamProposalPanel v-if="project.status === 'proposed'" :project-id="project.id" />
       <StaffRequestCard v-for="request in staff.data.value ?? []" :key="request.id" :request="request" />
       <PlanPanel

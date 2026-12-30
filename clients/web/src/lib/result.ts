@@ -1,0 +1,32 @@
+/** A completed project whose result the user accepts, or wants changed. */
+import type { Project, Usage } from '@svanschooten/ai-office-contract';
+import { cost, tokens } from './format';
+
+/** Completed projects, those not accepted yet first, then the latest. */
+export const resultsOf = (projects: readonly Project[]): Project[] =>
+  projects
+    .filter(p => p.status === 'completed')
+    .sort((a, b) => Number(waits(b)) - Number(waits(a)) || b.updatedAt.localeCompare(a.updatedAt));
+
+/** Nobody said yet that the result is as they want it. */
+export const waits = (project: Pick<Project, 'status' | 'acceptedAt'>): boolean =>
+  project.status === 'completed' && project.acceptedAt === undefined;
+
+/** What the project cost so far. */
+export const spentSoFar = ({ totals }: Usage): string =>
+  `So far the project cost ${cost(totals.cost)}, for ${tokens(totals.inputTokens + totals.outputTokens)} tokens.`;
+
+/** What the change may use, when it gets nothing of its own. */
+export const withoutMore = (usage: Usage | undefined): string =>
+  usage?.budget?.limit.tokens === undefined && usage?.budget?.limit.cost === undefined
+    ? 'Without a limit here, there is none to what the change may use.'
+    : 'Without a limit here, the change may use what is left of the budget.';
+
+/** A limit as typed: nothing when left empty, or what is wrong with it. */
+export function limitOf(text: string, whole: boolean): { value?: number; problem?: string } {
+  if (text.trim() === '') return {};
+  const value = Number(text);
+  if (!(value > 0) || !Number.isFinite(value)) return { problem: 'give a number above 0.' };
+  if (whole && !Number.isSafeInteger(value)) return { problem: 'give a whole number.' };
+  return { value };
+}

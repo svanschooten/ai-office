@@ -192,7 +192,7 @@ ai-office project archive
 ai-office stop
 ```
 
-**In the browser:** archive the project on its page. **Audit** verifies the event log.
+**In the browser:** its page has *Accept*, *Ask for a change* and *Archive*. **Audit** verifies the event log.
 
 ## Next
 
