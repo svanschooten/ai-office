@@ -105,6 +105,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   ],
   'project archive': ['ai-office project archive <id>'],
   'project delete': ['ai-office project delete <id> --yes'],
+  'project workers': ['ai-office project workers'],
   'project team': ['ai-office project team'],
   'project plan': [
     'ai-office project plan',

@@ -4,11 +4,12 @@ import { Send } from '@lucide/vue';
 import { computed, watch } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
-import { THREAD_CAP, useSnapshot, useThread, useThreads } from '@/api/queries';
+import { THREAD_CAP, useTeam, useThread, useThreads } from '@/api/queries';
 import { useAction } from '@/lib/action';
 import { replySubject } from '@/lib/chat';
 import { draftOf, isEmpty, typedSince } from '@/lib/drafts';
 import { clock } from '@/lib/format';
+import { nameIn } from '@/lib/team';
 import ErrorNote from '../ErrorNote.vue';
 import MarkdownText from '../MarkdownText.vue';
 import RelTime from '../RelTime.vue';
@@ -27,7 +28,7 @@ const selected = computed({
   set: thread => (draft.value.thread = thread),
 });
 const messages = useThread(() => props.projectId, selected);
-const snapshot = useSnapshot();
+const team = useTeam(() => props.projectId);
 
 const sorted = computed(() =>
   [...(threads.data.value ?? [])].sort((a, b) => b.lastAt.localeCompare(a.lastAt))
@@ -40,15 +41,12 @@ watch(sorted, list => {
   }
 }, { immediate: true });
 
-const names = computed(
-  () => new Map(snapshot.data.value?.workers.map(w => [w.id, w.name]) ?? [])
-);
 /** `worker:abc` as its name; `user` as you. */
 function who(address: string): string {
   if (address === 'user') return 'You';
   if (address === 'ceo') return 'CEO';
   const [kind, id] = address.split(':');
-  if (kind === 'worker' && id !== undefined) return names.value.get(id) ?? id;
+  if (kind === 'worker' && id !== undefined) return nameIn(team.value, id) ?? id;
   return address;
 }
 const shown = computed(() =>

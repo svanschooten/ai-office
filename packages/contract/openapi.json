@@ -7848,6 +7848,96 @@
         }
       }
     },
+    "/projects/{id}/workers": {
+      "get": {
+        "operationId": "getProjectsByIdWorkers",
+        "summary": "Everyone who worked on a project, also who left; who came back is there once",
+        "tags": [
+          "workers"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TeamMember"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/workers/{id}": {
       "get": {
         "operationId": "getWorkersById",
@@ -20961,6 +21051,77 @@
         "required": [
           "projectId",
           "status"
+        ],
+        "additionalProperties": false
+      },
+      "TeamMember": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "worker",
+              "project_manager"
+            ],
+            "description": "Whether it manages its project or works in it"
+          },
+          "projectId": {
+            "description": "The project it works on",
+            "type": "string"
+          },
+          "team": {
+            "description": "Its team in that project",
+            "type": "string"
+          },
+          "workstream": {
+            "description": "The part of the work it takes on in its team",
+            "type": "string"
+          },
+          "lead": {
+            "description": "Whether it leads its team",
+            "type": "boolean"
+          },
+          "backend": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "waitReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "earlierIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it was called by id before it left and came back"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "position",
+          "role",
+          "backend",
+          "model",
+          "waitReason",
+          "earlierIds"
         ],
         "additionalProperties": false
       },

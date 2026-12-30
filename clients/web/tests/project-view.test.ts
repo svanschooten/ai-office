@@ -1,8 +1,9 @@
-import { ApiRequestError, type Project, type SnapshotWorker, type StaffRequest, type Usage } from '@svanschooten/ai-office-contract';
+import { ApiRequestError, type Project, type SnapshotWorker, type StaffRequest, type TeamMember, type Usage } from '@svanschooten/ai-office-contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { nameIn, withPast } from '@/lib/team';
 
 const PROJECT = {
   id: 'p1',
@@ -19,6 +20,7 @@ const failed = ref<unknown>(null);
 const staff = ref<StaffRequest[]>([]);
 const usage = ref<Usage>();
 const workers = ref<SnapshotWorker[]>([]);
+const whole = ref<TeamMember[]>([]);
 const scopes = new Set<string>();
 const api = vi.hoisted(() => ({ postProjectsByIdPause: vi.fn(), postProjectsByIdResume: vi.fn(), postProjectsByIdArchive: vi.fn(), patchProjectsById: vi.fn(), getFolders: vi.fn() }));
 const asked = vi.fn();
@@ -30,7 +32,7 @@ vi.mock('@/api/queries', () => ({
   usePendingStaff: (id: () => string) => (asked('staff', id()), { data: staff }),
   useFolder: (at: { value: string | undefined }) => (asked('folder', at.value), { data: ref(), error: ref(null), isPlaceholderData: ref(false) }),
   useUsage: (id: () => string) => (asked('usage', id()), { data: usage, error: ref(null) }),
-  useSnapshot: () => ({ data: ref({ seq: 1, projects: [], workers: workers.value }) }),
+  useTeam: (id: () => string) => computed(() => withPast(workers.value.filter(w => w.projectId === id()), whole.value)),
 }));
 
 const { default: ProjectView } = await import('@/views/ProjectView.vue');
@@ -261,5 +263,36 @@ describe('the tabs of a project', () => {
     await tab('Team');
     expect(part('WorkerCard').map(c => c.props('worker').name)).toEqual(['Ada']);
     expect(view.text()).toMatch(/Team\s*1/);
+  });
+
+  it('still have the team when everybody left', async () => {
+    workers.value = [];
+    whole.value = [{ id: 'w1', name: 'Ada', status: 'terminated', earlierIds: [] }] as unknown as TeamMember[];
+    const { view, part, tab } = open({ status: 'archived' });
+    await tab('Team');
+    expect(part('WorkerCard').map(c => c.props('worker').name)).toEqual(['Ada']);
+    expect(view.text()).toContain('Worked on this project');
+    expect(view.text()).toMatch(/Team\s*1/);
+  });
+});
+
+describe('a team with those who left', () => {
+  const now = [{ id: 'w2', name: 'Ada', status: 'working', queueDepth: 3 }, { id: 'w4', name: 'Cy', status: 'hired', queueDepth: 0 }] as SnapshotWorker[];
+  const all = [
+    { id: 'w2', name: 'Ada', status: 'idle', earlierIds: ['w1'] },
+    { id: 'w3', name: 'Bo', status: 'terminated', earlierIds: [] },
+  ] as unknown as TeamMember[];
+
+  it('has everybody once, as they are now, and who left last', () => {
+    expect(withPast(now, all).map(w => [w.name, w.status, w.queueDepth])).toEqual([
+      ['Ada', 'working', 3],
+      ['Cy', 'hired', 0],
+      ['Bo', 'terminated', 0],
+    ]);
+  });
+
+  it('knows who came back by the old id too', () => {
+    expect(nameIn(withPast(now, all), 'w1')).toBe('Ada');
+    expect(nameIn(withPast(now, all), 'w9')).toBeUndefined();
   });
 });

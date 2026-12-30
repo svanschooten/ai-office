@@ -2,7 +2,7 @@
 import { ArrowLeft, Files, LayoutDashboard, MessageSquare, SquareKanban, Users } from '@lucide/vue';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import { computed } from 'vue';
-import { useProject, useSnapshot } from '@/api/queries';
+import { useProject, useTeam } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import WorkerCard from '@/components/WorkerCard.vue';
 import ProjectFiles from '@/components/project/ProjectFiles.vue';
@@ -10,13 +10,15 @@ import ProjectHeader from '@/components/project/ProjectHeader.vue';
 import ProjectMessages from '@/components/project/ProjectMessages.vue';
 import ProjectOverview from '@/components/project/ProjectOverview.vue';
 import TaskBoard from '@/components/project/TaskBoard.vue';
+import { hasLeft } from '@/lib/team';
 
 const props = defineProps<{ id: string }>();
 
 const query = useProject(() => props.id);
 const project = computed(() => query.data.value?.project);
-const snapshot = useSnapshot();
-const team = computed(() => snapshot.data.value?.workers.filter(w => w.projectId === props.id) ?? []);
+const team = useTeam(() => props.id);
+const here = computed(() => team.value.filter(w => !hasLeft(w)));
+const past = computed(() => team.value.filter(hasLeft));
 </script>
 
 <template>
@@ -54,11 +56,17 @@ const team = computed(() => snapshot.data.value?.workers.filter(w => w.projectId
           <ProjectMessages :project-id="id" :job="project.kind === 'job' ? project : undefined" />
         </TabsContent>
 
-        <TabsContent value="team" class="tab-panel">
+        <TabsContent value="team" class="tab-panel stack-3">
           <p v-if="team.length === 0" class="empty">No one works on this project yet.</p>
-          <div class="grid-cards">
-            <WorkerCard v-for="worker in team" :key="worker.id" :worker="worker" :project-name="project.name" />
+          <div v-if="here.length > 0" class="grid-cards">
+            <WorkerCard v-for="worker in here" :key="worker.id" :worker="worker" :project-name="project.name" />
           </div>
+          <section v-if="past.length > 0" class="stack">
+            <h2>{{ here.length > 0 ? 'Worked on it before' : 'Worked on this project' }}</h2>
+            <div class="grid-cards">
+              <WorkerCard v-for="worker in past" :key="worker.id" :worker="worker" :project-name="project.name" />
+            </div>
+          </section>
         </TabsContent>
       </TabsRoot>
     </template>

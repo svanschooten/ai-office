@@ -355,6 +355,7 @@ Commands:
                                   on
   move <folder> [id]              Say where a project's folder is, after you moved or
                                   copied it there yourself; pause the project first
+  workers [id]                    Everyone who worked on a project, also who left
   team [id]                       Show the team proposed for a project, or the one it has
   plan [id]                       Show the plan of a project
   questions [id]                  Show what the CEO asks or finds unclear about a project,
@@ -604,6 +605,23 @@ Options:
 Examples:
   $ ai-office project move ~/code/new-place <id>
   $ ai-office project move . <id>
+```
+
+## ai-office project workers
+
+```text
+Usage: ai-office project workers [options] [id]
+
+Everyone who worked on a project, also who left
+
+Arguments:
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project workers
 ```
 
 ## ai-office project team
