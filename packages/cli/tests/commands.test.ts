@@ -58,6 +58,7 @@ describe('the command set', () => {
         'create',
         'status',
         'list',
+        'results',
         'show',
         'pause',
         'resume',

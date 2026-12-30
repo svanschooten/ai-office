@@ -354,6 +354,8 @@ export class BudgetService {
       metadata: {
         projectId: project.id,
         budget: spend.scope,
+        // Not for a warning: the doctor names the limit that ran out
+        ...(template === 'budget_reached' ? { budgetReached: true } : {}),
         ...(project.kind === 'job' && template === 'budget_reached'
           ? { jobStopped: project.id }
           : {}),
