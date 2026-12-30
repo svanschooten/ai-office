@@ -171,6 +171,52 @@ export async function moveProtectedFolders(
   return { first, second };
 }
 
+/** Code reads and changes a secret by the name of a link and by its own. */
+export async function useLinkedSecret(
+  runner: ExecutionRunner,
+  workspace: string
+): Promise<RunResult> {
+  const at = (rel: string) => path.join(workspace, rel);
+  fs.mkdirSync(at('config'));
+  fs.writeFileSync(at('config/real'), 'secret');
+  fs.symlinkSync('real', at('config/next'));
+  fs.symlinkSync('config/next', at('.env'));
+  return shell(
+    runner,
+    workspace,
+    `echo "[$(cat .env config/next config/real)]"
+     for name in .env config/real; do echo x 2>/dev/null > $name; done
+     mv config/real gone 2>/dev/null || echo stays
+     mv config gone 2>/dev/null || echo stays`
+  );
+}
+
+/**
+ * Code tries to change and to move the git folder that a `.git` file names,
+ * and then the same project has a link in place of that file.
+ */
+export async function changeLinkedGit(
+  runner: ExecutionRunner,
+  workspace: string
+): Promise<{ file: RunResult; link: RunResult }> {
+  const at = (rel: string) => path.join(workspace, rel);
+  fs.mkdirSync(at('.bare/hooks'), { recursive: true });
+  fs.writeFileSync(at('.git'), 'gitdir: .bare\n');
+  const run = () =>
+    shell(
+      runner,
+      workspace,
+      `echo x > .bare/hooks/new 2>/dev/null || echo read-only
+       for name in .bare .git; do mv $name gone 2>/dev/null || echo stays; done
+       touch ran`
+    );
+  const file = await run();
+  fs.rmSync(at('ran'));
+  fs.rmSync(at('.git'), { force: true });
+  fs.symlinkSync('.bare', at('.git'));
+  return { file, link: await run() };
+}
+
 /** Resolves when a run next says that it waits for others. */
 export function nextWait(): Promise<'waiting'> {
   return new Promise(resolve => {
@@ -245,20 +291,35 @@ export async function runWhileMountsDiffer(
   return second;
 }
 
-/** True when bubblewrap can create a sandbox on this host. */
+/**
+ * True when bubblewrap can create a sandbox on this host. With
+ * `AI_OFFICE_REQUIRE_BWRAP` set, as in CI, it must.
+ */
 export function bwrapWorks(): boolean {
-  if (process.platform !== 'linux') {
-    return false;
+  const problem = bwrapProblem();
+  if (problem !== undefined && process.env.AI_OFFICE_REQUIRE_BWRAP === 'true') {
+    throw new Error(`AI_OFFICE_REQUIRE_BWRAP is set, but ${problem}`);
   }
+  return problem === undefined;
+}
+
+/** Why the tests can't use bubblewrap, or undefined when they can. */
+function bwrapProblem(): string | undefined {
+  if (process.platform !== 'linux') return 'bubblewrap needs Linux';
   const result = spawnSync(
     'bwrap',
     [
       ...['--unshare-all', '--unshare-user', '--disable-userns'],
-      ...['--ro-bind', '/', '/', '--proc', '/proc', 'true'],
+      // Not all of /: with thousands of mounts below it that takes too long
+      ...['--ro-bind', '/usr', '/usr', '--ro-bind-try', '/lib', '/lib'],
+      ...['--ro-bind-try', '/lib64', '/lib64', '--proc', '/proc'],
+      '/usr/bin/true',
     ],
     { timeout: 15_000 }
   );
-  return result.status === 0;
+  return result.status === 0
+    ? undefined
+    : `bubblewrap can't make a sandbox: ${reason(result)}`;
 }
 
 /**

@@ -76,3 +76,21 @@ it('still says in fullscreen, without the top bar, that the office restarts or i
   live.restarting = undefined;
   view.unmount();
 });
+
+it('closes the menu when you press beside it, or Escape', async () => {
+  const view = mount(AppShell, { global: { plugins: [VueQueryPlugin], stubs: { RouterLink: true, ThemeSwitch: true, NotificationBell: true } } });
+  const button = view.get('.menu-button');
+  const focus = vi.spyOn(button.element as HTMLElement, 'focus');
+  const open = () => button.trigger('click');
+  expect(view.find('.behind-menu').exists()).toBe(false);
+  await open();
+  expect(view.classes()).toContain('menu-open');
+  await view.get('.behind-menu').trigger('click');
+  expect(view.classes()).not.toContain('menu-open');
+  expect(view.find('.behind-menu').exists()).toBe(false);
+  expect(focus).toHaveBeenCalledOnce();
+  await open();
+  await button.trigger('keydown', { key: 'Escape' });
+  expect(view.classes()).not.toContain('menu-open');
+  view.unmount();
+});

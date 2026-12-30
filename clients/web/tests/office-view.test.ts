@@ -1669,6 +1669,7 @@ describe('OfficeView', () => {
       expect(view.get('.opened .log').text()).toBe('one\ntwo');
       expect(api.getOfficeDoctor).not.toHaveBeenCalled();
       await press('Check the office');
+      expect(view.get('.opened .summary').text()).toBe('1 thing to look at.');
       expect(view.get('.opened .checks').text()).toContain('Warningsandbox: No runner');
       await press('Restart when idle');
       expect(api.postOfficeRestart).toHaveBeenCalledWith({ when: 'quiet' });

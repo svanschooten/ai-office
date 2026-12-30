@@ -39,6 +39,7 @@ describe('worker prompt context', () => {
         root_directory: root,
         backend: 'ollama',
         model: 'big',
+        current_project: 'p1',
       } as any,
       {
         id: 'coder',
