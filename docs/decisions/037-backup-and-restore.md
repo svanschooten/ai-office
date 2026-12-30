@@ -22,6 +22,8 @@ index over the documents of projects. Without it, a compressed copy was 14 MB. S
 
 - Turning them on takes a folder to put them in, and how long to keep them. The folder can be
   on another disk or a cloud drive. It can't be inside the office's folder or a project's.
+  Before you confirm it, the office says that the text of every project goes there, and names
+  those whose text may only go to local or private models (ADR-036).
 - What to keep is one of three:
   - *spread* (suggested): one for each day of the last week, one for each month of the last
     year, and one for each year before that;
@@ -45,9 +47,13 @@ index over the documents of projects. Without it, a compressed copy was 14 MB. S
 
 **Before an upgrade**
 
-- When a new version is about to change the database, the office first makes one copy in its
-  own folder, also with backups off. The next upgrade replaces it. If that copy fails, such as
-  on a full disk, the office doesn't start and nothing is changed.
+- When a new version is about to change the database, the office first copies the whole
+  database file in its own folder, also with backups off. Nothing else has it open then, so a
+  plain copy is exact, and the older version can use it as it is, its search included.
+- It is named after the version of the database it came from. A start that failed halfway and
+  is tried again keeps the copy that is there. The next upgrade replaces it.
+- If the copy can't be made, the office doesn't start and nothing is changed. It says why, how
+  much space it needs, and that the version you had still works.
 
 **A restore**
 
@@ -55,12 +61,22 @@ index over the documents of projects. Without it, a compressed copy was 14 MB. S
   office has to be stopped.
 - What is there now is set aside, not deleted. Keys that are still there stay. If the office
   doesn't start after it, what was set aside comes back.
-- Projects that were at work are paused, as their folders may be newer than the database.
+- The backup is not trusted, as others may reach the folder it was in. Only files on the
+  office's own list are taken out, to the places the office knows, never to a path that the
+  backup names.
+- A key that is still there goes only to the server it was given for. When the backup has
+  another address for a backend or a connection, its key or Google sign-in is not used until
+  you give it again.
+- **Nothing goes on by itself.** Projects that were at work and all routines are paused:
+  folders may be newer than the database, and a routine would make up for what it missed.
   Calls of connections that waited are closed, as they may have been sent since.
-- Every token and sign-in of the office ends, as one that you withdrew after the backup would
-  work again. You get a new token for the CLI.
-- At the end it says which keys to enter, which Google sign-ins to do again, and which project
-  folders aren't there.
+- **What you withdrew stays withdrawn where that matters.** Every token and sign-in of the
+  office ends, and you get a new token for the CLI. Every tool of a connection that was
+  allowed asks first again.
+- At the end it says what to look at: keys to enter, Google sign-ins to do again, project
+  folders that aren't there, the routines it paused, and that text rules, the connections of
+  projects and facts about you are those of the day of the backup, also what you changed or
+  erased since.
 
 ## Consequences
 
