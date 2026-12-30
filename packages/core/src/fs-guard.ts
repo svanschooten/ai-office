@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { HIDDEN_LINKS_FILE, hiddenLinks } from './hidden-links';
 import { setImmediate as nextTurn } from 'timers/promises';
 import { isInFolder as isInside, isInGitFolder } from './git-folders';
 
@@ -16,6 +17,8 @@ const OFFICE_FORBIDDEN_PATHS = [
   '.ai-office/project.md',
   // It tells the CLI which project a folder is: only the office writes it
   '.ai-office/project.json',
+  // Nor may a worker uncover what stays hidden
+  '.ai-office/hidden.json',
   // A template grants tools: only the user writes them
   '.ai-office/positions/',
   // Nor the know-how a worker is told to follow
@@ -261,6 +264,7 @@ const READ_ONLY_PATTERNS = new Set([
   '.git',
   '.ai-office/project.md',
   '.ai-office/project.json',
+  '.ai-office/hidden.json',
   '.ai-office/positions',
   '.ai-office/playbooks',
   '.ai-office/notes',
@@ -281,6 +285,8 @@ interface HiddenByLink {
   link: string;
   pattern: string;
   real: string;
+  /** It is on the office's list, so it stays hidden without the link. */
+  kept?: boolean;
 }
 
 /** How long the links that were found count: a model often reads many files. */
@@ -292,7 +298,7 @@ const linksFound = new Map<string, Promise<HiddenByLink[]>>();
 /**
  * Throws for a resolved path that a link with a hidden name leads to, such as
  * one named `.env`: the sandbox hides that as well. A new link counts within
- * ten seconds.
+ * ten seconds, and one that was there at a run in the sandbox goes on counting.
  */
 export async function assertNotHiddenByLink(
   root: string,
@@ -315,7 +321,11 @@ export async function assertNotHiddenByLink(
   const hit = (await found).find(({ real }) => isInside(real, target));
   if (hit !== undefined) {
     throw new FsGuardError(
-      `Path is forbidden by workspace policy (${hit.pattern}): ${hit.link} leads to it`
+      `Path is forbidden by workspace policy (${hit.pattern}): ${hit.link} ${
+        hit.kept === true
+          ? `led to it, or still does. Only the user can show it again: remove that link, and then its entry in ${HIDDEN_LINKS_FILE}`
+          : 'leads to it'
+      }`
     );
   }
 }
@@ -326,6 +336,14 @@ async function findHiddenByLink(
   patterns: string[]
 ): Promise<HiddenByLink[]> {
   const found: HiddenByLink[] = [];
+  for (const { link, pattern, target } of hiddenLinks(realRoot)) {
+    const real = realpathOf(path.join(realRoot, target));
+    if (!patterns.includes(pattern) || real === undefined) continue;
+    // The file may have come with a repository
+    if (real !== realRoot && isInside(realRoot, real)) {
+      found.push({ link, pattern, real, kept: true });
+    }
+  }
   const folders = [''];
   let since = performance.now();
   for (let folder = folders.pop(); folder !== undefined;) {

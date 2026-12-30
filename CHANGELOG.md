@@ -41,6 +41,7 @@
 
 ### Fixed
 
+- **What a link named `.env` leads to stays hidden,** also when the link is gone. The office keeps a list in `.ai-office/hidden.json`; remove an entry there to show the file to workers again. See [the sandbox](SCHEMAS.md#execution-sandbox).
 - **Your git hooks and settings:** the sandbox and the file tools now also protect what git takes from elsewhere in a project: the folder that `core.hooksPath` names, `.husky`, included settings, what links in `.git` lead to, and bare repositories. The files beside a linked worker database are protected too. Workers can still run the scripts for your hooks, but no longer change them: do that yourself. In the few cases that can't be protected nothing runs, and the message says what to do. See [the sandbox](SCHEMAS.md#execution-sandbox).
 
 ## 0.7.1 (2026-12-30)
