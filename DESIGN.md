@@ -1909,7 +1909,7 @@ you approved it, so the plan can't say which tasks come before a checkpoint.
 
 ## ADR-033: Connections
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-30
 
 ### Context
@@ -2050,7 +2050,7 @@ tools is untrusted, and that a client should show the user what it sends.
 the project's files into a repository is something the office does, with your own git: a
 branch, a commit and a push, each after you agreed, and never by a worker with your keys.
 A model that sends files through a tool has to write each out again, which costs tokens and
-goes wrong with large ones. It gets a design of its own.
+goes wrong with large ones. It gets a design of its own (phase 26 of the roadmap).
 
 ### Alternatives considered
 
