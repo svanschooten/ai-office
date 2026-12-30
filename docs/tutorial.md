@@ -122,17 +122,17 @@ ai-office inbox reply <id> "Make it cheerful."
 
 When the plan is submitted, review it. It is also the Plan section of `.ai-office/project.md`.
 
+The plan may propose one or two [checkpoints](operations.md#checkpoints): moments when the work waits until you have looked. Approving the plan keeps them. You can drop one first, or add your own, such as one before the project is completed:
+
+```bash
+ai-office checkpoint add result
+```
+
 ```bash
 ai-office approve plan
 ```
 
 To send it back instead: `ai-office reject plan --reason "Shorter, please"`.
-
-The plan may propose one or two [checkpoints](operations.md#checkpoints): moments when the work waits until you have looked. Approving the plan keeps them. You can drop one first, or add your own:
-
-```bash
-ai-office checkpoint add result
-```
 
 **In the browser:** the plan is on the project's page, with *Approve plan*, and *Reject* to send it back with a reason. Its checkpoints are there too, to keep, change or drop.
 
@@ -212,18 +212,14 @@ ai-office project accept
 ai-office project archive
 ```
 
-```bash
-ai-office stop
-```
-
 **In the browser:** its page has *Accept*, *Ask for a change* and *Archive*, and *Files* shows what changed. **Audit** verifies the event log.
 
 ## Something smaller, or every week
 
-With the office running, a small job has one worker do something at once, in the folder you are in. There is no team or plan to approve, and the result comes in your inbox:
+A small job has one worker do something at once, in the folder you are in. There is no team or plan to approve, and the result comes in your inbox:
 
 ```bash
-ai-office job start "Correct the spelling in blog-post.md"
+ai-office job start "Correct the spelling in the blog post"
 ```
 
 A routine does a small job at set times, while the office is running. You approve it once:
@@ -233,6 +229,12 @@ ai-office routine add "Sum up what changed in this folder in weekly.md" --every 
 ```
 
 **In the browser:** *Small job* under **Projects**, and **Routines**.
+
+When you are done for the day, stop the office. Everything is there when you start it again:
+
+```bash
+ai-office stop
+```
 
 ## Next
 

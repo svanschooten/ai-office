@@ -42,6 +42,8 @@ describe('the tutorial', () => {
       'worker show': async () => {
         worker = (await office.worker('writer')).name;
       },
+      // The result, before the project is completed
+      'checkpoint show': () => office.inboxItem('The final result'),
       'project status': () => office.status(project, 'completed'),
       // Once the team made the change that was asked for
       'project accept': () => office.status(project, 'completed'),
