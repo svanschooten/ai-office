@@ -24,10 +24,14 @@ export const CONNECTION_SERVICES = {
     name: 'GitHub',
     // Only its tools that read
     url: 'https://api.githubcopilot.com/mcp/readonly',
+    // All its tools
+    sendingUrl: 'https://api.githubcopilot.com/mcp/',
     env: 'GITHUB_PERSONAL_ACCESS_TOKEN',
     keysUrl: 'https://github.com/settings/personal-access-tokens/new',
     keyAdvice:
       'Make a fine-grained token, for only the repositories it is about and with only rights to read.',
+    sendingKeyAdvice:
+      'Make a fine-grained token, for only the repositories it is about and with only the rights it needs to write what you want it to.',
   },
   gitlab: {
     name: 'GitLab',
@@ -36,7 +40,7 @@ export const CONNECTION_SERVICES = {
     keysUrl:
       'https://gitlab.com/-/user_settings/personal_access_tokens/granular/new',
     keyAdvice:
-      'Make a fine-grained token with "MCP tool: Execute" and only rights to read; GitLab refuses the older kind here.',
+      'Make a fine-grained token with "MCP tool: Execute" and only the rights it needs: to read, unless you want it to send. GitLab refuses the older kind here.',
   },
   gmail: google('Gmail', 'https://gmailmcp.googleapis.com/mcp/v1'),
   'google-calendar': google(
@@ -81,6 +85,8 @@ export interface ConnectionTool extends ToolDefinition {
   /** Changes with any part of the definition. */
   version: string;
   state: ConnectionToolState;
+  /** Whether each call waits for the user; else it is allowed. */
+  ask: boolean;
   /** What the user agreed to, when the server says something else now. */
   agreed?: ToolDefinition | undefined;
 }
@@ -118,6 +124,8 @@ export interface ToolChoice {
   name: string;
   on: boolean;
   version?: string | undefined;
+  /** Without it, one that says it reads is allowed and another asks. */
+  ask?: boolean | undefined;
 }
 
 /** A connection of a project, for all its workers or some positions. */
@@ -187,7 +195,85 @@ export interface SignInService {
   forgetClient(): void;
 }
 
+/** Most calls of one worker that can wait for the user. */
+export const MAX_OPEN_CALLS = 5;
+
+/**
+ * - `waiting`: for the user; nothing was sent
+ * - `sending`: allowed, and on its way
+ * - `sent`: the service answered
+ * - `failed`: the service said that it failed
+ * - `refused`: by the user
+ * - `closed`: it can't be sent any more
+ * - `unknown`: sending began and no answer came; it may have been done
+ */
+export const CONNECTION_CALL_STATES = [
+  'waiting',
+  'sending',
+  'sent',
+  'failed',
+  'refused',
+  'closed',
+  'unknown',
+] as const;
+export type ConnectionCallState = (typeof CONNECTION_CALL_STATES)[number];
+
+/** A call of a tool that asks, as a worker made it. */
+export interface ConnectionCall {
+  id: string;
+  projectId: string;
+  projectName?: string | undefined;
+  workerId: string;
+  workerName: string;
+  connection: string;
+  /** Unset once the connection is gone. */
+  url?: string | undefined;
+  tool: string;
+  /** Of the tool as the user agreed to it. */
+  version: string;
+  /** All that is sent. */
+  arguments: Record<string, unknown>;
+  state: ConnectionCallState;
+  /** Why it was closed or refused. */
+  note?: string | undefined;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ConnectionCallService {
+  /** Those not settled yet, oldest first. */
+  list(): Promise<ConnectionCall[]>;
+  get(id: string): Promise<ConnectionCall>;
+  /** Send it; with `remember`, the tool asks no more. */
+  allow(
+    id: string,
+    answer: { remember?: boolean | undefined }
+  ): Promise<ConnectionCall>;
+  /** Don't send it; with `remember`, turn the tool off. */
+  refuse(
+    id: string,
+    answer: { why?: string | undefined; remember?: boolean | undefined }
+  ): Promise<ConnectionCall>;
+}
+
+/**
+ * A value as JSON with every character in sight: none that is hidden,
+ * reorders the text or breaks a line. It stays the same value.
+ */
+export function visibleJson(value: unknown): string {
+  return JSON.stringify(value, null, 2).replace(
+    /(?!\n)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu,
+    hidden =>
+      Array.from(
+        { length: hidden.length },
+        (_, i) => `\\u${hidden.charCodeAt(i).toString(16).padStart(4, '0')}`
+      ).join('')
+  );
+}
+
 export interface ConnectionService {
+  /** The calls that wait for you. */
+  readonly calls: ConnectionCallService;
   list(): Promise<Connection[]>;
   get(id: string): Promise<Connection>;
   /** Reads its tools first; one that can't be reached isn't added. */

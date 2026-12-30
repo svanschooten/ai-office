@@ -324,6 +324,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   connection: ['ai-office connection add github --api-key -'],
   'connection add': [
     'ai-office connection add github --api-key -',
+    'ai-office connection add github --sending --api-key -',
     'ai-office connection add gitlab --api-key-env GITLAB_TOKEN',
     'ai-office connection add notes --url http://192.168.1.20:8080/mcp --local',
     'ai-office connection add gmail',
@@ -337,7 +338,15 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'connection allow': [
     'ai-office connection allow github issue_read list_issues',
     'ai-office connection allow notes --reading',
+    'ai-office connection allow github add_issue_comment --ask',
   ],
+  'connection calls': ['ai-office connection calls'],
+  'connection call': ['ai-office connection call <id>'],
+  'connection approve': [
+    'ai-office connection approve <id>',
+    'ai-office connection approve <id> --remember',
+  ],
+  'connection refuse': ['ai-office connection refuse <id> "not this week"'],
   'connection off': ['ai-office connection off github issue_read'],
   'connection key': ['ai-office connection key github --api-key -'],
   'connection check': ['ai-office connection check github'],

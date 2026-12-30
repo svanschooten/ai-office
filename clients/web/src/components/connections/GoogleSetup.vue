@@ -224,7 +224,7 @@ function again() {
         <input v-model="sending" type="radio" name="rights" :value="true" />
         <span>
           <strong>Read, send and change</strong><br />
-          <span class="muted">{{ words.send }} Sending and changing always asks you first, unless you say otherwise.</span>
+          <span class="muted">{{ words.send }} The office asks you first each time, unless you say otherwise. Some actions, such as sending mail, may not work yet: Google can ask for its own approval, which the office can't pass on.</span>
         </span>
       </label>
       <p class="muted small">Workers get nothing yet: next you turn on tools, and choose which projects have them.</p>

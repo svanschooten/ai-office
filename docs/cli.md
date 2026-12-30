@@ -91,8 +91,8 @@ Commands:
   model               Look at the models the backends offer
   benchmark           Test your office or a model, and see how others did
   web-search          Manage the search service behind web_search
-  connection          Let workers read from a service such as GitHub, through MCP: tools
-                      you turn on, in projects you choose
+  connection          Let workers use a service such as GitHub, through MCP: tools you
+                      turn on, in projects you choose
   token               Manage API access tokens
   session             See and end browser sessions of the web UI
   context             The daemons the CLI can talk to
@@ -392,9 +392,9 @@ Options:
   --no-checkpoint             Start with none, also not your default
   --max-checkpoints <number>  The most its plan may propose, in place of the setting
   --no-memory                 Leave out what the office remembers of you
-  --connection <name>         Let its workers read from a connection, and send what they
-                              read to their models; more than once for more. For some
-                              positions only: github=researcher,writer
+  --connection <name>         Let its workers use a connection, and send what they read to
+                              their models; more than once for more. For some positions
+                              only: github=researcher,writer
   --no-connection             Without connections
   --web                       Let its workers use the web (default)
   --no-web                    Keep its workers off the web, also in a sandbox
@@ -820,8 +820,8 @@ Options:
   --backend <id>       Backend, instead of the position's own; with --model
   --model <model>      Model, instead of the position's own; with --backend
   --no-memory          Leave out what the office remembers of you
-  --connection <name>  Let its workers read from a connection, and send what they read to
-                       their models; more than once for more. For some positions only:
+  --connection <name>  Let its workers use a connection, and send what they read to their
+                       models; more than once for more. For some positions only:
                        github=researcher,writer
   --no-connection      Without connections
   --web                Let its workers use the web (default)
@@ -949,8 +949,8 @@ Options:
   -d, --dir <folder>   The folder to work in, on the daemon's machine (default: this one)
   --team               Make each run a project with a team, and not a small job; needs
                        --tokens or --cost
-  --connection <name>  Let its workers read from a connection, and send what they read to
-                       their models; more than once for more. For some positions only:
+  --connection <name>  Let its workers use a connection, and send what they read to their
+                       models; more than once for more. For some positions only:
                        github=researcher,writer
   --no-connection      Without connections
   --web                Let its workers use the web (default)
@@ -1018,8 +1018,8 @@ Options:
   --at <times>         One or more times, such as 08:00,13:30
   -n, --name <name>    Name of the routine
   -d, --dir <folder>   The folder to work in
-  --connection <name>  Let its workers read from a connection, and send what they read to
-                       their models; more than once for more. For some positions only:
+  --connection <name>  Let its workers use a connection, and send what they read to their
+                       models; more than once for more. For some positions only:
                        github=researcher,writer
   --no-connection      Without connections
   --web                Let its workers use the web (default)
@@ -3410,8 +3410,8 @@ Examples:
 ```text
 Usage: ai-office connection [options] [command]
 
-Let workers read from a service such as GitHub, through MCP: tools you turn on, in
-projects you choose
+Let workers use a service such as GitHub, through MCP: tools you turn on, in projects you
+choose
 
 Options:
   -h, --help                         display help for command
@@ -3421,8 +3421,12 @@ Commands:
   list                               List the connections
   show <name> [tool]                 Show a connection and its tools, with what a model
                                      reads
-  allow [options] <name> [tools...]  Turn on tools that only read; workers use them
-                                     unasked
+  allow [options] <name> [tools...]  Turn tools on: one that says it only reads is used
+                                     unasked, another asks you first
+  calls                              List the calls that wait for you
+  call <id>                          Show a call of a tool, with all that it sends
+  approve [options] <id>             Send a call that waits, exactly as shown
+  refuse [options] <id> [why]        Refuse a call that waits; nothing is sent
   off <name> <tools...>              Turn tools off, at once and for every project
   key [options] <name>               Give a connection another key, which is tried first
   check <name>                       Try a connection, and see whether its tools changed
@@ -3434,10 +3438,6 @@ Commands:
                                      also in a sandbox
   log <project>                      Show what workers sent to connections and the web
                                      since the project had a connection
-  sign-in [options] <name>           Sign in with Google again; its tools and projects
-                                     stay
-  forget-google                      Forget your Google client; connections that are there
-                                     go on
 
 Examples:
   $ ai-office connection add github --api-key -
@@ -3451,30 +3451,24 @@ Usage: ai-office connection add [options] <name>
 Add a service and read its tools, which are all off
 
 Arguments:
-  name                      github, gitlab, gmail, google-calendar, or a name of your own
-                            with --url
+  name                  github, gitlab, or a name of your own with --url
 
 Options:
-  --url <address>           The address of an MCP server
-  --local                   Allow an address of the office's computer or your own network
-  --api-key <key>           The key, kept in secrets.yaml for your user alone; - reads it
-                            from stdin, which keeps it out of your shell history
-  --api-key-env <name>      Or the environment variable the daemon reads the key from; one
-                            that isn't the service's own must be listed in
-                            config/api-key-variables.txt where the daemon runs
-  --client-id <id>          Google: the ID of your own client
-  --client-secret <secret>  Google: its secret; - reads it from stdin, which keeps it out
-                            of your shell history
-  --sending                 Google: also let it send and change
-  --no-wait                 Google: show the address and don't wait
-  -h, --help                display help for command
+  --url <address>       The address of an MCP server
+  --local               Allow an address of the office's computer or your own network
+  --sending             For github: with the tools that send too
+  --api-key <key>       The key, kept in secrets.yaml for your user alone; - reads it from
+                        stdin, which keeps it out of your shell history
+  --api-key-env <name>  Or the environment variable the daemon reads the key from; one
+                        that isn't the service's own must be listed in
+                        config/api-key-variables.txt where the daemon runs
+  -h, --help            display help for command
 
 Examples:
   $ ai-office connection add github --api-key -
+  $ ai-office connection add github --sending --api-key -
   $ ai-office connection add gitlab --api-key-env GITLAB_TOKEN
   $ ai-office connection add notes --url http://192.168.1.20:8080/mcp --local
-  $ ai-office connection add gmail
-  $ ai-office connection add google-calendar --sending
 ```
 
 ## ai-office connection list
@@ -3515,19 +3509,91 @@ Examples:
 ```text
 Usage: ai-office connection allow [options] <name> [tools...]
 
-Turn on tools that only read; workers use them unasked
+Turn tools on: one that says it only reads is used unasked, another asks you first
 
 Arguments:
-  name        The connection: see ai-office connection list
-  tools       The tools
+  name              The connection: see ai-office connection list
+  tools             The tools
 
 Options:
-  --reading   All that the service says only read
-  -h, --help  display help for command
+  --reading         All that the service says only read
+  --ask             Ask you before each call
+  --without-asking  Let workers use them without asking you
+  -h, --help        display help for command
 
 Examples:
   $ ai-office connection allow github issue_read list_issues
   $ ai-office connection allow notes --reading
+  $ ai-office connection allow github add_issue_comment --ask
+```
+
+## ai-office connection calls
+
+```text
+Usage: ai-office connection calls [options]
+
+List the calls that wait for you
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office connection calls
+```
+
+## ai-office connection call
+
+```text
+Usage: ai-office connection call [options] <id>
+
+Show a call of a tool, with all that it sends
+
+Arguments:
+  id          The call: see ai-office connection calls
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office connection call <id>
+```
+
+## ai-office connection approve
+
+```text
+Usage: ai-office connection approve [options] <id>
+
+Send a call that waits, exactly as shown
+
+Arguments:
+  id          The call: see ai-office connection calls
+
+Options:
+  --remember  Ask no more for this tool, in any project
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office connection approve <id>
+  $ ai-office connection approve <id> --remember
+```
+
+## ai-office connection refuse
+
+```text
+Usage: ai-office connection refuse [options] <id> [why]
+
+Refuse a call that waits; nothing is sent
+
+Arguments:
+  id          The call: see ai-office connection calls
+  why         A word for the worker on why
+
+Options:
+  --remember  Also turn the tool off, for every project
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office connection refuse <id> "not this week"
 ```
 
 ## ai-office connection off
@@ -3693,43 +3759,6 @@ Options:
 
 Examples:
   $ ai-office connection log <id>
-```
-
-## ai-office connection sign-in
-
-```text
-Usage: ai-office connection sign-in [options] <name>
-
-Sign in with Google again; its tools and projects stay
-
-Arguments:
-  name                      The connection
-
-Options:
-  --address <address>       Finish with the address of the page that didn't load
-  --client-id <id>          Google: the ID of your own client
-  --client-secret <secret>  Google: its secret; - reads it from stdin, which keeps it out
-                            of your shell history
-  --sending                 Google: also let it send and change
-  --no-wait                 Google: show the address and don't wait
-  -h, --help                display help for command
-
-Examples:
-  $ ai-office connection sign-in gmail
-```
-
-## ai-office connection forget-google
-
-```text
-Usage: ai-office connection forget-google [options]
-
-Forget your Google client; connections that are there go on
-
-Options:
-  -h, --help  display help for command
-
-Examples:
-  $ ai-office connection forget-google
 ```
 
 ## ai-office token

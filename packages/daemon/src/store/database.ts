@@ -1,6 +1,7 @@
 import { createClient, Client, InStatement, ResultSet } from '@libsql/client';
 import * as fs from 'fs';
 import * as path from 'path';
+import { pathToFileURL } from 'url';
 import { DatabaseError } from '@svanschooten/ai-office-core/errors';
 import { MIGRATIONS, Migration } from './migrations';
 
@@ -23,12 +24,19 @@ export class Database implements Executor {
 
   /**
    * @param file Path to the database file, or ':memory:'
+   * @param options.readOnly Change neither the file nor its log, not even when
+   *   the process ends: only for a file that exists
    */
-  constructor(readonly file: string) {
-    if (file !== ':memory:') {
+  constructor(
+    readonly file: string,
+    { readOnly = false }: { readOnly?: boolean } = {}
+  ) {
+    if (file !== ':memory:' && !readOnly) {
       fs.mkdirSync(path.dirname(file), { recursive: true });
     }
-    this.client = createClient({ url: `file:${file}` });
+    this.client = createClient({
+      url: readOnly ? readOnlyUrl(file) : `file:${file}`,
+    });
   }
 
   /** Open a database and bring its schema up to date. */
@@ -164,6 +172,16 @@ export class Database implements Executor {
       this.client.close();
     }
   }
+}
+
+/**
+ * A connection that can't write, by SQLite's own `mode=ro`. The client knows no
+ * such parameter, so SQLite's URL goes to it encoded, as the path.
+ */
+function readOnlyUrl(file: string): string {
+  // SQLite takes no host name: a Windows share goes in the path
+  const url = pathToFileURL(file).href.replace(/^file:\/\/(?!\/)/, 'file:////');
+  return `file:${encodeURIComponent(`${url}?mode=ro`)}`;
 }
 
 async function openReader(file: string): Promise<Client> {

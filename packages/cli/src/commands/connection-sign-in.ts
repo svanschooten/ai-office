@@ -47,7 +47,7 @@ export const signInOptions = (command: Command) =>
       '--client-secret <secret>',
       'Google: its secret; - reads it from stdin, which keeps it out of your shell history'
     )
-    .option('--sending', 'Google: also let it send and change')
+    .option('--sending', 'For github, gmail and google-calendar: also with what sends and changes')
     .option('--no-wait', "Google: show the address and don't wait");
 
 const steps = (name: string, url: string) => [

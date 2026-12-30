@@ -310,11 +310,37 @@ export type CommitPreview = {
   version: string;
 };
 
+export type ConnectionCall = {
+  id: string;
+  projectId: string;
+  projectName?: string | undefined;
+  workerId: string;
+  workerName: string;
+  connection: string;
+  url?: string | undefined;
+  tool: string;
+  version: string;
+  arguments: Record<string, unknown>;
+  state:
+    | 'waiting'
+    | 'sending'
+    | 'sent'
+    | 'failed'
+    | 'refused'
+    | 'closed'
+    | 'unknown';
+  note?: string | undefined;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type ConnectionService = {
   id: 'github' | 'gitlab' | 'gmail' | 'google-calendar';
   name: string;
   url: string;
   env: string;
+  can_send: boolean;
+  sending_key_advice?: string | undefined;
   env_set: boolean;
   keys_url: string;
   key_advice: string;
@@ -420,6 +446,7 @@ export type ApiEvent = {
     | 'routine.changed'
     | 'routine.run'
     | 'connection.changed'
+    | 'connection.call'
     | 'project.connections'
     | 'task.created'
     | 'task.updated'
@@ -664,6 +691,7 @@ export type LogEntry = {
     | 'routine.changed'
     | 'routine.run'
     | 'connection.changed'
+    | 'connection.call'
     | 'project.connections'
     | 'task.created'
     | 'task.updated'
@@ -746,6 +774,7 @@ export type McpTool = {
   claim: 'reads' | 'changes' | 'none';
   version: string;
   state: 'new' | 'on' | 'off' | 'changed' | 'gone';
+  ask: boolean;
   agreed?:
     | {
         name: string;
@@ -2474,6 +2503,31 @@ export type PostRoutinesByIdRunBody = {
 
 export type PostRoutinesByIdRunResponse = RoutineRun;
 
+export type GetConnectionCallsQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetConnectionCallsResponse = {
+  items: Array<ConnectionCall>;
+  nextCursor?: string | undefined;
+};
+
+export type GetConnectionCallsByIdResponse = ConnectionCall;
+
+export type PostConnectionCallsByIdAllowBody = {
+  remember?: boolean | undefined;
+};
+
+export type PostConnectionCallsByIdAllowResponse = ConnectionCall;
+
+export type PostConnectionCallsByIdRefuseBody = {
+  why?: string | undefined;
+  remember?: boolean | undefined;
+};
+
+export type PostConnectionCallsByIdRefuseResponse = ConnectionCall;
+
 export type GetConnectionsQuery = {
   cursor?: string | undefined;
   limit?: number | undefined;
@@ -2489,6 +2543,7 @@ export type PostConnectionsBody = {
   service?: 'github' | 'gitlab' | 'gmail' | 'google-calendar' | undefined;
   url?: string | undefined;
   local?: boolean | undefined;
+  sending?: boolean | undefined;
   api_key?: string | undefined;
   api_key_env?: string | undefined;
 };
@@ -2517,6 +2572,7 @@ export type PutConnectionsByIdToolsBody = {
     name: string;
     on: boolean;
     version?: string | undefined;
+    ask?: boolean | undefined;
   }>;
 };
 
@@ -4484,6 +4540,55 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
+  /** The calls of tools that wait for you */
+  getConnectionCalls(
+    query: GetConnectionCallsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetConnectionCallsResponse> {
+    return this.request('GET', `/connection-calls`, {
+      query,
+      ...options,
+      route: '/connection-calls',
+    });
+  }
+
+  /** A call of a tool, with all that it sends */
+  getConnectionCallsById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetConnectionCallsByIdResponse> {
+    return this.request('GET', `/connection-calls/${encodeURIComponent(id)}`, {
+      ...options,
+      route: '/connection-calls/{id}',
+    });
+  }
+
+  /** Send a call that waits; remember allows the tool from now on (scope admin) */
+  postConnectionCallsByIdAllow(
+    id: string,
+    body: PostConnectionCallsByIdAllowBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostConnectionCallsByIdAllowResponse> {
+    return this.request(
+      'POST',
+      `/connection-calls/${encodeURIComponent(id)}/allow`,
+      { body, ...options, route: '/connection-calls/{id}/allow' }
+    );
+  }
+
+  /** Refuse a call that waits; remember turns the tool off (scope admin) */
+  postConnectionCallsByIdRefuse(
+    id: string,
+    body: PostConnectionCallsByIdRefuseBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostConnectionCallsByIdRefuseResponse> {
+    return this.request(
+      'POST',
+      `/connection-calls/${encodeURIComponent(id)}/refuse`,
+      { body, ...options, route: '/connection-calls/{id}/refuse' }
+    );
+  }
+
   /** The connections, with their tools as you agreed to them */
   getConnections(
     query: GetConnectionsQuery = {},
@@ -4565,7 +4670,7 @@ export abstract class ApiClient extends ApiTransport {
     );
   }
 
-  /** Turn tools that read on or off; the others stay as they are */
+  /** Turn tools on or off, and say whether they ask first; the others stay as they are */
   putConnectionsByIdTools(
     id: string,
     body: PutConnectionsByIdToolsBody,

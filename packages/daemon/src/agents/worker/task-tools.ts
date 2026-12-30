@@ -43,6 +43,8 @@ export interface TaskToolsContext {
   hasRead?(file: string): boolean;
   /** Failed checks gave the turn its task back. */
   sentBack?(): void;
+  /** The task of each of its calls that waits for the user. */
+  waitingCalls?(): Promise<(string | undefined)[]>;
 }
 
 const taskId = z.string().min(1).describe('Task id, e.g. T3');
@@ -409,6 +411,12 @@ export function createTaskTools(ctx: TaskToolsContext) {
         ) => {
           const { board, actor } = use();
           const { task_id: id = '', ...fields } = textFields(input);
+          // Handing in can end the project, and the call would never be sent
+          if ((await ctx.waitingCalls?.())?.includes(id) === true) {
+            throw new AIOfficeError(
+              'Not handed in: a call you made for this task still waits for the user. Its outcome comes to you as a message; hand in after that. End your turn if there is nothing else to do.'
+            );
+          }
           const task = await board.submit(
             actor,
             id,
