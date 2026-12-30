@@ -11,11 +11,15 @@ with a design, and with what goes in which release.
 Researched 2026-12-30, in the code and in current documentation; nothing was built or measured.
 The web UI doesn't replace Claude Code: both are on your phone, side by side.
 
-| | Outcome |
-|---|---|
+Decided by the owner (2026-12-30): 0.8.0 gets only [the web UI on your phone](29-phone-app.md), with
+its notifications. Files and images with what you type come in 0.9.0, once the owner has seen this
+design.
+
+|                                     | Outcome                                                          |
+| ----------------------------------- | ---------------------------------------------------------------- |
 | Files and photos with what you type | Build: the CLI first, then the web UI, then Android's share menu |
-| Talking to it | Build nothing: the keyboard's microphone does it |
-| Steering from Claude Code | Works now. Improve the skill for a phone; no MCP server |
+| Talking to it                       | Build nothing: the keyboard's microphone does it                 |
+| Steering from Claude Code           | Works now. Improve the skill for a phone; no MCP server          |
 
 ### Files and images with what you type
 
@@ -70,7 +74,7 @@ with every step while it is in the prompt. On a local model it takes room in its
 are in no save point, they are then gone from the office; a provider that was sent one has its own
 rules.
 
-**Android's share menu.** *Share > AI.Office* on a photo opens a page that asks what it is for.
+**Android's share menu.** _Share > AI.Office_ on a photo opens a page that asks what it is for.
 
 - Chrome on Android has it, for [an installed app](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Manifest/Reference/share_target);
   an iPhone [hasn't](https://github.com/mdn/browser-compat-data/blob/main/manifests/webapp/share_target.json).
@@ -82,11 +86,11 @@ rules.
 
 ### Talking to it
 
-| | Where your voice goes | On your phone and PC |
-|---|---|---|
-| The keyboard's microphone | Depends on the keyboard, phone and language. Google's [advanced voice typing](https://support.google.com/gboard/answer/11197787) keeps the text on the phone, on a Pixel 6 or later, in six languages; Dutch isn't one | Works now, in every text field |
-| The browser's own | [May go to a server](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API) | It can be kept on the device in Chrome on a computer, [not on Android](https://caniuse.com/mdn-api_speechrecognition_processlocally) |
-| A small model on the PC | Stays at home | [Whisper small](https://github.com/ggml-org/whisper.cpp#memory-usage) takes about 850 MB of memory and runs without the graphics card |
+|                           | Where your voice goes                                                                                                                                                                                                  | On your phone and PC                                                                                                                  |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| The keyboard's microphone | Depends on the keyboard, phone and language. Google's [advanced voice typing](https://support.google.com/gboard/answer/11197787) keeps the text on the phone, on a Pixel 6 or later, in six languages; Dutch isn't one | Works now, in every text field                                                                                                        |
+| The browser's own         | [May go to a server](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API)                                                                                                         | It can be kept on the device in Chrome on a computer, [not on Android](https://caniuse.com/mdn-api_speechrecognition_processlocally)  |
+| A small model on the PC   | Stays at home                                                                                                                                                                                                          | [Whisper small](https://github.com/ggml-org/whisper.cpp#memory-usage) takes about 850 MB of memory and runs without the graphics card |
 
 - **Nothing now.** The browser's own is no better than the keyboard on privacy, and is one more
   thing to keep working.
@@ -110,8 +114,8 @@ are missing:
   reaches. The office has a setting for the names it answers to, but none for that address.
 - **Your text goes to Anthropic.** What the session reads of a project goes to Claude, and with
   Remote Control the conversation is
-  [kept on Anthropic's servers](https://code.claude.com/docs/en/remote-control). The rule *local* or
-  *private* of a project doesn't stop that: it is about the office's own calls. The guide and the
+  [kept on Anthropic's servers](https://code.claude.com/docs/en/remote-control). The rule _local_ or
+  _private_ of a project doesn't stop that: it is about the office's own calls. The guide and the
   skill should say so, and the skill should ask before it reads such a project.
 - **Photos.** A file you attach there is saved on the PC, so the skill can pass it on with
   `--attach`. A photo goes to Claude directly, and the documentation names no file of it. To pass on
@@ -119,13 +123,13 @@ are missing:
 
 **The office as an MCP server: not now.**
 
-| | The skill and the command | An MCP server on the PC |
-|---|---|---|
-| What it can do | All that the CLI can | What we make again as tools |
-| Asking you first | The token refuses. A [rule for the command](https://code.claude.com/docs/en/permissions) asks, but another way of writing it gets past | A tool can be marked so that Claude Code [always asks you](https://code.claude.com/docs/en/mcp#require-approval-for-a-specific-tool), on your phone too |
-| A wall | No: it may be able to read your `admin` token | No, for the same reason |
-| Other programs | Those with a terminal | Also those without one, such as Claude Desktop |
-| The Claude app by itself | No | No: a connector has to be [open to the internet](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), which the office never is |
+|                          | The skill and the command                                                                                                              | An MCP server on the PC                                                                                                                                                          |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What it can do           | All that the CLI can                                                                                                                   | What we make again as tools                                                                                                                                                      |
+| Asking you first         | The token refuses. A [rule for the command](https://code.claude.com/docs/en/permissions) asks, but another way of writing it gets past | A tool can be marked so that Claude Code [always asks you](https://code.claude.com/docs/en/mcp#require-approval-for-a-specific-tool), on your phone too                          |
+| A wall                   | No: it may be able to read your `admin` token                                                                                          | No, for the same reason                                                                                                                                                          |
+| Other programs           | Those with a terminal                                                                                                                  | Also those without one, such as Claude Desktop                                                                                                                                   |
+| The Claude app by itself | No                                                                                                                                     | No: a connector has to be [open to the internet](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), which the office never is |
 
 The question that can't be skipped is the one real gain, and the page of the web UI gives the same:
 you decide, signed in as yourself. An MCP server is one more client to keep working. It is worth it
