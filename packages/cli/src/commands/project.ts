@@ -16,6 +16,7 @@ import { compareFolder, moveHint } from '../project-folder';
 import { proposalLines } from './approve-team';
 import { outsideOf, withOutside, type OutsideOptions } from './outside';
 import { onDaemon } from './folder';
+import { registerProjectResults } from './project-results';
 
 export const listProjects = (client: ApiClient) =>
   allPages(query => client.getProjects(query));
@@ -433,6 +434,8 @@ export function registerProjectCommands(program: Command, run: Runner) {
         };
       })
     );
+
+  registerProjectResults(project, run);
 
   project
     .command('show')

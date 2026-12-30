@@ -343,6 +343,8 @@ Commands:
   create [options] <description>  Submit a new project, by default in the current folder
   status [id]                     Show the status of a project
   list                            List all projects
+  results [options]               Compare completed projects by time, cost, tokens and
+                                  models
   show [id]                       Show a project in full, with what it has spent
   pause [id]                      Pause a project
   resume [id]                     Resume a paused project
@@ -435,6 +437,22 @@ Options:
 
 Examples:
   $ ai-office project list --json
+```
+
+## ai-office project results
+
+```text
+Usage: ai-office project results [options]
+
+Compare completed projects by time, cost, tokens and models
+
+Options:
+  --all       Include completed small jobs and routine runs
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project results
+  $ ai-office project results --all --json
 ```
 
 ## ai-office project show

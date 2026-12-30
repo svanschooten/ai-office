@@ -36,6 +36,7 @@ import {
 import { NewCheckpointBody } from './checkpoints';
 import { outside } from './grants';
 import type { ApiDeps } from './deps';
+import { projectResultsRoute } from './project-results';
 
 /**
  * Without it, a folder that holds positions, playbooks or checks is refused
@@ -195,6 +196,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
         return paginate(visible, query, byAge);
       },
     }),
+    projectResultsRoute(deps),
     route({
       method: 'post',
       path: '/projects',

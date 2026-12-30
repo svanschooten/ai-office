@@ -61,6 +61,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 |---|---|---|---|
 | `GET /projects` | List projects | `read` | `?cursor?` `?limit?` |
 | `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` `checkpoints?` `maxCheckpoints?` `connections?` `web?` `withoutMemory?` |
+| `GET /projects/results` | List completed project results, newest first | `read` | `?all?` |
 | `GET /projects/{id}` | A project | `read` |  |
 | `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, or whether commits of its work have a sign-off | `approve` | `name?` `description?` `rootDirectory?` `acceptOfficeFiles?` `draftLessons?` `withoutMemory?` `withoutSignOff?` `maxCheckpoints?` |
 | `DELETE /projects/{id}` | Delete a project | `approve` |  |

@@ -109,6 +109,26 @@ export class UsageRepository {
     return result.rows.map(row => str(row, 'worker_id'));
   }
 
+  /** Model usage for a result, retaining how many calls had no price. */
+  async projectModels(
+    projectId: string
+  ): Promise<
+    (UsageTotals & { backend: string; model: string; unpricedCalls: number })[]
+  > {
+    const result = await this.db.execute({
+      sql: `SELECT backend, model, ${TOTALS}, COUNT(*) - COUNT(cost) AS unpriced_calls
+            FROM usage WHERE project_id = ?
+            GROUP BY backend, model ORDER BY backend, model`,
+      args: [projectId],
+    });
+    return result.rows.map(row => ({
+      ...toTotals(row),
+      backend: str(row, 'backend'),
+      model: str(row, 'model'),
+      unpricedCalls: Number(row['unpriced_calls']),
+    }));
+  }
+
   /** Totals per backend, model and project. */
   async groups(filter: UsageFilter = {}): Promise<UsageGroup[]> {
     const { where, args } = clause(filter);

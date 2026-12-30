@@ -31,6 +31,16 @@ A change to a setting that is read at startup can be wrong in a way that only sh
 - Only `config.yaml` is covered. If `backends.yaml` or the CEO's position doesn't load, the daemon doesn't start.
 - The previous settings may be less strict than the new ones, for instance without TLS. Look at the notice after you tightened something.
 
+## Compare completed projects
+
+```bash
+ai-office project results
+```
+
+The table shows completed projects newest first, including those archived after completion. Total time runs from creation to the latest completion, including any changes requested after an earlier completion. **At work** excludes pauses and time spent waiting for approval. A checkpoint wait is excluded when the recorded task history shows that all tasks were finished during the wait, as at final approval. A dash means the recorded history cannot establish the time, for example if other work might have continued during a checkpoint wait. Reopened projects do not appear until they complete again.
+
+Cost is an estimate in US dollars. When prices are missing, the table labels the affected models and shows only the known part, if any. The token count includes input and output. Add `--all` for completed small jobs and routine runs, or `--json` for the same results as data: durations are in milliseconds (`null` if unknown), `totals.cost` covers only priced calls, and each model reports its `unpricedCalls`. The command only shows projects your token can list.
+
 ## Be told what waits for you
 
 ```bash
