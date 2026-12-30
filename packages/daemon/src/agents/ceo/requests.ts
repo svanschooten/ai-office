@@ -81,7 +81,7 @@ export class CeoRequests {
     const agent = this.deps.agent();
     if (agent === null) throw new Error('CEO model is not set up');
     const projectId =
-      projectOf(request) ?? (await this.projectOfSender(request));
+      (await this.projectOfSender(request)) ?? projectOf(request);
     if (projectId !== undefined && !this.deps.mayAnswer(projectId)) {
       await this.reply(
         request,
@@ -236,7 +236,7 @@ export class CeoRequests {
     )?.id;
   }
 
-  /** A worker's words are its project's text, also where it names none. */
+  /** A worker's words are its own project's text, whatever they name. */
   private async projectOfSender(
     request: Message
   ): Promise<ProjectId | undefined> {
