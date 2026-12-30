@@ -100,6 +100,19 @@ it('makes one, and says what is not in it and how to go back', async () => {
   expect(api.getBackups).toHaveBeenCalledTimes(2);
 });
 
+it('says no more of a backup once another folder is chosen', async () => {
+  await open('/mnt/backup');
+  api.postBackupsCheck.mockResolvedValue(checked);
+  await button('Check')!.trigger('click');
+  await flushPromises();
+  expect(page.find('.looked').exists()).toBe(true);
+  api.patchSettings.mockResolvedValue({});
+  api.getSettings.mockResolvedValue({ settings: { backups: { ...settings, folder: '/mnt/other' } } });
+  await page.get('input').setValue('/mnt/other');
+  await submit();
+  expect(page.find('.looked').exists()).toBe(false);
+});
+
 it('gives no command to restore one that this version can not open', async () => {
   await open('/mnt/backup');
   api.postBackupsCheck.mockResolvedValue({ ...checked, usable: false });
