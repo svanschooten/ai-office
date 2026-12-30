@@ -1761,6 +1761,17 @@ Not planned; picked up only when there is a wish for it.
 - [x] **Moving a project from the clients:** `ai-office project move`, and *Change
       folder* in the web UI and the building, while the project is paused
       ([how](operations.md#moving-a-projects-folder), 2026-12-29).
+- **Taking part on the task board** (2026-12-30). Today you can call a task off, and ask its
+  project manager for the rest: it can send a task back with remarks until it has accepted
+  it. After that you ask for a change to the project. Research first:
+    - **Freezing a task:** nobody starts it until you let it go. What happens to a worker who
+      is in the middle of it, and to the tasks that come after it? How does it differ from a
+      checkpoint?
+    - **Comments on a task,** before, during and after the work. Who reads them, and when: the
+      worker at once or at its next turn, or the project manager? What does one do to a task
+      that is accepted: only a remark, or open it again?
+    - What other boards do, such as those of GitHub and Trello, and what of it a small model
+      still follows.
 - **Specialties chosen by the CEO, and fewer positions:** let the CEO give each worker it
   proposes a specialty, such as "bridge loads" for one analyst and "building costs" for
   another, or "React" for a coder. To find out: whether a small model fills these in
