@@ -2,10 +2,25 @@
 
 ## Unreleased
 
+## 0.7.1 (2026-12-30)
+
+Fixes that keep your projects apart and your git safer, and three small additions. Update if you have 0.7.0.
+
+Stop the office, run `npm install -g @svanschooten/ai-office@latest`, and start it again. The database stays as it is, so 0.7.0 can still open it.
+
+A project where `.git` is a link, or whose worktrees lie inside a bare repository, runs no code until you change that; the message says how. Ordinary git repositories, worktrees and submodules work as before.
+
+### Added
+
 - **Results of finished projects:** `ai-office project results` compares them by time, time at work, cost, tokens and models.
 - **What stands still:** `ai-office office doctor` names the projects that are paused or wait for you, since when, why, and the command that gets each going again.
 - **Starting with a missing backend:** `ai-office start` now says that the backend of your CEO isn't set up, which file to change and how. For other settings that name one that isn't there, the log and `ai-office office doctor` say which.
-- **Fixed: messages between projects:** a worker could send a message to a worker of another project, so text could reach a model that its project's rule doesn't allow. Workers now reach only their own project, the CEO and you. A message of another project that a worker still has goes to no model that project doesn't allow, and your inbox names it.
+
+### Fixed
+
+- **Projects stay apart:** a worker's messages reach only the workers of its own project, the CEO and you. The rule for where a project's text may go now also holds for each message that a worker reads.
+- **Links and git files in a project:** the sandbox and the file tools now also protect the git folder that a `.git` *file* or link leads to, and what a link named `.env`, or another hidden name, leads to in the project. See [the sandbox](SCHEMAS.md#execution-sandbox).
+- **The menu on a phone** closes when you tap beside it.
 
 ## 0.7.0 (2026-12-30)
 
