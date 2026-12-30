@@ -153,7 +153,7 @@ m('28-office files of this computer in bubblewrap', B, "      '--tmpfs',\n      
 m('28-office files of this computer in a container', C, "      '--tmpfs',\n      '/tmp:rw,nosuid,nodev,size=64m',\n", "      '--volume',\n      '/tmp:/tmp',\n")
 m('28-office network in bubblewrap', B, "      '--unshare-all',\n", "      '--unshare-all',\n      '--share-net',\n")
 m('28-office folder swapped for a link', G, "  if (actual !== undefined && !isInside(fs.realpathSync(root), actual)) {", "  if (false) {")
-m('28-office plan approved by handing it in', 'packages/daemon/src/agents/ceo/agent.ts', "'plan_submitted', 'ceo');", "'plan_submitted', 'ceo');\n          await this.office.lifecycle.project(project, 'plan_approved', 'ceo');")
+m('28-office plan approved by handing it in', 'packages/daemon/src/agents/ceo/agent.ts', "'plan_submitted', 'ceo');", "'plan_submitted', 'ceo');\n          await this.office.lifecycle.project(project, 'approve_plan', 'user');")
 m('28-office sender by what the text says', 'packages/daemon/src/agents/worker/instance.ts', "      from: this.address,\n", "      from: (/^From: (\\w+)/.exec(fields.markdown)?.[1] ?? this.address) as Address,\n")
 m("28-office a colleague's task", 'packages/daemon/src/runtime/tasks/rules.ts', "  if (task.owner !== actor.workerId) {", "  if (false) {")
 m('28-web text of workers not cleaned', 'clients/web/src/components/MarkdownText.vue', "DOMPurify.sanitize(marked.parse(props.source, { async: false, gfm: true }))", "marked.parse(props.source, { async: false, gfm: true })")
