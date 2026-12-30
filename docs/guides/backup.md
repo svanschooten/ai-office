@@ -76,14 +76,14 @@ There the earlier backups count as those of another office, so the office leaves
 
 ### What to do after it
 
-Nothing goes on by itself. The office puts a list of what to look at in your inbox:
+No project or routine goes on by itself. The office puts a list of what to look at in your inbox:
 
 - **Enter the keys** that are missing, and sign in with Google again. A key that is still there is used only for the address it was given for.
 - **Sign in again** on your other devices, with a new token. If they reached the office directly, it now listens only on its own computer. Make a token with `ai-office token create`, then set `server.host` again ([more](../deployment.md)).
 - **Look at the projects** that were at work, and resume them. Their files may be newer than the backup.
 - **Resume the routines** you want.
 - Tools of connections ask you first again. Text rules, and what the office remembers of you, are those of the day of the backup, also what you changed or removed since.
-- Messages to the CEO that waited when the backup was made are handled now.
+- The CEO now answers the messages that waited for it when the backup was made, also if it did so before. The list says how many.
 
 ### Go back
 
