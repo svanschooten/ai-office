@@ -14,6 +14,7 @@ import { PageQuery, pageOf, paginate } from '../pagination';
 import { route, type Route } from '../route';
 import {
   ConnectionResource,
+  ConnectionServiceResource,
   OutgoingResource,
   ProjectConnectionsResource,
   Success,
@@ -114,6 +115,29 @@ export function connectionRoutes(deps: ApiDeps): Route[] {
       response: pageOf(ConnectionResource),
       handler: async ({ query }) =>
         paginate(await connections.list(), query, c => c.id),
+    }),
+    route({
+      method: 'get',
+      path: '/connection-services',
+      summary: 'The services the office knows the address of',
+      tag,
+      access: 'admin',
+      response: z.object({ services: z.array(ConnectionServiceResource) }),
+      handler: () => ({
+        services: CONNECTION_SERVICE_IDS.map(id => {
+          const { name, url, env, keysUrl, keyAdvice } =
+            CONNECTION_SERVICES[id];
+          return {
+            id,
+            name,
+            url,
+            env,
+            env_set: (process.env[env] ?? '') !== '',
+            keys_url: keysUrl,
+            key_advice: keyAdvice,
+          };
+        }),
+      }),
     }),
     route({
       method: 'post',

@@ -6004,6 +6004,61 @@
         }
       }
     },
+    "/connection-services": {
+      "get": {
+        "operationId": "getConnectionServices",
+        "summary": "The services the office knows the address of",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ConnectionService"
+                      }
+                    }
+                  },
+                  "required": [
+                    "services"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/connections/{id}": {
       "get": {
         "operationId": "getConnectionsById",
@@ -16516,6 +16571,46 @@
           "command",
           "required",
           "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "ConnectionService": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "github",
+              "gitlab"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "env": {
+            "type": "string"
+          },
+          "env_set": {
+            "type": "boolean"
+          },
+          "keys_url": {
+            "type": "string"
+          },
+          "key_advice": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "env",
+          "env_set",
+          "keys_url",
+          "key_advice"
         ],
         "additionalProperties": false
       },

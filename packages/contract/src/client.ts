@@ -289,6 +289,16 @@ export type CheckResult = {
   changed?: Array<string> | undefined;
 };
 
+export type ConnectionService = {
+  id: 'github' | 'gitlab';
+  name: string;
+  url: string;
+  env: string;
+  env_set: boolean;
+  keys_url: string;
+  key_advice: string;
+};
+
 export type Desktop = {
   available: boolean;
   why?: string | undefined;
@@ -2413,6 +2423,10 @@ export type PostConnectionsBody = {
 
 export type PostConnectionsResponse = McpConnection;
 
+export type GetConnectionServicesResponse = {
+  services: Array<ConnectionService>;
+};
+
 export type GetConnectionsByIdResponse = McpConnection;
 
 export type PatchConnectionsByIdBody = {
@@ -4355,6 +4369,16 @@ export abstract class ApiClient extends ApiTransport {
       body,
       ...options,
       route: '/connections',
+    });
+  }
+
+  /** The services the office knows the address of */
+  getConnectionServices(
+    options: RequestOptions = {}
+  ): Promise<GetConnectionServicesResponse> {
+    return this.request('GET', `/connection-services`, {
+      ...options,
+      route: '/connection-services',
     });
   }
 

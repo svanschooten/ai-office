@@ -10,6 +10,7 @@ import {
 } from '@svanschooten/ai-office-core/routines';
 import {
   OUTGOING_KINDS,
+  CONNECTION_SERVICE_IDS,
   TOOL_STATES,
 } from '@svanschooten/ai-office-core/connections';
 import { EDITOR_IDS } from '@svanschooten/ai-office-core/desktop';
@@ -229,6 +230,21 @@ export const ConnectionResource = z
     projects: z.array(z.string()),
   })
   .meta({ id: 'McpConnection' });
+
+export const ConnectionServiceResource = z
+  .object({
+    id: z.enum(CONNECTION_SERVICE_IDS),
+    name: z.string(),
+    url: z.string(),
+    /** The environment variable its own tools read the key from. */
+    env: z.string(),
+    /** Whether that variable is set where the daemon runs. */
+    env_set: z.boolean(),
+    /** Where to create a key, and which kind. */
+    keys_url: z.string(),
+    key_advice: z.string(),
+  })
+  .meta({ id: 'ConnectionService' });
 
 export const ProjectConnectionsResource = z
   .object({
