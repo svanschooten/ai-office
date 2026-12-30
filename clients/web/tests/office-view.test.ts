@@ -54,6 +54,7 @@ const api = vi.hoisted(() => ({
   getEvents: vi.fn(),
   postProjects: vi.fn(),
   postProjectsByIdPause: vi.fn(),
+  postProjectsByIdAccept: vi.fn(),
   postProjectsByIdCancel: vi.fn(),
   postProjectsByIdResume: vi.fn(),
   putProjectsByIdBudget: vi.fn(),
@@ -1001,7 +1002,7 @@ describe('OfficeView', () => {
       ] as ApiEvent[];
       const { view, router } = await open('/office?floor=lobby');
       expect(running()[0]!.shown).toMatchObject({ map: 'lobby', dark: false });
-      expect(things(view)).toEqual(['Reception', 'Directory', 'Mail room', 'Plaques', 'Front door']);
+      expect(things(view)).toEqual(['Reception', 'Directory', 'Mail room', 'Plaques', 'Delivery table', 'Front door']);
       await show('directory');
       const panel = view.get('.opened');
       expect(panel.get('.note').text()).toContain('1 at work');
@@ -1062,6 +1063,32 @@ describe('OfficeView', () => {
       live.status = 'offline';
       await flushPromises();
       expect(game!.shown).toMatchObject({ dark: true });
+      view.unmount();
+    });
+
+    it('has a parcel per completed project until its result is accepted', async () => {
+      const completed = { ...snapshot().projects[0]!, status: 'completed' as const, description: 'A site', updatedAt: '2026-01-02' };
+      office.value = { ...snapshot(), projects: [completed] };
+      const { view, router } = await open('/office?floor=lobby');
+      const [game] = running();
+      expect(game!.shown).toMatchObject({ signs: { delivered: 1 } });
+      expect(things(view)[4]).toMatch(/^Delivery table\s*1 for you$/);
+      await show('delivery');
+      expect(view.get('.delivery').text()).toContain('A site');
+      const press = async (name: string) => {
+        await view.findAll('.delivery button').find(b => b.text() === name)!.trigger('click');
+        await flushPromises();
+      };
+      await press('Accept');
+      expect(api.postProjectsByIdAccept).toHaveBeenCalledWith('p1');
+      office.value = { ...snapshot(), projects: [{ ...completed, acceptedAt: '2026-01-03T00:00:00Z' }] };
+      await flushPromises();
+      expect(game!.shown).toMatchObject({ signs: { delivered: 0, plaques: 1 } });
+      expect(view.get('.delivery').text()).toContain('You accepted the result');
+      await press('What it made');
+      expect(router.currentRoute.value.query['floor']).toBe('project-p1');
+      expect(view.get('.opened').attributes('aria-label')).toBe('Finished work');
+      expect(view.get('.opened').text()).toContain('Ask for a change');
       view.unmount();
     });
 

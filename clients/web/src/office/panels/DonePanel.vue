@@ -1,16 +1,18 @@
 <script setup lang="ts">
 /** The boxes: a project's finished tasks, the latest first, and its files. */
+import type { Project } from '@svanschooten/ai-office-contract';
 import { Files, ListChecks } from '@lucide/vue';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import { computed } from 'vue';
 import { useSnapshot, useTasks } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import ProjectFiles from '@/components/project/ProjectFiles.vue';
+import ProjectResult from '@/components/project/ProjectResult.vue';
 import RelTime from '@/components/RelTime.vue';
 
-const props = defineProps<{ projectId: string }>();
+const props = defineProps<{ project: Project }>();
 
-const tasks = useTasks(() => props.projectId);
+const tasks = useTasks(() => props.project.id);
 const snapshot = useSnapshot();
 const names = computed(() => new Map(snapshot.data.value?.workers.map(w => [w.id, w.name]) ?? []));
 const done = computed(() =>
@@ -21,6 +23,7 @@ const done = computed(() =>
 </script>
 
 <template>
+  <ProjectResult :project="project" />
   <TabsRoot default-value="tasks">
     <TabsList class="tabs-list" aria-label="In the boxes">
       <TabsTrigger value="tasks" class="tab"><ListChecks aria-hidden="true" />Tasks</TabsTrigger>
@@ -39,7 +42,7 @@ const done = computed(() =>
         </li>
       </ul>
     </TabsContent>
-    <TabsContent value="files" class="tab-panel"><ProjectFiles :project-id="projectId" /></TabsContent>
+    <TabsContent value="files" class="tab-panel"><ProjectFiles :project-id="project.id" /></TabsContent>
   </TabsRoot>
 </template>
 

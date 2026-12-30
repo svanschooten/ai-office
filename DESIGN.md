@@ -37,6 +37,7 @@ This document records the architectural decisions, patterns, and rationale behin
 | [027](#adr-027-settings-managed-from-clients) | Settings Managed From Clients | Accepted |
 | [028](#adr-028-benchmarks-per-position) | Benchmarks per Position | Accepted |
 | [029](#adr-029-save-points-and-opening-files-on-the-desktop) | Save Points, and Opening Files on the Desktop | Accepted |
+| [030](#adr-030-checkpoints-you-choose) | Checkpoints You Choose | Accepted |
 
 After the decisions: [Patterns](#patterns), [Anti-Patterns Avoided](#anti-patterns-avoided), [Future Considerations](#future-considerations), [References](#references).
 
@@ -1634,8 +1635,8 @@ name programs for git to run, in its hooks, filters, diff drivers and
   folder, together with the task board as it was, in the database. It goes when
   the project is deleted.
 - One is made when the plan is approved, each time the project manager accepts a
-  task, when the project is completed, and before going back. Accepted tasks are
-  the checkpoints for now; those of phase 22 will make one too. Without a change
+  task, when the project is completed, and before going back. Reaching
+  a checkpoint (ADR-030) makes one too. Without a change
   since the last one, the files take no extra room.
 - The first is always kept, and the newest 100.
 - Other workers can be writing while one is made. It is what was on the disk, not
@@ -1786,6 +1787,118 @@ name programs for git to run, in its hooks, filters, diff drivers and
 - **`git stash` or a worktree.** Both live in the user's repository.
 - **Undoing the changes that `write_file` recorded.** Misses what commands
   changed, which is much of what a developer does.
+
+## ADR-030: Checkpoints You Choose
+
+**Status:** Accepted  
+**Date:** 2026-12-30
+
+### Context
+
+You approve a team and a plan, and then hear nothing until the project is completed
+or something is wrong. For some work that is too late: a design that is wrong costs
+everything that was built on it. The plan is in [docs/roadmap.md](docs/roadmap.md),
+phase 22.
+
+A checkpoint is only worth something when it holds. A model that is told to wait
+forgets it, or finds a reason not to. And the plan is text: the tasks are made after
+you approved it, so the plan can't say which tasks come before a checkpoint.
+
+### Decision
+
+**What a checkpoint is**
+
+- Something of one project, with an id (`C1`), when it comes, in your own words or
+  from a short list, and whether the work waits for your approval. Without that, it
+  only notifies you, and never holds any work: what waits, below, is only for one with
+  approval. If the manager didn't say which tasks it is for, you hear of it when the
+  project is completed.
+- There are none by default. You add them when you create the project, with the plan
+  or while it runs, and you can change and drop each until it is answered. Those the
+  plan proposes have a reason, and count from when you approve the plan.
+- The list is: the design, every milestone, the final result, and an amount of money.
+  The first two are words that the office fills in for you.
+
+**Where it is, in the work**
+
+- The project manager says which tasks must be finished for it, once those are on the
+  board. You can say so yourself, too.
+- **Until then, no task is handed out.** So a manager that forgets it gets no work
+  done, instead of work that you wanted to see first. It is told so with every task it
+  makes, and when it still doesn't say it, you are asked.
+- **This is for the next one only.** The tasks for a later one are often not known yet, so
+  that one holds nothing back before its turn comes: when the one before it is answered.
+  Little can run ahead of it, as until then only the tasks for the next one are handed
+  out. The manager can name the tasks for a later one sooner.
+- **All other tasks wait,** those that are made later too, except what the tasks for
+  the checkpoint depend on. The manager can name tasks that may go on meanwhile, and
+  the checkpoint shows you which. Forgetting one costs time, and not your say.
+- What the manager said can be made stricter by it after that, not looser: it can add
+  tasks to look at, and take back that one may go on.
+- A task that is in progress when you add a checkpoint goes on. One that was handed out
+  and not started is taken back.
+- With more than one, they come in an order: one whose tasks are part of those of
+  another comes first, and else the lowest number. A later one never holds the tasks
+  an earlier one needs, so two can't wait for each other.
+
+**Reaching it**
+
+- The board does it, when the last of its tasks is accepted or cancelled. A save point
+  is made, and it is in your inbox as a plan is, with the changes since the checkpoint
+  before it, or since the start. Tasks that were cancelled are named.
+- **Every milestone** starts again after your answer: the manager says which tasks are
+  for the next one. It ends when no tasks are left.
+- **The final result** comes when the manager completes the project and the required
+  checks passed, before the project counts as completed. Approving it completes the
+  project and accepts its result, so you aren't asked the same twice.
+- **An amount** is counted by the office from what the models cost. When it is reached,
+  no task is handed out any more; a turn that runs ends first. It needs models with a
+  price. A budget still pauses the project; this only asks. It comes once: for a next
+  amount you add another. It has no tasks, so a change that you ask for there is a
+  task like any other, and the work goes on.
+- A project can't be completed with one that waits for your approval. One that was
+  never reached is asked about then.
+
+**Your answer**
+
+- *Approve*: the tasks that waited go on.
+- *Ask for a change*, in your words: a task is made of them and added to those for the
+  checkpoint, which comes again once it is accepted. It works, and is called,
+  as with the result of a completed project.
+- *Stop*: the project is paused, and the checkpoint stays unanswered. Cancelling is for
+  good, and stays a choice of its own.
+- Adding, changing, dropping and answering need the scope `approve`. No agent can do
+  any of these. What an agent wrote is shown as its words.
+- Going back to a save point opens a checkpoint again when a task for it is open again.
+
+**How many a plan may propose**
+
+- A setting, 2 at first and 0 for none, and a number per project that goes before it.
+  Yours don't count.
+- The manager gets the tools for checkpoints only where they are of use, as every tool
+  costs tokens and a small model picks among them. With 0 it can't propose any.
+- A benchmark runs with 0 and without your default: nobody is there to answer, and
+  results have to stay comparable.
+
+### Consequences
+
+- A checkpoint costs time: with the standard rule nothing else goes on while it waits,
+  unless the manager says so.
+- A manager that names the wrong tasks makes it come too early or too late. You see the
+  tasks it chose, and can change them.
+- The work of one more tool call, in projects with a checkpoint only.
+
+### Alternatives considered
+
+- **Tell the manager to wait and ask.** Nothing to build, but it depends on the model,
+  and most of all on the small ones.
+- **Only the tasks that the manager names wait.** Less waiting, but one that is left
+  out runs ahead of you, and nobody sees it.
+- **A checkpoint as a task of yours on the board,** that others depend on. The board
+  could hold it as it is, but a manager can change and cancel tasks and what they
+  depend on.
+- **Pause the project.** Simple and safe, but no other work goes on, and the workers
+  leave their tasks halfway.
 
 ## Patterns
 
