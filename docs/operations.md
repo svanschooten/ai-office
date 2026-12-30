@@ -254,7 +254,7 @@ ai-office routine show R1
 
 - **When:** `--every` takes `day`, `weekday`, days such as `monday,thursday`, or `month=15` for a day of the month; `month=31` is the last day of each. `--at` takes one or more times, such as `08:00,13:30`, by the clock of the computer the office runs on.
 - **What a run may use** is `--tokens` and `--cost`, or else `budgets.job` in the settings.
-- **A project instead of a small job:** with `--team`, each run gets a team. The office approves its team and plan for you, so a budget is needed. Questions and requests for staff still come to you.
+- **A project instead of a small job:** with `--team`, each run gets a team. The office approves its team and plan for you, so a budget is needed. Questions and requests for staff still come to you. It has the same [checkpoints](#checkpoints) as any new project: your default ones, and those its plan proposes. A run waits for you at each, and the next one doesn't start before that.
 - **If the office was off,** the run it missed is done once when it is on again, however many it missed. While a routine is paused, nothing is made up for.
 - **One run at a time:** if the last run isn't done, the next is skipped. When a new run starts, the project or job of the one before is archived; its files stay.
 - **When it goes wrong three times in a row,** the routine stops, and your inbox says why. That counts runs that failed, that couldn't start, or that were skipped because the last one waits for you. Have it go on with `ai-office routine resume R1`.
@@ -284,6 +284,16 @@ ai-office checkpoint add "before the web pages are built"
 | your own words | when you say |
 
 With `--notify`, `checkpoint add` makes one that only tells you, while the work goes on.
+
+**The plan can propose some too,** two at most, each with a reason. You see them with the plan: `ai-office checkpoint drop` or `edit` changes one, and approving the plan keeps the others. One that you changed is yours, and stays when the plan is revised. How many it may propose is the setting `checkpoints.max_proposed`, 0 for none; long research may need more, and a small model is better off with 0. A project can have its own number, and your own checkpoints don't count:
+
+```bash
+ai-office project checkpoints 4
+```
+
+**To have the same ones in every new project,** put them in the setting `checkpoints.default`. With `--checkpoint`, a project starts with those you name instead, and with `--no-checkpoint` without any.
+
+**In the web UI** they are under *Overview* of a project, and in the building at its meeting table. One that waits for you is in your inbox too: there you see what changed, approve it, ask for a change or pause. The form for a new project has them under *Checkpoints*.
 
 **The office holds the work, not the model.** Once the tasks are on the board, the project manager says which of them must be finished for the checkpoint. Until then no task is handed out. After that all others wait for you, those made later too, except the ones that the manager says can go on meanwhile. With more than one checkpoint, only the next holds work back: once you answered it, the manager is asked for the tasks of the one after it. `ai-office checkpoint list` and `show` have which, and `show` also has the tasks that came along because the work for the checkpoint builds on them. If the manager is wrong, say it yourself:
 

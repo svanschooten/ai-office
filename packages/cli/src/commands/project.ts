@@ -1,4 +1,4 @@
-import { checkpointOf, WHEN } from './checkpoint';
+import { typedCheckpoint, WHEN } from './checkpoint';
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { ApiClient, allPages, Project } from '../api/client';
@@ -81,6 +81,19 @@ function details(project: Project): string[] {
       ? []
       : ['', `Drafts lessons: ${project.draftLessons ? 'yes' : 'no'}`]),
   ];
+}
+
+function checkpointCount(value: string): number {
+  const count = Number(value);
+  if (
+    value.trim() === '' ||
+    !Number.isInteger(count) ||
+    count < 0 ||
+    count > 20
+  ) {
+    throw new UsageError('Give a number of checkpoints from 0 to 20');
+  }
+  return count;
 }
 
 async function submit(
@@ -267,9 +280,18 @@ export function registerProjectCommands(program: Command, run: Runner) {
     async (
       context: CommandContext,
       description: string,
-      options: { name?: string; dir?: string; checkpoint?: string[] }
+      options: {
+        name?: string;
+        dir?: string;
+        /** False for none, also not the default ones. */
+        checkpoint?: string[] | false;
+        maxCheckpoints?: number;
+      }
     ) => {
-      const checkpoints = options.checkpoint?.map(checkpointOf);
+      const checkpoints =
+        options.checkpoint === false
+          ? []
+          : options.checkpoint?.map(typedCheckpoint);
       const rootDirectory =
         options.dir === undefined
           ? context.environment.cwd
@@ -303,6 +325,7 @@ export function registerProjectCommands(program: Command, run: Runner) {
         name: options.name,
         rootDirectory,
         checkpoints,
+        maxCheckpoints: options.maxCheckpoints,
       });
     }
   );
@@ -322,8 +345,17 @@ export function registerProjectCommands(program: Command, run: Runner) {
       )
       .option(
         '--checkpoint <when>',
-        `Where you want to look before the work goes on, more than once for more: ${WHEN}`,
-        (when: string, others: string[] = []) => [...others, when]
+        `Where you want to look before the work goes on, in place of your default; more than once for more: ${WHEN}`,
+        (when: string, others: string[] | undefined) => [
+          ...(others ?? []),
+          when,
+        ]
+      )
+      .option('--no-checkpoint', 'Start with none, also not your default')
+      .option(
+        '--max-checkpoints <number>',
+        'The most its plan may propose, in place of the setting',
+        checkpointCount
       )
       .action(create);
   }
@@ -575,6 +607,39 @@ export function registerProjectCommands(program: Command, run: Runner) {
               { ambiguity: question }
             ),
             text: chalk.green(`Dismissed: ${question}`),
+          };
+        }
+      )
+    );
+
+  project
+    .command('checkpoints')
+    .description('Say how many checkpoints its plan may propose')
+    .argument(
+      '<number>',
+      'The most, 0 for none, or default for the setting of the office'
+    )
+    .argument('[id]', ID_ARGUMENT)
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          number: string,
+          id: string | undefined
+        ) => {
+          const maxCheckpoints =
+            number === 'default' ? null : checkpointCount(number);
+          const data = await context.client.patchProjectsById(
+            await context.requireProject(id),
+            { maxCheckpoints }
+          );
+          return {
+            data,
+            text: chalk.green(
+              maxCheckpoints === null
+                ? 'It follows the office: checkpoints.max_proposed in config.yaml, 2 at first.'
+                : `Its plan may propose ${maxCheckpoints === 0 ? 'no checkpoints' : `${maxCheckpoints} at most`}. Your own don't count.`
+            ),
           };
         }
       )

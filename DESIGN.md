@@ -1990,6 +1990,9 @@ aren't there when it starts, so what you agreed to beforehand has to be enough.
   team and the plan of each run itself. A small job falls back on `budgets.job`.
 - What a run asks still comes to you: questions, staff, and a team or plan that can't be
   approved. The office never answers in your place.
+- A project it starts has the checkpoints of any new project (ADR-030): your default ones
+  and those of its plan. You chose them for a reason, so a run waits for you at each, and
+  no other starts beside it.
 - Positions, playbooks and checks in the folder change what agents may do. You accept them
   as they are when you add the routine. When they differ later, a run fails until you have
   looked at them again, also when a run itself wrote them.

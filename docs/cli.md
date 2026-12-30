@@ -358,6 +358,7 @@ Commands:
                                   and your answers
   answer <number> [text] [id]     Answer a question about a project, or change the answer
   dismiss <number> [id]           Leave something the CEO finds unclear to the team
+  checkpoints <number> [id]       Say how many checkpoints its plan may propose
   lessons <choice> [id]           Say whether lessons are drafted from its reviews
   budget [options] [id]           Change what a project may spend
 
@@ -373,15 +374,18 @@ Usage: ai-office project create [options] <description>
 Submit a new project, by default in the current folder
 
 Arguments:
-  description          Project description
+  description                 Project description
 
 Options:
-  -n, --name <name>    Project name
-  -d, --dir <folder>   The project's folder, on the daemon's machine (default: this one)
-  --checkpoint <when>  Where you want to look before the work goes on, more than once for
-                       more: design, milestones, result, cost=<dollars>, or when it comes
-                       in your own words
-  -h, --help           display help for command
+  -n, --name <name>           Project name
+  -d, --dir <folder>          The project's folder, on the daemon's machine (default: this
+                              one)
+  --checkpoint <when>         Where you want to look before the work goes on, in place of
+                              your default; more than once for more: design, milestones,
+                              result, cost=<dollars>, or when it comes in your own words
+  --no-checkpoint             Start with none, also not your default
+  --max-checkpoints <number>  The most its plan may propose, in place of the setting
+  -h, --help                  display help for command
 
 Examples:
   $ ai-office project create "A blog with markdown support"
@@ -685,6 +689,25 @@ Options:
 
 Examples:
   $ ai-office project dismiss 3
+```
+
+## ai-office project checkpoints
+
+```text
+Usage: ai-office project checkpoints [options] <number> [id]
+
+Say how many checkpoints its plan may propose
+
+Arguments:
+  number      The most, 0 for none, or default for the setting of the office
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project checkpoints 4
+  $ ai-office project checkpoints default
 ```
 
 ## ai-office project lessons

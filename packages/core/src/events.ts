@@ -37,6 +37,7 @@ export interface EventDataMap {
   'project.checkpoint': {
     checkpoint: string;
     what:
+      | 'proposed'
       | 'added'
       | 'changed'
       | 'dropped'

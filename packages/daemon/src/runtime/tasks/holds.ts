@@ -77,7 +77,7 @@ function inOrder(
 }
 
 const isActive = ({ approval, status }: Checkpoint) =>
-  approval && status !== 'passed';
+  approval && status !== 'passed' && status !== 'proposed';
 
 /**
  * Those that nobody said the tasks of, while it is their turn: the ones before

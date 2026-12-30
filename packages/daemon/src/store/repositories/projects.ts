@@ -14,8 +14,8 @@ export class ProjectRepository {
     await this.db.execute({
       sql: `INSERT INTO projects (id, name, description, status, root_directory,
               team_id, details, questions, ambiguities, dismissed, answers, analysis, paused_from, budget,
-              pause_reason, draft_lessons, named_by_user, accepted_at, kind, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              pause_reason, draft_lessons, named_by_user, accepted_at, max_checkpoints, kind, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
               name = excluded.name,
               description = excluded.description,
@@ -34,6 +34,7 @@ export class ProjectRepository {
               draft_lessons = excluded.draft_lessons,
               named_by_user = excluded.named_by_user,
               accepted_at = excluded.accepted_at,
+              max_checkpoints = excluded.max_checkpoints,
               kind = excluded.kind,
               updated_at = excluded.updated_at`,
       args: [
@@ -59,6 +60,7 @@ export class ProjectRepository {
             : 0,
         project.namedByUser === true ? 1 : 0,
         project.acceptedAt ?? null,
+        project.maxCheckpoints ?? null,
         project.kind ?? null,
         createdAt,
         updatedAt,
@@ -146,6 +148,10 @@ function toProject(row: Row): Project {
         ? undefined
         : Number(row['draft_lessons']) === 1,
     acceptedAt: optStr(row, 'accepted_at'),
+    maxCheckpoints:
+      row['max_checkpoints'] === null
+        ? undefined
+        : Number(row['max_checkpoints']),
     createdAt: str(row, 'created_at'),
     updatedAt: str(row, 'updated_at'),
   };

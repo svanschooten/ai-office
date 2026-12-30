@@ -248,6 +248,14 @@ describe('routines', { timeout: 30_000 }, () => {
         : { text: 'noted' };
     });
     await expect(add({ kind: 'project' })).rejects.toThrow('budget');
+    // In the file: a reload of it puts back what is only in memory
+    fs.writeFileSync(
+      config.paths.configFile,
+      'checkpoints: { default: [cost=1] }\n'
+    );
+    await eventually(() =>
+      expect(config.global.checkpoints.default).toEqual(['cost=1'])
+    );
     await add({ kind: 'project', budget: { cost: 2 } });
     const { projectId } = await routines.run('R1');
     expect(app.office.getProject(projectId!)).toMatchObject({
@@ -261,6 +269,25 @@ describe('routines', { timeout: 30_000 }, () => {
     });
     expect(await outcomes()).toEqual(['running']);
     expect((await newest()).dueAt).toBeUndefined();
+
+    // It has your checkpoints, and waits for you at each
+    const { checkpoints } = app.ceo.board;
+    expect(await checkpoints.list(projectId!)).toMatchObject([
+      { kind: 'cost', status: 'open' },
+    ]);
+    await checkpoints.spent(projectId!, 1);
+    const told = async () =>
+      (await app.ceo.notifications.read()).items.filter(
+        n => n.projectId === projectId && n.text.includes('checkpoint')
+      );
+    expect(await told()).toHaveLength(1);
+    await later(1);
+    expect(await newest()).toMatchObject({ outcome: 'skipped' });
+    expect((await newest()).note).toContain('waits for you');
+    expect(status(projectId)).toBe('executing');
+    await expect(routines.run('R1')).rejects.toThrow("isn't done");
+    await checkpoints.approve(projectId!, 'C1');
+    expect(await told()).toEqual([]);
   });
 
   it('leaves a team it cannot hire to you', async () => {

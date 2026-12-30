@@ -35,13 +35,17 @@ import type { ApiDeps } from './deps';
  */
 const AcceptOfficeFiles = z.boolean().optional();
 
+/** The most checkpoints its plan may propose. */
+const MaxCheckpoints = z.number().int().min(0).max(20);
+
 const SubmitBody = z.strictObject({
   description: z.string().min(1),
   name: z.string().optional(),
   rootDirectory: z.string().min(1),
   acceptOfficeFiles: AcceptOfficeFiles,
-  /** Where you want to look before the work goes on. */
+  /** Where you want to look; your default, `checkpoints.default`, if unset. */
   checkpoints: z.array(NewCheckpointBody).max(20).optional(),
+  maxCheckpoints: MaxCheckpoints.optional(),
 });
 
 const ProjectPatchBody = z.strictObject({
@@ -51,6 +55,8 @@ const ProjectPatchBody = z.strictObject({
   acceptOfficeFiles: AcceptOfficeFiles,
   /** Draft lessons from its reviews; null follows `lessons.enabled`. */
   draftLessons: z.boolean().nullable().optional(),
+  /** For its plan; null follows `checkpoints.max_proposed`. */
+  maxCheckpoints: MaxCheckpoints.nullable().optional(),
 });
 
 const TeamPatchBody = z.strictObject({ status: z.string().min(1) });
@@ -190,6 +196,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
           rootDirectory: safeRoot(deps, body.rootDirectory),
           acceptOfficeFiles: body.acceptOfficeFiles,
           checkpoints: body.checkpoints,
+          maxCheckpoints: body.maxCheckpoints,
         }),
     }),
     route({
@@ -232,6 +239,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
         const { acceptOfficeFiles, ...fields } = body;
         const update = { ...fields } as Partial<Project>;
         if (body.draftLessons === null) update.draftLessons = undefined;
+        if (body.maxCheckpoints === null) update.maxCheckpoints = undefined;
         if (body.rootDirectory !== undefined) {
           update.rootDirectory = safeRoot(deps, body.rootDirectory);
         }

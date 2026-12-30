@@ -88,11 +88,12 @@ Only managers get these tools:
 | `escalate` | Puts a decision in your inbox |
 | `request_staff` | Asks for more staff; the CEO proposes them to you. Answer with `ai-office approve staff <id>` or `reject staff <id>` |
 | `project_complete` | Declares the project done (lead only) |
+| `checkpoint_propose` | Proposes [checkpoints](operations.md#checkpoints) with the plan (lead only) |
 | `checkpoint_place` | Says which tasks one of your [checkpoints](operations.md#checkpoints) is for |
 
 A manager template must also allow `manage_project_doc` and `submit_plan`.
 
-A manager is offered only the tools its project's phase can use. Until the plan is approved it doesn't see `project_complete`; after that it doesn't see `submit_plan`. It sees `checkpoint_place` only while there is a checkpoint to place. It keeps the task board's tools while it plans, to assign, fix and drop tasks, and again when you send the plan back.
+A manager is offered only the tools its project's phase can use. Until the plan is approved it doesn't see `project_complete`; after that it doesn't see `submit_plan`. It sees `checkpoint_propose` only while it plans and may propose some, and `checkpoint_place` only while there is a checkpoint to place. It keeps the task board's tools while it plans, to assign, fix and drop tasks, and again when you send the plan back.
 
 If a manager is terminated, or gives up on its work (for a reason other than a failing model or backend), the project pauses and a replacement is proposed in your inbox. Approving it resumes the project.
 

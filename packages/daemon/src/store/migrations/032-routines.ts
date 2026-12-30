@@ -1,8 +1,8 @@
 import type { Migration } from './index';
 
 /** Small jobs and projects at set times, and their runs (ADR-032). */
-export const migration031: Migration = {
-  version: 31,
+export const migration032: Migration = {
+  version: 32,
   name: 'routines',
   statements: [
     `CREATE TABLE routines (
