@@ -290,7 +290,10 @@ function bwrapProblem(): string | undefined {
     'bwrap',
     [
       ...['--unshare-all', '--unshare-user', '--disable-userns'],
-      ...['--ro-bind', '/', '/', '--proc', '/proc', 'true'],
+      // Not all of /: with thousands of mounts below it that takes too long
+      ...['--ro-bind', '/usr', '/usr', '--ro-bind-try', '/lib', '/lib'],
+      ...['--ro-bind-try', '/lib64', '/lib64', '--proc', '/proc'],
+      '/usr/bin/true',
     ],
     { timeout: 15_000 }
   );
