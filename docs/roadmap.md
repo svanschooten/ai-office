@@ -1419,7 +1419,11 @@ Goal: involved where you want to be, and nowhere else.
 
 - [ ] An ADR first, on what may go in and out, where an MCP server runs and where its
       keys are kept.
-- [ ] **Connections that only read,** then those that send, with *ask first*.
+- [ ] **Connections that only read,** then those that send, with *ask first*: GitHub, then
+      GitLab, with a key.
+- [ ] Signing in with a browser, for Gmail and Google Calendar.
+- [ ] **Put a project's work on a branch and push it,** by the office with your own git and
+      after you agreed; a design first.
 - [ ] **Memory:** facts to approve, change and delete, in the CLI and the clients.
 - [ ] **A rule per project** for where its text may go, with Venice tried as a backend.
 - [ ] A test that a benchmark run gets no connections and no memory.

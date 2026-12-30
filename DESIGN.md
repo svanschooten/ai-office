@@ -2038,10 +2038,19 @@ tools is untrusted, and that a client should show the user what it sends.
 ### Order
 
 1. Connections elsewhere with a key, and only tools that read: CLI and API first (ADR-008).
+   GitHub first, then GitLab. Both run a server of their own that takes a fine-grained
+   token, also with a free account.
 2. Tools that send, with asking and remembering.
-3. Servers that run here, in a container.
-4. Signing in with a browser.
+3. Signing in with a browser. Gmail and Google Calendar have servers of their own too, and
+   take nothing else: you make a client for personal use in the Google Cloud console once.
+4. Servers that run here, in a container.
 5. The web UI and the building, after each part or together.
+
+**Git itself is no connection.** Issues, reviews and pull requests go through one. Getting
+the project's files into a repository is something the office does, with your own git: a
+branch, a commit and a push, each after you agreed, and never by a worker with your keys.
+A model that sends files through a tool has to write each out again, which costs tokens and
+goes wrong with large ones. It gets a design of its own.
 
 ### Alternatives considered
 
