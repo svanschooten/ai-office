@@ -165,7 +165,7 @@ Nobody blocks on anybody, so two agents asking each other cannot deadlock. `noti
 
 ## Tools and isolation
 
-A worker gets the tools its position lists, plus the messaging tools and those of its role (task and manager tools). Nothing else is built or described to the model.
+A worker gets the tools its position lists, plus the messaging tools and those of its role (task and manager tools). Nothing else is built or described to the model. What this protects against, and what not, is in [the threat model](docs/threat-model.md).
 
 - **Files** go through `core/fs-guard.ts`: inside the project folder only, no escaping symlinks or hard links, forbidden paths (`.git`, `.env*`, `project.md`, `project.json`, project templates, `checks.yaml` and the position's own), extension and size limits.
 - **Code and commands** run in a disposable container (or bwrap) that sees only the project folder, with no network by default and resource limits. Without a runner these tools are off; nothing runs on the host.
