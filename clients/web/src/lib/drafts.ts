@@ -5,6 +5,7 @@
  */
 import { reactive, ref } from 'vue';
 import type { NewCheckpoint } from './checkpoints';
+import { emptyRoutine } from './routines';
 
 export interface Draft {
   subject: string;
@@ -83,6 +84,10 @@ const NO_JOB = { name: '', description: '', rootDirectory: '', position: '', bac
 export const newJob = reactive({ ...NO_JOB, limits: { cost: '', tokens: '' } });
 export const forgetNewJob = () => Object.assign(newJob, NO_JOB, { limits: { cost: '', tokens: '' } });
 
+/** The routine being described, the same way. */
+export const newRoutine = reactive(emptyRoutine());
+export const forgetNewRoutine = () => Object.assign(newRoutine, emptyRoutine());
+
 /** Answers being written: to what is in the inbox, by item, on its page or in the tray; to a project's questions; and to a small job. */
 export const answers = reactive<Record<string, string>>({});
 
@@ -121,6 +126,7 @@ export function forgetDrafts(): void {
   for (const id of Object.keys(answers)) delete answers[id];
   forgetNewProject();
   forgetNewJob();
+  forgetNewRoutine();
   drafts.clear();
   letters.clear();
 }

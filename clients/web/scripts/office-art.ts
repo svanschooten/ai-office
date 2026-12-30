@@ -965,6 +965,31 @@ const FURNITURE: Piece[] = [
       }
     },
   },
+  // The routines: a month with its days marked, and a note on it when one stopped
+  ...(['calendar', 'calendar-on', 'calendar-stopped'] as const).map(
+    (name): Piece => ({
+      name,
+      footprint: { w: 0.1, d: 1.7 },
+      draw: (img, P) => {
+        const w = (t: number, z: number) => P(0.02, t, z);
+        const panel = (a: number, b: number, z0: number, z1: number, c: Rgb) => poly(img, [w(a, z0), w(b, z0), w(b, z1), w(a, z1)], c);
+        panel(0, 1.7, 28, 80, M('paper', 1));
+        panel(0.05, 1.65, 30, 68, M('paper', 3));
+        panel(0, 1.7, 69, 80, M('alert', 1));
+        for (const t of [0.4, 1.3]) panel(t - 0.05, t + 0.05, 77, 84, M('metal', 2));
+        for (let k = 0; k < 20; k++) {
+          // Read from the left, which is the far end of this wall
+          const [t, z] = [1.38 - (k % 5) * 0.3, 60 - Math.floor(k / 5) * 9];
+          const marked = name !== 'calendar' && k % 5 === 1;
+          panel(t, t + 0.2, z, z + 6, marked ? M('trim', 2) : M('paper', 1));
+        }
+        if (name !== 'calendar-stopped') return;
+        panel(0.1, 0.75, 32, 50, M('note', 1));
+        panel(0.38, 0.47, 38, 48, M('alert', 1));
+        panel(0.38, 0.47, 34, 36, M('alert', 1));
+      },
+    })
+  ),
   // Staff requests, on the back-left wall
   ...[0, 1, 2, 3, 4, 5, 6].map(
     (cards): Piece => ({
@@ -1663,8 +1688,9 @@ const PLANS: Plan[] = [
     rug: carpet(3, 5, 7, 8),
     // From the street to the elevator
     aisle: (_, y) => y === 2,
-    windows: { right: [10], left: [4, 5] },
+    windows: { right: [10], left: [] },
     objects: () => [
+      point('calendar', 'furniture', 0, 4, [prop('sprite', 'calendar'), prop('opens', 'calendar')]),
       point('directory', 'furniture', 1.6, 0, [prop('sprite', 'directory'), prop('opens', 'directory')]),
       point('plaques', 'plaques', 4.4, 0, [prop('opens', 'plaques')]),
       point('front door', 'furniture', 0, 1.5, [prop('sprite', 'entrance'), prop('opens', 'door')]),

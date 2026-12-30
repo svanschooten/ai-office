@@ -109,7 +109,11 @@ export interface RoutineView extends Routine {
 }
 
 export type RoutineChanges = {
-  [Field in keyof Omit<RoutinePlan, 'kind'>]?:
+  /** A limit that isn't named stays; null takes it away. */
+  budget?:
+    { [Limit in keyof RunBudget]?: RunBudget[Limit] | null } | null | undefined;
+} & {
+  [Field in keyof Omit<RoutinePlan, 'kind' | 'budget'>]?:
     | RoutinePlan[Field]
     /** Back to what goes without it. */
     | (undefined extends RoutinePlan[Field] ? null : never)

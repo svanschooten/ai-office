@@ -187,14 +187,12 @@ export class Routines implements RoutineService {
   ): Promise<RoutineView> {
     return this.inTurn(async () => {
       const routine = await this.find(id);
-      const given = Object.fromEntries(
-        Object.entries(changes)
-          .filter(([, value]) => value !== undefined)
-          .map(([field, value]) => [field, value ?? undefined])
-      ) as Partial<RoutinePlan>;
+      const given = named(changes) as Partial<RoutinePlan>;
       // A limit that isn't named stays, as with the budget of a project
       if (given.budget !== undefined) {
-        given.budget = { ...routine.budget, ...given.budget };
+        const budget = { ...routine.budget, ...named(given.budget) };
+        const none = Object.values(budget).every(limit => limit === undefined);
+        given.budget = none ? undefined : budget;
       }
       const checked = this.checked({ ...routine, ...given });
       Object.assign(routine, checked);
@@ -683,6 +681,14 @@ export class Routines implements RoutineService {
     });
   }
 }
+
+/** What is named, with null as nothing. */
+const named = (changes: object): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(changes)
+      .filter(([, value]) => value !== undefined)
+      .map(([field, value]) => [field, value ?? undefined])
+  );
 
 const dateOf = (day: Date) =>
   [day.getFullYear(), day.getMonth() + 1, day.getDate()]

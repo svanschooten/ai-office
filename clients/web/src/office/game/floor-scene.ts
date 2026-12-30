@@ -65,7 +65,7 @@ const FLIGHT = 900;
 /** How often those who walk are sorted among what stands on the floor, in milliseconds. */
 const SORT = 80;
 /** Furniture that hangs on a wall or is in it. */
-const ON_WALL: ReadonlySet<string> = new Set(['whiteboard', 'elevator', 'entrance', 'directory', 'cabinet', 'pinboard', 'shelves', 'lessons', 'plinth', 'scoreboard', 'sign-go-none']);
+const ON_WALL: ReadonlySet<string> = new Set(['whiteboard', 'elevator', 'entrance', 'directory', 'cabinet', 'pinboard', 'shelves', 'lessons', 'plinth', 'scoreboard', 'calendar', 'sign-go-none']);
 /** How near to the elevator its doors open, in tiles. */
 const DOORS = 1.3;
 

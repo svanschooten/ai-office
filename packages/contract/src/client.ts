@@ -2233,8 +2233,8 @@ export type PatchRoutinesByIdBody = {
   schedule?: Schedule | undefined;
   budget?:
     | {
-        tokens?: number | undefined;
-        cost?: number | undefined;
+        tokens?: number | null | undefined;
+        cost?: number | null | undefined;
       }
     | null
     | undefined;

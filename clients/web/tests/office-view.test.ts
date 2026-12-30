@@ -1,4 +1,4 @@
-import type { ApiEvent, Backend, Checkpoint, InboxItem, LessonProposal, Message, Notes, OfficeStatus, Position, Snapshot, StaffRequest, Task, Thread, Usage, WebSearch } from '@svanschooten/ai-office-contract';
+import type { ApiEvent, Backend, Checkpoint, InboxItem, LessonProposal, Message, Notes, OfficeStatus, Position, Routine, Snapshot, StaffRequest, Task, Thread, Usage, WebSearch } from '@svanschooten/ai-office-contract';
 import { ApiRequestError } from '@svanschooten/ai-office-contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -93,6 +93,7 @@ const settings = ref<{ view: unknown; etag: string } | undefined>();
 const settingsSchema = ref<unknown>();
 const mail = { all: ref<Message[]>([]), open: ref<Message[]>([]), dead: ref<Message[]>([]), ceo: ref<Message[]>([]) };
 const arrivals = ref<ApiEvent[]>([]);
+const routines = ref<Routine[]>([]);
 const none = () => ({ data: ref([]), error: ref(null) });
 vi.mock('@/api/queries', () => ({
   useExecution: () => ({ data: ref(undefined), error: ref(null), isFetching: ref(false), refetch: vi.fn() }),
@@ -123,6 +124,8 @@ vi.mock('@/api/queries', () => ({
   useMessage: (id: () => string) => ({ data: computed(() => mail.all.value.find(m => m.id === id())), error: ref(null) }),
   useArrivals: () => ({ data: arrivals, error: ref(null) }),
   addressOf: (id: string) => (id === 'ceo' ? id : `worker:${id}`),
+  useRoutines: () => ({ data: routines, error: ref(null) }),
+  useRoutineRuns: none,
   useStatus: () => ({ data: status, error: ref(null) }),
   useTasks: () => ({ data: tasks, error: ref(null) }),
   useProject: () => ({ data: ref({ project: office.value?.projects[0], etag: '1' }), error: ref(null) }),
@@ -1005,7 +1008,7 @@ describe('OfficeView', () => {
       ] as ApiEvent[];
       const { view, router } = await open('/office?floor=lobby');
       expect(running()[0]!.shown).toMatchObject({ map: 'lobby', dark: false });
-      expect(things(view)).toEqual(['Reception', 'Directory', 'Mail room', 'Plaques', 'Delivery table', 'Front door']);
+      expect(things(view)).toEqual(['Reception', 'Directory', 'Mail room', 'Plaques', 'Calendar', 'Delivery table', 'Front door']);
       await show('directory');
       const panel = view.get('.opened');
       expect(panel.get('.note').text()).toContain('1 at work');
@@ -1069,13 +1072,33 @@ describe('OfficeView', () => {
       view.unmount();
     });
 
+    it('has the routines on the calendar, and says when one stopped', async () => {
+      office.value = snapshot();
+      routines.value = [{ id: 'R1', name: 'Weekly', kind: 'job', description: 'Sum up', rootDirectory: '/w', schedule: { at: ['08:00'] }, status: 'on', failures: 0, nextAt: '2099-01-05T08:00:00Z', createdAt: '2026-01-01' }];
+      const { view } = await open('/office?floor=lobby');
+      const [game] = running();
+      expect(game!.shown).toMatchObject({ signs: { routines: 'on' } });
+      expect(things(view)[4]).toBe('Calendar');
+      await show('calendar');
+      expect(view.get('.opened').text()).toContain('Every day at 08:00');
+      routines.value = [{ ...routines.value[0]!, status: 'stopped', failures: 3, nextAt: undefined }];
+      await flushPromises();
+      expect(game!.shown).toMatchObject({ signs: { routines: 'stopped' } });
+      expect(things(view)[4]).toMatch(/^Calendar\s*1 for you$/);
+      expect(view.get('.opened').text()).toContain('3 runs in a row went wrong');
+      routines.value = [];
+      await flushPromises();
+      expect(game!.shown).toMatchObject({ signs: { routines: 'none' } });
+      view.unmount();
+    });
+
     it('has a parcel per completed project until its result is accepted', async () => {
       const completed = { ...snapshot().projects[0]!, status: 'completed' as const, description: 'A site', updatedAt: '2026-01-02' };
       office.value = { ...snapshot(), projects: [completed] };
       const { view, router } = await open('/office?floor=lobby');
       const [game] = running();
       expect(game!.shown).toMatchObject({ signs: { delivered: 1 } });
-      expect(things(view)[4]).toMatch(/^Delivery table\s*1 for you$/);
+      expect(things(view)[5]).toMatch(/^Delivery table\s*1 for you$/);
       await show('delivery');
       expect(view.get('.delivery').text()).toContain('A site');
       const press = async (name: string) => {

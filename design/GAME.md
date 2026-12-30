@@ -76,6 +76,7 @@ A floor your token may not use shows a locked elevator button.
 | | Front door where hires arrive | Door | New project | `approve` |
 | | Mail room in a corner; a red bin for undeliverable mail | Mail room | All messages; dead letters | `read` |
 | | A delivery table, with a parcel per completed project you didn't accept yet | Delivery table | Accept the result, or ask for a change | `read`, `approve` to decide |
+| | A calendar on the wall, with a note on it when the office stopped a routine | Calendar | Routines: what comes up, history, add, run, pause, change, remove | `read`, `approve` to change |
 | | A plaque per completed project | Plaque | That project, read-only | `read` |
 | **Archive** | Filing cabinets and boxes | Cabinet | Audit log and its verification | `admin` |
 | | | Box | Archived projects | `read` |
