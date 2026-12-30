@@ -5,6 +5,7 @@ import { BwrapRunner } from './bwrap-runner';
 import { ContainerRunner } from './container-runner';
 import { OwnNetwork } from './own-network';
 import { hostToolEnv, spawnBounded } from './process';
+import { SandboxRoom } from './sandbox-room';
 import type { ExecutionConfig, ExecutionRunner, RunnerKind } from './types';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { errorMessage } from '@svanschooten/ai-office-core/errors';
@@ -43,6 +44,8 @@ export type RunnerBinaries = Partial<Record<RunnerKind, string>>;
 export class ExecutionService {
   /** The position templates the user lets reach their own network. */
   readonly ownNetwork = new OwnNetwork();
+  /** The room on this PC for all that the office runs. */
+  readonly room = new SandboxRoom();
   private detection: Promise<ExecutionDetection> | undefined;
   private failedAt: number | undefined;
   private officeId: string | undefined;
@@ -73,7 +76,8 @@ export class ExecutionService {
       const detection = detectRunner(
         this.config,
         this.binaries,
-        this.officeId
+        this.officeId,
+        this.room
       ).then(async result => {
         // Before anything runs beside what was left behind
         if (
@@ -118,7 +122,8 @@ export class ExecutionService {
 export async function detectRunner(
   config: ExecutionConfig,
   binaries: RunnerBinaries = {},
-  officeId?: string
+  officeId?: string,
+  room?: SandboxRoom
 ): Promise<ExecutionDetection> {
   const configured = config.runner;
   if (configured === 'disabled') {
@@ -137,11 +142,12 @@ export async function detectRunner(
     if (probe.ok) {
       const runner =
         kind === 'bwrap'
-          ? new BwrapRunner(config, { binary })
+          ? new BwrapRunner(config, { binary, room })
           : new ContainerRunner(kind, config, {
               binary,
               rootless: probe.rootless === true,
               officeId,
+              room,
             });
       const status: ExecutionStatus = {
         configured,

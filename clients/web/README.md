@@ -17,9 +17,11 @@ The web UI of [AI.Office](https://github.com/svanschooten/ai-office): the office
 | Activity | The office's events as they happen |
 | Usage | Tokens and cost by project and model, and budgets |
 | Audit | The hash-chained event log and its verification |
-| Settings (admin) | Backends (add, change, test, models, remove, connect Anthropic or OpenAI), the CEO's model, position templates as a form or as YAML, message templates with a preview, the search service behind `web_search`, `config.yaml` as a form with a safe restart, the names of workers, the signed-in browsers and access tokens, and the health of the office (what is wrong first) and its log |
+| Settings (admin) | Backends (add, change, test, models, remove, connect Anthropic or OpenAI) and what credit is left at each, the CEO's model, position templates as a form or as YAML, message templates with a preview, the search service behind `web_search`, `config.yaml` as a form with a safe restart, the names of workers, the signed-in browsers and access tokens, the health of the office (what is wrong first), its backups (turn them on, make one, look in one) and its log |
 
 The bell in the top bar says what you are told of while you look elsewhere, and how: a popup, a sound and the number in the title of the tab ([more](../../docs/guides/notifications.md)).
+
+It can be added to the home screen of a phone, and told there while it is closed ([more](../../docs/deployment.md#on-your-phone)). `public/sw.js` does that; it keeps no pages or answers. The icons in `public/icons` are drawn from `favicon.svg`.
 
 The theme switch in the top bar picks **Cyber** or **Retro**, and light, dark or the system's mode; the browser remembers it.
 

@@ -15,6 +15,7 @@ jobs:
       contents: read
     outputs:
       node: ${{ steps.areas.outputs.node }}
+      docs: ${{ steps.areas.outputs.docs }}
       web: ${{ steps.areas.outputs.web }}
       results: ${{ steps.areas.outputs.results }}
     steps:
@@ -119,6 +120,46 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           comment-tag: 'fallow-report'
 
+  # What people read, without the full tests: the checks and tests that read it
+  docs:
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22.2'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Warn about documents that get long
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: npm run check:docs-size -- "$BASE"
+
+      - name: Build
+        run: npm run build
+
+      - name: Check the references are up to date
+        run: npm run check:docs
+
+      - name: Links, commands and examples
+        run: npm run test:docs
+
+      - name: The tutorial and the skill, on a real office
+        timeout-minutes: 5
+        run: npx vitest --config vitest.e2e.config.ts tutorial skill
+
   # Benchmark results that someone shares: only new ones that are valid, and
   # nothing else beside them
   shared-results:
@@ -213,7 +254,7 @@ jobs:
   # passed, failed or cancelled ones do not
   ci-gate:
     if: always()
-    needs: [changes, build-and-test, shared-results, web, static-analysis]
+    needs: [changes, build-and-test, docs, shared-results, web, static-analysis]
     runs-on: ubuntu-latest
     steps:
       - name: Every job that ran passed

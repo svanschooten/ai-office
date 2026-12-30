@@ -4,6 +4,7 @@ import { GUARD_ARGS, guardSandbox } from './bwrap-sandbox';
 import { openInternetOnly, problemOf } from './internet-only';
 import { failure, hostToolEnv, spawnBounded } from './process';
 import { findProtectedPaths, type ProtectedPath } from './protected-paths';
+import type { SandboxRoom } from './sandbox-room';
 import { withProtectedPaths } from './sandbox-turns';
 import {
   ExecutionConfig,
@@ -51,12 +52,14 @@ const ETC_NETWORK_ENTRIES = [
 export class BwrapRunner implements ExecutionRunner {
   readonly kind = 'bwrap' as const;
   private readonly binary: string;
+  private readonly room: SandboxRoom | undefined;
 
   constructor(
     private readonly config: ExecutionConfig,
-    options: { binary?: string } = {}
+    options: { binary?: string; room?: SandboxRoom | undefined } = {}
   ) {
     this.binary = options.binary ?? 'bwrap';
+    this.room = options.room;
   }
 
   /** Arguments for bwrap, exposed for tests. */
@@ -185,7 +188,8 @@ export class BwrapRunner implements ExecutionRunner {
             if (filter !== undefined) fs.closeSync(filter);
             net?.close();
           }
-        }
+        },
+        this.room
       );
     } catch (error) {
       return failure(error);

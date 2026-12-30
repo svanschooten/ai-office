@@ -56,6 +56,10 @@ import type {
   ExecutionStatus,
 } from '../../runtime/execution/service';
 import type { OwnNetwork } from '../../runtime/execution/own-network';
+import type {
+  RoomLimits,
+  RoomStatus,
+} from '../../runtime/execution/sandbox-room';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { Embedder } from '../../runtime/embedding-service';
 import type { WebSearcher } from '../../tools/web-search';
@@ -813,6 +817,7 @@ export class CEOWorker extends BaseAgent {
     activeWorkersCount: number;
     isGenerating: boolean;
     scheduler: SchedulerSnapshot & { queuedProjects: ProjectId[] };
+    sandboxes: RoomStatus;
     ceo: CEOState;
   } {
     const scheduler = this.scheduler.snapshot();
@@ -821,6 +826,7 @@ export class CEOWorker extends BaseAgent {
         ...scheduler,
         queuedProjects: this.office.queuedProjects(),
       },
+      sandboxes: this.spawner.getExecutionService().room.status(),
       ceo: {
         name: this.config.name,
         backend: this.config.backend,
@@ -839,6 +845,11 @@ export class CEOWorker extends BaseAgent {
       activeWorkersCount: this.office.getActiveWorkers().size,
       isGenerating: this.isGenerating,
     };
+  }
+
+  /** How much of this PC the sandboxes may take; applies at once. */
+  limitSandboxes(limits: RoomLimits): void {
+    this.spawner.getExecutionService().room.configure(limits);
   }
 
   /** Take over this office's sandboxes, also those a crash left running. */

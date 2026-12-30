@@ -44,6 +44,7 @@ A new one takes the next number, as `docs/decisions/<number>-<name>.md`, and a l
 | [036](docs/decisions/036-where-a-projects-text-may-go.md) | Where a Project's Text May Go | Accepted |
 | [037](docs/decisions/037-backup-and-restore.md) | Backup and Restore | Accepted |
 | [038](docs/decisions/038-internet-without-your-own-network.md) | Internet Without Your Own Network | Accepted |
+| [039](docs/decisions/039-the-web-ui-on-your-phone.md) | The Web UI on Your Phone | Accepted |
 
 ## Patterns
 

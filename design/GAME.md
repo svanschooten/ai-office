@@ -116,7 +116,7 @@ A tool that needs something of the user, such as a key, is set up in the setting
 |---|---|---|
 | `hired` | Comes in at the lobby, rides up, walks to its desk | Dashed outline |
 | `working` | Types at its desk, screen lit | Pulsing ring or blinking lamp |
-| `waiting` | At the desk, hand raised | `?` for `reply`, hourglass for `capacity` |
+| `waiting` | At the desk, hand raised | `?` for `reply`, hourglass for a slot, a sandbox or `room` on the PC |
 | `paused` | Chair turned away | Pause bar |
 | `idle` | After a minute, takes the elevator to the lounge, or one in three to the roof | Steady ring |
 | `terminated` | Walks out through the lobby; the desk stays empty | none |

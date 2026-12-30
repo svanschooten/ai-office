@@ -221,6 +221,13 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /inbox/{id}/respond` | Answer an inbox item | `interact` | `response` |
 | `POST /inbox/{id}/dismiss` | Dismiss an inbox item | `interact` |  |
 | `GET /notifications` | What to tell you of without looking: what waits for you and what ended, of the kinds you want to hear of | `read` |  |
+| `GET /notifications/phone` | Whether this browser is told while the web UI is closed, and the key to turn that on with | `read` |  |
+| `PUT /notifications/phone` | Tell this browser while the web UI is closed (Web Push) | `read` | `endpoint` `keys` |
+| `DELETE /notifications/phone` | No longer tell this browser while the web UI is closed | `read` |  |
+| `POST /notifications/phone/test` | Send this browser a test notification | `read` |  |
+| `GET /notifications/phones` | The phones that are told while the web UI is closed | `admin` | `?cursor?` `?limit?` |
+| `POST /notifications/phones/{id}/test` | Send a phone a test notification | `admin` |  |
+| `DELETE /notifications/phones/{id}` | No longer tell a phone; it stays signed in | `admin` |  |
 
 ## positions
 
@@ -294,6 +301,8 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `DELETE /backends/{id}` | Remove a backend; refused while anything uses it | `admin` |  |
 | `GET /backends/{id}/models` | The models a backend offers | `admin` | `?cursor?` `?limit?` |
 | `POST /backends/{id}/test` | Check that a backend answers | `admin` |  |
+| `GET /backends/{id}/credit` | What credit is left at its provider, read at most every 5 minutes | `admin` |  |
+| `POST /backends/{id}/credit` | Read now what credit is left at its provider | `admin` |  |
 | `POST /backends/{id}/resume` | Resume the agents paused because a backend could not be used | `admin` |  |
 | `GET /providers` | Providers that can be connected in one step: hosted ones with an API key, local servers by their address | `admin` |  |
 | `POST /providers/{id}/connect` | Set up a backend for a provider with a key or its address, test it and list its models | `admin` | `backend_id?` `url?` `api_key?` `api_key_env?` |
@@ -303,11 +312,19 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /settings` | The office settings in config.yaml, and which wait for a restart | `admin` |  |
-| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `?confirm?` `names_file?` `name_collision_strategy?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `checkpoints?` `lessons?` `memory?` `privacy?` `git?` `notifications?` `desktop?` `benchmarks?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
+| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `?confirm?` `names_file?` `name_collision_strategy?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `checkpoints?` `lessons?` `memory?` `privacy?` `backups?` `git?` `notifications?` `desktop?` `benchmarks?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
 | `POST /settings/server/keep` | Keep the new server settings that are on trial | `admin` |  |
 | `POST /settings/server/undo` | Put the server settings back as they were before the trial, and restart with them now | `admin` |  |
 | `GET /settings/names` | The names new workers get, in this order | `admin` |  |
 | `PUT /settings/names` | Replace the names new workers get; workers keep theirs | `admin` | `names` |
+
+## Backups
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `GET /backups` | The backups in the folder for them, newest first | `admin` |  |
+| `POST /backups` | Make a backup now, check it, and remove those not to be kept any more | `admin` |  |
+| `POST /backups/check` | Read a backup whole, and say what is in it | `admin` | `name` |
 
 ## web-search
 

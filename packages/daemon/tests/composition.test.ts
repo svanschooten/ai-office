@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { createECDH, randomBytes } from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -16,6 +17,7 @@ import { createOffice } from '../src/composition';
 import { notifyUser } from '../src/runtime/user-notices';
 import { OfficeDatabase } from '../src/store/office-database';
 import { ExecutionService } from '../src/runtime/execution/service';
+import { testAuth } from '../../../tests/helpers/auth';
 import { stubEmbedder } from '../../../tests/helpers/office';
 
 describe('createOffice', () => {
@@ -61,6 +63,41 @@ describe('createOffice', () => {
       expect(
         inbox.find(m => m.subject === 'Wiki search has no model')?.status
       ).toBe('completed');
+    } finally {
+      await app.stop();
+    }
+  });
+
+  it('tells a phone of a notice, not of what waited before the start', async () => {
+    const { auth, database } = await testAuth();
+    const problem = (text: string) =>
+      notifyUser(database.messages, {
+        notify: { kind: 'problems', text },
+        subject: text,
+        markdown: 'SECRET',
+      });
+    await problem('before');
+    const { id } = await auth.tokens.create({ name: 't', scopes: ['read'] });
+    const session = await auth.sessions.start(id);
+    await database.phones.put({
+      id: 'phone',
+      sessionId: session.id,
+      endpoint: 'https://fcm.googleapis.com/x',
+      p256dh: createECDH('prime256v1').generateKeys('base64url'),
+      auth: randomBytes(16).toString('base64url'),
+      createdAt: '2026-01-01',
+    });
+    const pushPost = vi.fn().mockResolvedValue(201);
+    const app = createOffice(config, {
+      database,
+      embeddings: stubEmbedder(),
+      execution: new ExecutionService({ runner: 'disabled' } as any),
+      pushPost,
+    });
+    await app.start();
+    try {
+      await problem('after');
+      await vi.waitFor(() => expect(pushPost).toHaveBeenCalledTimes(1), 5000);
     } finally {
       await app.stop();
     }

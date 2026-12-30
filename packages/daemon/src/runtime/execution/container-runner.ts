@@ -10,6 +10,7 @@ import {
 import { failure, hostToolEnv, spawnBounded } from './process';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { findProtectedPaths, type ProtectedPath } from './protected-paths';
+import type { SandboxRoom } from './sandbox-room';
 import { withProtectedPaths } from './sandbox-turns';
 import {
   ExecutionConfig,
@@ -61,6 +62,8 @@ export interface ContainerRunnerOptions {
   rootless?: boolean;
   /** Marks this office's containers, so that it finds what it left behind. */
   officeId?: string | undefined;
+  /** The room on this PC, shared by all that the office runs. */
+  room?: SandboxRoom | undefined;
 }
 
 /**
@@ -93,6 +96,7 @@ export class ContainerRunner implements ExecutionRunner {
   private readonly uid: number | undefined;
   private readonly gid: number | undefined;
   private readonly rootless: boolean;
+  private readonly room: SandboxRoom | undefined;
   /** The label on every container. */
   private readonly label: string;
   /** Images that are present locally, or being pulled. */
@@ -107,6 +111,7 @@ export class ContainerRunner implements ExecutionRunner {
     this.uid = options.uid ?? process.getuid?.();
     this.gid = options.gid ?? process.getgid?.();
     this.rootless = options.rootless ?? false;
+    this.room = options.room;
     this.label = `ai-office.execution=${options.officeId ?? '1'}`;
   }
 
@@ -250,7 +255,8 @@ export class ContainerRunner implements ExecutionRunner {
           } finally {
             if (holder !== undefined) await this.closeNetwork(holder);
           }
-        }
+        },
+        this.room
       );
     } catch (error) {
       return failure(error);

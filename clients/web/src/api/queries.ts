@@ -108,6 +108,27 @@ export function useNotifications() {
   });
 }
 
+/** Whether this browser is told while the web UI is closed. */
+export function usePhone(enabled: () => boolean) {
+  return useQuery({
+    queryKey: keys.phone,
+    queryFn: ({ signal }) => api.getNotificationsPhone({ signal }),
+    enabled,
+    retry: false,
+  });
+}
+
+/** All browsers that are. */
+export function usePhones(enabled: () => boolean) {
+  return useQuery({
+    queryKey: keys.phones,
+    queryFn: ({ signal }) => allPages(query => api.getNotificationsPhones(query, { signal })),
+    enabled,
+    retry: false,
+    staleTime: 0,
+  });
+}
+
 export function useProjects() {
   return useQuery({
     queryKey: keys.projects,

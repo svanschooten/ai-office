@@ -104,6 +104,7 @@ export interface AgentMessage<T = unknown> extends Partial<Message> {
  * `project_manager`: it lost one, and waits for a replacement.
  * `recovered_after_crash`: the office stopped uncleanly while it was at work.
  * `office_folder`: its folder reached the office's own.
+ * `restored`: it was at work when the backup was made that was restored.
  * `text_rule`: a worker's model may not get its text.
  */
 export type PauseReason =
@@ -111,6 +112,7 @@ export type PauseReason =
   | 'project_manager'
   | 'recovered_after_crash'
   | 'office_folder'
+  | 'restored'
   | 'text_rule';
 
 /**

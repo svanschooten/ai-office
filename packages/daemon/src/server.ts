@@ -7,6 +7,8 @@ import {
   OfficeConfig,
 } from '@svanschooten/ai-office-core/config';
 import { diagnose } from './doctor';
+import { asksRestore, restoreCommand } from './restore-command';
+import { refuseHalfRestored } from './runtime/backup/restore';
 import { writeLogLocation } from '@svanschooten/ai-office-core/endpoint';
 import {
   ConfigurationError,
@@ -61,7 +63,8 @@ function loadConfig(): {
 
 /**
  * Entry point for the AI.Office daemon process. With `--check` it only
- * examines the installation and prints what it found, as JSON.
+ * examines the installation and prints what it found, as JSON; with
+ * `--restore` it restores a backup.
  */
 async function main() {
   if (process.argv.includes('--check')) {
@@ -70,7 +73,19 @@ async function main() {
     process.stdout.write(`${JSON.stringify({ checks })}\n`);
     return;
   }
+  if (asksRestore(process.argv)) {
+    Logger.writeTo(undefined, { console: false });
+    try {
+      const done = await restoreCommand(process.argv, getAIOfficeHome());
+      process.stdout.write(`${JSON.stringify(done)}\n`);
+    } catch (error) {
+      process.stderr.write(`${errorMessage(error)}\n`);
+      process.exitCode = 1;
+    }
+    return;
+  }
   try {
+    refuseHalfRestored(getAIOfficeHome());
     process.on('uncaughtExceptionMonitor', error => {
       Logger.error('Daemon: uncaught exception', { error });
     });

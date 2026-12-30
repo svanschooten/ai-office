@@ -31,24 +31,24 @@ archive.
 Goal: you and the agents find what you need without reading everything.
 
 - [ ] [Clean up the documents](tickets/docs-cleanup.md)
-- [ ] [A warning when a document gets long](tickets/docs-size-check.md)
+- [x] [A warning when a document gets long](tickets/docs-size-check.md)
 
 ## Phase 27: Backup and restore
 
 Goal: a broken disk or a bad upgrade costs you a day at most.
 
 - [x] [Backup: decide what is in it](tickets/27-backup-decisions.md)
-- [ ] [Make, list and check a backup](tickets/27-backup-make.md)
-- [ ] [Backups by themselves](tickets/27-backup-by-itself.md)
-- [ ] [Restore a backup](tickets/27-restore.md)
-- [ ] [Backups in the web UI and the building](tickets/27-backup-web-and-building.md)
-- [ ] [A guide for backups](tickets/27-backup-guide.md)
+- [x] [Make, list and check a backup](tickets/27-backup-make.md)
+- [x] [Backups by themselves](tickets/27-backup-by-itself.md)
+- [x] [Restore a backup](tickets/27-restore.md)
+- [x] [Backups in the web UI and the building](tickets/27-backup-web-and-building.md)
+- [x] [A guide for backups](tickets/27-backup-guide.md)
 
 ## Phase 28: Boundaries, and the audit
 
 Goal: whatever a model tries, it stays in its project.
 
-- [ ] [The threat model](tickets/28-threat-model.md)
+- [x] [The threat model](tickets/28-threat-model.md)
 - [x] [Internet without your own network, for agents' code](tickets/28-internet-only.md)
 - [ ] [A hostile worker](tickets/28-hostile-worker.md)
 - [ ] [The audit](tickets/28-audit.md)
@@ -58,12 +58,12 @@ Goal: whatever a model tries, it stays in its project.
 
 Goal: it doesn't get in the way of your PC, and you see what is wrong, also on your phone.
 
-- [ ] [Limits for the PC](tickets/29-pc-limits.md)
-- [ ] [More in the doctor](tickets/29-doctor.md)
+- [x] [Limits for the PC](tickets/29-pc-limits.md)
+- [x] [More in the doctor](tickets/29-doctor.md)
 - [x] [Health in the web UI and the building](tickets/29-health.md)
-- [ ] [What credit is left, per backend](tickets/29-credit-left.md)
+- [x] [What credit is left, per backend](tickets/29-credit-left.md)
 - [ ] [What happens when the PC, WSL or a model stops](tickets/29-when-things-stop.md)
-- [ ] [The web UI on your phone](tickets/29-phone-app.md)
+- [x] [The web UI on your phone](tickets/29-phone-app.md)
 - [x] [Research: as easy as Claude Code on a phone](tickets/29-phone-research.md)
 - [ ] [Release 0.8.0](tickets/29-release-0.8.0.md)
 
