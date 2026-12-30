@@ -50,6 +50,9 @@ self.addEventListener('fetch', event => {
 /** Safari takes the permission away after a push that shows nothing, so there it always shows. */
 const MUST_SHOW = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Android/.test(navigator.userAgent);
 
+/** There a new page opens in the app on the home screen, if there is one; one that is there may be a tab of the browser. */
+const OPENS_THE_APP = /Android/.test(navigator.userAgent);
+
 const windows = () => self.clients.matchAll({ type: 'window', includeUncontrolled: true });
 
 async function show(data) {
@@ -74,7 +77,7 @@ self.addEventListener('push', event => event.waitUntil(show(event.data)));
 
 async function open(projectId) {
   const pages = (await windows()).filter(page => new URL(page.url).pathname !== '/sign-in');
-  const page = pages.find(({ focused }) => focused) ?? pages[0];
+  const page = pages.find(({ focused }) => focused) ?? (OPENS_THE_APP ? undefined : pages[0]);
   if (page !== undefined) {
     try {
       await page.focus();
