@@ -98,6 +98,13 @@ export function picturesOf(folder: string): Record<string, string[]> {
     fs
       .readdirSync(folder, { withFileTypes: true })
       .filter(entry => entry.isDirectory())
-      .map(({ name }) => [name, fs.readdirSync(path.join(folder, name)).sort()])
+      .map(({ name }) => [
+        name,
+        fs
+          .readdirSync(path.join(folder, name))
+          .filter(file => file.endsWith('.png'))
+          .sort(),
+      ])
+      .filter(([, files]) => files!.length > 0)
   );
 }

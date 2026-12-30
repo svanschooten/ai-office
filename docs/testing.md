@@ -338,6 +338,24 @@ A swap says little without the run it is compared with, so share that one too: f
 
 With the source of AI.Office, `npm run benchmark:share -- <id>` copies the file to `packages/core/benchmarks/`, where the project's own results are, and says which commands to run. There `npm run benchmark -- <options>` builds first, and runs the tests as you changed them.
 
+### Compare results yourself
+
+The checks find what is missing or broken. Whether a text reads well or a page looks good, you say yourself: under *Benchmarks* in the web UI and on the Test lab floor of the building, or in a terminal.
+
+```bash
+ai-office benchmark compare website --save ./compared
+```
+
+```bash
+ai-office benchmark verdict <id> a
+```
+
+You see what two models made of the same test, as A and B. After your verdict (`a`, `b`, `equal`, or `neither` when none is good enough) you see which models they are. `ai-office benchmark verdicts` adds them up. The office picks models you compared least, so you don't have to go through all pairs. A text can still give its model away, when that wrote its own name in it.
+
+What you say stays in your office, in `~/.ai-office/benchmarks/comparisons.json`, and is in its backups. It isn't shared.
+
+The haiku comes with every result, also those of others. For the rest you need runs of your own. A run keeps the files each team made, in the folder of that round under `work/`, and pictures of the website; older runs kept only the pictures. The files aren't in a backup.
+
 ### Read the results
 
 - **Look at the rounds first.** The same model does better one time than the next. One round tells whether it can do a test at all. Three say more, and a difference of a check or two can still be chance.

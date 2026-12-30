@@ -41,6 +41,7 @@ import type { Desktop } from '../../runtime/desktop/service';
 import type { Scheduler } from '../../runtime/scheduler';
 import type { EventRepository } from '../../store/repositories/events';
 import type { MessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
+import type { BenchmarkComparisons } from '../../runtime/benchmark-comparisons';
 import type { BenchmarkRunner } from '../../runtime/benchmark-runner';
 import type { SharedBenchmarks } from '../../runtime/shared-benchmarks';
 import type { OfficeNotifications } from '../../agents/ceo/notifications';
@@ -102,6 +103,11 @@ export interface ApiDeps {
   playbooks: PlaybookRegistry;
   /** Behind `/benchmarks`: the published and shared results and the office's own. */
   benchmarks: Pick<SharedBenchmarks, 'list' | 'share'>;
+  /** Behind `/benchmark-comparisons`. */
+  benchmarkComparisons: Pick<
+    BenchmarkComparisons,
+    'list' | 'next' | 'file' | 'judge'
+  >;
   /** Behind `/benchmark-runs`. */
   benchmarkRunner: Pick<BenchmarkRunner, 'list' | 'preview' | 'start' | 'stop'>;
   /** Behind `/lessons`. */

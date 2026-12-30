@@ -64,6 +64,7 @@ const share: BenchmarkShare = {
 let runs: Awaited<ReturnType<ApiClient['getBenchmarkRuns']>> = { items: [], starting: false };
 const preview = { what: 'm: 1 test, 1 time.', uses: 'It can use m.', time: 'It takes long.', cost: 'It stops.', maxCost: 2, notes: ['Slower.'] };
 const api = {
+  getBenchmarkComparisons: vi.fn(async () => ({ models: [], tests: [], judged: [] })),
   getBenchmarkRuns: vi.fn(async () => runs),
   postBenchmarkRunsPreview: vi.fn(async () => preview),
   postBenchmarkRuns: vi.fn(async () => ({ starting: true })),
