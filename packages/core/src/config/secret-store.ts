@@ -44,6 +44,8 @@ const SecretsSchema = z.object({
     )
     .optional()
     .default({}),
+  /** Says to push services that a notification is from this office (ADR-039). */
+  web_push: z.object({ private_key: z.string().min(1) }).optional(),
 });
 
 export type GoogleClient = z.output<typeof ClientSchema>;
@@ -58,7 +60,7 @@ const HEADER = `Keys AI.Office keeps for you, by backend, search service and con
 Only your user can read this file, and the API never shows what is in it. Set
 and remove keys with \`ai-office backend connect\`, \`backend update --api-key\`,
 \`web-search connect\`, \`connection add\` or the web UI. The sign-ins with Google
-are here too.
+are here too, and the office's own key for notifications on your phone.
 `;
 
 /** Owner read and write only. */
@@ -70,6 +72,7 @@ export class SecretStore {
   private keys: Record<Section, Record<string, string>> = NO_KEYS;
   private google: GoogleClient | undefined;
   private signIns: Record<string, GoogleSignInKeys> = {};
+  private webPush: string | undefined;
   /** When the file was read, to pick up a change made by hand. */
   private readAt: number | undefined;
 
@@ -162,6 +165,18 @@ export class SecretStore {
     });
   }
 
+  /** The office's private key for push services, base64url, once it has one. */
+  webPushKey(): string | undefined {
+    this.refresh();
+    return this.webPush;
+  }
+
+  setWebPushKey(key: string): void {
+    this.write(doc =>
+      doc.setIn(['web_push'], doc.createNode({ private_key: key }))
+    );
+  }
+
   private key(section: Section, id: string): string | undefined {
     this.refresh();
     const keys = this.keys[section];
@@ -222,6 +237,7 @@ export class SecretStore {
       this.keys = NO_KEYS;
       this.google = undefined;
       this.signIns = {};
+      this.webPush = undefined;
       this.readAt = undefined;
       return;
     }
@@ -256,6 +272,7 @@ export class SecretStore {
       );
     this.google = data.google_client;
     this.signIns = data.sign_ins;
+    this.webPush = data.web_push?.private_key;
     this.keys = {
       backends: keysOf('backends'),
       search: keysOf('search'),

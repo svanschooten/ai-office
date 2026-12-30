@@ -1768,6 +1768,7 @@ Commands:
   on <names...>             Switch kinds of notifications, or ways to tell them, on
   off <names...>            Switch kinds of notifications, or ways to tell them, off
   test [options] [ways...]  Try the ways to tell you, on or not
+  phone                     The phones that are told while the web UI is closed
 
 Examples:
   $ ai-office notifications
@@ -1843,6 +1844,67 @@ Options:
 Examples:
   $ ai-office notifications test
   $ ai-office notifications test popup sound --kind questions
+```
+
+## ai-office notifications phone
+
+```text
+Usage: ai-office notifications phone [options] [command]
+
+The phones that are told while the web UI is closed
+
+Options:
+  -h, --help   display help for command
+
+Commands:
+  list         List them
+  test <id>    Send one a test notification
+  remove <id>  No longer tell one; it stays signed in
+
+Examples:
+  $ ai-office notifications phone list
+```
+
+## ai-office notifications phone list
+
+```text
+Usage: ai-office notifications phone list [options]
+
+List them
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office notifications phone list --json
+```
+
+## ai-office notifications phone test
+
+```text
+Usage: ai-office notifications phone test [options] <id>
+
+Send one a test notification
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office notifications phone test <id>
+```
+
+## ai-office notifications phone remove
+
+```text
+Usage: ai-office notifications phone remove [options] <id>
+
+No longer tell one; it stays signed in
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office notifications phone remove <id>
 ```
 
 ## ai-office board

@@ -1005,6 +1005,41 @@ export const NotificationsResource = z
   })
   .meta({ id: 'Notifications' });
 
+/** A phone, or another browser, that is told while the web UI is closed. */
+export const PhoneResource = z
+  .object({
+    id: z.string(),
+    /** Such as `Chrome on Android`, as the browser itself says. */
+    browser: z.string(),
+    /** The name of the token it is signed in with. */
+    token: z.string(),
+    /** Whether its sign-in lasts for as long as it is used. */
+    remembered: z.boolean(),
+    /** Whether it is the one that asks. */
+    current: z.boolean(),
+    createdAt: z.string(),
+    /** When its sign-in ends, and its notifications with it. */
+    expiresAt: z.string(),
+  })
+  .meta({ id: 'Phone' });
+
+export const ThisPhoneResource = z
+  .object({
+    /** The office's public key, for `PushManager.subscribe`. */
+    publicKey: z.string(),
+    /** Set when this browser is told. */
+    phone: PhoneResource.optional(),
+  })
+  .meta({ id: 'ThisPhone' });
+
+export const PhoneTestResource = z
+  .object({
+    /** Whether its push service took it; the phone may still be off. */
+    sent: z.boolean(),
+    why: z.string().optional(),
+  })
+  .meta({ id: 'PhoneTest' });
+
 const positionFields = {
   id: z.string(),
   name: z.string(),

@@ -61,6 +61,8 @@ import { findSearchKey } from '@svanschooten/ai-office-core/config/web-search';
 import { WebSearch } from './tools/web-search';
 import { mcpClient } from './tools/mcp-client';
 import { Connections, type McpCaller } from './runtime/connections';
+import { Phones, type PushPost } from './runtime/push/phones';
+import { pushPost } from './tools/push-post';
 import { GoogleApi } from './runtime/google/api';
 import { googlePost } from './tools/google-post';
 import { SignInKeeper } from './runtime/google/keeper';
@@ -107,6 +109,8 @@ export interface CreateOfficeOptions {
   mcpClient?: McpCaller;
   /** Talks to Google for sign-ins; only for tests, never a setting. */
   google?: GoogleApi;
+  /** Talks to the push services of phones; only for tests, never a setting. */
+  pushPost?: PushPost;
   messageBus?: MessageBus;
   models?: ModelResolver;
   /**
@@ -454,6 +458,19 @@ export function createOffice(
     savePointsDir: path.join(paths.home, 'save-points'),
   });
 
+  const phones = new Phones({
+    store: database.phones,
+    secrets: config.secrets,
+    sessions: auth.sessions,
+    tokens: auth.tokens,
+    read: async () => {
+      const { settings, items } = await ceo.notifications.read();
+      return { kinds: settings.kinds, items };
+    },
+    post: options.pushPost ?? pushPost,
+  });
+  events.subscribe(event => phones.happened(event.type));
+
   // A project's files are saved where its manager agrees with them. Not when
   // a task is done again because the user went back: nothing was made then
   events.subscribe(event => {
@@ -779,6 +796,7 @@ export function createOffice(
       ],
       ['stop looking for stalled projects', () => stalls.close()],
       ['stop starting routines', () => ceo.routines.close()],
+      ['stop telling phones', () => phones.close()],
       ['stop watching the settings', () => reloader.close()],
       ['stop watching the positions', () => templates.close()],
       ['stop watching the playbooks', () => playbooks.close()],
@@ -850,6 +868,7 @@ export function createOffice(
       lessonProposals: database.lessonProposals,
       messageTemplates,
       settings: reloader,
+      phones,
       connections,
       signIns,
       webSearch,
@@ -912,6 +931,8 @@ export function createOffice(
       // The CLI's token is there before anything can call
       await auth.tokens.bootstrap(credentialsFile(paths.home));
       watchFiles();
+      // What waits from before is not news
+      await phones.look();
       await serve();
       options.running?.(global);
       if (options.serverUndone === true) {

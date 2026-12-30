@@ -192,6 +192,10 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office notifications test',
     'ai-office notifications test popup sound --kind questions',
   ],
+  'notifications phone': ['ai-office notifications phone list'],
+  'notifications phone list': ['ai-office notifications phone list --json'],
+  'notifications phone test': ['ai-office notifications phone test <id>'],
+  'notifications phone remove': ['ai-office notifications phone remove <id>'],
   board: ['ai-office board show'],
   'board show': [
     'ai-office board show <project>',

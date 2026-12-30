@@ -97,11 +97,15 @@ describe('API contract', () => {
       'filtered get /workers',
       'filtered get /ws',
       'unrestricted delete /auth/session',
+      'unrestricted delete /notifications/phone',
+      'unrestricted get /notifications/phone',
       'unrestricted get /office/execution',
       'unrestricted get /openapi.json',
       'unrestricted post /auth/sign-in-link',
       'unrestricted post /auth/stream-ticket',
       'unrestricted post /desktop/proof',
+      'unrestricted post /notifications/phone/test',
+      'unrestricted put /notifications/phone',
     ]);
   });
 

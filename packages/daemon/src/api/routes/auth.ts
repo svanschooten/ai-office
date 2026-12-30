@@ -27,7 +27,7 @@ const sessionCookie = (value: string, maxAge: number) =>
   `${SESSION_COOKIE}=${value}; Path=/api/v1; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Strict`;
 
 /** The first of two times; the second may be never. */
-function earliest(one: string, other: string | undefined): string {
+export function earliest(one: string, other: string | undefined): string {
   return other !== undefined && Date.parse(other) < Date.parse(one)
     ? other
     : one;

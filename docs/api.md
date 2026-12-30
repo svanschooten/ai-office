@@ -220,6 +220,13 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /inbox/{id}/respond` | Answer an inbox item | `interact` | `response` |
 | `POST /inbox/{id}/dismiss` | Dismiss an inbox item | `interact` |  |
 | `GET /notifications` | What to tell you of without looking: what waits for you and what ended, of the kinds you want to hear of | `read` |  |
+| `GET /notifications/phone` | Whether this browser is told while the web UI is closed, and the key to turn that on with | `read` |  |
+| `PUT /notifications/phone` | Tell this browser while the web UI is closed (Web Push) | `read` | `endpoint` `keys` |
+| `DELETE /notifications/phone` | No longer tell this browser while the web UI is closed | `read` |  |
+| `POST /notifications/phone/test` | Send this browser a test notification | `read` |  |
+| `GET /notifications/phones` | The phones that are told while the web UI is closed | `admin` | `?cursor?` `?limit?` |
+| `POST /notifications/phones/{id}/test` | Send a phone a test notification | `admin` |  |
+| `DELETE /notifications/phones/{id}` | No longer tell a phone; it stays signed in | `admin` |  |
 
 ## positions
 

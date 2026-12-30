@@ -63,6 +63,17 @@ describe('SecretStore', () => {
     expect(store.backendKey('brave')).toBe('backend-key');
   });
 
+  it("keeps the office's key for push services beside the others", () => {
+    const files = folder();
+    const store = new SecretStore(files.secrets);
+    store.setBackendKey('openai', 'sk-1');
+    expect(store.webPushKey()).toBeUndefined();
+    store.setWebPushKey('private');
+    const again = new SecretStore(files.secrets);
+    expect(again.webPushKey()).toBe('private');
+    expect(again.backendKey('openai')).toBe('sk-1');
+  });
+
   it('follows the file when it is edited by hand', () => {
     const files = folder();
     const store = new SecretStore(files.secrets);
