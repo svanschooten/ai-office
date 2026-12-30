@@ -1128,6 +1128,33 @@ const FURNITURE: Piece[] = [
       },
     })
   ),
+  // What the office remembers of you: a notebook open on its stand, and a slip in it when something waits
+  ...(['memory', 'memory-new'] as const).map(
+    (name): Piece => ({
+      name,
+      footprint: { w: 1, d: 0.8 },
+      draw: (img, P) => {
+        box(img, P, 0.25, 0.2, 0, 0.5, 0.4, 3, { top: 'metal', edge: true });
+        box(img, P, 0.42, 0.32, 3, 0.16, 0.16, 24, { top: 'metal' });
+        // It slopes to whoever stands before it
+        const b = (x: number, y: number, up = 0) => P(x, y, 36 - y * 11 + up);
+        poly(img, [b(1, 0, -3), b(1, 0.8, -3), b(1, 0.8), b(1, 0)], M('wood', 0));
+        poly(img, [b(0, 0.8, -3), b(1, 0.8, -3), b(1, 0.8), b(0, 0.8)], M('wood', 1));
+        poly(img, [b(0, 0), b(1, 0), b(1, 0.8), b(0, 0.8)], M('wood', 3));
+        poly(img, [b(0.08, 0.1, 1), b(0.92, 0.1, 1), b(0.92, 0.7, 1), b(0.08, 0.7, 1)], M('trim', 1));
+        poly(img, [b(0.13, 0.13, 3), b(0.48, 0.13, 3), b(0.48, 0.66, 3), b(0.13, 0.66, 3)], M('paper', 3));
+        poly(img, [b(0.52, 0.13, 3), b(0.87, 0.13, 3), b(0.87, 0.66, 3), b(0.52, 0.66, 3)], M('paper', 3));
+        line(img, b(0.5, 0.13, 2), b(0.5, 0.66, 2), INK);
+        for (const y of [0.24, 0.34, 0.44, 0.54]) {
+          line(img, b(0.19, y, 3), b(0.43, y, 3), M('paper', 1));
+          line(img, b(0.57, y, 3), b(0.81, y, 3), M('paper', 1));
+        }
+        if (name === 'memory') return;
+        poly(img, [b(0.58, -0.06, 6), b(0.84, -0.06, 6), b(0.84, 0.42, 5), b(0.58, 0.42, 5)], M('note', 1));
+        for (const y of [0.1, 0.2, 0.3]) line(img, b(0.63, y, 6), b(0.79, y, 6), INK);
+      },
+    })
+  ),
   {
     name: 'drafting',
     footprint: { w: 1.8, d: 1.1 },
@@ -1719,6 +1746,7 @@ const PLANS: Plan[] = [
       point('seat', 'seat', 4 + SEAT.x, 2.8 + SEAT.y, [prop('sprite', 'chair'), prop('facing', 'ne')]),
       point('lamp', 'furniture', 6.4, 2.7, [prop('sprite', 'lamp')]),
       point('tray', 'furniture', 1.9, 4.3, [prop('sprite', 'tray'), prop('opens', 'tray')]),
+      point('notebook', 'furniture', 1.9, 2.4, [prop('sprite', 'memory'), prop('opens', 'memory')]),
       point('drafting table', 'furniture', 8.6, 4.4, [prop('sprite', 'drafting'), prop('opens', 'blueprint')]),
       point('sofa', 'furniture', 0.6, 6, [prop('sprite', 'sofa-se')]),
       point('low table', 'furniture', 2.2, 6.6, [prop('sprite', 'low-table')]),
