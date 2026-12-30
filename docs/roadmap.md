@@ -52,7 +52,7 @@ Goal: whatever a model tries, it stays in its project.
 - [ ] [Internet without your own network, for agents' code](tickets/28-internet-only.md)
 - [ ] [A hostile worker](tickets/28-hostile-worker.md)
 - [ ] [The audit](tickets/28-audit.md)
-- [ ] [Change or withdraw a key or token](tickets/28-withdraw-keys.md)
+- [x] [Change or withdraw a key or token](tickets/28-withdraw-keys.md)
 
 ## Phase 29: The PC it runs on, and release 0.8.0
 
