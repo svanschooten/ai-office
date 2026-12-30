@@ -45,7 +45,7 @@ function dismiss(item: InboxItem) {
     <div class="stack text">
       <p v-if="isJob(message)" class="muted">A job the office gave itself.</p>
       <template v-else-if="isCall(message)">
-        <p>{{ waiting.has(message.id) ? 'A call of a tool waits for you. Open it to see all that it will send.' : 'A call of a tool. Open it to see what was sent and how it went.' }}</p>
+        <p>{{ waiting.has(message.id) ? 'A call of a tool waits for you. Open it to see all of it, and to answer.' : 'A call of a tool. Open it to see what was sent and how it went.' }}</p>
         <div v-if="!waiting.has(message.id)" class="row">
           <button type="button" class="button small" @click="emit('open', message.id)">Open<ArrowRight aria-hidden="true" /></button>
         </div>

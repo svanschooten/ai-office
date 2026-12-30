@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /**
  * A call of a tool that asks: all that will be sent, and the user's answer.
+ * During the call the service can ask the user something too.
  * What is sent was written by a model: it is only ever shown as plain text,
  * hidden characters and all.
  */
-import { ApiRequestError } from '@svanschooten/ai-office-contract';
+import { ApiRequestError, type ConnectionCall, type PostConnectionCallsByIdAnswerBody } from '@svanschooten/ai-office-contract';
 import { Check, Send, X } from '@lucide/vue';
 import { useQueryClient } from '@tanstack/vue-query';
 import { computed, ref, watch } from 'vue';
@@ -16,6 +17,7 @@ import RelTime from '@/components/RelTime.vue';
 import { useAction } from '@/lib/action';
 import { serviceOf, visibleJson, visibleLine } from '@/lib/connections';
 import { answers } from '@/lib/drafts';
+import ServiceQuestion from './ServiceQuestion.vue';
 
 const props = defineProps<{ id: string; /** Offer to put it away once it is settled. */ hideable?: boolean }>();
 const emit = defineEmits<{ hide: [] }>();
@@ -24,6 +26,7 @@ const query = useConnectionCall(() => props.id);
 const call = computed(() => query.data.value);
 
 const service = computed(() => serviceOf(call.value?.url));
+const from = computed(() => service.value ?? visibleLine(call.value?.connection ?? ''));
 const sent = computed(() => (call.value === undefined ? '' : visibleJson(call.value.arguments)));
 const lines = computed(() => sent.value.split('\n').length);
 const long = computed(() => lines.value > 10 || sent.value.length > 400);
@@ -35,45 +38,66 @@ const refusing = ref(false);
 /** Kept with the answers being written, until it is sent. */
 const draft = computed(() => `call-${props.id}`);
 
-/** It waited while this card showed it. */
-const waited = ref(false);
-watch(
-  () => call.value?.state,
-  state => (waited.value ||= state === 'waiting'),
-  { immediate: true }
-);
-const tried = ref(false);
-/** What this card sent was taken. */
-const mine = ref(false);
+/** What the user can answer now: the call itself, or a question of the service. */
+const open = computed(() => {
+  const { state, question } = call.value ?? {};
+  return state === 'waiting' ? 'call' : state === 'asks' ? `question ${question?.until} ${question?.text}` : undefined;
+});
+/** The last that was open while this card showed it. */
+const shown = ref<string>();
+watch(open, now => (shown.value = now ?? shown.value), { immediate: true });
+/** The last this card sent an answer to, and the last whose answer was taken. */
+const tried = ref<string>();
+const mine = ref<string>();
 const elsewhere = computed(
   () =>
-    waited.value &&
+    shown.value !== undefined &&
+    open.value === undefined &&
     !busy.value &&
-    !mine.value &&
-    (!tried.value || (error.value instanceof ApiRequestError && error.value.status === 409))
+    mine.value !== shown.value &&
+    (tried.value !== shown.value || (error.value instanceof ApiRequestError && error.value.status === 409))
 );
+/** The user said no to the service, here. */
+const saidNo = ref(false);
+
+/** Send an answer to what is open, and show what became of the call. */
+async function send(post: () => Promise<ConnectionCall>, taken: () => void = () => {}) {
+  const { id } = props;
+  const to = open.value;
+  tried.value = to;
+  const ok = await run(async () => {
+    const now = await post();
+    mine.value = to;
+    client.setQueryData(keys.connectionCall(id), now);
+    taken();
+  }, [keys.inbox, keys.mail, keys.connections]);
+  // Someone else may have answered, or the office closed it
+  if (!ok) await client.invalidateQueries({ queryKey: [...keys.inbox] });
+}
+
+const reply = (body: PostConnectionCallsByIdAnswerBody) =>
+  send(() => api.postConnectionCallsByIdAnswer(props.id, body), () => (saidNo.value = !body.yes));
 
 async function answer(allow: boolean) {
   const { id } = props;
   const key = draft.value;
   const why = (answers[key] ?? '').trim();
   const kept = remember.value && may('admin') ? { remember: true } : {};
-  tried.value = true;
-  const ok = await run(async () => {
-    const now = allow
-      ? await api.postConnectionCallsByIdAllow(id, kept)
-      : await api.postConnectionCallsByIdRefuse(id, { ...(why === '' ? {} : { why }), ...kept });
-    mine.value = true;
-    client.setQueryData(keys.connectionCall(id), now);
-    delete answers[key];
-  }, [keys.inbox, keys.mail, keys.connections]);
-  // Someone else may have answered, or the office closed it
-  if (!ok) await client.invalidateQueries({ queryKey: [...keys.inbox] });
+  await send(
+    () =>
+      allow
+        ? api.postConnectionCallsByIdAllow(id, kept)
+        : api.postConnectionCallsByIdRefuse(id, { ...(why === '' ? {} : { why }), ...kept }),
+    () => delete answers[key]
+  );
 }
 
 const outcome = computed(() => {
   const { state, note } = call.value ?? {};
   const why = note === undefined ? '' : visibleLine(note);
+  if (saidNo.value && (state === 'sent' || state === 'failed')) {
+    return { tone: 'tone-info', text: `You said no to ${from.value}. The worker has its answer.` };
+  }
   switch (state) {
     case 'sending':
       return { tone: 'tone-info', text: 'Allowed, and on its way.' };
@@ -84,7 +108,7 @@ const outcome = computed(() => {
     case 'refused':
       return {
         tone: 'tone-info',
-        text: `Refused: nothing was sent.${why ? ` Reason given: ${why}` : ''}${mine.value && remember.value ? ' The tool is off from now on.' : ''}`,
+        text: `Refused: nothing was sent.${why ? ` Reason given: ${why}` : ''}${mine.value !== undefined && remember.value ? ' The tool is off from now on.' : ''}`,
       };
     case 'closed':
       return { tone: 'tone-warn', text: `Closed: nothing was sent${why ? `, because ${why}` : ''}.` };
@@ -102,11 +126,15 @@ const outcome = computed(() => {
     <template v-if="call">
       <header>
         <Send aria-hidden="true" class="icon" />
-        <h3 class="grow">
+        <h3 v-if="call.state === 'asks'" class="grow">
+          {{ from }} asks you something before it goes on with <span class="mono">{{ visibleLine(call.tool) }}</span>
+        </h3>
+        <h3 v-else class="grow">
           {{ visibleLine(call.workerName) }} wants to use <span class="mono">{{ visibleLine(call.tool) }}</span>
         </h3>
       </header>
       <p v-if="call.state === 'waiting'">This tool asks you first. Nothing has been sent.</p>
+      <p v-else-if="call.state === 'asks'">{{ visibleLine(call.workerName) }} used this tool, and {{ from }} wants an answer from you first.</p>
       <dl class="fact-list">
         <dt>Service</dt>
         <dd>
@@ -120,7 +148,7 @@ const outcome = computed(() => {
         <dt>Since</dt><dd><RelTime :at="call.createdAt" /></dd>
       </dl>
       <div class="stack">
-        <span class="label">{{ call.state === 'waiting' ? 'All that will be sent' : 'Its arguments' }}</span>
+        <span class="label">{{ call.state === 'waiting' ? 'All that will be sent' : call.state === 'asks' ? 'What the worker sent' : 'Its arguments' }}</span>
         <span v-if="long" class="size">
           This is long: {{ lines }} lines, {{ sent.length.toLocaleString('en') }} characters. Scroll in the box to read all of it.
         </span>
@@ -156,12 +184,13 @@ const outcome = computed(() => {
         </template>
         <p v-else class="muted">Allowing or refusing it takes a token with the <code>approve</code> scope.</p>
       </template>
+      <ServiceQuestion v-else-if="call.state === 'asks' && call.question" :key="open ?? ''" :question="call.question" :from="from" :busy="busy" @answer="reply" />
       <template v-else>
         <p v-if="elsewhere" class="muted">This was answered elsewhere, or closed by the office, while you were looking.</p>
         <p v-if="outcome" class="note" :class="outcome.tone" role="status"><span>{{ outcome.text }}</span></p>
       </template>
       <ErrorNote :error="error" />
-      <div v-if="hideable && call.state !== 'waiting' && call.state !== 'sending'" class="row">
+      <div v-if="hideable && open === undefined && call.state !== 'sending'" class="row">
         <button type="button" class="button small ghost" @click="emit('hide')">Put away</button>
       </div>
     </template>
