@@ -15,7 +15,8 @@ vi.mock('@/api/queries', () => ({
   useMemoryProposals: () => query({ items: [{ id: 'P1' }, { id: 'P2' }], enabled: true }),
   useNotifications: () => query(undefined),
 }));
-vi.mock('@/api/client', () => ({ may: () => true, session: {}, signOut: vi.fn() }));
+const session = reactive<{ name?: string }>({});
+vi.mock('@/api/client', () => ({ may: () => true, session, signOut: vi.fn() }));
 const live = reactive({ status: 'live', restarting: undefined as 'quiet' | 'now' | undefined });
 vi.mock('@/api/live', () => ({ live, restartAsked: vi.fn() }));
 vi.mock('vue-router', () => ({
@@ -106,4 +107,14 @@ it('closes the menu when you press beside it, or Escape', async () => {
   await button.trigger('keydown', { key: 'Escape' });
   expect(view.classes()).not.toContain('menu-open');
   view.unmount();
+});
+
+it("names the token you signed in with, but not the office's own", async () => {
+  const stubs = { RouterLink: true, RouterView: true, RestartBanner: true, TrialBanner: true, ThemeSwitch: true, NotificationBell: true };
+  session.name = 'laptop';
+  const view = mount(AppShell, { global: { stubs } });
+  expect(view.get('.who').text()).toBe('laptop');
+  session.name = 'bootstrap';
+  await nextTick();
+  expect(view.find('.who').exists()).toBe(false);
 });
