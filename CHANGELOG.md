@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **What the office remembers of you:** `ai-office memory add "I write British English"` tells every worker of all your projects, once. At most 20 short facts, which you can list, change and remove; the event log never has their text. Leave a project out with `--no-memory` or `ai-office project memory off`. Benchmarks never get them. See [what the office remembers](docs/operations.md#what-the-office-remembers-of-you). Not in the web UI and the building yet.
+
 ## 0.6.0 (2026-12-30)
 
 Have small and regular work done without setting up a project, look in where you want to, and see and keep what was made.

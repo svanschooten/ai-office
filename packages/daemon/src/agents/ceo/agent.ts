@@ -80,6 +80,7 @@ import {
 import { ProjectLifecycle } from './projects';
 import { SmallJobs } from './jobs';
 import { Routines } from './routines';
+import { OfficeMemory } from '../../runtime/memory';
 import { TeamHiring } from './hiring';
 import { TeamProposals } from './team-proposals';
 import { ProjectCheckpoints } from './checkpoints';
@@ -155,6 +156,8 @@ export class CEOWorker extends BaseAgent {
   readonly projects: ProjectLifecycle;
   readonly jobs: SmallJobs;
   readonly routines: Routines;
+  /** What the office remembers of the user. */
+  readonly memory: OfficeMemory;
   readonly hiring: TeamHiring;
   readonly proposals: TeamProposals;
   readonly inbox: OfficeInbox;
@@ -232,7 +235,12 @@ export class CEOWorker extends BaseAgent {
       maxTokensPerCall: backend =>
         scheduler.backends.for(backend).maxTokensPerCall,
     });
+    this.memory = new OfficeMemory(
+      deps.office.getDatabase().memory,
+      deps.events
+    );
     this.spawner = new WorkerSpawner(deps.globalConfig, {
+      memory: id => this.memory.briefFor(deps.office.getProject(id)),
       messageBus: deps.messageBus,
       models: deps.models,
       embeddings: deps.embeddings,
@@ -296,6 +304,7 @@ export class CEOWorker extends BaseAgent {
         (await this.board.checkpoints.brief(projectId)),
       this.beforeStep,
       () => deps.globalConfig.max_workers_per_team,
+      project => this.memory.briefFor(project),
       id => this.jobs.mayPropose(id)
     );
     this.projects = new ProjectLifecycle(this.context, this.projectManager);

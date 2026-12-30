@@ -84,6 +84,7 @@ Commands:
   position            Work with position templates
   playbook            Work with playbooks, the know-how workers read when needed
   lesson              Work with lessons, what earlier reviews taught a position
+  memory              What the office remembers of you, for all your projects
   backend             Manage backends
   model               Look at the models the backends offer
   benchmark           Test your office or a model, and see how others did
@@ -360,6 +361,7 @@ Commands:
   dismiss <number> [id]           Leave something the CEO finds unclear to the team
   checkpoints <number> [id]       Say how many checkpoints its plan may propose
   lessons <choice> [id]           Say whether lessons are drafted from its reviews
+  memory <choice> [id]            Say whether it gets what the office remembers of you
   budget [options] [id]           Change what a project may spend
 
 Examples:
@@ -385,6 +387,7 @@ Options:
                               result, cost=<dollars>, or when it comes in your own words
   --no-checkpoint             Start with none, also not your default
   --max-checkpoints <number>  The most its plan may propose, in place of the setting
+  --no-memory                 Leave out what the office remembers of you
   -h, --help                  display help for command
 
 Examples:
@@ -728,6 +731,24 @@ Examples:
   $ ai-office project lessons on
 ```
 
+## ai-office project memory
+
+```text
+Usage: ai-office project memory [options] <choice> [id]
+
+Say whether it gets what the office remembers of you
+
+Arguments:
+  choice      on or off
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project memory off <id>
+```
+
 ## ai-office project budget
 
 ```text
@@ -787,6 +808,7 @@ Options:
   --position <id>     Who does it (default: assistant)
   --backend <id>      Backend, instead of the position's own; with --model
   --model <model>     Model, instead of the position's own; with --backend
+  --no-memory         Leave out what the office remembers of you
   --tokens <number>   Tokens it may use (default: budgets.job of the settings)
   --cost <dollars>    What it may cost (default: budgets.job of the settings)
   -h, --help          display help for command
@@ -2570,6 +2592,93 @@ Options:
 
 Examples:
   $ ai-office lesson remove 1f3a9c02
+```
+
+## ai-office memory
+
+```text
+Usage: ai-office memory [options] [command]
+
+What the office remembers of you, for all your projects
+
+Options:
+  -h, --help        display help for command
+
+Commands:
+  list              List what the office remembers of you
+  add <fact>        Have the office remember something, for all your projects
+  edit <id> <fact>  Change what the office remembers
+  remove <id>       Have the office forget something, and erase its text
+
+Examples:
+  $ ai-office memory add "I write British English"
+```
+
+## ai-office memory list
+
+```text
+Usage: ai-office memory list [options]
+
+List what the office remembers of you
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office memory list
+```
+
+## ai-office memory add
+
+```text
+Usage: ai-office memory add [options] <fact>
+
+Have the office remember something, for all your projects
+
+Arguments:
+  fact        One thing, in a sentence, or - to read it from stdin
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office memory add "I write British English"
+  $ ai-office memory add "I prefer small tools without extra packages"
+```
+
+## ai-office memory edit
+
+```text
+Usage: ai-office memory edit [options] <id> <fact>
+
+Change what the office remembers
+
+Arguments:
+  id          The fact, such as M1: see ai-office memory list
+  fact        The new text, or - to read it from stdin
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office memory edit M1 "I write American English"
+```
+
+## ai-office memory remove
+
+```text
+Usage: ai-office memory remove [options] <id>
+
+Have the office forget something, and erase its text
+
+Arguments:
+  id          The fact, such as M1: see ai-office memory list
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office memory remove M1
 ```
 
 ## ai-office backend
