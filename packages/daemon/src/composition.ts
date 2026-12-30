@@ -4,6 +4,7 @@
  * globally.
  */
 import * as path from 'path';
+import { AgentMessageType } from '@svanschooten/ai-office-core/types';
 import { BenchmarkRunner } from './runtime/benchmark-runner';
 import { SharedBenchmarks } from './runtime/shared-benchmarks';
 import {
@@ -379,6 +380,16 @@ export function createOffice(
     }
     const workerId = event.data.to.slice('worker:'.length);
     await ceo.board.ownerGaveUp(workerId, event.data.messageId);
+  });
+
+  // Facts that can't be drafted: what the user typed isn't kept for nothing
+  events.subscribe(async event => {
+    if (event.type !== 'message.failed' || event.data.dead !== true) return;
+    const failed = await database.messages.get(event.data.messageId);
+    if (failed?.metadata?.['internal'] !== true) return;
+    if (failed.metadata['type'] !== AgentMessageType.DRAFT_FACTS) return;
+    const { projectId } = failed.metadata['payload'] as { projectId: string };
+    await ceo.memory.forget(projectId);
   });
 
   // A manager that gave up on its work can't manage: propose a replacement.

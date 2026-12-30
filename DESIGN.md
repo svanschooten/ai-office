@@ -2269,8 +2269,8 @@ goes to every model that works for you, some of them on other people's computers
   quote when you decide.
 - It happens once, when the project or small job is completed, with the CEO's model unless
   you choose another: at most three drafts, and twenty that wait. What you typed is kept for
-  it only while this is on, and erased after it; the project's own messages and documents
-  still have it.
+  it only while this is on, and erased after it, also when the drafting failed for good or
+  you left the project out meanwhile. The project's own messages and documents still have it.
 - Nothing is taken from a project you left out, or that came in with a token limited to some
   projects. The office can't tell who holds a token: a program that types with yours is you.
 - A draft reaches no agent until you approve it. When you turn it down its text is erased,

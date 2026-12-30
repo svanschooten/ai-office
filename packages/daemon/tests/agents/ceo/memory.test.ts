@@ -417,6 +417,40 @@ describe('what the office remembers of the user', { timeout: 30_000 }, () => {
       expect(drafting).toEqual([]);
     });
 
+    it('forget what was typed when the project is left out later', async () => {
+      const { id } = await job('sums');
+      await memory().hear(id, TYPED);
+      expect(await words(id)).toHaveLength(1);
+      await api(
+        `/projects/${id}`,
+        { withoutMemory: true },
+        { method: 'PATCH' }
+      );
+      expect(await words(id)).toEqual([]);
+    });
+
+    it('forget what was typed when they can not be drafted', async () => {
+      // No waiting for the tries after the first
+      const turns = { max_attempts: 1 };
+      await api('/settings', { turns }, { method: 'PATCH' });
+      await app.stop();
+      config = loadOfficeConfig({ home: home(), env: {} });
+      config.server.port = 0;
+      await boot();
+      const { reply } = backend;
+      backend.reply = request =>
+        JSON.stringify(request).includes('propose_facts')
+          ? { text: 'no idea' }
+          : reply(request);
+      const id = await done('sums');
+      const { events } = app.office.getDatabase();
+      await eventually(async () => {
+        const failed = await events.list({ types: ['message.failed'] });
+        expect(failed.some(e => (e.data as any).dead)).toBe(true);
+        expect(await words(id)).toEqual([]);
+      });
+    });
+
     it('forget what was typed when it is turned off, or called off', async () => {
       const { id } = await job('sums');
       await memory().hear(id, TYPED);

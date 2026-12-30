@@ -311,7 +311,7 @@ ai-office memory reject P1
 - When a project or small job is done, a model reads what you typed for it: answers, reasons to turn something down, and changes you asked for. It gets nothing that a worker wrote, or that comes from a file or the web. That is one model call, by the CEO's model; choose another with `memory.backend` and `memory.model`, in the web UI under *Settings* or in `config.yaml`.
 - No worker gets a suggestion before you approve it. You see the words of yours that it comes from.
 - One you turn down is erased. The office doesn't keep that you did, so it can come up again.
-- It takes nothing from projects you left out. `ai-office memory suggest off` stops it; what it still kept of your words is then erased when the next project is done, or when the office starts.
+- It takes nothing from projects you left out. Leave one out later, and what it had kept of your words there is erased at once. `ai-office memory suggest off` stops it; what it still kept of your words is then erased when the next project is done, or when the office starts.
 
 You need a token with the scope `approve` to change them, and one that isn't limited to some projects. Turning suggestions on or off needs `admin`. The web UI and the building don't show the facts yet.
 

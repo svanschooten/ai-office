@@ -89,9 +89,12 @@ export class OfficeMemory implements MemoryService {
 
   /** Erase what was typed and no facts will be drafted from. */
   async tidy(): Promise<void> {
-    await this.facts.forgetWords(
-      this.options.proposes() ? 'called off' : 'all'
-    );
+    await this.facts.forgetWords(this.options.proposes() ? 'left out' : 'all');
+  }
+
+  /** Erase what was typed for a project whose facts can't be drafted. */
+  async forget(projectId: string): Promise<void> {
+    await this.facts.forgetWords({ projectId });
   }
 
   proposals(): Promise<MemoryProposal[]> {

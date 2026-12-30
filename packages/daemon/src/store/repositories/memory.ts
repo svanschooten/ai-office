@@ -79,18 +79,29 @@ export class MemoryRepository {
     }));
   }
 
-  /** Erase what the user typed: all of it, or for projects called off. */
-  async forgetWords(which: 'all' | 'called off'): Promise<void> {
+  /**
+   * Erase what the user typed: all of it, that for one project, or for those
+   * that are called off or left out of the memory.
+   */
+  async forgetWords(
+    which: 'all' | 'left out' | { projectId: ProjectId }
+  ): Promise<void> {
     const where =
       which === 'all'
         ? ''
-        : ` WHERE project_id IN
-            (SELECT id FROM projects WHERE status IN ('cancelled', 'archived'))`;
-    const found = await this.db.execute(
-      `SELECT 1 FROM user_words${where} LIMIT 1`
-    );
+        : which === 'left out'
+          ? ` WHERE project_id IN (SELECT id FROM projects
+              WHERE status IN ('cancelled', 'archived') OR without_memory = 1)`
+          : ' WHERE project_id = ?';
+    const args = typeof which === 'string' ? [] : [which.projectId];
+    const found = await this.db.execute({
+      sql: `SELECT 1 FROM user_words${where} LIMIT 1`,
+      args,
+    });
     if (found.rows.length === 0) return;
-    await this.db.erasing(tx => tx.execute(`DELETE FROM user_words${where}`));
+    await this.db.erasing(tx =>
+      tx.execute({ sql: `DELETE FROM user_words${where}`, args })
+    );
   }
 
   /**

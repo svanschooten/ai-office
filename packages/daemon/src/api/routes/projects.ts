@@ -235,7 +235,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       body: ProjectPatchBody,
       response: ProjectResource,
       version: project,
-      handler: ({ params, body, principal }) => {
+      handler: async ({ params, body, principal }) => {
         requireProject(deps, params.id);
         // Another folder could be another project's
         if (
@@ -255,9 +255,12 @@ export function projectRoutes(deps: ApiDeps): Route[] {
         if (body.rootDirectory !== undefined) {
           update.rootDirectory = safeRoot(deps, body.rootDirectory);
         }
-        return ceo.projects.updateProject(params.id, update, {
+        const updated = await ceo.projects.updateProject(params.id, update, {
           acceptOfficeFiles,
         });
+        // Also what was typed before it was left out
+        if (body.withoutMemory === true) await ceo.memory.tidy();
+        return updated;
       },
     }),
     route({

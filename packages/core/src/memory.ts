@@ -39,6 +39,8 @@ export interface MemoryService {
    * that. Never what an agent, a file or the web said. Never throws.
    */
   hear(projectId: string, text: string): Promise<void>;
+  /** Erase what was typed and no facts will be drafted from. */
+  tidy(): Promise<void>;
   /** Whether facts are drafted. */
   readonly proposes: boolean;
   proposals(): Promise<MemoryProposal[]>;
