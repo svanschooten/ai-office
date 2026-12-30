@@ -3,7 +3,7 @@
 Proposal of 2026-12-10, built since: see
 [phase 6 of the roadmap](../docs/archive/phases-0-to-9.md#phase-6-settings-from-clients-adr-027-done).
 "Today" and "What is missing" below are about the office before it. Decision
-record: [ADR-027](../DESIGN.md#adr-027-settings-managed-from-clients).
+record: [ADR-027](../docs/decisions/027-settings-managed-from-clients.md).
 
 Today an office is set up by editing YAML files and running CLI commands.
 This proposal lets a client (the web UI first) manage backends, templates and

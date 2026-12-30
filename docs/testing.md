@@ -223,7 +223,7 @@ Each result is a file in `~/.ai-office/benchmarks/`, saved after every project. 
 
 For each position that took part, the result says which model it had, whether its template is the one that comes with the office, and what it did: its turns, and those cut short at their limit; time, tokens and cost; tool calls that failed, by tool; and its tasks that were done, sent back or blocked. That shows where the time, the money and the failures are. It is no grade: the checks judge what the team made, not who made it. It also says when each project began, and the prices the cost was counted with, in dollars per million tokens. A provider can charge more for a long prompt: that is in the cost, not in the prices. Results from before 0.5.0 have none of this.
 
-Each test has a version in `TEST_VERSIONS` (`packages/core/src/benchmarks.ts`). A change to a test, its settings or its checks raises it, as only results of one version can be compared. The results of the other tests stay valid. [ADR-028](../DESIGN.md) has the reasons.
+Each test has a version in `TEST_VERSIONS` (`packages/core/src/benchmarks.ts`). A change to a test, its settings or its checks raises it, as only results of one version can be compared. The results of the other tests stay valid. [ADR-028](decisions/028-benchmarks-per-position.md) has the reasons.
 
 ### From the web UI or in the background
 

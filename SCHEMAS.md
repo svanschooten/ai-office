@@ -565,7 +565,7 @@ At `warn_at` you get a notice.
 
 ### What a worker remembers
 
-These settings (`context`) keep prompts small ([ADR-026](DESIGN.md#adr-026-what-a-worker-remembers-between-turns)).
+These settings (`context`) keep prompts small ([ADR-026](docs/decisions/026-what-a-worker-remembers-between-turns.md)).
 
 - A worker keeps one history per conversation: per project (its tasks, questions, answers and teammates' notes), or per task thread outside a project.
 - A turn adds only its input and its answer. Tool calls and their results are not kept, so a worker reads a file again rather than remembering it.
