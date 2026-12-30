@@ -395,6 +395,9 @@ describe('routines', { timeout: 30_000 }, () => {
     await expect(routines.edit('R1', { position: 'nobody' })).rejects.toThrow(
       'no position'
     );
+    await expect(routines.edit('R1', { backend: 'fake' })).rejects.toThrow(
+      'give both'
+    );
     await expect(
       routines.edit('R1', {
         schedule: { at: ['10:00'], weekdays: ['monday'], monthDays: [1] },

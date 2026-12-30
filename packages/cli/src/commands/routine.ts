@@ -333,8 +333,14 @@ export function registerRoutineCommands(program: Command, run: Runner) {
         positive
       )
       .option('--position <id>', 'Who does a small job (default: assistant)')
-      .option('--backend <id>', "Backend, instead of the position's own")
-      .option('--model <model>', "Model, instead of the position's own");
+      .option(
+        '--backend <id>',
+        "Backend, instead of the position's own; with --model"
+      )
+      .option(
+        '--model <model>',
+        "Model, instead of the position's own; with --backend"
+      );
 
   limits(
     routine

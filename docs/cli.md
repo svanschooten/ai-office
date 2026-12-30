@@ -895,8 +895,8 @@ Options:
   --cost <dollars>    What each run may cost (default for a small job: budgets.job of the
                       settings)
   --position <id>     Who does a small job (default: assistant)
-  --backend <id>      Backend, instead of the position's own
-  --model <model>     Model, instead of the position's own
+  --backend <id>      Backend, instead of the position's own; with --model
+  --model <model>     Model, instead of the position's own; with --backend
   -h, --help          display help for command
 
 Examples:
@@ -956,8 +956,8 @@ Options:
   --tokens <number>   Tokens that each run may use
   --cost <dollars>    What each run may cost
   --position <id>     Who does a small job (default: assistant)
-  --backend <id>      Backend, instead of the position's own
-  --model <model>     Model, instead of the position's own
+  --backend <id>      Backend, instead of the position's own; with --model
+  --model <model>     Model, instead of the position's own; with --backend
   --no-own-budget     Back to budgets.job of the settings
   -h, --help          display help for command
 
