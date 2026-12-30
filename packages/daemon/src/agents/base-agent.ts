@@ -739,7 +739,7 @@ async function within(done: Promise<void>, graceMs?: number): Promise<void> {
  */
 export class CallDeadline {
   private readonly controller = new AbortController();
-  readonly signal = this.controller.signal;
+  readonly signal: AbortSignal = this.controller.signal;
   private left: number;
   private since = 0;
   private holds = 0;
