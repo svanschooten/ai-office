@@ -3,7 +3,7 @@
  * of it: also the characters that are invisible or change the reading direction.
  * U+FE0F is left alone, as it is part of many ordinary emoji.
  */
-const HIDDEN = /(?![\n\t\uFE0F])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu;
+const HIDDEN = /(?!\n|\t|\uFE0F)[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu;
 
 const code = (char: string) => `⟨U+${char.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}⟩`;
 
