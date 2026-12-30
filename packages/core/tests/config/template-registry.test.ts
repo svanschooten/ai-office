@@ -127,6 +127,19 @@ describe('TemplateRegistry', () => {
     expect(registry.get('evil', project)).toBeUndefined();
   });
 
+  it.skipIf(process.getuid?.() === 0)(
+    'goes on without watching a project it may not write in',
+    () => {
+      open().watch();
+      fs.chmodSync(project, 0o500);
+      try {
+        expect(registry.find('coder', project)?.level).toBe('builtin');
+      } finally {
+        fs.chmodSync(project, 0o700);
+      }
+    }
+  );
+
   // Root looks into any folder
   for (const [what, locked] of [
     ['the project', []],

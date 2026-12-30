@@ -536,7 +536,11 @@ function keepFolders(
       check();
       return true;
     } catch (error) {
-      refused.push(`${errorMessage(error)}. ${instead}`);
+      const why = errorMessage(error).replace(
+        /^Validation failed for /,
+        'The '
+      );
+      refused.push(`${why}. ${instead}`);
       return false;
     }
   };
@@ -731,7 +735,10 @@ export function toLookAt(restored: Restored): string[] {
     restored;
   return [
     ...list('Keys and sign-ins to enter again:', keys),
-    ...list('Projects that were at work, and are paused:', projects),
+    ...list(
+      'Projects that were at work or waited for you, and are paused:',
+      projects
+    ),
     ...list('Routines that are paused:', routines),
     ...list(
       "Folders that a new project couldn't have. Move the project, or resume it only if you know the folder:",
@@ -740,7 +747,7 @@ export function toLookAt(restored: Restored): string[] {
       )
     ),
     ...list(
-      "Projects whose folder isn't there:",
+      "Projects whose folder isn't there. Put it back, or say where it is with `ai-office project move <folder> <id>`:",
       missing.map(({ name, folder }) => `${name}: ${folder}`)
     ),
     ...(calls === 0
