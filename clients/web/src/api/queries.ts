@@ -2,7 +2,7 @@
  * What the views read. Each query is refreshed by the live stream when an
  * event makes it stale (keys.ts), so none of them polls.
  */
-import { allPages, ApiRequestError, type Position } from '@svanschooten/ai-office-contract';
+import { allPages, ApiRequestError, type Position, type PostProjectsByIdCommitsPreviewBody } from '@svanschooten/ai-office-contract';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/vue-query';
 import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import { api, may } from './client';
@@ -403,6 +403,42 @@ export function useMemoryProposals(enabled: MaybeRefOrGetter<boolean> = true) {
   });
 }
 
+/** The connections, with their tools as the user agreed to them. */
+export function useConnections(enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: keys.connections,
+    queryFn: ({ signal }) => capped(query => api.getConnections(query, { signal })),
+    enabled: () => toValue(enabled),
+  });
+}
+
+/** The services the office knows the address of; the admin's to see. */
+export function useConnectionServices(enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: keys.connectionServices,
+    queryFn: async ({ signal }) => (await api.getConnectionServices({ signal })).services,
+    enabled: () => toValue(enabled),
+  });
+}
+
+/** What a project has from outside: its connections, and whether its workers may use the web. */
+export function useOutside(project: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => keys.outside(toValue(project))),
+    queryFn: ({ signal }) => api.getProjectsByIdConnections(toValue(project), { signal }),
+  });
+}
+
+/** The latest its workers sent there; only once asked for. */
+export function useOutgoing(project: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean>) {
+  return useQuery({
+    queryKey: computed(() => keys.outgoing(toValue(project))),
+    queryFn: async ({ signal }) => (await api.getProjectsByIdOutgoing(toValue(project), { limit: 100 }, { signal })).items,
+    enabled: () => toValue(enabled),
+    staleTime: 0,
+  });
+}
+
 const usageOf = (project: string | undefined) => ({
   queryKey: keys.usageOf(project),
   queryFn: ({ signal }: { signal: AbortSignal }) => api.getUsage({ project }, { signal }),
@@ -444,6 +480,35 @@ export function useSavePoints(id: () => string, enabled: MaybeRefOrGetter<boolea
     queryKey: computed(() => [...keys.files(id()), 'points']),
     queryFn: ({ signal }) => capped(query => api.getProjectsByIdSavePoints(id(), query, { signal })),
     enabled: () => toValue(enabled),
+  });
+}
+
+/** What a commit of a project's work in the user's own git would be; asked for only with a choice. */
+export function useCommitPreview(id: () => string, choice: MaybeRefOrGetter<PostProjectsByIdCommitsPreviewBody | undefined>) {
+  return useQuery({
+    queryKey: computed(() => [...keys.files(id()), 'commit', toValue(choice)]),
+    queryFn: ({ signal }) => api.postProjectsByIdCommitsPreview(id(), toValue(choice)!, { signal }),
+    staleTime: 0,
+    enabled: () => toValue(choice) !== undefined,
+    // While other files are picked, the last look stays on the screen
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The commits the office made there, oldest first. */
+export function useCommits(id: () => string) {
+  return useQuery({
+    queryKey: computed(() => [...keys.files(id()), 'commits']),
+    queryFn: async ({ signal }) => (await api.getProjectsByIdCommits(id(), { signal })).items,
+  });
+}
+
+/** Where one can be pushed to, and what goes along. */
+export function usePush(id: () => string, commit: () => string) {
+  return useQuery({
+    queryKey: computed(() => [...keys.files(id()), 'push', commit()]),
+    queryFn: ({ signal }) => api.getProjectsByIdCommitsPush(id(), { commit: commit() }, { signal }),
+    staleTime: 0,
   });
 }
 

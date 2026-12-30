@@ -1,3 +1,4 @@
+import type { OwnGitService } from '@svanschooten/ai-office-core/own-git';
 import type { Check } from '@svanschooten/ai-office-core/diagnosis';
 import type { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
 import type { SecretStore } from '@svanschooten/ai-office-core/config/secret-store';
@@ -14,6 +15,7 @@ import type {
   ProjectService,
 } from '@svanschooten/ai-office-core/services';
 import type { Task, TaskBoard } from '@svanschooten/ai-office-core/tasks';
+import type { ConnectionService } from '@svanschooten/ai-office-core/connections';
 import type { MemoryService } from '@svanschooten/ai-office-core/memory';
 import type { RoutineService } from '@svanschooten/ai-office-core/routines';
 import type { CheckpointService } from '@svanschooten/ai-office-core/checkpoints';
@@ -59,6 +61,8 @@ export interface CeoApi {
   proposals: ProposalService;
   /** Behind `/projects/:id/save-points`. */
   savePoints: SavePointService | undefined;
+  /** Behind `/projects/:id/commits`. */
+  git: OwnGitService;
   /** Behind `/projects/:id/checkpoints`. */
   checkpoints: CheckpointService;
   getStatus(): { ceo: CEOState };
@@ -104,6 +108,8 @@ export interface ApiDeps {
   desktop: Pick<Desktop, 'state' | 'show' | 'edit' | 'editText'>;
   /** Shows that a caller is on that computer. */
   desktopProofs: Pick<DesktopProofs, 'issue' | 'require'>;
+  /** Behind `/connections`. */
+  connections: ConnectionService;
   /** Behind `/web-search`: tests a key. */
   webSearch: WebSearcher;
   /** Keeps the keys given to `/web-search`. */

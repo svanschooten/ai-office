@@ -142,6 +142,7 @@ The ones you use most:
 | Follow what happens | `ai-office office watch` |
 | Hand in a project | `ai-office project create "…"` |
 | Have something small done, now or at set times | `ai-office job start "…"`, `routine add "…"` |
+| Put the work in your own git | `ai-office git commit`, `git push` |
 | Answer the office | `ai-office inbox`, `approve team`, `approve plan`, `reject plan --reason "…"` |
 | See the work | `ai-office board show`, `worker list`, `project show`, `project team`, `project plan` |
 | Talk to a worker | `ai-office worker chat <name>` |
@@ -263,7 +264,7 @@ AI.Office keeps its configuration in `~/.ai-office/` (`AI_OFFICE_HOME` moves it)
 |---|---|
 | `config/config.yaml` | Office settings: limits, budgets, server, sandbox |
 | `config/backends.yaml` | The model providers |
-| `config/secrets.yaml` | API keys of providers and the search service, given through the CLI or the web UI; readable by you only, never shown |
+| `config/secrets.yaml` | API keys of providers, the search service and connections, given through the CLI or the web UI; readable by you only, never shown |
 | `config/names.txt` | Worker names, one per line |
 | `positions/*.yaml` | Your own [position templates](#positions--workers) |
 | `templates/messages/*.md` | Your own versions of the office's messages |
@@ -316,6 +317,7 @@ tools:
 - **Save Points**: see what changed in a project's files, and go back, with or without git
 - **Playbooks and Lessons**: how a kind of work is done, and advice from work that was sent back, which no worker gets until you approve it
 - **Memory**: what holds for all your projects, told once
+- **Your Own Git**: a project's work on a branch in your repository, and pushed, once you agreed
 - **Audit Log**: every change as an event in a hash-chained log
 - **API and Live Events**: REST, server-sent events and WebSocket, for scripts and frontends
 - **Multi-Backend**: Ollama, OpenAI, Anthropic and OpenAI-compatible APIs
@@ -334,7 +336,7 @@ tools:
 
 ## Project Status
 
-Version 0.6.0 has the daemon, the CLI, the API and the [web UI](clients/web/README.md) on npm. See the [changelog](CHANGELOG.md) for what is new, and the [roadmap](docs/roadmap.md) for what comes next.
+Version 0.6.1 has the daemon, the CLI, the API and the [web UI](clients/web/README.md) on npm. See the [changelog](CHANGELOG.md) for what is new, and the [roadmap](docs/roadmap.md) for what comes next.
 
 ## License
 

@@ -402,6 +402,29 @@
         }
       }
     },
+    "git": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "sign_off": {
+          "default": true,
+          "description": "Say below the message of a commit how the office made it",
+          "type": "boolean"
+        },
+        "sign_off_template": {
+          "default": "Assisted-by: AI.Office {{office.version}} ({{models}})\nOffice-Project: {{project.name}}\nOffice-Tasks: {{tasks}}\nOffice-Workers: {{workers}}",
+          "description": "The lines of it, with variables such as {{project.name}}. A line whose variables are all empty is left out. There are: project.id, project.name, routine.name, tasks, workers, models, checks, approved.by, office.version, date, tokens, cost.",
+          "x-multiline": true,
+          "type": "string",
+          "maxLength": 4000
+        },
+        "signed_off_by": {
+          "default": false,
+          "description": "Add `Signed-off-by` in your name. In many projects that is a legal statement, by a person: that you may give this code away.",
+          "type": "boolean"
+        }
+      }
+    },
     "notifications": {
       "default": {},
       "type": "object",

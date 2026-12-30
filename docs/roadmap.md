@@ -1637,28 +1637,30 @@ Goal: involved where you want to be, and nowhere else.
 
 - [x] An ADR first, on what may go in and out, where an MCP server runs and where its
       keys are kept ([ADR-033](../DESIGN.md)).
-- [ ] **Connections that only read,** then those that send, with *ask first*: GitHub, then
-      GitLab, with a key.
+- [x] **Connections that only read,** in the CLI: GitHub and GitLab, with a key.
+- [x] Given from the start, to a small job, a project or the runs of a routine.
+- [x] The same in the web UI and the building.
+- [ ] Tools that send, with *ask first* and an answer that can be remembered.
 - [ ] Signing in with a browser, for Gmail and Google Calendar.
 - [x] **Memory:** facts to approve, change and delete, in the CLI and the clients
       ([ADR-034](../DESIGN.md)). Both those you write yourself and those the
       office proposes, which is off at first.
 - [ ] **A rule per project** for where its text may go, with Venice tried as a backend.
-- [ ] A test that a benchmark run gets no connections and no memory.
-- [ ] **Tests with orders planted in what a connection brings in:** a worker that follows
+- [x] A test that a benchmark run gets no connections and no memory.
+- [x] **Tests with orders planted in what a connection brings in:** a worker that follows
       them still can't send, reach another project, or turn a tool on.
 
 ## Phase 26: Your own git, and release 0.7.0
 
 [Design](#your-own-git).
 
-- [ ] An ADR first: which git runs with whose settings and hooks, what is asked and when,
-      and what the message says by default.
-- [ ] **Commit a project's work** to a branch of your repository: in the CLI, then in the
+- [x] An ADR first: which git runs with whose settings and hooks, what is asked and when,
+      and what the message says by default ([ADR-035](../DESIGN.md)).
+- [x] **Commit a project's work** to a branch of your repository: in the CLI, then in the
       web UI and the building, with the files, the message and the branch to look at first.
-- [ ] **The sign-off:** a template with variables, on by default, with a switch for the
+- [x] **The sign-off:** a template with variables, on by default, with a switch for the
       office and for a project.
-- [ ] **Push the branch** once you agreed. A pull request goes through a connection.
+- [x] **Push the branch** once you agreed. A pull request goes through a connection.
 - [ ] Release 0.7.0, with phases 25 and 26: documentation, tutorial, website, versions,
       changelog, npm.
 

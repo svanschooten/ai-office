@@ -14,6 +14,7 @@ import { printable, table } from '../format';
 import { withOfficeFiles } from '../office-files';
 import { compareFolder, moveHint } from '../project-folder';
 import { proposalLines } from './approve-team';
+import { outsideOf, withOutside, type OutsideOptions } from './outside';
 import { onDaemon } from './folder';
 
 export const listProjects = (client: ApiClient) =>
@@ -82,6 +83,9 @@ function details(project: Project): string[] {
       : ['', `Drafts lessons: ${project.draftLessons ? 'yes' : 'no'}`]),
     ...(project.withoutMemory === true
       ? ['', 'It is left out of what the office remembers of you.']
+      : []),
+    ...(project.withoutSignOff === true
+      ? ['', 'Commits of its work have no sign-off.']
       : []),
   ];
 }
@@ -291,7 +295,7 @@ export function registerProjectCommands(program: Command, run: Runner) {
         maxCheckpoints?: number;
         /** False to leave out what the office remembers. */
         memory: boolean;
-      }
+      } & OutsideOptions
     ) => {
       const checkpoints =
         options.checkpoint === false
@@ -331,6 +335,7 @@ export function registerProjectCommands(program: Command, run: Runner) {
         rootDirectory,
         checkpoints,
         maxCheckpoints: options.maxCheckpoints,
+        ...outsideOf(options),
         ...(options.memory ? {} : { withoutMemory: true }),
       });
     }
@@ -340,31 +345,32 @@ export function registerProjectCommands(program: Command, run: Runner) {
     ['create', false],
     ['init', true],
   ] as const) {
-    project
-      .command(name, { hidden })
-      .description('Submit a new project, by default in the current folder')
-      .argument('<description>', 'Project description')
-      .option('-n, --name <name>', 'Project name')
-      .option(
-        '-d, --dir <folder>',
-        "The project's folder, on the daemon's machine (default: this one)"
-      )
-      .option(
-        '--checkpoint <when>',
-        `Where you want to look before the work goes on, in place of your default; more than once for more: ${WHEN}`,
-        (when: string, others: string[] | undefined) => [
-          ...(others ?? []),
-          when,
-        ]
-      )
-      .option('--no-checkpoint', 'Start with none, also not your default')
-      .option(
-        '--max-checkpoints <number>',
-        'The most its plan may propose, in place of the setting',
-        checkpointCount
-      )
-      .option('--no-memory', 'Leave out what the office remembers of you')
-      .action(create);
+    withOutside(
+      project
+        .command(name, { hidden })
+        .description('Submit a new project, by default in the current folder')
+        .argument('<description>', 'Project description')
+        .option('-n, --name <name>', 'Project name')
+        .option(
+          '-d, --dir <folder>',
+          "The project's folder, on the daemon's machine (default: this one)"
+        )
+        .option(
+          '--checkpoint <when>',
+          `Where you want to look before the work goes on, in place of your default; more than once for more: ${WHEN}`,
+          (when: string, others: string[] | undefined) => [
+            ...(others ?? []),
+            when,
+          ]
+        )
+        .option('--no-checkpoint', 'Start with none, also not your default')
+        .option(
+          '--max-checkpoints <number>',
+          'The most its plan may propose, in place of the setting',
+          checkpointCount
+        )
+        .option('--no-memory', 'Leave out what the office remembers of you')
+    ).action(create);
   }
 
   project

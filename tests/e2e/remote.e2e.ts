@@ -4,12 +4,14 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { execFileSync } from 'child_process';
 import type { TLSSocket } from 'tls';
 import { WebSocket } from 'ws';
 import { buildCli } from '@svanschooten/ai-office-cli/program';
 import { readEndpoint } from '@svanschooten/ai-office-core/endpoint';
 import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-database';
 import { TestOffice } from './harness';
+import { fakeMcp } from '../helpers/fake-mcp';
 
 /** Every command that can be run, as the CLI declares them. */
 function allCommands(): string[] {
@@ -435,6 +437,28 @@ describe('the CLI against a remote office', () => {
       expect(refused.code).not.toBe(0);
       expect(refused.err).toContain('on another computer');
     }
+    // Into the git of the office's machine, by the user of it
+    const git = (...args: string[]) =>
+      execFileSync('git', args, {
+        cwd: path.join(office.work, 'done'),
+        encoding: 'utf8',
+      });
+    git('init', '-q', '-b', 'main');
+    git('config', 'user.name', 'Ada');
+    git('config', 'user.email', 'ada@example.com');
+    const there = path.join(office.work, 'there.git');
+    git('init', '-q', '--bare', there);
+    git('remote', 'add', 'origin', there);
+    await cli('git', 'sign-off', 'on', '--project', done);
+    expect(
+      await cli('git', 'commit', '--project', done, '--yes')
+    ).toMatchObject({ id: 'C1' });
+    await cli('git', 'list', '--project', done);
+    expect(await cli('git', 'push', '--project', done, '--yes')).toMatchObject({
+      pushedTo: there,
+    });
+    fs.rmSync(path.join(office.work, 'done', '.git'), { recursive: true });
+    fs.rmSync(there, { recursive: true });
     expect(
       await cli('save-point', 'restore', 'S1', '--project', done, '--yes')
     ).toMatchObject({ before: { id: 'S4' } });
@@ -566,6 +590,53 @@ describe('the CLI against a remote office', () => {
       runs: [{ number: 1, projectId }],
     });
     await cli('routine', 'remove', id);
+  });
+
+  it('reads from a service through a connection', async () => {
+    const mcp = await fakeMcp();
+    const folder = path.join(office.work, 'issues');
+    fs.mkdirSync(folder);
+    try {
+      mcp.key = 'first';
+      mcp.tools = [
+        { name: 'look', annotations: { readOnlyHint: true } },
+        { name: 'send' },
+      ];
+      await cli(
+        ...['connection', 'add', 'desk', '--url', mcp.url],
+        ...['--local', '--api-key', 'first']
+      );
+      const on = async () => {
+        const { tools } = await cli('connection', 'show', 'desk');
+        return tools
+          .filter((t: { state: string }) => t.state === 'on')
+          .map((t: { name: string }) => t.name);
+      };
+      await cli('connection', 'allow', 'desk', '--reading', '--yes');
+      expect(await on()).toEqual(['look']);
+      await cli('connection', 'off', 'desk', 'look');
+      expect(await on()).toEqual([]);
+      mcp.key = 'second';
+      await cli('connection', 'key', 'desk', '--api-key', 'second');
+      await cli('connection', 'check', 'desk');
+      const { id } = await cli('job', 'start', 'Look', '--dir', folder);
+      await cli('connection', 'give', id, 'desk', '--position', 'assistant');
+      expect(await cli('connection', 'list')).toMatchObject([
+        { id: 'desk', projects: [id] },
+      ]);
+      await cli('connection', 'web', id, 'off');
+      expect(await cli('connection', 'project', id)).toMatchObject({
+        connections: [{ connection: 'desk', positions: ['assistant'] }],
+        web: false,
+      });
+      expect(await cli('connection', 'log', id)).toEqual([]);
+      await cli('connection', 'take', id, 'desk');
+      await cli('connection', 'remove', 'desk', '--yes');
+      expect(await cli('connection', 'list')).toEqual([]);
+      await cli('project', 'cancel', id);
+    } finally {
+      await mcp.close();
+    }
   });
 
   it('manages tokens and the audit log', async () => {

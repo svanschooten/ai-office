@@ -11,6 +11,7 @@ import {
   unpriced,
   withAssignment,
 } from '../../src/benchmark/own';
+import { TemporaryOffice } from '../../src/benchmark/office';
 import { setupsOf } from '../../src/benchmark/positions';
 import { isLocalServer } from '@svanschooten/ai-office-core/config/providers';
 
@@ -116,6 +117,67 @@ describe('your own office in the benchmark', () => {
     expect(fs.readFileSync(path.join(home, 'positions/ceo.yaml'))).toEqual(
       before
     );
+  });
+
+  // A run has no connections and no memory (ADR-033, ADR-034): it works in
+  // a new home, and this is all that gets there from your own
+  it('takes along neither a connection nor what is remembered of you', () => {
+    write('config/secrets.yaml', {
+      backends: { cloud: { api_key: 'stored-key' } },
+      connections: { github: { api_key: 'connection-key' } },
+    });
+    // Both are kept in the database
+    write('office.db', 'a remembered fact; the github connection');
+    write('office.db-wal', 'a fact not yet written back');
+    vi.stubEnv('AI_OFFICE_HOME', home);
+    vi.stubEnv('GITHUB_TOKEN', 'token-in-a-variable');
+
+    const env: NodeJS.ProcessEnv = {};
+    copyOffice(readOwnOffice(home), copy, env);
+
+    const files = fs
+      .readdirSync(copy, { recursive: true, withFileTypes: true })
+      .filter(entry => entry.isFile());
+    expect(files.map(f => f.name)).not.toContain('office.db');
+    for (const file of files) {
+      const text = fs.readFileSync(
+        path.join(file.parentPath, file.name),
+        'utf8'
+      );
+      expect(text, file.name).not.toMatch(
+        /connection-key|remembered fact|fact not yet/
+      );
+    }
+    expect(Object.keys(env)).not.toContain('GITHUB_TOKEN');
+    expect(Object.keys(env)).not.toContain('AI_OFFICE_HOME');
+  });
+
+  it('is a new home each time, which the daemon of a run gets', () => {
+    vi.stubEnv('AI_OFFICE_HOME', home);
+    vi.stubEnv('GITHUB_TOKEN', 'token-in-a-variable');
+    class Unstarted extends TemporaryOffice {
+      static configured() {
+        const office = new Unstarted(20_000);
+        office.configure({
+          prepare: (temporary, env) =>
+            copyOffice(readOwnOffice(home), temporary, env),
+        });
+        return office;
+      }
+      get variables() {
+        return this.env;
+      }
+    }
+
+    const office = Unstarted.configured();
+    try {
+      expect(office.home).not.toBe(home);
+      expect(office.variables['AI_OFFICE_HOME']).toBe(office.home);
+      expect(office.variables).not.toHaveProperty('GITHUB_TOKEN');
+      expect(fs.existsSync(path.join(office.home, 'office.db'))).toBe(false);
+    } finally {
+      fs.rmSync(path.dirname(office.home), { recursive: true, force: true });
+    }
   });
 
   it('reads a position from the file the office would, whatever its name', () => {

@@ -7,6 +7,7 @@ import type { CommandContext } from '../context';
 import { table } from '../format';
 import { withOfficeFiles } from '../office-files';
 import { onDaemon } from './folder';
+import { outsideOf, withOutside, type OutsideOptions } from './outside';
 import { listProjects } from './project';
 
 interface Limits {
@@ -14,7 +15,7 @@ interface Limits {
   cost?: number;
 }
 
-interface StartOptions extends Limits {
+interface StartOptions extends Limits, OutsideOptions {
   name?: string;
   dir?: string;
   position?: string;
@@ -34,7 +35,17 @@ const ID = 'ID of the job: see ai-office job list';
 async function start(
   context: CommandContext,
   given: string,
-  { dir, name, position, backend, model, memory, ...limits }: StartOptions
+  {
+    dir,
+    name,
+    position,
+    backend,
+    model,
+    memory,
+    connection,
+    web,
+    ...limits
+  }: StartOptions
 ): Promise<Outcome> {
   const rootDirectory =
     dir === undefined ? context.environment.cwd : onDaemon(context, dir);
@@ -47,6 +58,7 @@ async function start(
     model,
     ...(memory ? {} : { withoutMemory: true }),
     budget: budgetOf({ ...limits }),
+    ...outsideOf({ connection, web }),
   };
   const job = await withOfficeFiles(context, rootDirectory, accepted =>
     context.client.postJobs({ ...body, ...accepted })
@@ -85,25 +97,27 @@ export function registerJobCommands(program: Command, run: Runner) {
     .description('Small jobs: one worker does it, without a team or a plan');
 
   limited(
-    job
-      .command('start')
-      .description('Have one worker do something, by default in this folder')
-      .argument('<what>', 'What to do, or - to read it from stdin')
-      .option('-n, --name <name>', 'Name of the job')
-      .option(
-        '-d, --dir <folder>',
-        "The folder to work in, on the daemon's machine (default: this one)"
-      )
-      .option('--position <id>', 'Who does it (default: assistant)')
-      .option(
-        '--backend <id>',
-        "Backend, instead of the position's own; with --model"
-      )
-      .option(
-        '--model <model>',
-        "Model, instead of the position's own; with --backend"
-      )
-      .option('--no-memory', 'Leave out what the office remembers of you'),
+    withOutside(
+      job
+        .command('start')
+        .description('Have one worker do something, by default in this folder')
+        .argument('<what>', 'What to do, or - to read it from stdin')
+        .option('-n, --name <name>', 'Name of the job')
+        .option(
+          '-d, --dir <folder>',
+          "The folder to work in, on the daemon's machine (default: this one)"
+        )
+        .option('--position <id>', 'Who does it (default: assistant)')
+        .option(
+          '--backend <id>',
+          "Backend, instead of the position's own; with --model"
+        )
+        .option(
+          '--model <model>',
+          "Model, instead of the position's own; with --backend"
+        )
+        .option('--no-memory', 'Leave out what the office remembers of you')
+    ),
     ' (default: budgets.job of the settings)'
   ).action(run.action(start));
 
