@@ -29,6 +29,7 @@ const gmail = (change: Partial<ConnectionService> = {}): ConnectionService => ({
   url: 'https://gmailmcp.googleapis.com/mcp/v1',
   env: '',
   env_set: false,
+  can_send: false,
   keys_url: 'https://console.cloud.google.com/setup',
   key_advice: 'You sign in.',
   sign_in: 'google',

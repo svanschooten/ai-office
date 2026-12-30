@@ -159,6 +159,17 @@ describe('signing in with Google', () => {
       notify: n => notices.push(n),
       settled: () => undefined,
       clock,
+      // No test here has a tool that asks
+      calls: {
+        store: db.connectionCalls,
+        worker: async () => undefined,
+        project: () => undefined,
+        tell: async () => undefined,
+        asked: () => undefined,
+        questions: async () => [],
+        answered: async () => undefined,
+        notify: async () => undefined,
+      },
     });
     signIns = new GoogleSignIn({
       secrets,
