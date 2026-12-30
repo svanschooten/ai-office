@@ -29,7 +29,10 @@ import { BaseAgent } from '../base-agent';
 import { type StoredMessage } from '@svanschooten/ai-office-core/message';
 import { allDone, runStopSteps } from '../../runtime/stop-steps';
 import { Scheduler, SchedulerSnapshot } from '../../runtime/scheduler';
-import { BackendUnavailableError } from '../../runtime/model-errors';
+import {
+  BackendAwayError,
+  BackendUnavailableError,
+} from '../../runtime/model-errors';
 import {
   FailedInput,
   Turn,
@@ -543,6 +546,12 @@ export class CEOWorker extends BaseAgent {
     }
   }
 
+  /**
+   * Messages put aside for a backend that is away, which may be another than
+   * the CEO's own: a draft can have a model of its own.
+   */
+  private readonly waitsFor = new Map<string, string>();
+
   readonly address: Address = 'ceo';
   readonly label = 'CEO';
 
@@ -556,6 +565,11 @@ export class CEOWorker extends BaseAgent {
    */
   accepts(message: StoredMessage): boolean {
     if (isQuestion(message)) return false;
+    const backend = this.waitsFor.get(message.id);
+    if (backend !== undefined) {
+      if (this.scheduler.waits?.has(backend) === true) return false;
+      this.waitsFor.delete(message.id);
+    }
     const projectId = projectOf(message);
     return (
       projectId === undefined ||
@@ -593,6 +607,9 @@ export class CEOWorker extends BaseAgent {
           error: errorMessage(error),
         });
         const reason = errorMessage(error);
+        if (error instanceof BackendAwayError) {
+          this.waitsFor.set(input.id, error.backend);
+        }
         // Nothing after this would get further; an interrupted message is
         // not at fault either
         if (error instanceof BackendUnavailableError || aborted()) {
