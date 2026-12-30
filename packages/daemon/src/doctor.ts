@@ -30,6 +30,7 @@ import { getConfigDir } from '@svanschooten/ai-office-core/paths';
 import type { Check } from '@svanschooten/ai-office-core/diagnosis';
 import { ACTIVE_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
 import type { Project } from '@svanschooten/ai-office-core/types';
+import { checkStandingStill } from './standing-still';
 import { BackendService } from './runtime/backends/backend-service';
 import { namedBy } from './runtime/backends/missing-backend';
 import { ExecutionService } from './runtime/execution/service';
@@ -720,7 +721,8 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
         : [await checkPositionNetwork(config, database)]),
       ...(await checkProjectChecks(database).catch(() => [])),
       ...(await checkProjectFolders(home, database).catch(() => [])),
-      ...(await checkFolderCase(database).catch(() => []))
+      ...(await checkFolderCase(database).catch(() => [])),
+      ...(await checkStandingStill(database))
     );
   } finally {
     await own?.close();
