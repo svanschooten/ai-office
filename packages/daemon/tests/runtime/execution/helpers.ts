@@ -171,6 +171,32 @@ export async function moveProtectedFolders(
   return { first, second };
 }
 
+/**
+ * Code tries to change and to move the git folder that a `.git` file names,
+ * and then the same project has a link in place of that file.
+ */
+export async function changeLinkedGit(
+  runner: ExecutionRunner,
+  workspace: string
+): Promise<{ file: RunResult; link: RunResult }> {
+  const at = (rel: string) => path.join(workspace, rel);
+  fs.mkdirSync(at('.bare/hooks'), { recursive: true });
+  fs.writeFileSync(at('.git'), 'gitdir: .bare\n');
+  const run = () =>
+    shell(
+      runner,
+      workspace,
+      `echo x > .bare/hooks/new 2>/dev/null || echo read-only
+       for name in .bare .git; do mv $name gone 2>/dev/null || echo stays; done
+       touch ran`
+    );
+  const file = await run();
+  fs.rmSync(at('ran'));
+  fs.rmSync(at('.git'), { force: true });
+  fs.symlinkSync('.bare', at('.git'));
+  return { file, link: await run() };
+}
+
 /** Resolves when a run next says that it waits for others. */
 export function nextWait(): Promise<'waiting'> {
   return new Promise(resolve => {

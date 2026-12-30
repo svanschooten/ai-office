@@ -1,6 +1,15 @@
-import { describe, it, expect, afterAll, vi } from 'vitest';
+import {
+  describe,
+  it,
+  expect,
+  afterAll,
+  afterEach,
+  beforeEach,
+  vi,
+} from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { findProtectedPaths } from '../../../src/runtime/execution/protected-paths';
 import { UnprotectablePathError } from '../../../src/runtime/execution/types';
 import { tempDir } from './helpers';
@@ -27,10 +36,7 @@ describe('findProtectedPaths', () => {
   touch('node_modules/pkg/.env');
   touch('secrets/key.pem');
   touch('src/index.ts');
-  fs.symlinkSync(
-    path.join(workspace, 'src'),
-    path.join(workspace, '.env.link')
-  );
+  fs.symlinkSync(path.join(workspace, 'src'), path.join(workspace, 'link'));
 
   afterAll(() => fs.rmSync(workspace, { recursive: true, force: true }));
 
@@ -242,6 +248,159 @@ describe('findProtectedPaths', () => {
     } finally {
       fs.rmSync(project, { recursive: true, force: true });
     }
+  });
+
+  describe('links and git files', () => {
+    let project: string;
+    let outside: string;
+    beforeEach(() => {
+      project = tempDir('protected-links');
+      outside = tempDir('protected-links-outside');
+    });
+    afterEach(() => {
+      fs.rmSync(project, { recursive: true, force: true });
+      fs.rmSync(outside, { recursive: true, force: true });
+    });
+    const at = (rel: string) => path.join(project, rel);
+    const write = (rel: string, text = 'x') => {
+      fs.mkdirSync(path.dirname(at(rel)), { recursive: true });
+      fs.writeFileSync(at(rel), text);
+    };
+    const git = (cwd: string, ...args: string[]) =>
+      execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' });
+    const list = async () =>
+      (await findProtectedPaths(project))
+        .map(p => `${p.rel} ${p.mode}`)
+        .filter(p => p !== '.ai-office readonly')
+        .sort();
+
+    it.each([
+      ['.git', 'real'],
+      ['.GIT', 'real'],
+      ['.git', 'gone'],
+      ['sub/.git', '../real'],
+      ['.env', 'real/file'],
+      ['.Env.local', 'real/file'],
+      ['sub/.ai-office', '../real'],
+      ['certs/key.pem', '../real/file'],
+    ])('refuses a link named %s to %s', async (rel, target) => {
+      write('real/file');
+      fs.mkdirSync(path.dirname(at(rel)), { recursive: true });
+      fs.symlinkSync(target, at(rel));
+
+      const found = findProtectedPaths(project, ['*.pem']);
+
+      await expect(found).rejects.toThrow(UnprotectablePathError);
+      await expect(found).rejects.toThrow(`${rel} is a link`);
+    });
+
+    it('refuses a link named .git out of the project, and says what to do', async () => {
+      git(outside, 'init', '-q');
+      const link = path.join(outside, '.git');
+      fs.symlinkSync(link, at('.git'));
+      await expect(findProtectedPaths(project)).rejects.toThrow(
+        /file named \.git in its place, with the line `gitdir: `/
+      );
+
+      // That works, for git too
+      fs.rmSync(at('.git'));
+      write('.git', `gitdir: ${link}\n`);
+      expect(git(project, 'rev-parse', '--absolute-git-dir').trim()).toBe(link);
+      expect(await list()).toEqual(['.git readonly']);
+    });
+
+    it('goes on with other links', async () => {
+      write('packages/app/index.ts');
+      write('.git/HEAD');
+      fs.symlinkSync('packages/app', at('app'));
+      fs.symlinkSync(outside, at('data'));
+      fs.symlinkSync('gone', at('nothing'));
+      fs.symlinkSync('.git/HEAD', at('head'));
+      expect(await list()).toEqual(['.git readonly']);
+    });
+
+    it('takes links in the office folder that hide nothing in the project', async () => {
+      write('docs/page.md');
+      fs.mkdirSync(at('.ai-office'));
+      fs.symlinkSync('../docs', at('.ai-office/wiki'));
+      fs.symlinkSync('../docs', at('.ai-office/playbooks'));
+      fs.symlinkSync(outside, at('.ai-office/lancedb'));
+      expect(await list()).toEqual([]);
+
+      write('data/w.db');
+      fs.symlinkSync('../data/w.db', at('.ai-office/w.db'));
+      await expect(findProtectedPaths(project)).rejects.toThrow(
+        /\.ai-office\/w\.db is a link/
+      );
+    });
+
+    it('protects the git folder in the project that a .git file names', async () => {
+      git(project, 'init', '-q', '--bare', 'store/.bare');
+      write('store/.env');
+      write('store/.bare/sub/.env');
+      write('.git', 'gitdir: ./store/.bare\n');
+      expect(await list()).toEqual([
+        '.git readonly',
+        'store locked',
+        // No writable mount in it, and what is hidden stays that
+        'store/.bare readonly',
+        'store/.bare/sub/.env hidden',
+        'store/.env hidden',
+      ]);
+    });
+
+    it('protects the shared git folder of a worktree in the project', async () => {
+      git(project, 'init', '-q', '--bare', '.bare');
+      const tree = git(at('.bare'), 'mktree').trim();
+      const commit = git(
+        at('.bare'),
+        ...['-c', 'user.name=t', '-c', 'user.email=t@example.com'],
+        ...['commit-tree', '-m', 'first', tree]
+      ).trim();
+      git(at('.bare'), 'worktree', 'add', '-q', '../main', commit);
+      expect(await list()).toEqual([
+        '.bare readonly',
+        '.bare/worktrees/main readonly',
+        'main locked',
+        'main/.git readonly',
+      ]);
+    });
+
+    it('leaves a submodule and a worktree of a repository elsewhere as they are', async () => {
+      write('.git/modules/lib/HEAD');
+      write('lib/.git', 'gitdir: ../.git/modules/lib\n');
+      write('copy/.git', `gitdir: ${outside}/worktrees/copy\n`);
+      // As a project without .git
+      write('stale/.git', 'gitdir: ../gone\n');
+      expect(await list()).toEqual([
+        '.git readonly',
+        'copy locked',
+        'copy/.git readonly',
+        'lib locked',
+        'lib/.git readonly',
+        'stale locked',
+        'stale/.git readonly',
+      ]);
+    });
+
+    it('refuses a .git file that leads through a link in the project', async () => {
+      write('real/HEAD');
+      fs.symlinkSync('real', at('through'));
+      write('.git', 'gitdir: through\n');
+      await expect(findProtectedPaths(project)).rejects.toThrow(
+        /leads through through, which is a link/
+      );
+    });
+
+    it('refuses a git folder with the work in it', async () => {
+      write('worktrees/main/commondir', '../..\n');
+      write('main/.git', `gitdir: ${at('worktrees/main')}\n`);
+      const found = findProtectedPaths(project);
+      await expect(found).rejects.toThrow(UnprotectablePathError);
+      await expect(found).rejects.toThrow(
+        /main\/\.git uses is the project folder.*git worktree repair/
+      );
+    });
   });
 
   it("hides the position's own forbidden paths", async () => {
