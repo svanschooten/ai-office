@@ -396,6 +396,58 @@ export function useBenchmarkRuns() {
   });
 }
 
+/** A project's save points, oldest first. */
+export function useSavePoints(id: () => string) {
+  return useQuery({
+    queryKey: computed(() => [...keys.files(id()), 'points']),
+    queryFn: ({ signal }) => capped(query => api.getProjectsByIdSavePoints(id(), query, { signal })),
+  });
+}
+
+interface Range {
+  from: string;
+  /** Unset for the files as they are now. */
+  to?: string;
+}
+
+/** What changed in a project's files, without the lines. No event tells of files, so these are asked for again each time. */
+export function useChanges(id: () => string, range: MaybeRefOrGetter<Range>) {
+  return useQuery({
+    queryKey: computed(() => [...keys.files(id()), 'changes', toValue(range)]),
+    queryFn: ({ signal }) => api.getProjectsByIdChanges(id(), toValue(range), { signal }),
+    staleTime: 0,
+  });
+}
+
+/** The lines that changed in one file; asked for only when it is open. */
+export function useFileChange(id: () => string, one: MaybeRefOrGetter<(Range & { file: string }) | undefined>) {
+  return useQuery({
+    queryKey: computed(() => [...keys.files(id()), 'change', toValue(one)]),
+    queryFn: ({ signal }) => api.getProjectsByIdChanges(id(), { ...toValue(one)!, patch: 'true' }, { signal }),
+    staleTime: 0,
+    enabled: () => toValue(one) !== undefined,
+  });
+}
+
+/** What a folder of a project holds, now or `at` a save point. */
+export function useFiles(id: () => string, where: MaybeRefOrGetter<{ folder?: string; at?: string }>) {
+  return useQuery({
+    queryKey: computed(() => [...keys.files(id()), 'folder', toValue(where)]),
+    queryFn: ({ signal }) => api.getProjectsByIdFiles(id(), toValue(where), { signal }),
+    staleTime: 0,
+  });
+}
+
+/** What is in a file, if that is text. */
+export function useFileText(id: () => string, which: MaybeRefOrGetter<{ path: string; at?: string } | undefined>) {
+  return useQuery({
+    queryKey: computed(() => [...keys.files(id()), 'text', toValue(which)]),
+    queryFn: ({ signal }) => api.getProjectsByIdFilesText(id(), toValue(which)!, { signal }),
+    staleTime: 0,
+    enabled: () => toValue(which) !== undefined,
+  });
+}
+
 /** Benchmark results, newest first. */
 export function useBenchmarks() {
   return useQuery({

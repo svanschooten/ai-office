@@ -73,6 +73,8 @@ Commands:
   notifications       What you are told of while you look elsewhere, and how
   board               A project's tasks and who works on them
   task                Look at a project's tasks (--project, or this folder's)
+  file                See a project's files, also of an office on another machine
+                      (--project, or this folder's)
   save-point          See what changed in a project's files, and go back (--project, or
                       this folder's)
   position            Work with position templates
@@ -1519,6 +1521,83 @@ Examples:
   $ ai-office task accept-script site --project <id>
 ```
 
+## ai-office file
+
+```text
+Usage: ai-office file [options] [command]
+
+See a project's files, also of an office on another machine (--project, or this folder's)
+
+Options:
+  -h, --help                 display help for command
+
+Commands:
+  list [options] [folder]    List what is in a folder of the project
+  show [options] <path>      Show a text file
+  download [options] <path>  Save a file on this computer
+
+Examples:
+  $ ai-office file list
+  $ ai-office file show README.md
+```
+
+## ai-office file list
+
+```text
+Usage: ai-office file list [options] [folder]
+
+List what is in a folder of the project
+
+Arguments:
+  folder             By its path in the project (default: the project's)
+
+Options:
+  --at <save-point>  As it was at a save point
+  -h, --help         display help for command
+
+Examples:
+  $ ai-office file list
+  $ ai-office file list src --at S1 --project <id>
+```
+
+## ai-office file show
+
+```text
+Usage: ai-office file show [options] <path>
+
+Show a text file
+
+Arguments:
+  path               By its path in the project
+
+Options:
+  --at <save-point>  As it was at a save point
+  -h, --help         display help for command
+
+Examples:
+  $ ai-office file show src/app.js --at S2
+```
+
+## ai-office file download
+
+```text
+Usage: ai-office file download [options] <path>
+
+Save a file on this computer
+
+Arguments:
+  path               By its path in the project
+
+Options:
+  --at <save-point>  As it was at a save point
+  --output <path>    Where to (default: its name, in this folder)
+  -h, --help         display help for command
+
+Examples:
+  $ ai-office file download report.pdf
+  $ ai-office --context home file download report.pdf --output ~/Downloads
+```
+
 ## ai-office save-point
 
 ```text
@@ -1563,18 +1642,20 @@ Usage: ai-office save-point diff [options] [from] [to]
 Show what changed since a save point, or between two
 
 Arguments:
-  from           A save point (default: the first)
-  to             Another one (default: the files as they are now)
+  from             A save point (default: the first)
+  to               Another one (default: the files as they are now)
 
 Options:
-  --patch        Show the changes themselves, not only their numbers
-  --file <path>  Only this file, by its path in the project
-  -h, --help     display help for command
+  --patch          Show the changes themselves, not only their numbers
+  --file <path>    Only this file, by its path in the project
+  --output <path>  Save the changes on this computer, as a patch for git apply
+  -h, --help       display help for command
 
 Examples:
   $ ai-office save-point diff
   $ ai-office save-point diff S2 S3
   $ ai-office save-point diff S2 --file src/app.js --patch
+  $ ai-office save-point diff --output changes.patch
 ```
 
 ## ai-office save-point restore

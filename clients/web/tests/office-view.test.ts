@@ -108,6 +108,9 @@ vi.mock('@/api/queries', () => ({
     error: ref(null),
     isFetching: ref(false),
   }),
+  useSavePoints: () => ({ data: ref([]), error: ref(null) }),
+  useFiles: () => ({ data: ref({ folder: '', entries: [{ path: 'shop.js', type: 'file', size: 5 }], count: 1, leftOut: [] }), error: ref(null), isLoading: ref(false) }),
+  useFileText: () => ({ data: ref(undefined), error: ref(null), isLoading: ref(false) }),
   usePendingStaff: () => ({ data: staff, error: ref(null) }),
   useProjects: () => ({ data: ref(office.value?.projects), error: ref(null) }),
   MAIL_CAP: 100,
@@ -375,6 +378,16 @@ describe('OfficeView', () => {
     expect(button.attributes('aria-pressed')).toBe('true');
     await button.trigger('click');
     expect(view.find('.opened').exists()).toBe(false);
+    view.unmount();
+  });
+
+  it('has the files of the project with its finished work', async () => {
+    const { view } = await open('/office?floor=project-p1');
+    running()[0]!.options.onOpen('boxes');
+    await flushPromises();
+    await view.findAll('.opened [role="tab"]').find(t => t.text() === 'Files')!.trigger('mousedown', { button: 0 });
+    await flushPromises();
+    expect(view.get('.opened').text()).toContain('shop.js');
     view.unmount();
   });
 

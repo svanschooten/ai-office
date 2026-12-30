@@ -35,7 +35,7 @@ const { default: ProjectView } = await import('@/views/ProjectView.vue');
 
 const SPENT = [{ scope: 'project tokens', used: 1500, limit: 5000 }];
 /** The parts with their own tests, by their names and what they are given. */
-const PARTS = ['TeamProposalPanel', 'StaffRequestCard', 'PlanPanel', 'ProjectQuestions', 'BudgetForm', 'TaskBoard', 'ProjectMessages', 'WorkerCard'];
+const PARTS = ['TeamProposalPanel', 'StaffRequestCard', 'PlanPanel', 'ProjectQuestions', 'BudgetForm', 'TaskBoard', 'ProjectFiles', 'ProjectMessages', 'WorkerCard'];
 const open = (change: Partial<Project> | null = {}) => {
   project.value = change === null ? undefined : { project: { ...PROJECT, ...change }, etag: '"3"' };
   const view = mount(ProjectView, {

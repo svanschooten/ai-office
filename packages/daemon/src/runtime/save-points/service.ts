@@ -16,6 +16,10 @@ import { Logger } from '@svanschooten/ai-office-core/logger';
 import type {
   FileChange,
   FileChanges,
+  FileDownload,
+  FileText,
+  FolderListing,
+  LeftOut,
   IgnoreChanges,
   RestorePreview,
   Restored,
@@ -30,9 +34,11 @@ import type { SavePointRecord } from '../../store/repositories/save-points';
 import { emitSafely } from '../event-bus';
 import { boardAt, returning } from '../tasks/take-back';
 import {
+  MAX_PATCH_BYTES,
   SavedFolder,
   type FileLimits,
   type HeldFiles,
+  type SavedEntry,
   type SavedFiles,
 } from './files';
 
@@ -117,11 +123,11 @@ export class SavePoints implements SavePointService {
   async save(projectId: ProjectId, made: Made): Promise<void> {
     if (this.closed || this.deps.project(projectId) === undefined) return;
     try {
-      await this.folder(projectId).alone(async () => {
+      await this.saved(projectId).alone(async () => {
         if (this.closed) return;
         let files: SavedFiles | string;
         try {
-          files = await this.folder(projectId).save();
+          files = await this.now(projectId);
         } catch (error) {
           files = errorMessage(error);
           Logger.warn(`Could not save the files of project ${projectId}`, {
@@ -145,6 +151,134 @@ export class SavePoints implements SavePointService {
     projectId: ProjectId,
     options: Parameters<SavePointService['changes']>[1]
   ): Promise<FileChanges> {
+    return this.compare(projectId, options, async (folder, from, to) => ({
+      ...(await this.between(folder, from, to, options)),
+      ignored: options.file === undefined ? await to.ignored() : undefined,
+    }));
+  }
+
+  async downloadChanges(
+    projectId: ProjectId,
+    options: Parameters<SavePointService['downloadChanges']>[1]
+  ): Promise<FileDownload> {
+    return this.compare(projectId, options, async (folder, from, to) => {
+      const patch = await folder.wholePatch(from.tree!, to.tree, options.file);
+      if (patch === undefined) {
+        throw new ConflictError(
+          'The changes are too large for one patch. Choose a file, or save points closer together.'
+        );
+      }
+      return downloadOf(`${from.id}-${to.id ?? 'now'}.patch`, patch);
+    });
+  }
+
+  async folder(
+    projectId: ProjectId,
+    { folder: name = '', at }: Parameters<SavePointService['folder']>[1]
+  ): Promise<FolderListing> {
+    return this.files(projectId, at, async (saved, { id, tree, leftOut }) => {
+      const within = name === '' ? '' : `${name}/`;
+      const entries = await saved.entries(tree, within);
+      const hidden = leftOut.filter(
+        file =>
+          file.path.startsWith(within) &&
+          !file.path.slice(within.length, -1).includes('/')
+      );
+      if (name !== '' && entries.length === 0 && hidden.length === 0) {
+        throw new NotFoundError('Folder', name);
+      }
+      entries.sort(
+        (a, b) =>
+          Number(b.type === 'folder') - Number(a.type === 'folder') ||
+          a.path.localeCompare(b.path)
+      );
+      return {
+        folder: name,
+        at: id,
+        entries: entries
+          .slice(0, MAX_LISTED)
+          .map(({ path: file, type, size }) => ({ path: file, type, size })),
+        count: entries.length,
+        leftOut: hidden.slice(0, MAX_LEFT_OUT),
+      };
+    });
+  }
+
+  async text(
+    projectId: ProjectId,
+    { path: file, at }: Parameters<SavePointService['text']>[1]
+  ): Promise<FileText> {
+    return this.files(projectId, at, async (saved, { id, tree }) => {
+      const { type, size = 0, id: blob } = await fileAt(saved, tree, file);
+      const about = { path: file, at: id, size };
+      if (type === 'link') return { ...about, why: 'link' };
+      if (size > MAX_PATCH_BYTES) return { ...about, why: 'large' };
+      const text = textOf(await saved.content(blob));
+      return text === undefined
+        ? { ...about, why: 'binary' }
+        : { ...about, text };
+    });
+  }
+
+  async download(
+    projectId: ProjectId,
+    { path: file, at }: Parameters<SavePointService['download']>[1]
+  ): Promise<FileDownload> {
+    return this.files(projectId, at, async (saved, { tree }) => {
+      const { type, id } = await fileAt(saved, tree, file);
+      if (type === 'link') {
+        throw new ConflictError(
+          `${file} is a link: download the file it leads to`
+        );
+      }
+      return downloadOf(path.posix.basename(file), await saved.content(id));
+    });
+  }
+
+  /** The files as they are now, also when there is no save point yet. */
+  private async now(projectId: ProjectId): Promise<SavedFiles> {
+    const { length } = await this.points.list(projectId);
+    return this.saved(projectId).save(length === 0);
+  }
+
+  /** Read the files of a save point, or those of now without making one. */
+  private async files<T>(
+    projectId: ProjectId,
+    at: string | undefined,
+    read: (
+      folder: SavedFolder,
+      files: { id?: string | undefined; tree: string; leftOut: LeftOut[] }
+    ) => Promise<T>
+  ): Promise<T> {
+    const point =
+      at === undefined
+        ? undefined
+        : pick(await this.points.list(projectId), at);
+    const folder = this.saved(projectId);
+    return folder.alone(async () =>
+      read(
+        folder,
+        point === undefined
+          ? await this.now(projectId)
+          : { id: point.id, tree: point.tree!, leftOut: point.leftOut }
+      )
+    );
+  }
+
+  private async compare<T>(
+    projectId: ProjectId,
+    options: { from?: string | undefined; to?: string | undefined },
+    look: (
+      folder: SavedFolder,
+      from: SavePointRecord,
+      to: {
+        id?: string | undefined;
+        tree: string;
+        /** What changes to `.gitignore` hide of it. */
+        ignored: () => Promise<IgnoreChanges | undefined>;
+      }
+    ) => Promise<T>
+  ): Promise<T> {
     const all = await this.points.list(projectId);
     const usable = all.filter(point => point.tree !== undefined);
     const from =
@@ -157,39 +291,23 @@ export class SavePoints implements SavePointService {
       );
     }
     const to = options.to === undefined ? undefined : pick(all, options.to);
-    const folder = this.folder(projectId);
+    const folder = this.saved(projectId);
     return folder.alone(async () => {
+      const first = from === usable[0];
       if (to !== undefined) {
-        const changes = await this.between(
-          folder,
-          from,
-          { id: to.id, tree: to.tree! },
-          options
-        );
         // It was looked at when that save point was made, since the first
-        return from === usable[0] && options.file === undefined
-          ? { ...changes, ignored: to.ignored }
-          : changes;
+        const ignored = () => Promise.resolve(first ? to.ignored : undefined);
+        return look(folder, from, { id: to.id, tree: to.tree!, ignored });
       }
       const now = await folder.save();
-      const changes = await this.between(
-        folder,
-        from,
-        { tree: now.tree },
-        options
-      );
-      return options.file === undefined
-        ? {
-            ...changes,
-            ignored: await folder.ignoreChanges(heldBy(from), now),
-          }
-        : changes;
+      const ignored = () => folder.ignoreChanges(heldBy(from), now);
+      return look(folder, from, { tree: now.tree, ignored });
     });
   }
 
   async preview(projectId: ProjectId, id: string): Promise<RestorePreview> {
     const point = pick(await this.points.list(projectId), id);
-    const folder = this.folder(projectId);
+    const folder = this.saved(projectId);
     return folder.alone(async () => {
       const { tree } = await folder.save();
       return this.look(folder, point, tree);
@@ -206,7 +324,7 @@ export class SavePoints implements SavePointService {
     version: string
   ): Promise<Restored> {
     const point = pick(await this.points.list(projectId), id);
-    const folder = this.folder(projectId);
+    const folder = this.saved(projectId);
     return folder.alone(async () => {
       const now = await folder.save();
       const seen = await this.look(folder, point, now.tree);
@@ -244,7 +362,7 @@ export class SavePoints implements SavePointService {
       try {
         const all = await this.points.list(projectId);
         const point = pick(all, id);
-        const folder = this.folder(projectId);
+        const folder = this.saved(projectId);
         await folder.alone(async () => {
           const now = await folder.save();
           const { tree } = now;
@@ -280,7 +398,7 @@ export class SavePoints implements SavePointService {
 
   /** Remove those of a project that is deleted. */
   async forget(projectId: ProjectId): Promise<void> {
-    await this.folder(projectId).alone(() =>
+    await this.saved(projectId).alone(() =>
       fs.promises.rm(this.repository(projectId), {
         recursive: true,
         force: true,
@@ -306,7 +424,7 @@ export class SavePoints implements SavePointService {
     return path.join(this.deps.folder, `${projectId}.git`);
   }
 
-  private folder(projectId: ProjectId): SavedFolder {
+  private saved(projectId: ProjectId): SavedFolder {
     let folder = this.folders.get(projectId);
     if (folder === undefined) {
       folder = new SavedFolder(
@@ -468,7 +586,7 @@ export class SavePoints implements SavePointService {
     { reason, taskId, restored }: Made,
     saved: SavedFiles | string
   ): Promise<SavePoint> {
-    const folder = this.folder(projectId);
+    const folder = this.saved(projectId);
     const files = typeof saved === 'string' ? undefined : saved;
     const number = await this.points.nextNumber(projectId);
     const before = (await this.points.list(projectId)).filter(
@@ -528,6 +646,34 @@ export class SavePoints implements SavePointService {
         });
     }
     return shown(point);
+  }
+}
+
+async function fileAt(
+  saved: SavedFolder,
+  tree: string,
+  file: string
+): Promise<SavedEntry> {
+  const [entry] = await saved.entries(tree, file);
+  if (entry === undefined || entry.type === 'folder') {
+    throw new NotFoundError('File', file);
+  }
+  return entry;
+}
+
+const downloadOf = (name: string, data: Buffer): FileDownload => ({
+  name,
+  size: data.length,
+  content: data.toString('base64'),
+});
+
+/** Undefined for what isn't text in UTF-8. */
+function textOf(data: Buffer): string | undefined {
+  if (data.includes(0)) return undefined;
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(data);
+  } catch {
+    return undefined;
   }
 }
 

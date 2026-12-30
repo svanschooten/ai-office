@@ -198,6 +198,9 @@ beforeAll(async () => {
     markdown: 'For the inbox',
     projectId,
   });
+  fs.writeFileSync(path.join(root, 'read-me.txt'), 'Hello');
+  // Never listed with what is in it, and never given
+  fs.writeFileSync(path.join(root, '.env'), `KEY=${LITERAL_KEY}`);
   const made = await json('post', '/tokens', {
     name: 'other',
     scopes: ['read'],
@@ -263,7 +266,9 @@ describe('secrets', () => {
       const target =
         route.path === '/messages/board'
           ? `${route.path}?project=${ids['project']}`
-          : concrete(route);
+          : /\/files\/(text|download)$/.test(route.path)
+            ? `${concrete(route)}?path=read-me.txt`
+            : concrete(route);
       const answer = await call('get', target);
       if (answer.status !== 200) unanswered.push(route.path);
       expectClean(target, answer);
@@ -308,6 +313,38 @@ describe('secrets', () => {
     }
     expectClean('the audit log', await call('get', '/events/log?limit=200'));
     expectClean('the log', await call('get', '/office/logs'));
+  });
+});
+
+describe('the files of a project', () => {
+  it('are only those that may be seen', async () => {
+    const root = path.join(`${home}-work`, 'blog');
+    fs.writeFileSync(path.join(`${home}-work`, 'outside.txt'), 'outside');
+    fs.symlinkSync(`${home}-work`, path.join(root, 'up'));
+    fs.symlinkSync('../outside.txt', path.join(root, 'out.txt'));
+    const ask = (way: string, file: string) =>
+      call(
+        'get',
+        `/projects/${ids['project']}/files/${way}?path=${encodeURIComponent(file)}`
+      );
+    for (const way of ['text', 'download']) {
+      for (const file of [
+        '../outside.txt',
+        '/etc/hostname',
+        'src/../../outside.txt',
+        'a\0b',
+        'a//b',
+      ]) {
+        expect((await ask(way, file)).status, file).toBe(400);
+      }
+      for (const file of ['.env', 'up/outside.txt', ':/read-me.txt', '*']) {
+        expect((await ask(way, file)).status, file).toBe(404);
+      }
+    }
+    expect((await ask('download', 'out.txt')).status).toBe(409);
+    expect(JSON.parse((await ask('text', 'out.txt')).text)).toMatchObject({
+      why: 'link',
+    });
   });
 });
 
