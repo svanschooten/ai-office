@@ -144,6 +144,8 @@ it('is turned on by a browser for itself, and tells what is new from then on', a
   expect((await phone.turnOn()).status).toBe(200);
   const { body } = await phone.ask('GET', '/notifications/phone');
   expect(body.publicKey).toBe(before.body.publicKey);
+  expect(key).toMatch(/^[\w-]{43}$/);
+  expect(JSON.stringify(body)).not.toContain(key);
   expect(body.phone).toMatchObject({
     browser: 'Chrome on Android',
     current: true,
