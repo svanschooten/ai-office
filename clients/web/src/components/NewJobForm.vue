@@ -1,31 +1,22 @@
 <script setup lang="ts">
 /** Has one worker do something, without a team or a plan. What is typed stays until it is sent (lib/drafts.ts). */
 import { computed } from 'vue';
-import { api, may } from '@/api/client';
+import { api } from '@/api/client';
 import { keys } from '@/api/keys';
-import { usePositions } from '@/api/queries';
 import { useAction } from '@/lib/action';
 import { forgetNewJob, newJob as form } from '@/lib/drafts';
 import { useOfficeFiles } from '@/lib/office-files';
 import { limitsOf } from '@/lib/result';
-import BackendSelect from './BackendSelect.vue';
 import ErrorNote from './ErrorNote.vue';
 import FolderField from './FolderField.vue';
-import ModelSelect from './ModelSelect.vue';
 import OfficeFilesNote from './OfficeFilesNote.vue';
 import LimitFields from './project/LimitFields.vue';
+import WorkerFields from './WorkerFields.vue';
 
 const emit = defineEmits<{ created: [id: string] }>();
 const { busy, error, run } = useAction();
 const { held, accept } = useOfficeFiles(error, () => form.rootDirectory);
 
-/** Positions and backends are the admin's to see; anyone else gets the usual worker. */
-const chooses = computed(() => may('admin'));
-const known = usePositions(chooses);
-/** Those that do the work themselves. */
-const positions = computed(() =>
-  [...(known.data.value?.values() ?? [])].filter(p => p.role === 'worker').sort((a, b) => a.name.localeCompare(b.name))
-);
 const limits = computed(() => limitsOf(form.limits));
 /** The office takes a backend only with one of its models. */
 const needsModel = computed(() => form.backend !== '' && !form.model.trim());
@@ -69,21 +60,7 @@ async function start() {
           <span class="label">Name (optional)</span>
           <input v-model="form.name" class="input" maxlength="200" />
         </label>
-        <template v-if="chooses">
-          <label class="field">
-            <span class="label">Who does it</span>
-            <select v-model="form.position" class="select">
-              <option value="">The assistant</option>
-              <option v-for="p in positions.filter(p => p.id !== 'assistant')" :key="p.id" :value="p.id">{{ p.name }}</option>
-            </select>
-          </label>
-          <ErrorNote :error="known.error.value" />
-          <div class="field">
-            <span class="label">Backend and model</span>
-            <BackendSelect v-model="form.backend" label="Backend" none="As the position has it" @update:model-value="form.model = ''" />
-            <ModelSelect v-if="form.backend" v-model="form.model" :backend="form.backend" label="Model" />
-          </div>
-        </template>
+        <WorkerFields v-model="form" />
         <LimitFields v-model="form.limits" label="What it may use (optional)" />
         <p class="muted hint">Without one, the office's limit for small jobs applies.</p>
       </div>

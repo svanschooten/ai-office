@@ -268,6 +268,8 @@ ai-office routine show R1
 - **Positions, playbooks and checks** in the folder are shown to you when you add the routine. If they change later, a run doesn't start until you accept them: run or resume the routine yourself, and it asks.
 - **Change it** with `ai-office routine edit R1 --at 09:00` (a limit you don't name stays), stop it for a while with `routine pause`, and take it away with `routine remove`.
 
+**In the web UI** all of this is on *Routines*, with the runs of the coming two weeks. In the building it is on the calendar in the lobby, with a note on it when a routine stopped.
+
 In the API these are at `/api/v1/routines`; changing one takes the scope `approve`.
 
 ## Checkpoints

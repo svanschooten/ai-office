@@ -3,6 +3,7 @@ import {
   Activity,
   Bot,
   Building2,
+  CalendarClock,
   ChartColumn,
   FlaskConical,
   FolderKanban,
@@ -46,6 +47,7 @@ const waiting = computed(() => {
 const nav = computed(() => [
   { to: '/inbox', label: 'Inbox', icon: Inbox, count: waiting.value },
   { to: '/projects', label: 'Projects', icon: FolderKanban },
+  { to: '/routines', label: 'Routines', icon: CalendarClock },
   { to: '/workers', label: 'Workers', icon: Bot },
   { to: '/lessons', label: 'Lessons', icon: Lightbulb, count: proposals.data.value?.length ?? 0 },
   { to: '/office', label: 'Building', icon: Building2, preview: true },

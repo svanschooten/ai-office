@@ -37,6 +37,9 @@ export const keys = {
   mail: ['mail'] as const,
   /** Who came and went. */
   arrivals: ['arrivals'] as const,
+  /** The routines, and under them the runs of each. */
+  routines: ['routines'] as const,
+  routineRuns: (id: string) => ['routines', id, 'runs'] as const,
   staff: ['staff'] as const,
   positions: ['positions'] as const,
   /** The lessons of the office and of each project, and the proposals. */
@@ -133,6 +136,8 @@ export function staleAfter(event: ApiEvent): Stale[] {
       ];
     case 'lesson':
       return [all(keys.lessons), all(keys.inbox)];
+    case 'routine':
+      return [all(keys.routines)];
     case 'task':
       // A checkpoint holds tasks, and comes after others
       return ofProject(p => [only(keys.tasks(p)), only(keys.checkpoints(p))]);

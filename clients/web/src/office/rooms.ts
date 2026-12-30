@@ -98,7 +98,7 @@ export const ROOMS: readonly Room[] = [
     kind: 'lobby',
     part: 'bottom',
     name: 'Lobby',
-    about: 'Whoever is hired comes in here, and whoever leaves goes out.',
+    about: 'Whoever is hired comes in here, and whoever leaves goes out. The calendar has the routines.',
     nobody: 'Nobody stays here: people only come and go.',
     shows: true,
   },

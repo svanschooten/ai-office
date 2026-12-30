@@ -1412,7 +1412,7 @@ Goal: involved where you want to be, and nowhere else.
 
 - [x] **At set times,** in the CLI: add, pause, run now, and the history with results and
       costs ([ADR-032](../DESIGN.md)).
-- [ ] The same in the web UI and on the calendar of the building.
+- [x] The same in the web UI and on the calendar of the building.
 - [x] A budget per run, one run at a time, and what happens after a missed or failed one.
 
 ## Phase 25: Connections and memory, and release 0.6.0

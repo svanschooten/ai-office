@@ -28,6 +28,8 @@ const props = defineProps<{
   proposals: number;
   /** Completed projects whose result the user didn't accept yet. */
   delivered: number;
+  /** Routines that the office stopped. */
+  stopped: number;
 }>();
 const emit = defineEmits<{ open: [what: Opened | undefined]; goto: [target: Target]; point: [id: string | undefined] }>();
 
@@ -92,7 +94,7 @@ const withProject = (who: readonly Person[]) =>
       <FloorThings
         :on="floor.kind"
         :opened="opened?.kind === 'thing' ? opened.id : undefined"
-        :counts="{ mail: undeliverable, lessons: proposals, delivery: delivered, tray: waiting.length, pinboard: waiting.length }"
+        :counts="{ mail: undeliverable, lessons: proposals, delivery: delivered, calendar: stopped, tray: waiting.length, pinboard: waiting.length }"
         @toggle="toggle({ kind: 'thing', id: $event })"
       />
       <FloorPeople

@@ -99,6 +99,23 @@ export function useProjects() {
 }
 
 /** A project and its version, to answer it with `ifMatch`. */
+/** The small jobs and projects at set times. */
+export function useRoutines(enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: keys.routines,
+    queryFn: ({ signal }) => capped(query => api.getRoutines(query, { signal })),
+    enabled: () => toValue(enabled),
+  });
+}
+
+/** What became of the runs of one, the newest first. */
+export function useRoutineRuns(id: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => keys.routineRuns(toValue(id))),
+    queryFn: ({ signal }) => capped(query => api.getRoutinesByIdRuns(toValue(id), query, { signal })),
+  });
+}
+
 export function useProject(id: MaybeRefOrGetter<string>) {
   return useQuery({
     queryKey: computed(() => keys.project(toValue(id))),
