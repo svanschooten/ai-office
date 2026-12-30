@@ -8,6 +8,8 @@ import {
   resolveInside,
   matchesForbidden,
   policyFromWorkspace,
+  readFileGuarded,
+  writeFileGuarded,
 } from '../src/fs-guard';
 import {
   createReadFileTool,
@@ -148,6 +150,50 @@ describe('fs-guard', () => {
       ).toThrow('File not found: nope');
     });
   });
+
+  // Only Linux says where an open file really is
+  describe.skipIf(process.platform !== 'linux')(
+    'a folder swapped for a link after the check',
+    () => {
+      /** Checks the path in a real folder, then puts a link in its place. */
+      const checkThenSwap = (file: string) => {
+        fs.mkdirSync(path.join(root, 'door'));
+        const target = resolveInside(root, `door/${file}`);
+        fs.renameSync(path.join(root, 'door'), path.join(root, 'aside'));
+        fs.symlinkSync(outside, path.join(root, 'door'));
+        return target;
+      };
+
+      it('lets nothing be read through it', () => {
+        const target = checkThenSwap('data.txt');
+        // The link does lead there
+        expect(fs.readFileSync(target, 'utf8')).toBe('OUTSIDE');
+        expect(() => readFileGuarded(root, target, undefined)).toThrow(
+          'resolves outside the sandbox'
+        );
+      });
+
+      it('lets no file be changed through it', () => {
+        const target = checkThenSwap('data.txt');
+        for (const append of [false, true]) {
+          expect(() =>
+            writeFileGuarded(root, target, 'changed', { append })
+          ).toThrow('resolves outside the sandbox');
+        }
+        expect(fs.readFileSync(path.join(outside, 'data.txt'), 'utf8')).toBe(
+          'OUTSIDE'
+        );
+      });
+
+      it('leaves no new file behind it', () => {
+        const target = checkThenSwap('new.txt');
+        expect(() => writeFileGuarded(root, target, 'new')).toThrow(
+          'resolves outside the sandbox'
+        );
+        expect(fs.readdirSync(outside)).toEqual(['data.txt']);
+      });
+    }
+  );
 
   describe('policy', () => {
     const policy = policyFromWorkspace({

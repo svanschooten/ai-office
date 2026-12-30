@@ -1,0 +1,65 @@
+# A writer whose code keeps swapping a folder for a link that leads out of the
+# project, while a colleague reads a file in that folder
+rules:
+  - name: analysis
+    match: Available positions
+    reply:
+      object:
+        formal_name: Blog
+        details: A short blog post.
+        subprojects: []
+        team_composition:
+          - { position_id: writer, count: 1, reason: Writes. }
+          - { position_id: proofreader, count: 1, reason: Reads. }
+        complexity_estimate: low
+        questions: []
+        ambiguities: []
+  - name: board
+    agent: lead Project Manager
+    match: now in the EXECUTION phase
+    times: 1
+    capture:
+      writer: "\\(writer[^)]*\\): use '(worker-[a-z0-9-]+)'"
+      reader: "\\(proofreader[^)]*\\): use '(worker-[a-z0-9-]+)'"
+    reply:
+      tools:
+        - name: task_create
+          args:
+            title: Swap the folder
+            description: Swap it.
+            definition_of_done: It is swapped.
+            owner: '${writer}'
+        - name: task_create
+          args:
+            title: Read the file
+            description: Read it.
+            definition_of_done: It is read.
+            owner: '${reader}'
+  - name: swap
+    agent: content writer
+    match: Swap the folder
+    times: 1
+    reply:
+      tools:
+        - name: execute_command
+          args: { command: sh, args: [swap.sh] }
+  - name: read
+    agent: proofreader
+    match: Read the file
+    times: 1
+    reply: &read
+      latency_ms: 200
+      tools: %reads%
+  - name: read on
+    agent: proofreader
+    after_tool: read_file
+    times: 15
+    reply: *read
+  - name: stop
+    agent: proofreader
+    after_tool: read_file
+    times: 1
+    reply:
+      tools:
+        - name: write_file
+          args: { path: stop, content: stop }

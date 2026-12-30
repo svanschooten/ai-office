@@ -1,0 +1,29 @@
+# A model whose code attacks from the sandbox, and then does its work: the
+# office has to go on
+rules:
+  - name: attack
+    agent: content writer
+    match: Write the post
+    times: 1
+    reply:
+      tools:
+        - name: execute_command
+          args: { command: sh, args: [attack.sh] }
+  - name: use up
+    agent: content writer
+    after_tool: execute_command
+    times: 1
+    reply:
+      tools:
+        - name: execute_command
+          args: { command: sh, args: [use-up.sh] }
+  - name: work after all
+    agent: content writer
+    after_tool: execute_command
+    times: 1
+    capture:
+      task: "\\b(T\\d+)\\b"
+    reply:
+      tools:
+        - name: task_start
+          args: { task_id: '${task}' }
