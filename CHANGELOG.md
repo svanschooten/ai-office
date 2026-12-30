@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **When the PC, WSL or a model stops:** [a new guide](docs/guides/when-things-stop.md) says for each case what the office does and what you do. These were fixed along the way:
+  - After a power failure, what the office had saved is still there. Before, the last changes could be lost, and a save point that was cut off could stop the next ones.
+  - After the PC slept, the office goes on within a minute, and doesn't take the hours of sleep for a worker or task that stands still, or for a model that was too slow.
+  - A model that is unloaded or crashes during an answer is asked again. When none is loaded, its workers are paused with one notice, instead of giving up on their messages.
+  - Stopping the office while it starts now stops it in order.
+  - A web search or the shared benchmark results no longer hang when the other side never finishes its answer.
+
 ## 0.7.1 (2026-12-30)
 
 Fixes that keep your projects apart and your git safer, and three small additions. Update if you have 0.7.0.
