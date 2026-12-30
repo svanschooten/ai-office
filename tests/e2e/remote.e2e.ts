@@ -665,7 +665,16 @@ describe('the CLI against a remote office', () => {
         'Too early',
         '--yes'
       );
-      await cli('connection', 'approve', saying('Hello'), '--yes');
+      // The service wants a yes of its own first
+      mcp.question = {
+        message: 'Greet everyone?',
+        requestedSchema: { type: 'object', properties: {} },
+      };
+      expect(
+        await cli('connection', 'approve', saying('Hello'), '--yes')
+      ).toMatchObject({ state: 'asks', question: { text: 'Greet everyone?' } });
+      await cli('connection', 'answer', saying('Hello'), 'yes', '--yes');
+      expect(mcp.said).toEqual([{ action: 'accept', content: {} }]);
       expect(await cli('connection', 'call', saying('Hello'))).toMatchObject({
         state: 'sent',
       });

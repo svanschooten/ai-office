@@ -27,7 +27,7 @@ export class SignInNeededError extends UpstreamError {
 }
 
 /** Renewed this long before it ends, so a call doesn't outlive it. */
-const EARLY_MS = 2 * 60_000;
+const EARLY_MS = 15 * 60_000;
 
 /** Errors after which only signing in again helps. */
 const ENDED = ['invalid_grant', 'invalid_client', 'deleted_client'];
