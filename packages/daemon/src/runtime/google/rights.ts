@@ -23,7 +23,7 @@ const RIGHTS: Record<string, { read: Right[]; send: Right[] }> = {
       right('calendar.events.readonly', 'read your appointments'),
       right('calendar.events.freebusy', 'see when you are free or busy'),
     ],
-    send: [right('calendar.events', 'add and change appointments')],
+    send: [right('calendar.events', 'add, change and delete appointments')],
   },
 };
 

@@ -215,8 +215,10 @@ export class GoogleSignIn implements SignInService {
 
   private listen(id: string, pending: Pending, port: number): void {
     pending.server.on('request', (req, res) => {
-      const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+      // Anything on this computer can ask, also for what is no address
+      const url = URL.parse(req.url ?? '/', 'http://127.0.0.1');
       const right =
+        url !== null &&
         req.method === 'GET' &&
         req.headers.host === `127.0.0.1:${port}` &&
         url.pathname === PATH &&

@@ -375,7 +375,7 @@ ai-office connection add google-calendar
 
 **2. Give the office the client ID and secret** that Google shows. The ID ends in `.apps.googleusercontent.com`. They are kept in `secrets.yaml`, readable by you alone, and never shown again. In the terminal, `--client-id <id> --client-secret -` reads the secret from stdin.
 
-**3. Choose what it may do.** By default it can only read. *Read, send and change* (`--sending`) adds writing drafts and sending mail, or adding and changing appointments. It never asks to delete or label mail. Each call asks you first, unless you say otherwise. Google can ask for an approval of its own for some actions, such as sending mail; the office can't pass that on yet, so these may fail.
+**3. Choose what it may do.** By default it can only read. *Read, send and change* (`--sending`) adds writing drafts and sending mail, or adding, changing and deleting appointments. It never asks to delete or label mail. Each call asks you first, unless you say otherwise. Google can ask for an approval of its own for some actions, such as sending mail; the office can't pass that on yet, so these may fail.
 
 **4. Sign in.** Open the address the office shows. Google may warn that it hasn't verified the app: it is your own client, so press *Advanced* and then *Go to …*. Leave the boxes ticked.
 
