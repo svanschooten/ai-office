@@ -2,10 +2,13 @@
 
 ## Unreleased
 
-- **Dialogs on a phone** fit the screen, with room beside them to touch and a close button that stays in view.
-- **Notifications in Chrome and most other browsers on Android:** the office says that they show no popups for a page, where it said that they were allowed.
 - **What the office remembers of you:** `ai-office memory add "I write British English"` tells every worker of all your projects, once. At most 20 short facts, which you can list, change and remove; the event log never has their text. Leave a project out with `--no-memory` or `ai-office project memory off`. Benchmarks never get them. See [what the office remembers](docs/operations.md#what-the-office-remembers-of-you). Not in the web UI and the building yet.
 - **Facts the office suggests:** `ai-office memory suggest on` lets it draft facts to remember from what you type for a project: answers, reasons and changes, never what a worker, a file or a website says. It is off at first, and no worker gets one before you approve it with `ai-office memory approve`.
+
+## 0.6.1 (2026-12-30)
+
+- **Dialogs on a phone** fit the screen, with room beside them to touch and a close button that stays in view.
+- **Notifications in Chrome and most other browsers on Android:** the office says that they show no popups for a page, where it said that they were allowed.
 
 ## 0.6.0 (2026-12-30)
 
