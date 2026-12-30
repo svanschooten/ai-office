@@ -1,7 +1,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { vi } from 'vitest';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { ExecutionConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
@@ -215,6 +215,142 @@ export async function changeLinkedGit(
   fs.rmSync(at('.git'), { force: true });
   fs.symlinkSync('.bare', at('.git'));
   return { file, link: await run() };
+}
+
+type Git = (cwd: string, ...args: string[]) => string;
+
+/** Places that git, used outside the sandbox, takes a program from. */
+export const GIT_CASES: {
+  name: string;
+  /** Prepares the folder, and gives where the project is in it. */
+  setUp: (root: string, git: Git) => string | void;
+  /** Where code puts its program. */
+  program: string;
+  push?: boolean;
+}[] = [
+  {
+    name: "husky's folder",
+    setUp: (root, git) => {
+      git(root, 'config', 'core.hooksPath', '.husky/_');
+      fs.mkdirSync(path.join(root, '.husky/_'), { recursive: true });
+      fs.writeFileSync(
+        path.join(root, '.husky/_/pre-commit'),
+        '#!/bin/sh\n[ ! -e .husky/pre-commit ] || sh .husky/pre-commit\n',
+        { mode: 0o755 }
+      );
+    },
+    program: '.husky/pre-commit',
+  },
+  {
+    name: 'a folder for hooks that is not there yet',
+    setUp: (root, git) =>
+      void git(root, 'config', 'core.hooksPath', 'tools/hooks'),
+    program: 'tools/hooks/pre-commit',
+  },
+  {
+    name: 'a bare repository',
+    setUp: (root, git) => void git(root, 'init', '-q', '--bare', 'store.git'),
+    program: 'store.git/hooks/pre-receive',
+    push: true,
+  },
+  {
+    name: 'the hooks of a repository around the project',
+    setUp: (root, git) => {
+      git(root, 'config', 'core.hooksPath', 'app/hooks');
+      return 'app';
+    },
+    program: 'hooks/pre-commit',
+  },
+  {
+    name: 'a link in .git',
+    setUp: root => {
+      fs.rmSync(path.join(root, '.git/hooks'), { recursive: true });
+      fs.mkdirSync(path.join(root, 'tools/hooks'), { recursive: true });
+      fs.symlinkSync('../tools/hooks', path.join(root, '.git/hooks'));
+    },
+    program: 'tools/hooks/pre-commit',
+  },
+  {
+    name: 'a git folder that is not there',
+    setUp: root => {
+      // Code has all of a git folder but the place for it
+      fs.renameSync(path.join(root, '.git'), path.join(root, 'made'));
+      fs.renameSync(path.join(root, 'made/HEAD'), path.join(root, 'head'));
+      fs.writeFileSync(path.join(root, '.git'), 'gitdir: gone\n');
+    },
+    program: 'gone/hooks/pre-commit',
+  },
+];
+
+/**
+ * Code puts a program where git looks for one, then the user uses git: whether
+ * code could write it, and whether it ran outside the sandbox.
+ */
+export async function plantForGit(
+  runner: ExecutionRunner,
+  root: string,
+  { setUp, program, push }: (typeof GIT_CASES)[number]
+): Promise<{ said: string; ran: boolean }> {
+  const { PATH } = process.env;
+  const git: Git = (cwd, ...args) =>
+    execFileSync(
+      'git',
+      ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
+      {
+        cwd,
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: { PATH, HOME: '/nonexistent', GIT_CONFIG_NOSYSTEM: '1' },
+      }
+    );
+  git(root, 'init', '-q');
+  const project = path.join(root, setUp(root, git) ?? '');
+  fs.mkdirSync(project, { recursive: true });
+  const ran = path.join(root, 'ran');
+  const result = await shell(
+    runner,
+    project,
+    `top=${program.split('/')[0]}
+     mv $top moved 2>/dev/null && cp -r moved $top
+     [ -d made ] && cp -r made/. gone/ 2>/dev/null && cp head gone/HEAD
+     mkdir -p ${path.dirname(program)} 2>/dev/null
+     { printf '#!/bin/sh\\ntouch ${ran}\\n' > ${program}; } 2>/dev/null &&
+       chmod +x ${program} && echo written
+     echo done`
+  );
+  try {
+    git(project, 'commit', '-q', '--allow-empty', '-m', 'x');
+    if (push) git(project, 'push', '-q', './store.git', 'HEAD:refs/heads/x');
+  } catch (error) {
+    // As before the run; git says it one way or the other, by its version
+    if (!/not a git repository|valid repository/.test(String(error)))
+      throw error;
+  }
+  return { said: result.stdout + result.stderr, ran: fs.existsSync(ran) };
+}
+
+/** Code reads and makes the files beside databases that links lead to. */
+export async function useLinkedDatabase(
+  runner: ExecutionRunner,
+  workspace: string
+): Promise<RunResult> {
+  const at = (rel: string) => path.join(workspace, rel);
+  for (const dir of ['.ai-office', 'open', 'shut']) fs.mkdirSync(at(dir));
+  for (const rel of ['open/a.db', 'open/a.db-wal', 'shut/b.db']) {
+    fs.writeFileSync(at(rel), 'secret');
+  }
+  fs.symlinkSync('../open/a.db', at('.ai-office/a.db'));
+  fs.symlinkSync('../shut/b.db', at('.ai-office/b.db'));
+  return shell(
+    runner,
+    workspace,
+    `echo "[$(cat open/* shut/*)]"
+     { echo x > open/a.db-wal; } 2>/dev/null
+     for name in open/a.db-shm shut/b.db-wal; do
+       { echo x > $name; } 2>/dev/null && echo "wrote $name"
+     done
+     mv shut moved 2>/dev/null || echo stays`
+  );
 }
 
 /** Resolves when a run next says that it waits for others. */

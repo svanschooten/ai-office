@@ -1,9 +1,21 @@
 import * as fs from 'node:fs';
+import * as os from 'node:os';
 import * as path from 'node:path';
 import { GUARD_ARGS, guardSandbox } from './bwrap-sandbox';
-import { openInternetOnly, problemOf } from './internet-only';
+import {
+  InternetOnlyError,
+  openInternetOnly,
+  ownNameServer,
+  problemOf,
+  socketFilter,
+  type OpenedNetwork,
+} from './internet-only';
 import { failure, hostToolEnv, spawnBounded } from './process';
-import { findProtectedPaths, type ProtectedPath } from './protected-paths';
+import {
+  envFor,
+  findProtectedPaths,
+  type ProtectedPath,
+} from './protected-paths';
 import type { SandboxRoom } from './sandbox-room';
 import { withProtectedPaths } from './sandbox-turns';
 import {
@@ -67,11 +79,24 @@ export class BwrapRunner implements ExecutionRunner {
     request: RunRequest,
     found?: ProtectedPath[],
     /** With `egress`: the files of the network it is started in. */
-    netFiles?: string
+    netFiles?: string,
+    /** Whether it gets a filter for its sockets, on fd 5. */
+    filtered = false
   ): Promise<string[]> {
     const workspace = resolveWorkspace(request.workspace);
     const network = request.network ?? this.config.network;
-    const env = sandboxEnv(this.config.env, request.env);
+    const protectedPaths =
+      found ??
+      (await findProtectedPaths(
+        workspace,
+        request.forbiddenPaths,
+        request.signal
+      ));
+    const env = sandboxEnv(
+      envFor(protectedPaths),
+      this.config.env,
+      request.env
+    );
     if (network === 'egress' && netFiles === undefined) {
       throw new Error('The internet needs a network of its own');
     }
@@ -90,9 +115,10 @@ export class BwrapRunner implements ExecutionRunner {
         ? [
             ...['--uid', String(process.getuid?.() ?? 0)],
             ...['--gid', String(process.getgid?.() ?? 0)],
-            ...['--cap-drop', 'ALL', '--seccomp', '5'],
+            ...['--cap-drop', 'ALL'],
           ]
         : []),
+      ...(filtered ? ['--seccomp', '5'] : []),
       '--clearenv',
     ];
     for (const [key, value] of Object.entries(env)) {
@@ -126,13 +152,6 @@ export class BwrapRunner implements ExecutionRunner {
       SANDBOX_WORKSPACE
     );
     // Git and office folders stay read-only; secrets and databases are hidden.
-    const protectedPaths =
-      found ??
-      (await findProtectedPaths(
-        workspace,
-        request.forbiddenPaths,
-        request.signal
-      ));
     for (const entry of protectedPaths) {
       const target = `${SANDBOX_WORKSPACE}/${entry.rel}`;
       if (entry.mode === 'locked') {
@@ -162,14 +181,21 @@ export class BwrapRunner implements ExecutionRunner {
         request.forbiddenPaths,
         request.signal,
         async paths => {
-          const safe = (request.network ?? this.config.network) === 'egress';
-          const net = safe ? await openInternetOnly() : undefined;
-          let filter: number | undefined;
+          const network = request.network ?? this.config.network;
+          // With your own network it may reach this computer anyway
+          const filter =
+            network === 'own_network' ? undefined : openSocketFilter();
+          let net: OpenedNetwork | undefined;
           try {
-            const args = await this.buildArgs(request, paths, net?.files);
+            if (network === 'egress') net = await this.openInternetOnly();
+            const args = await this.buildArgs(
+              request,
+              paths,
+              net?.files,
+              filter !== undefined
+            );
             // It may have been cancelled while the files were looked through
             request.signal?.throwIfAborted();
-            if (net) filter = fs.openSync(path.join(net.files, 'filter'), 'r');
             const [file, ...rest] = [
               ...(net?.enter ?? []),
               ...[this.binary, ...GUARD_ARGS, ...args],
@@ -197,7 +223,16 @@ export class BwrapRunner implements ExecutionRunner {
   }
 
   internetOnlyProblem(): Promise<string | undefined> {
-    return problemOf(async () => (await openInternetOnly()).close());
+    return problemOf(async () => (await this.openInternetOnly()).close());
+  }
+
+  private async openInternetOnly(): Promise<OpenedNetwork> {
+    if (socketFilter() === undefined) {
+      throw new InternetOnlyError(`not on a ${process.arch} processor`);
+    }
+    return openInternetOnly(
+      this.config.quad9 ? undefined : ownNameServer(true)
+    );
   }
 
   /** Keep merged-/usr symlinks (e.g. /bin -> usr/bin) as symlinks. */
@@ -212,5 +247,19 @@ export class BwrapRunner implements ExecutionRunner {
       return ['--symlink', fs.readlinkSync(dir), dir];
     }
     return ['--ro-bind', dir, dir];
+  }
+}
+
+/** The filter as an open file without a name, to close after the run. */
+function openSocketFilter(): number | undefined {
+  const filter = socketFilter();
+  if (filter === undefined) return undefined;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-filter-'));
+  try {
+    const file = path.join(dir, 'filter');
+    fs.writeFileSync(file, filter);
+    return fs.openSync(file, 'r');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 }

@@ -25,5 +25,6 @@ In [decision 038](../decisions/038-internet-without-your-own-network.md):
 - `own_network` is the separate choice, for the office or a position, and asks for your yes.
 - The kernel's rules in the sandbox's own network keep it, with bubblewrap and Docker, on
   Linux. Podman, rootless Docker and a Mac refuse it: nobody has tried them yet.
-- No IPv6, and names are looked up at Quad9.
+- No IPv6, and names are looked up at Quad9, or with `execution.quad9` off at this computer's
+  own name server.
 - Not made: a list of addresses that are allowed on top.

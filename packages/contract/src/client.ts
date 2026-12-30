@@ -1738,6 +1738,8 @@ export type Settings = {
       runner: 'auto' | 'docker' | 'podman' | 'bwrap' | 'disabled';
       /** egress lets that code reach the internet, but not your own network or this machine. own_network lets it reach those too, such as your router and other computers. A position can say otherwise. */
       network: 'none' | 'egress' | 'own_network';
+      /** Who looks up names for code that may reach the internet only. On: Quad9, a public service, which sees the names; names of devices in your house don't work. Off: the name server this computer uses itself, so your router or provider sees them, and that code can look up the names of devices in your house, but not reach them. */
+      quad9: boolean;
       /** The container image it runs in. */
       image: string;
       /** What take_screenshot runs in: an image with Node.js and Chromium. */
@@ -3374,6 +3376,12 @@ export type PostPositionsByIdOwnNetworkQuery = {
 
 export type PostPositionsByIdOwnNetworkResponse = Position;
 
+export type DeletePositionsByIdOwnNetworkQuery = {
+  project?: string | undefined;
+};
+
+export type DeletePositionsByIdOwnNetworkResponse = Position;
+
 export type GetPlaybooksQuery = {
   cursor?: string | undefined;
   limit?: number | undefined;
@@ -3855,6 +3863,7 @@ export type PatchSettingsBody = {
           | null
           | undefined;
         network?: 'none' | 'egress' | 'own_network' | null | undefined;
+        quad9?: boolean | null | undefined;
         image?: string | null | undefined;
         browser_image?: string | null | undefined;
         memory_mb?: number | null | undefined;
@@ -5942,6 +5951,19 @@ export abstract class ApiClient extends ApiTransport {
       'POST',
       `/positions/${encodeURIComponent(id)}/own-network`,
       { body, query, ...options, route: '/positions/{id}/own-network' }
+    );
+  }
+
+  /** Take back that the workers of a template may reach your own network, also in its earlier versions */
+  deletePositionsByIdOwnNetwork(
+    id: string,
+    query: DeletePositionsByIdOwnNetworkQuery = {},
+    options: RequestOptions = {}
+  ): Promise<DeletePositionsByIdOwnNetworkResponse> {
+    return this.request(
+      'DELETE',
+      `/positions/${encodeURIComponent(id)}/own-network`,
+      { query, ...options, route: '/positions/{id}/own-network' }
     );
   }
 

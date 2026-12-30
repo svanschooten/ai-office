@@ -167,6 +167,19 @@ async function allowNetwork() {
   }, [keys.positions, keys.positionDetail(position.id)]);
 }
 
+/** The saved template has your yes. */
+const allowed = computed(() => {
+  const position = detail.data.value?.position;
+  return position?.config.execution?.network === 'own_network' && !waits.value;
+});
+async function withdrawNetwork() {
+  const position = detail.data.value?.position;
+  if (position === undefined) return;
+  await run(async () => {
+    await api.deletePositionsByIdOwnNetwork(position.id);
+  }, [keys.positions, keys.positionDetail(position.id)]);
+}
+
 async function save(agreed: string[] = []) {
   risks.value = [];
   const confirm = agreed.length === 0 ? {} : { confirm: agreed.join(',') };
@@ -251,6 +264,9 @@ async function reloadWorkers() {
       </span>
       <button v-if="waits && !changed" class="button small" type="button" :disabled="busy" @click="allowNetwork">
         Allow it
+      </button>
+      <button v-else-if="allowed && !changed" class="button small" type="button" :disabled="busy" @click="withdrawNetwork">
+        Take back your yes
       </button>
     </div>
     <ConfirmRisks :risks="risks" @agree="save(risks.map(r => r.path))" @cancel="risks = []" />

@@ -11772,6 +11772,66 @@
             }
           }
         }
+      },
+      "delete": {
+        "operationId": "deletePositionsByIdOwnNetwork",
+        "summary": "Take back that the workers of a template may reach your own network, also in its earlier versions",
+        "tags": [
+          "positions"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Position"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/playbooks": {
@@ -15952,6 +16012,12 @@
                               {
                                 "type": "null"
                               }
+                            ]
+                          },
+                          "quad9": {
+                            "type": [
+                              "boolean",
+                              "null"
                             ]
                           },
                           "image": {
@@ -23947,6 +24013,11 @@
                       "own_network": "The internet and your own network"
                     }
                   },
+                  "quad9": {
+                    "default": true,
+                    "description": "Who looks up names for code that may reach the internet only. On: Quad9, a public service, which sees the names; names of devices in your house don't work. Off: the name server this computer uses itself, so your router or provider sees them, and that code can look up the names of devices in your house, but not reach them.",
+                    "type": "boolean"
+                  },
                   "image": {
                     "default": "node:22-bookworm",
                     "description": "The container image it runs in.",
@@ -23998,6 +24069,7 @@
                 "required": [
                   "runner",
                   "network",
+                  "quad9",
                   "image",
                   "browser_image",
                   "memory_mb",

@@ -238,6 +238,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `PUT /positions/{id}` | Replace your own copy of a template | `admin` | `?confirm?` `yaml` |
 | `GET /positions/{id}` | A position template, with its source | `admin` | `?project?` |
 | `POST /positions/{id}/own-network` | Let the workers of a template reach your own network | `admin` | `?project?` `version` |
+| `DELETE /positions/{id}/own-network` | Take back that the workers of a template may reach your own network, also in its earlier versions | `admin` | `?project?` |
 
 ## playbooks
 
