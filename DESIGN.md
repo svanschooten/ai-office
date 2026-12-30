@@ -2076,8 +2076,9 @@ goes to every model that works for you, some of them on other people's computers
   workers hired before.
 - What you say about a project goes first. The instructions also say not to put anything
   about you in files, messages or web searches unless the work asks for it. That is a
-  request to a model, not a lock: don't have the office remember a password, or anything that
-  may not leave your computer.
+  request to a model, not a lock, and any tool that reaches the outside sends its arguments
+  there, one that only reads too: don't have the office remember a password, or anything
+  that may not leave your computer.
 - You can leave a project out, when you create it or later. Its agents then get none.
 - They go to whichever model does the work, hosted ones too, as the project's own text does.
   The rule per project on where its text may go will hold for them as well.
