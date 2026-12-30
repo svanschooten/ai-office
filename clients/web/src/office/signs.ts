@@ -37,6 +37,8 @@ export interface Signs {
   notes?: readonly Hung[];
   /** Drafted lessons that wait for the user: paper in the tray on their shelf. */
   proposals?: number;
+  /** Facts to remember that wait for the user: a slip in the penthouse's notebook. */
+  facts?: number;
   /** One per backend, in the engine room. */
   racks?: readonly Hung[];
   /** A tool still needs setting up: a card on the workbench. */
@@ -234,7 +236,7 @@ const PARCELS = 3;
 
 /** The frame of each thing that changes, by the frame its map names. */
 export function framesOf(signs: Signs | undefined): ReadonlyMap<string, string> {
-  const { tray = 0, thinking = false, note = false, undeliverable = 0, requests = 0, unready = false, proposals = 0, delivered = 0, routines = 'none', sign = 'sign-go-none' } = signs ?? {};
+  const { tray = 0, thinking = false, note = false, undeliverable = 0, requests = 0, unready = false, proposals = 0, delivered = 0, routines = 'none', facts = 0, sign = 'sign-go-none' } = signs ?? {};
   return new Map([
     ['tray', tray === 0 ? 'tray' : `tray-${tray === 1 ? 1 : tray < 5 ? 2 : 3}`],
     ['pinboard', requests === 0 ? 'pinboard' : `pinboard-${Math.min(requests, CARDS)}`],
@@ -242,6 +244,7 @@ export function framesOf(signs: Signs | undefined): ReadonlyMap<string, string> 
     ['bench', unready ? 'bench-note' : 'bench'],
     ['delivery', delivered === 0 ? 'delivery' : `delivery-${Math.min(delivered, PARCELS)}`],
     ['calendar', routines === 'none' ? 'calendar' : `calendar-${routines}`],
+    ['memory', facts > 0 ? 'memory-new' : 'memory'],
     ['lamp', thinking ? 'lamp-on' : 'lamp'],
     ['reception', note ? 'reception-note' : 'reception'],
     ['sign-go-none', sign],

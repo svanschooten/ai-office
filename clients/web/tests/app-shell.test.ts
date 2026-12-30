@@ -12,6 +12,7 @@ vi.mock('@/api/queries', () => ({
   useProjects: () => query([]),
   usePendingStaff: () => query([]),
   useLessonProposals: () => query([]),
+  useMemoryProposals: () => query({ items: [{ id: 'P1' }, { id: 'P2' }], enabled: true }),
   useNotifications: () => query(undefined),
 }));
 vi.mock('@/api/client', () => ({ may: () => true, session: {}, signOut: vi.fn() }));

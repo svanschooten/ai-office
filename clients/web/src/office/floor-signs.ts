@@ -6,7 +6,7 @@ import type { WebSearch } from '@svanschooten/ai-office-contract';
 import { computed, type Ref } from 'vue';
 import { may } from '@/api/client';
 import { waits } from '@/lib/result';
-import { useLessonProposals, useNotesOf, usePositions, useRoutines, useSnapshot, useStatus, useTasksOf, useUsages } from '@/api/queries';
+import { useLessonProposals, useMemoryProposals, useNotesOf, usePositions, useRoutines, useSnapshot, useStatus, useTasksOf, useUsages } from '@/api/queries';
 import { useBackends, usePlaybooks, useWebSearch } from '@/api/settings';
 import { useBin } from './bin';
 import { projectsOf, type Building, type Floor } from './model';
@@ -56,6 +56,9 @@ export function useFloorSigns(
   const drafts = useLessonProposals(inLibrary);
   const proposals = computed(() => (inLibrary.value ? (drafts.data.value?.length ?? 0) : 0));
 
+  const suggested = useMemoryProposals(on('penthouse'));
+  const facts = computed(() => suggested.data.value?.items.length ?? 0);
+
   // HR and the engine room take the `admin` scope, as what is asked for here does
   const inHr = on('hr');
   const positions = usePositions(() => inHr.value);
@@ -94,6 +97,7 @@ export function useFloorSigns(
       playbooks: books.value,
       notes: binders.value,
       proposals: proposals.value,
+      facts: facts.value,
       unready: unready.value,
       requests: waiting.filter(w => w.kind === 'staff').length,
     };
@@ -102,5 +106,5 @@ export function useFloorSigns(
   const hung = computed(() =>
     [meters, drawers, crates, racks, benches, books, binders].flatMap(row => row.value.map(({ opens, name }) => ({ opens, name })))
   );
-  return { signs, hung, undeliverable, proposals, delivered, stopped, archived };
+  return { signs, hung, undeliverable, proposals, facts, delivered, stopped, archived };
 }

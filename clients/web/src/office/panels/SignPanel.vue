@@ -1,10 +1,11 @@
 <script setup lang="ts">
-/** The sign on a project's floor: whether it goes on, and what it may spend. */
+/** The sign on a project's floor: whether it goes on, what it may spend, and whether it uses the memory. */
 import type { Project } from '@svanschooten/ai-office-contract';
 import { Pause } from '@lucide/vue';
 import { ref, watch } from 'vue';
 import { useUsage } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
+import ProjectMemory from '@/components/memory/ProjectMemory.vue';
 import ProjectPause from '@/components/project/ProjectPause.vue';
 import ProjectSpend from '@/components/project/ProjectSpend.vue';
 import StateBadge from '@/components/StateBadge.vue';
@@ -33,6 +34,7 @@ watch(() => props.project.status, () => (error.value = null));
   </div>
   <ErrorNote :error="error ?? usage.error.value" />
   <ProjectSpend :project="project" :usage="usage.data.value" :name-of="nameOf" />
+  <ProjectMemory :project="project" />
   <div class="row">
     <ProjectLink :id="project.id" />
   </div>

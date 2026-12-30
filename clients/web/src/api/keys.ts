@@ -46,6 +46,9 @@ export const keys = {
   lessons: ['lessons'] as const,
   lessonsOf: (project: string | undefined) => ['lessons', 'list', project ?? ''] as const,
   lessonProposals: ['lessons', 'proposals'] as const,
+  /** What the office remembers of the user, and under it the proposals. */
+  memory: ['memory'] as const,
+  memoryProposals: ['memory', 'proposals'] as const,
   usage: ['usage'] as const,
   /** One project's, or the whole office's. */
   usageOf: (project: string | undefined) => ['usage', project ?? ''] as const,
@@ -136,6 +139,8 @@ export function staleAfter(event: ApiEvent): Stale[] {
       ];
     case 'lesson':
       return [all(keys.lessons), all(keys.inbox)];
+    case 'memory':
+      return [all(keys.memory), all(keys.inbox)];
     case 'routine':
       return [all(keys.routines)];
     case 'task':
@@ -204,6 +209,8 @@ export function staleAfter(event: ApiEvent): Stale[] {
         only(keys.notifications),
         // Their limit may be another, and that of projects without a budget
         all(keys.lessons),
+        // Whether facts are suggested
+        all(keys.memory),
         all(keys.usage),
         ...((event.data as { file?: string } | undefined)?.file === 'ceo.yaml'
           ? [only(keys.snapshot), only(keys.status)]

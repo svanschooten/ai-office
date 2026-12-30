@@ -74,13 +74,15 @@ interface NewProject {
   rootDirectory: string;
   /** Unset for those of the office's settings. */
   checkpoints: NewCheckpoint[] | undefined;
+  /** Leave out what the office remembers of the user. */
+  withoutMemory: boolean;
 }
-const nothing = (): NewProject => ({ name: '', description: '', rootDirectory: '', checkpoints: undefined });
+const nothing = (): NewProject => ({ name: '', description: '', rootDirectory: '', checkpoints: undefined, withoutMemory: false });
 export const newProject = reactive<NewProject>(nothing());
 export const forgetNewProject = () => Object.assign(newProject, nothing());
 
 /** The small job being described, the same way. */
-const NO_JOB = { name: '', description: '', rootDirectory: '', position: '', backend: '', model: '' };
+const NO_JOB = { name: '', description: '', rootDirectory: '', position: '', backend: '', model: '', withoutMemory: false };
 export const newJob = reactive({ ...NO_JOB, limits: { cost: '', tokens: '' } });
 export const forgetNewJob = () => Object.assign(newJob, NO_JOB, { limits: { cost: '', tokens: '' } });
 

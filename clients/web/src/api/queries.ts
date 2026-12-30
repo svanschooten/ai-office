@@ -386,6 +386,23 @@ export function useLessonProposals(enabled: MaybeRefOrGetter<boolean> = true) {
   });
 }
 
+/** The facts the office remembers of the user, and the most there can be. */
+export function useMemory() {
+  return useQuery({
+    queryKey: keys.memory,
+    queryFn: ({ signal }) => api.getMemory({ signal }),
+  });
+}
+
+/** Facts drafted from what the user typed that wait for them, and whether any are. */
+export function useMemoryProposals(enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: keys.memoryProposals,
+    queryFn: ({ signal }) => api.getMemoryProposals({ signal }),
+    enabled: () => toValue(enabled),
+  });
+}
+
 const usageOf = (project: string | undefined) => ({
   queryKey: keys.usageOf(project),
   queryFn: ({ signal }: { signal: AbortSignal }) => api.getUsage({ project }, { signal }),
