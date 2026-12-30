@@ -64,6 +64,7 @@ Commands:
   office              Run and check the office
   project             Manage projects
   job                 Small jobs: one worker does it, without a team or a plan
+  routine             Have a small job or a project done at set times
   folder              See and make the folders a project can have
   approve             Approve a team, a plan or proposed staff
   reject              Reject a team, a plan or proposed staff
@@ -862,6 +863,194 @@ Options:
 
 Examples:
   $ ai-office job from-project <id>
+```
+
+## ai-office routine
+
+```text
+Usage: ai-office routine [options] [command]
+
+Have a small job or a project done at set times
+
+Options:
+  -h, --help            display help for command
+
+Commands:
+  add [options] <what>  Add a routine, by default in this folder. This approves each of
+                        its runs
+  list                  List the routines, with when each comes next
+  show <id>             Show a routine and its runs, with results and costs
+  edit [options] <id>   Change a routine, from its next run on
+  pause <id>            Pause a routine; a run that is at work goes on
+  resume <id>           Have a routine go on from its next time
+  run <id>              Start a run now, also of a routine that is paused
+  remove <id>           Remove a routine and its history; what its runs made stays
+
+Examples:
+  $ ai-office routine add "Sum up what changed in this folder in weekly.md" --every monday --at 08:00
+```
+
+## ai-office routine add
+
+```text
+Usage: ai-office routine add [options] <what>
+
+Add a routine, by default in this folder. This approves each of its runs
+
+Arguments:
+  what                What to do, or - to read it from stdin
+
+Options:
+  --every <days>      day, weekday, days such as monday,thursday, or month=1 for a day of
+                      the month
+  --at <times>        One or more times, by the clock of the office's computer:
+                      08:00,13:30
+  -n, --name <name>   Name of the routine
+  -d, --dir <folder>  The folder to work in, on the daemon's machine (default: this one)
+  --team              Make each run a project with a team, and not a small job; needs
+                      --tokens or --cost
+  --tokens <number>   Tokens that each run may use (default for a small job: budgets.job
+                      of the settings)
+  --cost <dollars>    What each run may cost (default for a small job: budgets.job of the
+                      settings)
+  --position <id>     Who does a small job (default: assistant)
+  --backend <id>      Backend, instead of the position's own; with --model
+  --model <model>     Model, instead of the position's own; with --backend
+  -h, --help          display help for command
+
+Examples:
+  $ ai-office routine add "Sum up what changed in this folder in weekly.md" --every monday --at 08:00
+  $ ai-office routine add "Check the links in the docs" --every day --at 08:00,13:30 --cost 0.10
+  $ ai-office routine add "Write a report on last month" --every month=1 --at 07:00 --team --cost 2
+```
+
+## ai-office routine list
+
+```text
+Usage: ai-office routine list [options]
+
+List the routines, with when each comes next
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office routine list
+```
+
+## ai-office routine show
+
+```text
+Usage: ai-office routine show [options] <id>
+
+Show a routine and its runs, with results and costs
+
+Arguments:
+  id          The routine, such as R1: see ai-office routine list
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office routine show R1
+```
+
+## ai-office routine edit
+
+```text
+Usage: ai-office routine edit [options] <id>
+
+Change a routine, from its next run on
+
+Arguments:
+  id                  The routine, such as R1: see ai-office routine list
+
+Options:
+  --what <text>       What to do, or - to read it from stdin
+  --every <days>      day, weekday, days such as monday,thursday, or month=1 for a day of
+                      the month
+  --at <times>        One or more times, such as 08:00,13:30
+  -n, --name <name>   Name of the routine
+  -d, --dir <folder>  The folder to work in
+  --tokens <number>   Tokens that each run may use
+  --cost <dollars>    What each run may cost
+  --position <id>     Who does a small job (default: assistant)
+  --backend <id>      Backend, instead of the position's own; with --model
+  --model <model>     Model, instead of the position's own; with --backend
+  --no-own-budget     Back to budgets.job of the settings
+  -h, --help          display help for command
+
+Examples:
+  $ ai-office routine edit R1 --every weekday --at 09:00
+  $ ai-office routine edit R1 --cost 0.50
+```
+
+## ai-office routine pause
+
+```text
+Usage: ai-office routine pause [options] <id>
+
+Pause a routine; a run that is at work goes on
+
+Arguments:
+  id          The routine, such as R1: see ai-office routine list
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office routine pause R1
+```
+
+## ai-office routine resume
+
+```text
+Usage: ai-office routine resume [options] <id>
+
+Have a routine go on from its next time
+
+Arguments:
+  id          The routine, such as R1: see ai-office routine list
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office routine resume R1
+```
+
+## ai-office routine run
+
+```text
+Usage: ai-office routine run [options] <id>
+
+Start a run now, also of a routine that is paused
+
+Arguments:
+  id          The routine, such as R1: see ai-office routine list
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office routine run R1
+```
+
+## ai-office routine remove
+
+```text
+Usage: ai-office routine remove [options] <id>
+
+Remove a routine and its history; what its runs made stays
+
+Arguments:
+  id          The routine, such as R1: see ai-office routine list
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office routine remove R1
 ```
 
 ## ai-office folder

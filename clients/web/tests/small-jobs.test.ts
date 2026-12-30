@@ -24,6 +24,8 @@ vi.mock('@/api/queries', () => ({
   useProject: () => ({ data: ref({ project: projects.value[0], etag: '"1"' }), error: ref(null) }),
   useProposal: () => ({ data: proposal, error: ref(null) }),
   useCheckpoints: none,
+  usePlan: none,
+  useAnswers: none,
   useSnapshot: none,
   useUsage: none,
   useThreads: none,

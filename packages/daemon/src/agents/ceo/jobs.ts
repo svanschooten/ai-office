@@ -372,7 +372,7 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
   }
 
   /** Who is to do it. Throws when that can't be. */
-  private hireFor(
+  hireFor(
     params: Pick<
       StartJobParams,
       'rootDirectory' | 'position' | 'backend' | 'model'
