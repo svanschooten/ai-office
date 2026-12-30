@@ -382,6 +382,8 @@ export type ApiEvent = {
     | 'project.archived'
     | 'project.status_reported'
     | 'project.manager_lost'
+    | 'routine.changed'
+    | 'routine.run'
     | 'task.created'
     | 'task.updated'
     | 'task.checks'
@@ -617,6 +619,8 @@ export type LogEntry = {
     | 'project.archived'
     | 'project.status_reported'
     | 'project.manager_lost'
+    | 'routine.changed'
+    | 'routine.run'
     | 'task.created'
     | 'task.updated'
     | 'task.checks'
@@ -1212,6 +1216,42 @@ export type RestorePreview = {
   version: string;
 };
 
+export type Routine = {
+  id: string;
+  name: string;
+  kind: 'job' | 'project';
+  description: string;
+  rootDirectory: string;
+  schedule: Schedule;
+  budget?:
+    | {
+        tokens?: number | undefined;
+        cost?: number | undefined;
+      }
+    | undefined;
+  position?: string | undefined;
+  backend?: string | undefined;
+  model?: string | undefined;
+  status: 'on' | 'paused' | 'stopped';
+  failures: number;
+  nextAt?: string | undefined;
+  lastRun?: RoutineRun | undefined;
+  createdAt: string;
+};
+
+export type RoutineRun = {
+  number: number;
+  routineId: string;
+  dueAt?: string | undefined;
+  startedAt: string;
+  endedAt?: string | undefined;
+  outcome: 'running' | 'completed' | 'failed' | 'cancelled' | 'skipped';
+  projectId?: string | undefined;
+  note?: string | undefined;
+  tokens: number;
+  cost: number;
+};
+
 export type SavePoint = {
   id: string;
   projectId: string;
@@ -1238,6 +1278,22 @@ export type SavePoint = {
       }
     | undefined;
   error?: string | undefined;
+};
+
+export type Schedule = {
+  at: Array<string>;
+  weekdays?:
+    | Array<
+        | 'sunday'
+        | 'monday'
+        | 'tuesday'
+        | 'wednesday'
+        | 'thursday'
+        | 'friday'
+        | 'saturday'
+      >
+    | undefined;
+  monthDays?: Array<number> | undefined;
 };
 
 export type Settings = {
@@ -2134,6 +2190,84 @@ export type PostJobsByIdContinueBody = {
 export type PostJobsByIdContinueResponse = Project;
 
 export type PostJobsByIdToProjectResponse = Project;
+
+export type GetRoutinesQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetRoutinesResponse = {
+  items: Array<Routine>;
+  nextCursor?: string | undefined;
+};
+
+export type PostRoutinesBody = {
+  name: string;
+  kind?: 'job' | 'project' | undefined;
+  description: string;
+  rootDirectory: string;
+  schedule: Schedule;
+  budget?:
+    | {
+        tokens?: number | undefined;
+        cost?: number | undefined;
+      }
+    | undefined;
+  position?: string | undefined;
+  backend?: string | undefined;
+  model?: string | undefined;
+  acceptOfficeFiles?: boolean | undefined;
+};
+
+export type PostRoutinesResponse = Routine;
+
+export type GetRoutinesByIdResponse = Routine;
+
+export type PatchRoutinesByIdBody = {
+  name?: string | undefined;
+  description?: string | undefined;
+  rootDirectory?: string | undefined;
+  schedule?: Schedule | undefined;
+  budget?:
+    | {
+        tokens?: number | undefined;
+        cost?: number | undefined;
+      }
+    | null
+    | undefined;
+  position?: string | null | undefined;
+  backend?: string | null | undefined;
+  model?: string | null | undefined;
+  acceptOfficeFiles?: boolean | undefined;
+};
+
+export type PatchRoutinesByIdResponse = Routine;
+
+export type DeleteRoutinesByIdResponse = Success;
+
+export type GetRoutinesByIdRunsQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetRoutinesByIdRunsResponse = {
+  items: Array<RoutineRun>;
+  nextCursor?: string | undefined;
+};
+
+export type PostRoutinesByIdPauseResponse = Routine;
+
+export type PostRoutinesByIdResumeBody = {
+  acceptOfficeFiles?: boolean | undefined;
+};
+
+export type PostRoutinesByIdResumeResponse = Routine;
+
+export type PostRoutinesByIdRunBody = {
+  acceptOfficeFiles?: boolean | undefined;
+};
+
+export type PostRoutinesByIdRunResponse = RoutineRun;
 
 export type GetProjectsByIdFilesQuery = {
   folder?: string | undefined;
@@ -3848,6 +3982,115 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('POST', `/jobs/${encodeURIComponent(id)}/to-project`, {
       ...options,
       route: '/jobs/{id}/to-project',
+    });
+  }
+
+  /** The routines, each with its next time and last run */
+  getRoutines(
+    query: GetRoutinesQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetRoutinesResponse> {
+    return this.request('GET', `/routines`, {
+      query,
+      ...options,
+      route: '/routines',
+    });
+  }
+
+  /** Have a small job or a project done at set times */
+  postRoutines(
+    body: PostRoutinesBody,
+    options: RequestOptions = {}
+  ): Promise<PostRoutinesResponse> {
+    return this.request('POST', `/routines`, {
+      body,
+      ...options,
+      route: '/routines',
+    });
+  }
+
+  /** A routine */
+  getRoutinesById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetRoutinesByIdResponse> {
+    return this.request('GET', `/routines/${encodeURIComponent(id)}`, {
+      ...options,
+      route: '/routines/{id}',
+    });
+  }
+
+  /** Change a routine, from its next run on */
+  patchRoutinesById(
+    id: string,
+    body: PatchRoutinesByIdBody,
+    options: RequestOptions = {}
+  ): Promise<PatchRoutinesByIdResponse> {
+    return this.request('PATCH', `/routines/${encodeURIComponent(id)}`, {
+      body,
+      ...options,
+      route: '/routines/{id}',
+    });
+  }
+
+  /** Remove a routine and its history; what its runs made stays */
+  deleteRoutinesById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<DeleteRoutinesByIdResponse> {
+    return this.request('DELETE', `/routines/${encodeURIComponent(id)}`, {
+      ...options,
+      route: '/routines/{id}',
+    });
+  }
+
+  /** The runs of a routine with what they used, the newest first */
+  getRoutinesByIdRuns(
+    id: string,
+    query: GetRoutinesByIdRunsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetRoutinesByIdRunsResponse> {
+    return this.request('GET', `/routines/${encodeURIComponent(id)}/runs`, {
+      query,
+      ...options,
+      route: '/routines/{id}/runs',
+    });
+  }
+
+  /** Pause a routine; a run that is at work goes on */
+  postRoutinesByIdPause(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostRoutinesByIdPauseResponse> {
+    return this.request('POST', `/routines/${encodeURIComponent(id)}/pause`, {
+      ...options,
+      route: '/routines/{id}/pause',
+    });
+  }
+
+  /** Have a routine go on from its next time */
+  postRoutinesByIdResume(
+    id: string,
+    body: PostRoutinesByIdResumeBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostRoutinesByIdResumeResponse> {
+    return this.request('POST', `/routines/${encodeURIComponent(id)}/resume`, {
+      body,
+      ...options,
+      route: '/routines/{id}/resume',
+    });
+  }
+
+  /** Start a run now, also of a routine that is paused */
+  postRoutinesByIdRun(
+    id: string,
+    body: PostRoutinesByIdRunBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostRoutinesByIdRunResponse> {
+    return this.request('POST', `/routines/${encodeURIComponent(id)}/run`, {
+      body,
+      ...options,
+      route: '/routines/{id}/run',
     });
   }
 
