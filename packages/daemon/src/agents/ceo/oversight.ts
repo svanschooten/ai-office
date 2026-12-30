@@ -61,7 +61,12 @@ export interface OversightDeps {
       /** What the user was asked to look at, for the manager. */
       waiting(projectId: ProjectId): Promise<string | undefined>;
       /** The same once the tasks are finished, when the last ones come. */
-      atTheEnd(projectId: ProjectId): Promise<string | undefined>;
+      atTheEnd(
+        projectId: ProjectId,
+        asked: { manager: ManagerRef; summary: string }
+      ): Promise<string | undefined>;
+      /** It is completed: nothing of it waits any more. */
+      forgetCompletion(projectId: ProjectId): Promise<void>;
     };
   };
 }
@@ -142,7 +147,10 @@ export class Oversight implements ProjectOversight {
         mayComplete(project, now);
         if (!sameBoard(checked, now)) return [now, false];
         // What the user wants to see before it is over, with the checks passed
-        waits = await board.checkpoints.atTheEnd(project.id);
+        waits = await board.checkpoints.atTheEnd(project.id, {
+          manager,
+          summary,
+        });
         if (waits !== undefined) return [now, true];
         await office.lifecycle.project(
           project,
@@ -152,7 +160,9 @@ export class Oversight implements ProjectOversight {
         return [now, true];
       });
     } while (!completed);
-    if (waits !== undefined) {
+    if (waits === undefined) {
+      await board.checkpoints.forgetCompletion(project.id);
+    } else {
       return `The project is not completed yet. ${waits}`;
     }
     await events.emit({

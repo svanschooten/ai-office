@@ -214,7 +214,7 @@ ai-office checkpoint add "before the web pages are built"
 |------|----------|
 | `design` | when the design is ready |
 | `milestones` | at each milestone, and again after your answer |
-| `result` | when the project manager completes the project and the required checks passed |
+| `result` | when the project manager completes the project and the required checks passed; approving it completes the project |
 | `cost=5` | when its models cost that many dollars; this needs models with a [price](../SCHEMAS.md) |
 | your own words | when you say |
 
@@ -261,6 +261,8 @@ ai-office project accept
 ```bash
 ai-office project change "Make the header blue, and add a contact page" --cost 1
 ```
+
+In the web UI the project's *Overview* has both. In the building they are at the *Delivery table* in the lobby, and at the *Finished work* of the project's floor.
 
 You don't have to do either: a completed project stays complete, and can be archived. Accepting notes that you are content, and when.
 

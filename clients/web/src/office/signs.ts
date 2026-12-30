@@ -19,6 +19,8 @@ export interface Signs {
   undeliverable: number;
   /** Completed projects, with a plaque each. */
   plaques: number;
+  /** Those not accepted yet: parcels on the delivery table. */
+  delivered?: number;
   /** One per project, on the wall in accounting. */
   meters?: readonly Meter[];
   /** One per position, in the cabinets of HR. */
@@ -221,14 +223,18 @@ export function racksOf(backends: readonly Backend[], status: OfficeStatus | und
 /** A card per request, as far as they fit on the board. */
 const CARDS = 6;
 
+/** The parcels that fit on the delivery table. */
+const PARCELS = 3;
+
 /** The frame of each thing that changes, by the frame its map names. */
 export function framesOf(signs: Signs | undefined): ReadonlyMap<string, string> {
-  const { tray = 0, thinking = false, note = false, undeliverable = 0, requests = 0, unready = false, proposals = 0, sign = 'sign-go-none' } = signs ?? {};
+  const { tray = 0, thinking = false, note = false, undeliverable = 0, requests = 0, unready = false, proposals = 0, delivered = 0, sign = 'sign-go-none' } = signs ?? {};
   return new Map([
     ['tray', tray === 0 ? 'tray' : `tray-${tray === 1 ? 1 : tray < 5 ? 2 : 3}`],
     ['pinboard', requests === 0 ? 'pinboard' : `pinboard-${Math.min(requests, CARDS)}`],
     ['lessons', proposals > 0 ? 'lessons-new' : 'lessons'],
     ['bench', unready ? 'bench-note' : 'bench'],
+    ['delivery', delivered === 0 ? 'delivery' : `delivery-${Math.min(delivered, PARCELS)}`],
     ['lamp', thinking ? 'lamp-on' : 'lamp'],
     ['reception', note ? 'reception-note' : 'reception'],
     ['sign-go-none', sign],

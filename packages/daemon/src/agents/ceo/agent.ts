@@ -285,6 +285,7 @@ export class CEOWorker extends BaseAgent {
     );
     this.projects = new ProjectLifecycle(this.context, this.projectManager);
     this.checkpoints = new ProjectCheckpoints(this.context);
+    this.context.checkpoints = this.checkpoints;
     this.inbox = new OfficeInbox(this.context, this.checkpoints);
     this.notifications = new OfficeNotifications(
       this.context,

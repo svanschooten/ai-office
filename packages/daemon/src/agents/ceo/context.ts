@@ -92,6 +92,12 @@ export interface HiringSteps {
   ensurePlanning(project: Project): Promise<void>;
 }
 
+/** What the project lifecycle asks of the checkpoints. */
+export interface CheckpointSteps {
+  /** Complete a project whose manager wanted to before the user was asked. */
+  complete(projectId: ProjectId): Promise<void>;
+}
+
 /** What team hiring asks of the proposals. */
 export interface ProposalSteps {
   proposalOf(project: Project, team: PendingTeam): ProposalState;
@@ -169,6 +175,7 @@ export class CeoContext {
   projects!: ProjectSteps;
   hiring!: HiringSteps;
   proposals!: ProposalSteps;
+  checkpoints!: CheckpointSteps;
 
   /** Team approvals and changes run one after the other, so limits hold. */
   private queue: Promise<unknown> = Promise.resolve();

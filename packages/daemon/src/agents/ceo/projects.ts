@@ -1019,8 +1019,10 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     }
 
     await this.requireManager(project);
-    if (project.status === 'executing')
+    if (project.status === 'executing') {
       await this.ctx.board.dispatch(projectId);
+      await this.ctx.checkpoints.complete(projectId);
+    }
     if (project.status === 'staffing') {
       await this.ctx.hiring.resumeStaffing(project);
     }
@@ -1136,6 +1138,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       try {
         await this.restoreWorkers(project);
         await this.requireManager(project);
+        await this.ctx.checkpoints.complete(project.id);
       } catch (error) {
         Logger.error(`Could not restore the team of project ${project.id}`, {
           error: errorMessage(error),

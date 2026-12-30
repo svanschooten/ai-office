@@ -7,6 +7,7 @@ import { X } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import ProjectMessages from '@/components/project/ProjectMessages.vue';
 import StateBadge from '@/components/StateBadge.vue';
+import { resultsOf } from '@/lib/result';
 import { workerLook } from '@/lib/states';
 import type { Project } from '@svanschooten/ai-office-contract';
 import AuditLog from '@/components/AuditLog.vue';
@@ -29,6 +30,7 @@ import ControlPanel from './ControlPanel.vue';
 import CratesPanel from './CratesPanel.vue';
 import DirectoryPanel from './DirectoryPanel.vue';
 import DrawersPanel from './DrawersPanel.vue';
+import DeliveryPanel from './DeliveryPanel.vue';
 import DonePanel from './DonePanel.vue';
 import MailPanel from './MailPanel.vue';
 import MetersPanel from './MetersPanel.vue';
@@ -62,6 +64,7 @@ const title = computed(() => {
   return props.person?.role === 'ceo' ? 'CEO' : (props.person?.name ?? 'Someone');
 });
 
+const results = computed(() => resultsOf(props.building.floors.flatMap(f => f.project ?? [])));
 const completed = computed(() =>
   props.building.floors
     .flatMap(f => (f.project?.status === 'completed' ? [f.project] : []))
@@ -102,7 +105,7 @@ onBeforeUnmount(() => {
       <MessagePanel v-else-if="opened.kind === 'message'" :id="opened.id" :building="building" @go="emit('goto', $event)" />
       <template v-else-if="project">
         <ProjectMessages v-if="opened.id === 'postbox'" :project-id="project.id" />
-        <DonePanel v-else-if="opened.id === 'boxes'" :project-id="project.id" />
+        <DonePanel v-else-if="opened.id === 'boxes'" :project="project" />
         <SignPanel v-else-if="opened.id === 'sign'" :key="project.id" :building="building" :project="project" />
         <BoardPanel
           v-else
@@ -131,6 +134,7 @@ onBeforeUnmount(() => {
         <AuditLog v-if="may('admin')" />
         <p v-else class="empty">The audit log takes a token with the <code>admin</code> scope.</p>
       </template>
+      <DeliveryPanel v-else-if="opened.id === 'delivery'" :projects="results" @goto="emit('goto', $event)" />
       <PlaquesPanel v-else-if="opened.id === 'plaques'" :projects="completed" @go="emit('goto', { floor: $event })" />
       <InboxList v-else-if="opened.id === 'tray'" inside @decide="emit('goto', { floor: projectFloorId($event), thing: 'plan' })" />
       <FirstRun v-else-if="may('approve') && first" @created="emit('goto', { floor: projectFloorId($event) })" />
