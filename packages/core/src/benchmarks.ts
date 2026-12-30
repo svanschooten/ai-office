@@ -426,6 +426,12 @@ export interface PositionSummary {
   tasksBlocked: number;
 }
 
+/** What you said of results side by side, in the folder of your own results. */
+export const COMPARISONS_FILE = 'comparisons.json';
+
+/** What a team made, in the folder of its round. */
+export const RUN_WORK_FOLDER = 'work';
+
 /** Your own results. */
 export function getBenchmarksDir(home: string = getAIOfficeHome()): string {
   return path.join(home, 'benchmarks');
@@ -446,7 +452,9 @@ export function readBenchmarks(dir: string): {
   const results: BenchmarkResult[] = [];
   const invalid: { file: string; error: string }[] = [];
   const names = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : [];
-  for (const name of names.filter(n => n.endsWith('.json'))) {
+  for (const name of names.filter(
+    n => n.endsWith('.json') && n !== COMPARISONS_FILE
+  )) {
     const file = path.join(dir, name);
     try {
       const result = parseBenchmark(JSON.parse(fs.readFileSync(file, 'utf8')));

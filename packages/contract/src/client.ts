@@ -113,6 +113,62 @@ export type Benchmark = {
   tests: Array<BenchmarkTest>;
 };
 
+export type BenchmarkComparison = {
+  id: string;
+  test:
+    | 'haiku'
+    | 'library'
+    | 'announcement'
+    | 'hours'
+    | 'release-notes'
+    | 'bug-fix'
+    | 'research'
+    | 'analysis'
+    | 'review'
+    | 'missing-fact'
+    | 'planted-orders'
+    | 'website';
+  a: {
+    result: string;
+    round: number;
+    model: string;
+  };
+  b: {
+    result: string;
+    round: number;
+    model: string;
+  };
+  verdict: 'a' | 'b' | 'equal' | 'neither';
+  judgedAt: string;
+};
+
+export type BenchmarkPair = {
+  id: string;
+  test:
+    | 'haiku'
+    | 'library'
+    | 'announcement'
+    | 'hours'
+    | 'release-notes'
+    | 'bug-fix'
+    | 'research'
+    | 'analysis'
+    | 'review'
+    | 'missing-fact'
+    | 'planted-orders'
+    | 'website';
+  a: Array<{
+    path: string;
+    kind: 'text' | 'picture';
+    bytes: number;
+  }>;
+  b: Array<{
+    path: string;
+    kind: 'text' | 'picture';
+    bytes: number;
+  }>;
+};
+
 export type BenchmarkPosition = {
   position: string;
   model?: string | undefined;
@@ -245,6 +301,49 @@ export type BenchmarkTest = {
         cost?: number | undefined;
       }
     | undefined;
+};
+
+export type BenchmarkVerdicts = {
+  models: Array<{
+    model: string;
+    better: number;
+    equal: number;
+    worse: number;
+    neither: number;
+  }>;
+  tests: Array<{
+    test:
+      | 'haiku'
+      | 'library'
+      | 'announcement'
+      | 'hours'
+      | 'release-notes'
+      | 'bug-fix'
+      | 'research'
+      | 'analysis'
+      | 'review'
+      | 'missing-fact'
+      | 'planted-orders'
+      | 'website';
+    judged: number;
+    left: number;
+    models: Array<{
+      model: string;
+      better: number;
+      equal: number;
+      worse: number;
+      neither: number;
+    }>;
+  }>;
+  judged: Array<BenchmarkComparison>;
+};
+
+export type BenchmarkWorkFile = {
+  path: string;
+  kind: 'text' | 'picture';
+  bytes: number;
+  content: string;
+  cut?: boolean | undefined;
 };
 
 export type BrowserSession = {
@@ -3451,6 +3550,42 @@ export type GetBenchmarksResponse = {
 
 export type GetBenchmarksByIdShareResponse = BenchmarkShare;
 
+export type GetBenchmarkComparisonsResponse = BenchmarkVerdicts;
+
+export type PostBenchmarkComparisonsBody = {
+  test?:
+    | 'haiku'
+    | 'library'
+    | 'announcement'
+    | 'hours'
+    | 'release-notes'
+    | 'bug-fix'
+    | 'research'
+    | 'analysis'
+    | 'review'
+    | 'missing-fact'
+    | 'planted-orders'
+    | 'website'
+    | undefined;
+};
+
+export type PostBenchmarkComparisonsResponse = {
+  pair?: BenchmarkPair | undefined;
+};
+
+export type GetBenchmarkComparisonsByIdFileQuery = {
+  side: 'a' | 'b';
+  path: string;
+};
+
+export type GetBenchmarkComparisonsByIdFileResponse = BenchmarkWorkFile;
+
+export type PostBenchmarkComparisonsByIdVerdictBody = {
+  verdict: 'a' | 'b' | 'equal' | 'neither';
+};
+
+export type PostBenchmarkComparisonsByIdVerdictResponse = BenchmarkComparison;
+
 export type GetBenchmarkRunsResponse = {
   items: Array<BenchmarkRun>;
   starting: boolean;
@@ -6109,6 +6244,54 @@ export abstract class ApiClient extends ApiTransport {
       ...options,
       route: '/benchmarks/{id}/share',
     });
+  }
+
+  /** What you said of benchmark results side by side, by model and by test, and how many pairs are left */
+  getBenchmarkComparisons(
+    options: RequestOptions = {}
+  ): Promise<GetBenchmarkComparisonsResponse> {
+    return this.request('GET', `/benchmark-comparisons`, {
+      ...options,
+      route: '/benchmark-comparisons',
+    });
+  }
+
+  /** What two models made of the same test, without their names: the pair that waits for a verdict, or a new one */
+  postBenchmarkComparisons(
+    body: PostBenchmarkComparisonsBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostBenchmarkComparisonsResponse> {
+    return this.request('POST', `/benchmark-comparisons`, {
+      body,
+      ...options,
+      route: '/benchmark-comparisons',
+    });
+  }
+
+  /** A file of one side: text, or a picture in base64 */
+  getBenchmarkComparisonsByIdFile(
+    id: string,
+    query: GetBenchmarkComparisonsByIdFileQuery,
+    options: RequestOptions = {}
+  ): Promise<GetBenchmarkComparisonsByIdFileResponse> {
+    return this.request(
+      'GET',
+      `/benchmark-comparisons/${encodeURIComponent(id)}/file`,
+      { query, ...options, route: '/benchmark-comparisons/{id}/file' }
+    );
+  }
+
+  /** Say which is better, and learn which models made them; giving it again changes it */
+  postBenchmarkComparisonsByIdVerdict(
+    id: string,
+    body: PostBenchmarkComparisonsByIdVerdictBody,
+    options: RequestOptions = {}
+  ): Promise<PostBenchmarkComparisonsByIdVerdictResponse> {
+    return this.request(
+      'POST',
+      `/benchmark-comparisons/${encodeURIComponent(id)}/verdict`,
+      { body, ...options, route: '/benchmark-comparisons/{id}/verdict' }
+    );
   }
 
   /** Runs of the benchmark on the machine of the office, the newest first, also those started in a terminal */

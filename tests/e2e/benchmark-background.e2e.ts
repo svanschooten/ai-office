@@ -74,6 +74,14 @@ describe('a benchmark that the daemon runs', () => {
       results: [{ round: 1 }, { round: 2 }],
     });
     expect(result).not.toHaveProperty('own');
+    // What each team made stays, to compare it with that of another
+    for (const round of [1, 2]) {
+      const work = path.join(
+        file.replace(/\.json$/, ''),
+        `haiku-${round}/work`
+      );
+      expect(fs.readdirSync(work)).toEqual(['haiku.md']);
+    }
   });
 
   it('says why one could not start', async () => {

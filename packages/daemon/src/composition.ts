@@ -5,6 +5,7 @@
  */
 import * as path from 'path';
 import { AgentMessageType } from '@svanschooten/ai-office-core/types';
+import { BenchmarkComparisons } from './runtime/benchmark-comparisons';
 import { BenchmarkRunner } from './runtime/benchmark-runner';
 import { SharedBenchmarks } from './runtime/shared-benchmarks';
 import {
@@ -856,6 +857,10 @@ export function createOffice(
       ['close the embeddings', () => embeddings.close?.()],
       ['close the model calls', () => modelCalls.close()],
     ]);
+  const benchmarks = new SharedBenchmarks({
+    home: paths.home,
+    enabled: () => global.benchmarks.shared,
+  });
   // Stopping through the API stops the app, which is made below
   const api = new HttpServer(
     {
@@ -895,9 +900,10 @@ export function createOffice(
       scheduler,
       templates,
       playbooks,
-      benchmarks: new SharedBenchmarks({
+      benchmarks,
+      benchmarkComparisons: new BenchmarkComparisons({
         home: paths.home,
-        enabled: () => global.benchmarks.shared,
+        entries: async () => (await benchmarks.list()).entries,
       }),
       benchmarkRunner: new BenchmarkRunner({ home: paths.home }),
       desktop: new Desktop({
