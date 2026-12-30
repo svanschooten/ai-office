@@ -216,6 +216,8 @@ ai-office file download report.pdf
 
 `list src` shows a folder, `--at S2` the files as they were at a [save point](#save-points), and `--output` says where a download goes. The files are the same as those of a save point: what a `.gitignore` leaves out, `.env` files and files above 10 MB are not among them. A file above 200 kB, or one that isn't text, can be downloaded but not shown. Workers wrote them, so look at a script or program before you run it.
 
+In the web UI they are in the *Files* tab of a project, and in the building in the *Finished work* of its floor: what changed between two save points or since one, line by line for a small change, and all files, with downloads.
+
 ## Save points
 
 The office saves a project's files when you approve its plan, each time the project manager accepts a task, and when the project is completed. So you can see what changed, and go back:

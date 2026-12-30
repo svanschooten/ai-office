@@ -1364,7 +1364,7 @@ Goal: see what was made, and go on from there.
 - [x] **Changes to `.gitignore`** since the start of the project, reported with the files
       they hide; a setting to be notified of them, off by default, in the CLI, the web UI
       and the building.
-- [ ] **Files and changes** in the API, the web UI and the building: a small diff there,
+- [x] **Files and changes** in the API, the web UI and the building: a small diff there,
       a large one as numbers, and downloads.
 - [ ] **Open on the desktop:** the file browser and the editor of this computer, WSL
       included. Off for a browser elsewhere, tested through an SSH tunnel too.
