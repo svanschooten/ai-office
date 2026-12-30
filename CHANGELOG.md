@@ -53,6 +53,7 @@ Stop the office, copy `~/.ai-office` to be able to go back, run `npm install -g 
 - **A typo in a settings file no longer goes unnoticed:** `ai-office start`, `office doctor`, *Settings > Health* and the log name the fields the office doesn't know, such as `base_url` for `url`.
 - **A swap in a base run:** started in a folder with a `positions` folder of its own, such as that of your office, it said that templates had changed since the base run when they hadn't.
 - **Stopping the office during an analysis no longer fails the project:** the CEO analyses it again after the next start.
+- **The inbox on a phone:** a message with a long line of code made the page wider than the screen. That line now scrolls by itself.
 
 ## 0.5.0 (2026-12-29)
 
