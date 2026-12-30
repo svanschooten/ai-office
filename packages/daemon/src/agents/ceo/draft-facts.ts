@@ -158,7 +158,7 @@ export class FactDrafter {
         },
         subject: 'Something to remember of you?',
         markdown:
-          'From what you typed for a project, the office drafted something to remember of you. No worker gets it now.\n\nSee it with `ai-office memory proposals`, then `ai-office memory approve <id>` or `ai-office memory reject <id>`.',
+          'From what you typed for a project, the office drafted something to remember of you. No worker gets it now.\n\nSee it with `ai-office memory proposals`, then `ai-office memory approve <id>` or `ai-office memory reject <id>`. The Memory page of the web UI does the same.',
         metadata: MEMORY_NOTICE,
       },
       'memoryProposals'
