@@ -385,6 +385,79 @@ describe('a small job', { timeout: 30_000 }, () => {
     expect(team('cut-short')).toHaveLength(1);
   });
 
+  it('becomes a project after a crash that came half-way', async () => {
+    script = [START, block('This is work for a team.')];
+    const job = await start();
+    await stoppedNotice();
+    await idle();
+    await asLeft(async database => {
+      await database.state.set(
+        `to-project:${job.id}`,
+        JSON.stringify({ note: 'This is work for a team.' })
+      );
+      const project = (await database.projects.get(job.id))!;
+      await database.projects.save({
+        ...project,
+        kind: undefined,
+        status: 'analyzing',
+      });
+    });
+    await became(job.id, 'proposed');
+    expect(team(job.id)).toEqual([]);
+    expect(
+      (await app.office.getDatabase().workers.listActive()).filter(
+        w => w.config.current_project === job.id
+      )
+    ).toEqual([]);
+    expect(await app.ceo.board.list(job.id)).toMatchObject([
+      { status: 'cancelled' },
+    ]);
+    expect(await notices('Your job needs your help')).toEqual([]);
+  });
+
+  it('gives its place to another while it waits for the user', async () => {
+    app.office.setMaxConcurrentTeams(1);
+    script = [START, block('Which year?')];
+    const first = await start();
+    await stoppedNotice();
+    await idle();
+
+    // The first keeps its worker, and has no work
+    const other = path.join(base, 'other');
+    fs.mkdirSync(other);
+    let release!: () => void;
+    held = new Promise(resolve => (release = resolve));
+    script = [START, submit()];
+    const second = await start({ rootDirectory: other });
+    await eventually(() => expect(working.length).toBeGreaterThan(2));
+    expect(app.office.admission(second.id)).toBe('run');
+    expect(app.office.queuedProjects()).toEqual([]);
+
+    // Helped on, it waits for its turn, and gets it
+    await app.ceo.jobs.goOn(first.id, { note: 'The last one' });
+    expect(app.office.queuedProjects()).toEqual([first.id]);
+    script.push(START, submit());
+    release();
+    await became(second.id, 'completed');
+    await became(first.id, 'completed');
+  });
+
+  it('keeps no place after a restart either, while it waits', async () => {
+    script = [START, block('Which year?')];
+    const job = await start();
+    await stoppedNotice();
+    await idle();
+    await app.stop();
+    await boot();
+    app.office.setMaxConcurrentTeams(1);
+    expect(app.office.admission(job.id)).toBe('run');
+    script = [START, submit()];
+    const other = path.join(base, 'other');
+    fs.mkdirSync(other);
+    const second = await start({ rootDirectory: other });
+    await became(second.id, 'completed');
+  });
+
   it('is called off for good', async () => {
     script = [START, block('Which year?')];
     const job = await start();
@@ -468,6 +541,9 @@ describe('a small job', { timeout: 30_000 }, () => {
       await expect(start({ position: 'project-manager' })).rejects.toThrow(
         'manages a team'
       );
+      for (const half of [{ backend: 'fake' }, { model: 'fake-model' }]) {
+        await expect(start(half)).rejects.toThrow('give both');
+      }
       await expect(start({ description: ' ' })).rejects.toThrow('what to do');
       expect(app.office.listProjects()).toEqual([]);
     });

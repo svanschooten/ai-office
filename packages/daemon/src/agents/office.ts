@@ -71,6 +71,8 @@ export class Office {
   private maxConcurrentTeams: number;
   /** Projects that hold a team slot. */
   private teamSlots = new Set<ProjectId>();
+  /** Projects at work where nothing goes on before the user answers. */
+  private waitingForUser = new Set<ProjectId>();
 
   constructor(deps: OfficeDeps) {
     this.events = deps.events ?? NO_EVENTS;
@@ -158,19 +160,35 @@ export class Office {
     this.maxConcurrentTeams = max ?? Infinity;
   }
 
-  /** Projects with a team that wait for a slot. */
+  /** Note whether a project only waits for the user. False if it was known. */
+  public setWaitingForUser(id: ProjectId, waits: boolean): boolean {
+    if (this.waitingForUser.has(id) === waits) return false;
+    if (waits) this.waitingForUser.add(id);
+    else this.waitingForUser.delete(id);
+    return true;
+  }
+
+  /** Whether a project with a team has no work to do before the user answers. */
+  private isIdle({ id, status }: Project): boolean {
+    return status === 'awaiting_plan_approval' || this.waitingForUser.has(id);
+  }
+
+  /** Projects with a team and work to do that wait for a slot. */
   public queuedProjects(): ProjectId[] {
     this.assignTeamSlots();
     return this.listProjects()
-      .filter(p => hasTeam(p.status) && !this.teamSlots.has(p.id))
+      .filter(
+        p => hasTeam(p.status) && !this.teamSlots.has(p.id) && !this.isIdle(p)
+      )
       .map(p => p.id);
   }
 
   /**
    * Free the slots of projects that no longer need one and give them out:
    * to the projects furthest along first, then the oldest. A project that
-   * waits for the user to approve its plan has no work to do: it gives its
-   * slot up to a queued project that has, and queues again itself.
+   * only waits for the user, to approve its plan, answer at a checkpoint or
+   * help a small job on, has no work to do: it gives its slot up to a queued
+   * project that has, and queues again itself.
    */
   private assignTeamSlots(): void {
     for (const id of this.teamSlots) {
@@ -178,18 +196,17 @@ export class Office {
       if (status === undefined || !hasTeam(status)) this.teamSlots.delete(id);
     }
     const rank = (p: Project) =>
-      p.status === 'awaiting_plan_approval'
-        ? -1
-        : TEAM_PROJECT_STATES.indexOf(p.status);
+      this.isIdle(p) ? -1 : TEAM_PROJECT_STATES.indexOf(p.status);
     const queued = this.listProjects()
       .filter(p => hasTeam(p.status) && !this.teamSlots.has(p.id))
       .sort(
         (a, b) => rank(b) - rank(a) || a.createdAt.localeCompare(b.createdAt)
       );
-    const working = queued.filter(p => p.status !== 'awaiting_plan_approval');
-    const idle = Array.from(this.teamSlots).filter(
-      id => this.projects.get(id)?.status === 'awaiting_plan_approval'
-    );
+    const working = queued.filter(p => !this.isIdle(p));
+    const idle = Array.from(this.teamSlots).filter(id => {
+      const project = this.projects.get(id);
+      return project !== undefined && this.isIdle(project);
+    });
     // Queued projects with work that no free slot is left for
     let short =
       working.length -

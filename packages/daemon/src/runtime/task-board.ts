@@ -85,6 +85,8 @@ export interface TaskBoardDeps {
   checks?: TaskChecks | undefined;
   /** The lessons for a position (ADR-025), sent along with its tasks. */
   lessons?: LessonsFor | undefined;
+  /** Told after each change whether nothing goes on before the user answers. */
+  waitsForUser?: ((projectId: ProjectId, waits: boolean) => void) | undefined;
   /** What the office does about a small job, which has no manager. */
   jobs?: JobSteps | undefined;
 }
@@ -897,9 +899,14 @@ export class TaskBoardService implements TaskBoard {
     projectId: ProjectId,
     decide: (tasks: Task[]) => Promise<T>
   ): Promise<T> {
-    const run = this.queue.then(async () =>
-      decide((await this.tasksOf(projectId)).map(publicTask))
-    );
+    const run = this.queue.then(async () => {
+      const decided = await decide(
+        (await this.tasksOf(projectId)).map(publicTask)
+      );
+      // It may have reached a checkpoint
+      await this.noteWaiting(projectId);
+      return decided;
+    });
     this.queue = run.catch(() => undefined);
     return run;
   }
@@ -934,6 +941,25 @@ export class TaskBoardService implements TaskBoard {
         });
       });
     }
+  }
+
+  /** Say whether the project only waits for the user now. */
+  async noteWaiting(projectId: ProjectId): Promise<void> {
+    if (this.deps.waitsForUser === undefined) return;
+    const atWork = this.deps.project(projectId)?.status === 'executing';
+    this.deps.waitsForUser(
+      projectId,
+      atWork && (await this.onlyWaits(projectId))
+    );
+  }
+
+  private async onlyWaits(projectId: ProjectId): Promise<boolean> {
+    if (!this.isJob(projectId)) return this.checkpoints.onlyWaits(projectId);
+    // Nobody but the user helps the worker of a small job on
+    const open = (await this.repo.list(projectId)).filter(
+      t => !CLOSED_TASK_STATUSES.includes(t.status)
+    );
+    return open.length > 0 && open.every(t => t.status === 'blocked');
   }
 
   /** Whether the project is a small job, which has no project manager. */
@@ -1074,6 +1100,7 @@ export class TaskBoardService implements TaskBoard {
       const tasks = await this.tasksOf(projectId);
       const result = await apply(tasks);
       await this.advance(project, tasks);
+      await this.noteWaiting(projectId);
       await this.render(project, tasks);
       return (
         isTask(result) ? publicTask(find(tasks, result.id)) : result
