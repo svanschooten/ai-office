@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.7.0 (2026-12-30)
+
+Tell the office once what holds for all your work, and get the result in your own git.
+
+- **Memory:** short facts about you that every worker knows, written or approved by you.
+- **Your own git:** a project's work on a branch in your repository, and pushed, once you agreed.
+
+### Upgrading from 0.6
+
+Stop the office, copy `~/.ai-office` to be able to go back, run `npm install -g @svanschooten/ai-office@latest`, and start it again with `ai-office start --web`. If it runs as a service, restart that instead. The first start brings the database up to date, and 0.6 can't open it after that ([how](docs/operations.md#upgrading)). The office does nothing new until you ask for it.
+
+### Added
+
 - **What the office remembers of you:** `ai-office memory add "I write British English"` tells every worker of all your projects, once. At most 20 short facts, which you can list, change and remove; the event log never has their text. Leave a project out with `--no-memory` or `ai-office project memory off`. Benchmarks never get them. See [what the office remembers](docs/operations.md#what-the-office-remembers-of-you).
 - **Facts the office suggests:** `ai-office memory suggest on` lets it draft facts to remember from what you type for a project: answers, reasons and changes, never what a worker, a file or a website says. It is off at first, and no worker gets one before you approve it with `ai-office memory approve`.
 - **The memory in the web UI and the building:** a **Memory** page, and a notebook in the penthouse, to add, change and remove facts, to approve what the office suggests beside your own words, and to turn suggestions on. A project's page, its floor sign and the forms for new projects and small jobs can leave the project out.
