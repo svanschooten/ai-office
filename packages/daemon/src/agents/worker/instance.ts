@@ -89,6 +89,7 @@ import type {
   TaskBoard,
 } from '@svanschooten/ai-office-core/tasks';
 import { nonEmpty } from '@svanschooten/ai-office-core/text';
+import { withinRule } from '@svanschooten/ai-office-core/text-rule';
 import { TurnLedger } from './turn-ledger';
 import {
   createMessagingTools,
@@ -241,6 +242,10 @@ export class WorkerInstance extends BaseAgent {
   private turnOptions: Partial<TurnOptions> | undefined;
   private context: ConversationContext | null = null;
   private currentTurn: TurnState | null = null;
+  /** The projects of what the running turn was given to read. */
+  private readonly turnProjects = new Set<string>();
+  /** What the running turn was given that this worker may not read. */
+  private readonly unread = new Set<string>();
   /** How many tools have run, to tell whether a model call had effects. */
   private toolRuns = 0;
   private runningTools = new Set<Promise<unknown>>();
@@ -312,7 +317,6 @@ export class WorkerInstance extends BaseAgent {
         await this.context?.idle();
         this.context = this.createContext();
       },
-      resetSummaries: () => this.summarizer.reset(),
       saveConfig: () => this.db.updateState(this.config.id, {}, this.config),
       post: fields => this.post(fields),
       templates: deps.templates,
@@ -805,6 +809,7 @@ export class WorkerInstance extends BaseAgent {
         this.now.contextSettings.maxSummaryChars ?? DEFAULT_MAX_SUMMARY_CHARS,
       maxEntryChars: this.now.contextSettings.maxEntryChars,
       cacheHistory: this.backendType === 'anthropic',
+      project: () => this.config.current_project,
       summarize: (previous, entries) =>
         this.summarizer.summarize(previous, entries),
     });
@@ -835,9 +840,8 @@ export class WorkerInstance extends BaseAgent {
   }
 
   protected override modelMoved(): void {
-    // Summaries use the worker's own model unless one is configured, and
-    // the prompt history is cached per backend type: both are set up again
-    // before the next turn, once the old context is done
+    // The prompt history is cached per backend type: set up again before the
+    // next turn, once the old context is done
     this.changes.modelMoved();
   }
 
@@ -882,8 +886,76 @@ export class WorkerInstance extends BaseAgent {
   }
 
   /** It can't go on, so its project waits for the user. */
-  protected override textRefused(projectId: string): Promise<void> {
-    return this.scheduler.textRules.hold(projectId);
+  protected override async textRefused(projectId: string): Promise<void> {
+    // Refused for a message of another project: only that message waits
+    if (projectId !== this.config.current_project) return;
+    await this.scheduler.textRules.hold(projectId);
+  }
+
+  /** Its own project is in every prompt, whatever the turn is about. */
+  protected override readsOf(): readonly string[] {
+    const own = this.config.current_project;
+    return [...(own === undefined ? [] : [own]), ...this.turnProjects];
+  }
+
+  /**
+   * Whether this worker may read a message. One of another project was sent
+   * before it came here, or by the user: never what a worker there wrote,
+   * and the rest only where that project's rule allows this model, and any
+   * it gets later: what it read stays in its history, by its own project's rule.
+   */
+  private mayRead({ from, projectId }: StoredMessage): boolean {
+    const { current_project: own, backend, model } = this.config;
+    if (projectId === undefined || projectId === own) return true;
+    const { textRules } = this.scheduler;
+    return (
+      !from.startsWith('worker:') &&
+      withinRule(textRules.ruleOf(own), textRules.ruleOf(projectId)) &&
+      textRules.mayUse(
+        projectId,
+        this.backendId ?? backend,
+        this.modelId ?? model
+      )
+    );
+  }
+
+  /** Those of `messages` it may read; the others are noted as not read. */
+  private setAside(messages: readonly StoredMessage[]): StoredMessage[] {
+    return messages.filter(m => {
+      if (this.mayRead(m)) return true;
+      this.unread.add(m.id);
+      return false;
+    });
+  }
+
+  /** The turn without what was set aside. */
+  private readable(turn: Turn): Turn {
+    const { task } = turn;
+    return {
+      ...turn,
+      task: task !== undefined && this.unread.has(task.id) ? undefined : task,
+      mail: turn.mail.filter(m => !this.unread.has(m.id)),
+    };
+  }
+
+  /** The questions that replies quote, where this worker may read them. */
+  private quotes(turn: Turn): Turn['questions'] {
+    return Object.fromEntries(
+      Object.entries(turn.questions).filter(([, q]) => this.mayRead(q))
+    );
+  }
+
+  /** Note whose text a call is about to hold, for the check at the call. */
+  private noteProjects(
+    messages: readonly StoredMessage[],
+    questions: Turn['questions']
+  ): void {
+    for (const m of messages) {
+      const quoted = m.replyTo === undefined ? undefined : questions[m.replyTo];
+      for (const id of [m.projectId, quoted?.projectId]) {
+        if (id !== undefined) this.turnProjects.add(id);
+      }
+    }
   }
 
   eventScope(): EventScope {
@@ -898,12 +970,32 @@ export class WorkerInstance extends BaseAgent {
    * One turn: the task, if any, and a digest of the mail, in one model call.
    * A failure is thrown, so the turn runner retries the messages.
    */
-  async runTurn(turn: Turn): Promise<TurnResult> {
+  async runTurn(given: Turn): Promise<TurnResult> {
     await this.changes.applyAll();
     if (!this.mastraAgent) {
       throw new Error(`Worker ${this.config.name} is not initialized`);
     }
+    this.unread.clear();
+    this.setAside([...(given.task ? [given.task] : []), ...given.mail]);
+    const turn = this.readable(given);
+    /** What it may not read: told to the user, and not tried again. */
+    const failed = () =>
+      [...this.unread].map(id => ({
+        id,
+        error: OF_ANOTHER_PROJECT,
+        permanent: true,
+      }));
+    if (
+      this.unread.size > 0 &&
+      turn.task === undefined &&
+      turn.mail.length === 0
+    ) {
+      return { failed: failed() };
+    }
     const task = turn.task;
+    const questions = this.quotes(turn);
+    this.turnProjects.clear();
+    this.noteProjects([...(task ? [task] : []), ...turn.mail], questions);
     const members = task?.metadata?.['teamMembers'];
     if (Array.isArray(members)) {
       this.teamMembers = members as typeof this.teamMembers;
@@ -941,7 +1033,7 @@ export class WorkerInstance extends BaseAgent {
           : taskPrompt(task, mark),
       turn.mail.length === 0
         ? undefined
-        : mailDigest(turn.mail, turn.questions, mark),
+        : mailDigest(turn.mail, questions, mark),
     ]
       .filter((part): part is string => part !== undefined)
       .join('\n\n');
@@ -1030,7 +1122,12 @@ export class WorkerInstance extends BaseAgent {
         cutShort: state.cutShort,
         asked: state.asked,
         handled,
-        ...(await this.unfinished.stopWaking(turn.mail, undecided, state)),
+        failed: failed(),
+        ...(await this.unfinished.stopWaking(
+          this.readable(given).mail,
+          undecided,
+          state
+        )),
         conversation: {
           workerId: this.config.id,
           threadId: thread,
@@ -1077,13 +1174,16 @@ export class WorkerInstance extends BaseAgent {
   ) {
     const urgent: string[] = [];
     const take = async (): Promise<string | undefined> => {
-      const arrived = (await turn.urgent?.()) ?? [];
+      // What it may not read stays claimed, and is dealt with as the turn ends
+      const arrived = this.setAside((await turn.urgent?.()) ?? []);
       if (arrived.length === 0) return undefined;
       for (const m of arrived) {
         state.mail.add(m.id);
         state.handled.add(m.id);
       }
-      const note = urgentNote(arrived, turn.questions, this.newMark());
+      const questions = this.quotes(turn);
+      this.noteProjects(arrived, questions);
+      const note = urgentNote(arrived, questions, this.newMark());
       urgent.push(note);
       return note;
     };
@@ -1129,7 +1229,7 @@ export class WorkerInstance extends BaseAgent {
           `Worker ${this.config.name}: prompt too long, trying a shorter one`,
           { turnId: turn.id }
         );
-        this.context!.maybeSummarize(this.config.id, conversationThread(turn));
+        this.summarizeThread(turn);
         input = await shorter();
         return this.generate(input, stepsLeft, projectId, take, spent);
       });
@@ -1232,8 +1332,22 @@ export class WorkerInstance extends BaseAgent {
   /** Waiting for a reply if a question is still open, idle otherwise. */
   async afterTurn(turn: Turn): Promise<void> {
     if (this.terminated) return;
-    this.context?.maybeSummarize(this.config.id, conversationThread(turn));
+    this.summarizeThread(this.readable(turn));
     await this.rest();
+  }
+
+  /** Not another project's thread: a summary goes by the own project's rule. */
+  private summarizeThread(turn: Turn): void {
+    const thread = conversationThread(turn);
+    const own = this.config.current_project;
+    if (
+      own !== undefined &&
+      thread.startsWith('project:') &&
+      thread !== `project:${own}`
+    ) {
+      return;
+    }
+    this.context?.maybeSummarize(this.config.id, thread);
   }
 
   /** Waiting for a reply if a question is open, idle otherwise. */
@@ -1302,11 +1416,6 @@ export class WorkerInstance extends BaseAgent {
     this.wake();
   }
 
-  override refreshModel(): void {
-    super.refreshModel();
-    this.summarizer.reset();
-  }
-
   /** Paused while its backend can't be used. */
   override async setBackendFault(faulted: boolean): Promise<void> {
     if (this.terminated) return;
@@ -1319,7 +1428,6 @@ export class WorkerInstance extends BaseAgent {
       return;
     }
     await super.setBackendFault(false);
-    this.summarizer.reset();
     await this.resumeFromBackendPause();
   }
 
@@ -1367,7 +1475,8 @@ export class WorkerInstance extends BaseAgent {
     metadata?: Record<string, unknown> | undefined;
   }): Promise<string> {
     const id = fields.id ?? newId();
-    const projectId = fields.projectId ?? this.config.current_project;
+    // Its words are its own project's text, also in answer to another's
+    const projectId = this.config.current_project ?? fields.projectId;
     await this.messageBus.publish({
       id,
       from: this.address,
@@ -1473,7 +1582,7 @@ export class WorkerInstance extends BaseAgent {
             onStepFinish: meter.onStepFinish,
             abortSignal: meter.signal,
             prepareStep: async args => {
-              await this.beforeStep(args);
+              const changed = await this.beforeStep(args);
               // A refused rewrite isn't tried again right away. Where the
               // tools must stay the same, only the ledger refuses it
               const paused = this.turnLedger().takeWritePause();
@@ -1492,7 +1601,10 @@ export class WorkerInstance extends BaseAgent {
                 last ? await this.unfinished.beforeCutOff() : undefined,
               ].filter(text => text !== undefined);
               if (notes.length > 0) turnNotes.add(notes.join('\n\n'));
-              return activeTools === undefined ? undefined : { activeTools };
+              return {
+                ...changed,
+                ...(activeTools === undefined ? {} : { activeTools }),
+              };
             },
             stopWhen: async ({ steps: done }: { steps: unknown[] }) => {
               // The meter may not have heard of the last step yet
@@ -1735,6 +1847,9 @@ function controlOf(
     ? subject
     : undefined;
 }
+
+const OF_ANOTHER_PROJECT =
+  'It belongs to another project, so this worker does not read it';
 
 /** How long terminating waits for a running turn to finish. */
 const TERMINATE_GRACE_MS = 30_000;

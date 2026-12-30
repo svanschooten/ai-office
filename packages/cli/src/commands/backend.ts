@@ -363,13 +363,28 @@ export function registerBackendCommands(program: Command, run: Runner) {
     .option(...API_KEY_ENV)
     .option(...API_KEY)
     .option('--clear-api-key', 'Remove the stored API key')
+    .option(
+      '--clear-api-key-env',
+      'Take the key from no variable any more, but from secrets.yaml'
+    )
     .action(
       run.action(
         async (
           context: CommandContext,
           id: string,
-          options: KeyOptions & { clearApiKey?: boolean }
+          options: KeyOptions & {
+            clearApiKey?: boolean;
+            clearApiKeyEnv?: boolean;
+          }
         ) => {
+          if (
+            options.apiKeyEnv !== undefined &&
+            options.clearApiKeyEnv === true
+          ) {
+            throw new UsageError(
+              'Use either --api-key-env or --clear-api-key-env, not both'
+            );
+          }
           if (options.apiKey !== undefined && options.clearApiKey === true) {
             throw new UsageError(
               'Use either --api-key or --clear-api-key, not both'
@@ -377,7 +392,8 @@ export function registerBackendCommands(program: Command, run: Runner) {
           }
           const update = {
             url: options.url,
-            api_key_env: options.apiKeyEnv,
+            api_key_env:
+              options.clearApiKeyEnv === true ? null : options.apiKeyEnv,
             api_key:
               options.clearApiKey === true
                 ? null
@@ -389,7 +405,22 @@ export function registerBackendCommands(program: Command, run: Runner) {
             throw new UsageError('Nothing to update');
           }
           const data = await context.client.patchBackendsById(id, update);
-          return { data, text: chalk.green(`Backend ${id} updated.`) };
+          // A variable goes before the key that was just stored or removed
+          const other =
+            update.api_key !== undefined && data.api_key_source === 'env';
+          return {
+            data,
+            text: [
+              chalk.green(`Backend ${id} updated.`),
+              ...(other
+                ? [
+                    chalk.yellow(
+                      `It still uses the key in $${data.api_key_env ?? ''}, where the daemon runs. To stop that, use --clear-api-key-env, or take the variable out there and restart the office.`
+                    ),
+                  ]
+                : []),
+            ],
+          };
         }
       )
     );

@@ -6,7 +6,10 @@ import { clearedByAnthropic, LookupFilter } from './lookup-filter';
 
 type JSONValue =
   null | string | number | boolean | JSONValue[] | { [key: string]: JSONValue };
-import type { ModelResolver } from '../runtime/backends/backend-service';
+import type {
+  ModelResolver,
+  ResolvedModel,
+} from '../runtime/backends/backend-service';
 import type { RequestTokens } from '../store/repositories/usage';
 import { emitSafely } from '../runtime/event-bus';
 import { EventSink, NO_EVENTS } from '@svanschooten/ai-office-core/events';
@@ -86,8 +89,26 @@ export class CallMeter {
 interface CallContext {
   model: { backend: string; id: string };
   projectId: string | undefined;
+  /** More projects whose text is in the call. */
+  reads: () => readonly string[];
   turnId: string | undefined;
   enforceBudget: boolean | undefined;
+}
+
+/** The model for a step, where it isn't the one the call began with. */
+export type StepModel = { model: ResolvedModel['modelConfig'] } | undefined;
+
+/** Before each request of a model call. */
+export type BeforeStep = (step: { stepNumber: number }) => Promise<StepModel>;
+
+/** The attempt at a model call that is running. */
+interface RunningCall {
+  /** Asked again before each request. */
+  check: () => Promise<void>;
+  model: { backend: string; id: string };
+  /** `changesOf` its backend when its model was last set up. */
+  changes: number;
+  changed: StepModel;
 }
 
 export interface ModelCallOptions<T> {
@@ -142,8 +163,7 @@ export abstract class BaseAgent implements ScheduledAgent {
   private readonly turnPermit = new AsyncLocalStorage<Permit | undefined>();
   /** The slot of the model call in progress, for its later steps. */
   private readonly callPermit = new AsyncLocalStorage<Permit>();
-  /** Asked again before each request of the running call. */
-  private readonly callCheck = new AsyncLocalStorage<() => Promise<void>>();
+  private readonly runningCall = new AsyncLocalStorage<RunningCall>();
   private setup: AgentSetup | null = null;
   /** The turn being run, for usage records. */
   protected turnId: string | undefined;
@@ -252,19 +272,23 @@ export abstract class BaseAgent implements ScheduledAgent {
 
   /**
    * Pass to an agent loop as `prepareStep`: every step after the first is
-   * another request, so it waits for the backend's rate limits too.
+   * another request, so it waits for the backend's rate limits too. Each goes
+   * out with the backend's key as it is then, not as the call began.
    */
-  protected readonly beforeStep = async ({
-    stepNumber,
-  }: {
-    stepNumber: number;
-  }): Promise<undefined> => {
-    if (stepNumber > 0) {
-      await this.callPermit.getStore()?.nextRequest();
-      // Last: the rule or the backend may have changed, also in that wait
-      await this.callCheck.getStore()?.();
+  protected readonly beforeStep: BeforeStep = async ({ stepNumber }) => {
+    if (stepNumber > 0) await this.callPermit.getStore()?.nextRequest();
+    const call = this.runningCall.getStore();
+    if (call === undefined) return undefined;
+    // Last: the rule or the backend may have changed, also in that wait. The
+    // first was checked just now, but its key may be from before the wait
+    if (stepNumber > 0) await call.check();
+    const { backend, id } = call.model;
+    const changes = this.scheduler.changesOf(backend);
+    if (changes !== call.changes) {
+      call.changed = { model: this.models(backend, id).modelConfig };
+      call.changes = changes;
     }
-    return undefined;
+    return call.changed;
   };
 
   abstract readonly address: Address;
@@ -344,11 +368,15 @@ export abstract class BaseAgent implements ScheduledAgent {
     const context: CallContext = {
       model,
       projectId: options.projectId ?? this.eventScope().projectId,
+      reads: () => (options.background === true ? [] : this.readsOf()),
       turnId: options.background === true ? undefined : this.turnId,
       enforceBudget: options.enforceBudget,
     };
     const signal = options.background === true ? undefined : this.turnSignal;
     const check = () => this.checkTextRule(context);
+    // The agent may be set up already, and then wait for a slot
+    const changes = this.scheduler.changesOf(model.backend);
+    let running: RunningCall | undefined;
     const attempt = async (feedback: string | undefined): Promise<T> => {
       await check();
       const turnPermit = this.turnPermit.getStore();
@@ -376,9 +404,16 @@ export abstract class BaseAgent implements ScheduledAgent {
               async () => {
                 // Again: it may have waited long for its turn
                 await check();
+                const own: RunningCall = {
+                  check,
+                  model,
+                  changes,
+                  changed: undefined,
+                };
+                running = own;
                 return this.recordedCall(
                   () =>
-                    this.callCheck.run(check, () =>
+                    this.runningCall.run(own, () =>
                       withDeadline(() => call(feedback, meter), deadline)
                     ),
                   meter,
@@ -405,25 +440,41 @@ export abstract class BaseAgent implements ScheduledAgent {
       mayRetry: options.mayRetry,
       policy: this.scheduler.retryPolicy,
       signal,
-      onBackendFault: failure =>
-        this.scheduler.faults.report(model.backend, model.id, failure),
+      onBackendFault: failure => {
+        // Refused with a key that was replaced meanwhile: the next try has
+        // the new one, and nobody needs to be paused
+        if (
+          running !== undefined &&
+          running.changes !== this.scheduler.changesOf(model.backend)
+        ) {
+          return;
+        }
+        this.scheduler.faults.report(model.backend, model.id, failure);
+      },
     });
   }
 
-  /** Throws when this model may not get the text of the call's project. */
-  private async checkTextRule({ model, projectId }: CallContext) {
+  /** Throws when this model may not get the text of a project in the call. */
+  private async checkTextRule({ model, projectId, reads }: CallContext) {
     const { textRules } = this.scheduler;
-    try {
-      textRules.check(
-        textRules.ruleOf(projectId),
-        model.backend,
-        model.id,
-        `the model of ${this.label}`
-      );
-    } catch (error) {
-      if (projectId !== undefined) await this.textRefused(projectId);
-      throw error;
+    for (const id of new Set([projectId, ...reads()])) {
+      try {
+        textRules.check(
+          textRules.ruleOf(id),
+          model.backend,
+          model.id,
+          `the model of ${this.label}`
+        );
+      } catch (error) {
+        if (id !== undefined) await this.textRefused(id);
+        throw error;
+      }
     }
+  }
+
+  /** The projects whose text the running turn's calls hold. */
+  protected readsOf(): readonly string[] {
+    return [];
   }
 
   /** Told that a call was not made because of its project's rule. */

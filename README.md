@@ -96,10 +96,10 @@ npm install -g ./packages/cli
 4. **Team Assembly** → CEO spawns workers in the project root sandbox.
 5. **Plan Creation** → The lead project manager writes the execution plan in `project.md`, with input from the team.
 6. **Plan Approval** → User reviews the plan and runs `ai-office approve plan`, or sends it back with `ai-office reject plan --reason "…"`. The answer counts only for the plan that was shown: if it changed meanwhile, it is refused.
-7. **Execution** → Team works, strictly sandboxed to the project root. At a [checkpoint](docs/operations.md#checkpoints) you chose, the work waits until you have looked.
+7. **Execution** → Team works, strictly sandboxed to the project root. At a [checkpoint](docs/guides/checkpoints.md) you chose, the work waits until you have looked.
 8. **Completion** → When every task on the board is done or cancelled (and at least one is done), the lead project manager declares the project complete and workers rest. `ai-office save-point diff` shows what changed; you accept the result or ask for a change.
 
-For something small, `ai-office job start "…"` has one worker do it at once, without a team or a plan ([small jobs](docs/operations.md#small-jobs)). `ai-office routine add "…" --every monday --at 08:00` has it done at set times ([routines](docs/operations.md#routines)).
+For something small, `ai-office job start "…"` has one worker do it at once, without a team or a plan ([small jobs](docs/guides/small-jobs.md)). `ai-office routine add "…" --every monday --at 08:00` has it done at set times ([routines](docs/guides/routines.md)).
 
 ## Security Model
 
@@ -117,7 +117,7 @@ The office runs agents that read and write your files, so it assumes a model may
 | Secrets | API keys are never returned or logged; keep them in environment variables |
 | Audit | Every change is in a hash-chained event log (`ai-office events verify`) |
 
-Not covered: a single user, who is trusted; whoever can use your account, or the Docker socket, controls the office; what you let workers read goes to the model backend you chose ([a rule per project](docs/operations.md#where-the-text-of-a-project-may-go) can keep it on local or private models); text from the web or a project can steer a model within the limits above; on a case-insensitive drive, such as `/mnt/c` in WSL, code that agents run can [read and change protected files](docs/operations.md#a-project-on-a-case-insensitive-drive). Tool results from files, the wiki, the web and the sandbox reach a model inside `<external>` tags, which it is told to read as material and never as instructions; this makes steering harder, but it is not a boundary.
+Not covered: a single user, who is trusted; whoever can use your account, or the Docker socket, controls the office; what you let workers read goes to the model backend you chose ([a rule per project](docs/guides/text-rule.md) can keep it on local or private models); text from the web or a project can steer a model within the limits above; on a case-insensitive drive, such as `/mnt/c` in WSL, code that agents run can [read and change protected files](docs/operations.md#a-project-on-a-case-insensitive-drive). Tool results from files, the wiki, the web and the sandbox reach a model inside `<external>` tags, which it is told to read as material and never as instructions; this makes steering harder, but it is not a boundary.
 
 ## Remote Setup
 

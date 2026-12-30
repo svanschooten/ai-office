@@ -281,6 +281,38 @@ describe('server-sent events', () => {
     }
   });
 
+  it('ends at once when access is withdrawn over the API', async () => {
+    // The usual heartbeat is too late to be what ends them
+    await serve();
+    const { secret: admin } = await token(['read', 'admin']);
+    const remove = (route: string, headers = bearer(admin)) =>
+      fetch(`http://${base}${route}`, { method: 'DELETE', headers });
+    const kept = await follow('', bearer(admin));
+    const phone = await token();
+    const browser = async () => {
+      const { secret, id } = await access.auth.sessions.start(phone.id);
+      const headers = {
+        cookie: `aio_session=${secret}`,
+        'x-requested-with': 'fetch',
+      };
+      return { id, headers, stream: await follow('', headers) };
+    };
+    const [one, two] = [await browser(), await browser()];
+    const own = await follow('', bearer(phone.secret));
+
+    expect((await remove('/auth/session', one.headers)).status).toBe(200);
+    await soon(() => expect(one.stream.received.ended).toBe(true));
+    expect(two.stream.received.ended).toBe(false);
+
+    expect((await remove(`/auth/sessions/${two.id}`)).status).toBe(200);
+    await soon(() => expect(two.stream.received.ended).toBe(true));
+    expect(own.received.ended).toBe(false);
+
+    expect((await remove(`/tokens/${phone.id}`)).status).toBe(200);
+    await soon(() => expect(own.received.ended).toBe(true));
+    expect(kept.received.ended).toBe(false);
+  });
+
   it('sends heartbeats', async () => {
     await serve({ heartbeatMs: 20 });
     const stream = await follow('', bearer((await token()).secret));
