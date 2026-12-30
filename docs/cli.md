@@ -2453,6 +2453,9 @@ Arguments:
 
 Options:
   -h, --help  display help for command
+
+Examples:
+  $ ai-office position allow-network tester
 ```
 
 ## ai-office position validate

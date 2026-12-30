@@ -275,6 +275,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'position list': ['ai-office position list --project <id>'],
   'position show': ['ai-office position show coder'],
   'position new': ['ai-office position new reviewer --from coder'],
+  'position allow-network': ['ai-office position allow-network tester'],
   'position validate': ['ai-office position validate ./reviewer.yaml'],
   playbook: ['ai-office playbook list'],
   'playbook list': ['ai-office playbook list --project <id>'],

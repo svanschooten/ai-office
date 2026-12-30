@@ -146,7 +146,7 @@ describe('the command set', () => {
         'merge',
         'remove',
       ],
-      position: ['list', 'show', 'new', 'validate'],
+      position: ['list', 'show', 'new', 'allow-network', 'validate'],
       'web-search': ['show', 'connect', 'disconnect'],
       connection: [
         'add',
