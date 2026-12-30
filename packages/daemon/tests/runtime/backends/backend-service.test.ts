@@ -234,27 +234,30 @@ describe('BackendService models, limits and pricing', () => {
   });
 
   it('builds a provider/model config for every backend type', () => {
-    expect(service.getModel('local', 'llama3:8b')).toEqual({
+    expect(service.getModel('local', 'llama3:8b')).toMatchObject({
       type: 'ollama',
       seesImages: false,
       modelConfig: {
-        id: 'openai/llama3:8b',
-        url: 'http://gpu:11434/v1',
-        apiKey: 'ollama',
+        config: {
+          routerId: 'openai/llama3:8b',
+          url: 'http://gpu:11434/v1',
+          apiKey: 'ollama',
+        },
       },
     });
     expect(service.getModel('ollamaDefault', 'm').modelConfig.url).toBe(
       'http://localhost:11434/v1'
     );
     expect(service.getModel('gpt', 'gpt-4o').modelConfig).toMatchObject({
-      id: 'openai/gpt-4o',
-      apiKey: 'sk-test',
+      config: { routerId: 'openai/gpt-4o', apiKey: 'sk-test' },
     });
     expect(
       service.getModel('claude', 'claude-sonnet-4-5').modelConfig
-    ).toMatchObject({ id: 'anthropic/claude-sonnet-4-5', apiKey: 'sk-ant' });
+    ).toMatchObject({
+      config: { routerId: 'anthropic/claude-sonnet-4-5', apiKey: 'sk-ant' },
+    });
     expect(service.getModel('vllm', 'meta/llama').modelConfig).toMatchObject({
-      id: 'openai-compatible/meta/llama',
+      config: { routerId: 'openai-compatible/meta/llama' },
       url: 'http://vllm:8000/v1',
     });
   });
@@ -268,8 +271,10 @@ describe('BackendService models, limits and pricing', () => {
     'builds a config the installed Mastra resolves (%s)',
     async (backend, model, provider, modelId) => {
       const { ModelRouterLanguageModel } = await import('@mastra/core/llm');
-      const { modelConfig } = service.getModel(backend, model);
-      const resolved = new ModelRouterLanguageModel(modelConfig);
+      const { modelConfig: resolved } = service.getModel(backend, model);
+      if (!(resolved instanceof ModelRouterLanguageModel)) {
+        throw new Error('Not a model of Mastra');
+      }
       expect(resolved.provider).toBe(provider);
       expect(resolved.modelId).toBe(modelId);
     }
@@ -491,9 +496,10 @@ describe('BackendService models reach the configured server', () => {
         ids: () => ['b'],
       });
       const { ModelRouterLanguageModel } = await import('@mastra/core/llm');
-      const model = new ModelRouterLanguageModel(
-        service.getModel('b', 'some-model').modelConfig
-      );
+      const { modelConfig: model } = service.getModel('b', 'some-model');
+      if (!(model instanceof ModelRouterLanguageModel)) {
+        throw new Error('Not a model of Mastra');
+      }
       await expect(
         model.doGenerate({
           prompt: [{ role: 'user', content: [{ type: 'text', text: 'hi' }] }],

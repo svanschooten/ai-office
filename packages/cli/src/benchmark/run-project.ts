@@ -340,6 +340,7 @@ const REASONS: Record<string, string> = {
   auth: 'the server refused the API key, or got none',
   quota: 'the credit or quota is used up',
   model_not_found: 'the server does not have the model',
+  redirect: 'the server sends requests on to another address',
 };
 
 /** Items of the inbox that the office makes up itself have such an id. */

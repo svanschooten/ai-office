@@ -61,7 +61,7 @@ backends:
 | Field | Meaning |
 |---|---|
 | `type` | `ollama`, `openai`, `anthropic` or `openai-compatible` (`fake` is [for tests](docs/testing.md#the-fake-backend)) |
-| `url` | The endpoint. Needed for `openai-compatible` (LM Studio: `http://<host>:1234/v1`); Ollama defaults to `http://localhost:11434` |
+| `url` | The endpoint. Needed for `openai-compatible` (LM Studio: `http://<host>:1234/v1`); Ollama defaults to `http://localhost:11434`. The office follows no redirect from it |
 | `api_key_env` | Name of the environment variable holding the key (preferred; wins over `api_key`) |
 | `api_key` | A literal key, stored in plain text (`doctor` warns). `openai` and `anthropic` need one of the two |
 | `timeout` | Milliseconds, for listing and testing models (default 30000) |
