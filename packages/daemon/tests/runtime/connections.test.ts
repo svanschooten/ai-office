@@ -8,10 +8,10 @@ import { OfficeDatabase } from '../../src/store/office-database';
 import { MAX_RESULT_CHARS, mcpClient } from '../../src/tools/mcp-client';
 import {
   Connections,
-  toolIdOf,
   type ConnectionUser,
   type McpCaller,
 } from '../../src/runtime/connections';
+import { toolIdOf } from '../../src/runtime/connection-tool';
 import type { UserNotice } from '../../src/runtime/user-notices';
 import { fakeMcp, type FakeMcp } from '../../../../tests/helpers/fake-mcp';
 
