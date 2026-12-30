@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Links and git files in a project:** the sandbox now also protects the git folder in a project that a `.git` *file* names. A link named `.git`, `.env` or another protected name can't be protected, so nothing runs in that project until you replace it; the message says how. Other links work as before. See [the sandbox](SCHEMAS.md#execution-sandbox).
 - **Results of finished projects:** `ai-office project results` compares them by time, time at work, cost, tokens and models.
 - **What stands still:** `ai-office office doctor` names the projects that are paused or wait for you, since when, why, and the command that gets each going again.
 - **Starting with a missing backend:** `ai-office start` now says that the backend of your CEO isn't set up, which file to change and how. For other settings that name one that isn't there, the log and `ai-office office doctor` say which.
