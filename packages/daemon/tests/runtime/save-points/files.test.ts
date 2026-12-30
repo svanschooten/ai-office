@@ -426,7 +426,9 @@ describe('the saved files of a project', () => {
     const inside = await folder.hold('S2', await folder.save());
     await folder.restore(inside.tree, then);
     expect(read('a')).toBe('file\n');
-    await folder.restore(then.tree, inside);
+    // As the office does: it looks at the files again before each time
+    const { tree: back } = await folder.save();
+    await folder.restore(back, inside);
     expect(read('a/b')).toBe('inside\n');
   });
 
