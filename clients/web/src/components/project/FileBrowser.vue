@@ -6,6 +6,8 @@ import { computed, ref } from 'vue';
 import { api } from '@/api/client';
 import { useFileText, useFiles } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
+import OnThisComputer from '@/components/OnThisComputer.vue';
+import OpenHere from '@/components/project/OpenHere.vue';
 import { useAction } from '@/lib/action';
 import { LEFT_OUT, nameOf, pointName, saveFile, size, trail, visible } from '@/lib/files';
 
@@ -68,6 +70,7 @@ const save = (path: string) => run(async () => saveFile(await api.getProjectsByI
           <span class="muted">{{ size(text.data.value.size) }}</span>
           <span v-if="text.data.value.why">{{ WHY[text.data.value.why] }}</span>
           <button v-if="text.data.value.why !== 'link'" type="button" class="button small" :disabled="busy" @click="save(open)"><Download aria-hidden="true" />Download</button>
+          <OpenHere v-if="at === '' && text.data.value.why !== 'link'" :project-id="projectId" :path="open" is-file />
         </div>
         <p v-if="text.data.value.text === ''" class="muted">It is empty.</p>
         <!-- eslint-disable-next-line vuejs-accessibility/no-noninteractive-tabindex -- to scroll it with the keys -->
@@ -78,6 +81,7 @@ const save = (path: string) => run(async () => saveFile(await api.getProjectsByI
     <template v-else>
       <p v-if="listing.isLoading.value" class="muted" role="status">Looking at the files…</p>
       <template v-if="listing.data.value">
+        <div v-if="at === ''" class="row"><OpenHere :project-id="projectId" :path="folder === '' ? undefined : folder" /></div>
         <p v-if="listing.data.value.count === 0" class="empty">There are no files here.</p>
         <ul v-else class="list">
           <li v-for="entry in listing.data.value.entries" :key="entry.path">
@@ -96,6 +100,7 @@ const save = (path: string) => run(async () => saveFile(await api.getProjectsByI
           </ul>
         </div>
         <p class="muted">What a <span class="mono">.gitignore</span> leaves out isn’t here either. Agents wrote these files, so look at a program before you run it.</p>
+        <OnThisComputer offer-only />
       </template>
     </template>
   </div>
@@ -115,6 +120,7 @@ const save = (path: string) => run(async () => saveFile(await api.getProjectsByI
 .line svg { width: 14px; height: 14px; flex: none; color: var(--text-muted); }
 .path { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .text { margin: 0; max-height: 65vh; overflow: auto; padding: var(--space-3); background: var(--sunken); border: 1px solid var(--border); border-radius: var(--radius); tab-size: 4; }
+.row:empty { display: none; }
 .hidden ul { margin: 4px 0 0; padding-left: var(--space-4); overflow-wrap: anywhere; }
 p { margin: 0; }
 </style>

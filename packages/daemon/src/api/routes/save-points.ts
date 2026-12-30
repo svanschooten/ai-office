@@ -11,21 +11,9 @@ import {
   RestorePreviewResource,
   SavePointResource,
 } from '../schemas/resources';
-import { IdParams, requireProject } from './common';
+import { IdParams, ProjectPath, requireProject, SavePointId } from './common';
 import type { ApiDeps } from './deps';
 
-const SavePointId = z.string().regex(/^S\d+$/i, 'is not a save point');
-/** By its path in the project, with `/` between folders. */
-const ProjectPath = z
-  .string()
-  .min(1)
-  .max(4096)
-  .refine(
-    value =>
-      !value.includes('\0') &&
-      value.split('/').every(part => !['', '.', '..'].includes(part)),
-    'is not a path in the project'
-  );
 const FileQuery = z.strictObject({
   path: ProjectPath,
   /** The files as they are now when left out. */

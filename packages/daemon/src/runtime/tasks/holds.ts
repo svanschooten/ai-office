@@ -67,10 +67,48 @@ function inOrder(
   return ordered;
 }
 
+const isActive = ({ approval, status }: Checkpoint) =>
+  approval && status !== 'passed' && status !== 'proposed';
+
+/**
+ * Those that nobody said the tasks of, while it is their turn: the ones before
+ * it are answered. A later one waits for its turn, as its tasks are often not
+ * known yet. Every milestone never ends, so one answer is enough there.
+ */
+export function toPlaceNow(checkpoints: readonly Checkpoint[]): Checkpoint[] {
+  const inTurn = checkpoints.filter(c => isActive(c) && isPlaced(c.kind));
+  return inTurn.filter(
+    (checkpoint, i) =>
+      checkpoint.status === 'open' &&
+      inTurn
+        .slice(0, i)
+        .every(({ kind, rounds }) => kind === 'milestones' && rounds > 0)
+  );
+}
+
+/**
+ * The unfinished tasks that can go on without the user: started already, or
+ * not held, and not waiting for a task that is.
+ */
+export function canGoOn<T extends Known>(
+  checkpoints: readonly Checkpoint[],
+  tasks: readonly T[]
+): T[] {
+  const held = holds(checkpoints, tasks);
+  const open = new Set(tasks.filter(t => !isClosed(t)).map(t => t.id));
+  return tasks.filter(task => {
+    if (isClosed(task)) return false;
+    if (task.status === 'in_progress' || task.status === 'review') return true;
+    return [...neededFor([task.id], tasks)].every(
+      id => !open.has(id) || !held.has(id)
+    );
+  });
+}
+
 /**
  * The unfinished tasks that can't start, each with the checkpoints it waits
- * for. A checkpoint that nobody placed yet holds them all: what is for it, and
- * what comes after, isn't known.
+ * for. The next checkpoint holds them all while nobody placed it: what is for
+ * it, and what comes after, isn't known.
  */
 export function holds(
   checkpoints: readonly Checkpoint[],
@@ -80,15 +118,12 @@ export function holds(
   const hold = (task: Known, by: Checkpoint) =>
     held.set(task.id, [...(held.get(task.id) ?? []), by.id]);
   const open = tasks.filter(t => !isClosed(t));
-  const active = checkpoints.filter(
-    c => c.approval && c.status !== 'passed' && c.status !== 'proposed'
-  );
-  for (const checkpoint of active) {
-    const all =
-      (isPlaced(checkpoint.kind) && checkpoint.status === 'open') ||
-      (checkpoint.kind === 'cost' && checkpoint.status === 'waiting');
-    if (all) open.forEach(task => hold(task, checkpoint));
-  }
+  const active = checkpoints.filter(isActive);
+  const all = [
+    ...toPlaceNow(checkpoints),
+    ...active.filter(c => c.kind === 'cost' && c.status === 'waiting'),
+  ];
+  for (const checkpoint of all) open.forEach(task => hold(task, checkpoint));
   const free = new Set<string>();
   const placed = active.filter(
     c => isPlaced(c.kind) && c.status !== 'open' && c.after.length > 0

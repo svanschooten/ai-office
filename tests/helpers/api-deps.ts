@@ -45,6 +45,8 @@ export function testApiDeps(
     playbooks: unused('playbooks'),
     benchmarks: unused('benchmarks'),
     benchmarkRunner: unused('benchmarkRunner'),
+    desktop: unused('desktop'),
+    desktopProofs: unused('desktopProofs'),
     lessons: unused('lessons'),
     lessonProposals: unused('lessonProposals'),
     messageTemplates: unused('messageTemplates'),

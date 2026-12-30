@@ -419,6 +419,22 @@ describe('the CLI against a remote office', () => {
       ...['--output', saved]
     );
     expect(fs.readFileSync(saved, 'utf8')).toBe('later\n');
+    // It would open on the office's machine, where nobody sits
+    await cli('file', 'editors');
+    for (const command of [
+      ['file', 'open', 'later.txt'],
+      ['file', 'reveal'],
+      ['save-point', 'diff', '--open'],
+    ]) {
+      note(command);
+      const refused = await office.runCli(
+        [...command, '--project', done],
+        laptop,
+        remote
+      );
+      expect(refused.code).not.toBe(0);
+      expect(refused.err).toContain('on another computer');
+    }
     expect(
       await cli('save-point', 'restore', 'S1', '--project', done, '--yes')
     ).toMatchObject({ before: { id: 'S4' } });

@@ -47,6 +47,8 @@ describe('completing a project with checks', () => {
   let root: string;
   let office: Office;
   let board: TaskBoardService;
+  /** Whose result counts as accepted. */
+  let accepted: string[];
   let oversight: Oversight;
   let runner: ExecutionRunner | null;
   let run: ReturnType<
@@ -129,7 +131,9 @@ describe('completing a project with checks', () => {
       positions: positionsOf(),
       messageBus: office.getMessageBus(),
       templates: builtinMessageTemplates(),
+      accept: async id => accepted.push(id),
     });
+    accepted = [];
     define('checks:\n  - { id: tests, command: npm test }\n' +
       '  - { id: style, command: npm run lint, required: false }\n');
   });
@@ -255,6 +259,7 @@ describe('completing a project with checks', () => {
     it('is completed by the office, with what the manager said', async () => {
       await yours.approve('p1', 'C1');
       await vi.waitFor(() => expect(status()).toBe('completed'));
+      await vi.waitFor(() => expect(accepted).toEqual(['p1']));
       await vi.waitFor(async () =>
         expect((await notices())[0]).toContain('All of it')
       );
@@ -284,11 +289,15 @@ describe('completing a project with checks', () => {
       );
       expect(status()).toBe('executing');
       expect(await board.checkpoints.completionToFinish('p1')).toBeUndefined();
+      // Repaired, it isn't what you approved
+      run.mockResolvedValue(passes);
+      expect(await complete()).toContain('C1');
     });
 
     it('is not while there is more to do', async () => {
       await create('One more thing');
-      await yours.approve('p1', 'C1');
+      // They see the result again, with that
+      await expect(yours.approve('p1', 'C1')).rejects.toThrow('reached');
       expect(await board.checkpoints.completionToFinish('p1')).toBeUndefined();
       expect(status()).toBe('executing');
     });
