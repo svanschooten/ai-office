@@ -80,6 +80,7 @@ import {
 import { ProjectLifecycle } from './projects';
 import { TeamHiring } from './hiring';
 import { TeamProposals } from './team-proposals';
+import { ProjectCheckpoints } from './checkpoints';
 import { OfficeInbox } from './inbox';
 import { OfficeNotifications } from './notifications';
 import { reloadWorker, type Reloaded } from './reload-worker';
@@ -144,6 +145,7 @@ export class CEOWorker extends BaseAgent {
   /** The projects' task boards. */
   readonly board: TaskBoardService;
   readonly savePoints: SavePoints | undefined;
+  readonly checkpoints: ProjectCheckpoints;
   private messageBus: MessageBus;
   private messageHandler = this.handleIncomingMessage.bind(this);
   /** What the CEO's services share, its running state included. */
@@ -201,6 +203,7 @@ export class CEOWorker extends BaseAgent {
       messageBus: deps.messageBus,
       events: deps.events,
       completed: projectId => this.queueLessons(projectId),
+      accept: projectId => this.projects.acceptProject(projectId),
     });
     this.lessonDrafter = new LessonDrafter({
       database: deps.office.getDatabase(),
@@ -274,13 +277,20 @@ export class CEOWorker extends BaseAgent {
       (project, analysis) => this.proposals.proposedSlots(project, analysis),
       messageTemplates,
       async projectId => scheduler.budgets?.enforce(projectId),
-      projectId => this.board.checksBrief(projectId),
+      async projectId =>
+        (await this.board.checksBrief(projectId)) +
+        (await this.board.checkpoints.brief(projectId)),
       this.beforeStep,
       () => deps.globalConfig.max_workers_per_team
     );
     this.projects = new ProjectLifecycle(this.context, this.projectManager);
-    this.inbox = new OfficeInbox(this.context);
-    this.notifications = new OfficeNotifications(this.context);
+    this.checkpoints = new ProjectCheckpoints(this.context);
+    this.context.checkpoints = this.checkpoints;
+    this.inbox = new OfficeInbox(this.context, this.checkpoints);
+    this.notifications = new OfficeNotifications(
+      this.context,
+      this.checkpoints
+    );
     this.requests = new CeoRequests({
       office: deps.office,
       messageBus: deps.messageBus,

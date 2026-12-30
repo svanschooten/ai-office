@@ -49,6 +49,7 @@ import type { OfficeDatabase } from '../store/office-database';
 import { emitSafely } from './event-bus';
 import type { TaskChecks } from './task-checks';
 import { BoardChecks } from './tasks/checks';
+import { BoardCheckpoints } from './tasks/checkpoints';
 import { MAX_HAND_BACKS, TaskCounts } from './tasks/counts';
 import { LessonsFor, TaskMessages } from './tasks/messages';
 import { TaskRuns, runLines } from './tasks/runs';
@@ -104,6 +105,7 @@ export class TaskBoardService implements TaskBoard {
   private readonly checks: BoardChecks;
   private readonly reviews: TaskReviews;
   private readonly messages: TaskMessages;
+  readonly checkpoints: BoardCheckpoints;
 
   constructor(private readonly deps: TaskBoardDeps) {
     this.counts = new TaskCounts(deps.database);
@@ -111,6 +113,13 @@ export class TaskBoardService implements TaskBoard {
     this.checks = new BoardChecks(deps, this.team);
     this.reviews = new TaskReviews(deps.database, this.counts, this.team);
     this.messages = new TaskMessages(deps, this.team, this.checks, this.counts);
+    this.checkpoints = new BoardCheckpoints({
+      ...deps,
+      messages: this.messages,
+      team: this.team,
+      change: (projectId, apply) => this.change(projectId, apply),
+      addTask: (projectId, task) => this.addForUser(projectId, task),
+    });
   }
 
   create(actor: TaskActor, input: NewTask): Promise<Task> {
@@ -362,22 +371,12 @@ export class TaskBoardService implements TaskBoard {
     return this.change(
       projectId,
       async tasks => {
-        const now = new Date().toISOString();
-        const task: TaskRecord = {
-          id: `T${await this.repo.nextNumber(projectId)}`,
-          projectId,
+        const task = await this.addForUser(projectId, {
           title: changeTitle(change),
           description: `The user looked at the finished project, and asks for this change:\n\n${change}`,
-          status: 'todo',
-          dependsOn: [],
           definitionOfDone:
             'All that the user asks for here is in the result, and what worked before still works.',
-          createdBy: 'user',
-          createdAt: now,
-          updatedAt: now,
-        };
-        await this.save(task);
-        this.record('user', task, undefined);
+        });
         await goOn();
         tasks.push(task);
         await this.messages.tellManager(
@@ -398,6 +397,27 @@ export class TaskBoardService implements TaskBoard {
       },
       ['completed']
     );
+  }
+
+  /** A task of the user's, which the manager still has to give to someone. */
+  private async addForUser(
+    projectId: ProjectId,
+    task: Pick<TaskRecord, 'title' | 'description' | 'definitionOfDone'>
+  ): Promise<TaskRecord> {
+    const now = new Date().toISOString();
+    const added: TaskRecord = {
+      ...task,
+      id: `T${await this.repo.nextNumber(projectId)}`,
+      projectId,
+      status: 'todo',
+      dependsOn: [],
+      createdBy: 'user',
+      createdAt: now,
+      updatedAt: now,
+    };
+    await this.save(added);
+    this.record('user', added, undefined);
+    return added;
   }
 
   /**
@@ -442,6 +462,7 @@ export class TaskBoardService implements TaskBoard {
         if (to === 'review') reviews.push(task);
         await this.touch('user', task, from);
       }
+      await this.checkpoints.takenBack(projectId, tasks);
       await this.messages.tellManager(projectId, 'user', {
         subject: `The project went back to save point ${point.id}`,
         markdown: takenBack(
@@ -935,13 +956,16 @@ export class TaskBoardService implements TaskBoard {
     return run;
   }
 
-  /** Readiness from dependencies, then hand-outs. */
+  /** Readiness from dependencies and checkpoints, then hand-outs. */
   private async advance(project: Project, tasks: TaskRecord[]): Promise<void> {
     const closed = new Set(
       tasks.filter(t => CLOSED_TASK_STATUSES.includes(t.status)).map(t => t.id)
     );
+    const held = await this.checkpoints.advance(project, tasks);
     for (const task of tasks) {
-      const met = task.dependsOn.every(id => closed.has(id));
+      const met =
+        task.dependsOn.every(id => closed.has(id)) &&
+        (!held.has(task.id) || (await this.isTaken(task)));
       if (task.status === 'todo' && met) {
         task.status = 'ready';
         await this.touch('system', task, 'todo');
@@ -960,6 +984,15 @@ export class TaskBoardService implements TaskBoard {
       task.messageId = messageId;
       await this.save(task);
     }
+  }
+
+  /** Whether its owner has a turn on it already, which goes on. */
+  private async isTaken(task: TaskRecord): Promise<boolean> {
+    return (
+      task.status === 'ready' &&
+      task.messageId !== undefined &&
+      !(await this.messages.waiting(task))
+    );
   }
 
   private async touch(

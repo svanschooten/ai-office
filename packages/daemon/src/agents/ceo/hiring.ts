@@ -277,7 +277,7 @@ export class TeamHiring implements HiringService, HiringSteps {
       to: `worker:${lead.getConfig().id}` as Address,
       intent: 'delegate',
       subject: 'project',
-      markdown: renderPlanningKickoff(
+      markdown: `${renderPlanningKickoff(
         {
           teamId,
           projectTitle: nonEmpty(project.name) ?? project.id,
@@ -288,7 +288,7 @@ export class TeamHiring implements HiringService, HiringSteps {
         },
         this.ctx.messageTemplates,
         lead.getPosition().messages
-      ),
+      )}${await this.ctx.board.checkpoints.brief(project.id, true)}`,
       projectId: project.id,
       metadata: { projectId: project.id, teamMembers: members },
       priority: MessagePriority.HIGH,

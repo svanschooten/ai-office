@@ -95,6 +95,16 @@ describe('the command set', () => {
       task: ['list', 'show', 'cancel', 'accept-script'],
       file: ['list', 'show', 'download', 'open', 'reveal', 'editors'],
       'save-point': ['list', 'diff', 'restore'],
+      checkpoint: [
+        'list',
+        'show',
+        'add',
+        'edit',
+        'drop',
+        'approve',
+        'change',
+        'stop',
+      ],
       open: [],
       playbook: ['list', 'show', 'validate'],
       lesson: [
@@ -448,6 +458,111 @@ describe('working with a project', () => {
       EXIT.conflict
     );
     expect((await cli('task', 'show', 'T9')).code).toBe(EXIT.notFound);
+  });
+
+  it('makes no project with checkpoints that make no sense', async () => {
+    const other = path.join(root, 'other');
+    fs.mkdirSync(other);
+    const before = Array.from(app.office.listProjects()).length;
+    const create = (...when: string[]) =>
+      cli(
+        ...['project', 'create', 'A shop', '--dir', other],
+        ...when.flatMap(w => ['--checkpoint', w])
+      );
+    expect((await create('design', 'design')).code).toBe(EXIT.conflict);
+    expect((await create('cost=-1')).code).toBe(EXIT.usage);
+    expect(Array.from(app.office.listProjects())).toHaveLength(before);
+  });
+
+  it('holds the work at a checkpoint until you answer', async () => {
+    await json('approve', 'team');
+    expect((await cli('checkpoint', 'list')).out).toContain('No checkpoints');
+    expect(await json('checkpoint', 'add', 'design')).toMatchObject({
+      id: 'C1',
+      kind: 'design',
+      approval: true,
+    });
+    expect(
+      await json('checkpoint', 'add', 'the texts', '--notify')
+    ).toMatchObject({ id: 'C2', kind: 'own', approval: false });
+    expect(await json('checkpoint', 'add', 'cost=2.5')).toMatchObject({
+      kind: 'cost',
+      amount: 2.5,
+    });
+    expect((await cli('checkpoint', 'add', 'cost=much')).code).toBe(EXIT.usage);
+    expect((await cli('checkpoint', 'add', 'design')).code).toBe(EXIT.conflict);
+    answer = false;
+    await cli('checkpoint', 'drop', 'C3');
+    expect(await json('checkpoint', 'list')).toHaveLength(3);
+    answer = true;
+    await cli('checkpoint', 'drop', 'C3');
+    expect(await json('checkpoint', 'list')).toMatchObject([
+      { id: 'C1' },
+      { id: 'C2' },
+    ]);
+
+    await submitPlan();
+    await json('approve', 'plan');
+    const { board } = app.ceo;
+    const actor = (role: string) => ({
+      projectId,
+      workerId: workers()
+        .map(w => w.getConfig())
+        .find(w => (w.role ?? 'worker') === role)!.id,
+    });
+    const lead = actor('project_manager');
+    const coder = actor('worker');
+    for (const title of ['Design', 'Build']) {
+      await board.create(lead, {
+        title,
+        description: title,
+        definitionOfDone: 'It works',
+        owner: coder.workerId,
+      });
+    }
+    const finish = async (id: string) => {
+      await board.assign(lead, id, coder.workerId);
+      await board.start(coder, id);
+      await board.submit(coder, id, 'Done');
+      await board.update(lead, id, { status: 'done' });
+    };
+    expect((await cli('checkpoint', 'show')).code).toBe(EXIT.conflict);
+    expect((await cli('checkpoint', 'show', 'C9')).code).toBe(EXIT.usage);
+    expect((await cli('checkpoint', 'edit', 'C1')).code).toBe(EXIT.usage);
+    expect(
+      await json('checkpoint', 'edit', 'c1', '--after', 'T1')
+    ).toMatchObject({ status: 'placed', holds: ['T2'] });
+    // One added now holds it all, until the manager says that it comes later
+    const later = await json('checkpoint', 'add', 'before the release');
+    expect(later).toMatchObject({ holds: ['T1', 'T2'] });
+    await board.checkpoints.place(lead, later.id, [], [], 'C1');
+    expect((await cli('checkpoint', 'show', later.id)).out).toContain(
+      'it comes after C1'
+    );
+    await cli('checkpoint', 'drop', later.id);
+
+    fs.writeFileSync(path.join(root, 'design.md'), 'A page\n');
+    await finish('T1');
+    const inbox = (await cli('inbox', 'list')).out;
+    expect(inbox).toContain('reached checkpoint C1');
+    await eventually(async () =>
+      expect((await cli('checkpoint', 'show')).out).toMatch(
+        /added\s+\+1 -0\s+design\.md/
+      )
+    );
+    const asks = await json('checkpoint', 'change', 'Make it blue');
+    expect(asks).toMatchObject({ taskId: 'T3', checkpoint: { id: 'C1' } });
+    await finish('T3');
+    await json('checkpoint', 'stop');
+    expect(project().status).toBe('paused');
+    await json('project', 'resume');
+    asked = [];
+    expect((await cli('checkpoint', 'approve')).out).toContain('Approved C1');
+    expect(asked[0]).toContain('Approve the work at C1');
+    expect((await json('checkpoint', 'list'))[0].status).toBe('passed');
+    expect((await cli('checkpoint', 'approve', 'C1')).code).toBe(EXIT.conflict);
+    // Its owner has it now, whatever it makes of it
+    expect((await json('task', 'show', 'T2')).status).not.toBe('todo');
   });
 
   it('compares save points and goes back to one', async () => {

@@ -24,6 +24,7 @@ import { TaskRepository } from './repositories/tasks';
 import { LessonProposalRepository } from './repositories/lesson-proposals';
 import { ApiTokenRepository } from './repositories/api-tokens';
 import { AuthSessionRepository } from './repositories/auth-sessions';
+import { CheckpointRepository } from './repositories/checkpoints';
 import { SavePointRepository } from './repositories/save-points';
 
 /** What to do about an office that only has the database of 0.1.0. */
@@ -69,6 +70,7 @@ export class OfficeDatabase {
   readonly apiTokens: ApiTokenRepository;
   readonly authSessions: AuthSessionRepository;
   readonly savePoints: SavePointRepository;
+  readonly checkpoints: CheckpointRepository;
   private migrated: Promise<void> | null = null;
 
   /**
@@ -98,6 +100,7 @@ export class OfficeDatabase {
     this.apiTokens = new ApiTokenRepository(this.db);
     this.authSessions = new AuthSessionRepository(this.db);
     this.savePoints = new SavePointRepository(this.db);
+    this.checkpoints = new CheckpointRepository(this.db);
   }
 
   /**

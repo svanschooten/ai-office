@@ -1829,7 +1829,12 @@ you approved it, so the plan can't say which tasks come before a checkpoint.
 - **This is for the next one only.** The tasks for a later one are often not known yet, so
   that one holds nothing back before its turn comes: when the one before it is answered.
   Little can run ahead of it, as until then only the tasks for the next one are handed
-  out. The manager can name the tasks for a later one sooner.
+  out. The manager can name the tasks for a later one sooner, and is told to when that
+  one comes earlier in the work.
+- **One that you add while the work runs comes first,** as it may belong before what is
+  under way. No task is handed out until the manager says which tasks it is for, or that
+  it comes after another one. In that last case it waits for its turn, and you see that
+  the manager said so. Writing its words anew has the manager asked again.
 - **All other tasks wait,** those that are made later too, except what the tasks for
   the checkpoint depend on. The manager can name tasks that may go on meanwhile, and
   the checkpoint shows you which. Forgetting one costs time, and not your say.
@@ -1838,7 +1843,8 @@ you approved it, so the plan can't say which tasks come before a checkpoint.
 - A task that is in progress when you add a checkpoint goes on. One that was handed out
   and not started is taken back.
 - With more than one, they come in an order: one whose tasks are part of those of
-  another comes first, and else the lowest number. A later one never holds the tasks
+  another comes first, then the one you added last while the work ran, and else the
+  lowest number. A later one never holds the tasks
   an earlier one needs, so two can't wait for each other.
 
 **Reaching it**
@@ -1850,7 +1856,8 @@ you approved it, so the plan can't say which tasks come before a checkpoint.
   for the next one. It ends when no tasks are left.
 - **The final result** comes when the manager completes the project and the required
   checks passed, before the project counts as completed. Approving it completes the
-  project and accepts its result, so you aren't asked the same twice.
+  project and accepts its result, so you aren't asked the same twice. When there is work
+  after it was reached, or a check fails, it comes again with that.
 - **An amount** is counted by the office from what the models cost. When it is reached,
   no task is handed out any more; a turn that runs ends first. It needs models with a
   price. A budget still pauses the project; this only asks. It comes once: for a next

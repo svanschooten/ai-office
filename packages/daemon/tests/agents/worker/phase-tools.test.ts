@@ -37,6 +37,13 @@ describe("a project manager's tools by phase", () => {
     ]);
   });
 
+  it('offers the tool for checkpoints only with one to place', () => {
+    const tools = [...all, 'checkpoint_place'];
+    expect(phaseTools(tools, 'completed')).toEqual(all);
+    expect(phaseTools(tools, 'completed', true)).toBeUndefined();
+    expect(phaseTools(tools, 'executing', true)).toContain('checkpoint_place');
+  });
+
   it('keeps every tool when the phase is unknown or needs them all', () => {
     expect(phaseTools(all, undefined)).toBeUndefined();
     expect(phaseTools(all, 'completed')).toBeUndefined();

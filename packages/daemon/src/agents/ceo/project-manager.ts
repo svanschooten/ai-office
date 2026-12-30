@@ -123,8 +123,8 @@ Status: {{status}}
     /** Acts on a project's budget once an analysis is saved. */
     private enforceBudget: (projectId: ProjectId) => Promise<void> = async () =>
       undefined,
-    /** What the lead hears of the checks on hand-in; empty without any. */
-    private checksBrief: (projectId: ProjectId) => Promise<string> = async () =>
+    /** What the lead hears of checks and checkpoints; empty without any. */
+    private startBrief: (projectId: ProjectId) => Promise<string> = async () =>
       '',
     /** Waits for the backend's rate limits before a step after the first. */
     private beforeStep: (step: {
@@ -741,7 +741,7 @@ ${
             })),
           this.templates,
           team.find(w => w.getConfig().id === lead.id)?.getPosition().messages
-        ) + (await this.checksBrief(projectId)),
+        ) + (await this.startBrief(projectId)),
     });
   }
 

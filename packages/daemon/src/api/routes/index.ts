@@ -5,6 +5,7 @@ import { benchmarkRoutes } from './benchmarks';
 import { backendRoutes } from './backends';
 import { providerRoutes } from './providers';
 import { ceoRoutes } from './ceo';
+import { checkpointRoutes } from './checkpoints';
 import type { ApiDeps } from './deps';
 import { desktopRoutes } from './desktop';
 import { eventRoutes } from './events';
@@ -36,6 +37,7 @@ export function apiRoutes(
     ...eventRoutes(deps),
     ...projectRoutes(deps),
     ...savePointRoutes(deps),
+    ...checkpointRoutes(deps),
     ...desktopRoutes(deps),
     ...folderRoutes(deps),
     ...noteRoutes(deps),

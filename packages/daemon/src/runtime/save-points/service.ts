@@ -75,6 +75,7 @@ export interface SavePointsDeps {
 interface Made {
   reason: SavePointReason;
   taskId?: string | undefined;
+  checkpoint?: string | undefined;
   restored?: string | undefined;
 }
 
@@ -87,6 +88,7 @@ const shown = ({
   createdAt,
   reason,
   taskId,
+  checkpoint,
   restored,
   files,
   leftOut,
@@ -99,6 +101,7 @@ const shown = ({
   createdAt,
   reason,
   taskId,
+  checkpoint,
   restored,
   files,
   leftOut,
@@ -583,7 +586,7 @@ export class SavePoints implements SavePointService {
   /** Record a save point, and drop the oldest when there are too many. */
   private async add(
     projectId: ProjectId,
-    { reason, taskId, restored }: Made,
+    { reason, taskId, checkpoint, restored }: Made,
     saved: SavedFiles | string
   ): Promise<SavePoint> {
     const folder = this.saved(projectId);
@@ -599,6 +602,7 @@ export class SavePoints implements SavePointService {
       createdAt: new Date().toISOString(),
       reason,
       taskId,
+      checkpoint,
       restored,
       tree: files?.tree,
       files: files?.files ?? 0,
@@ -617,6 +621,13 @@ export class SavePoints implements SavePointService {
     }
     await this.points.add(point);
     if (files !== undefined) {
+      if (checkpoint !== undefined) {
+        await this.deps.database.checkpoints.setSavePoint(
+          projectId,
+          checkpoint,
+          point.id
+        );
+      }
       emitSafely(this.deps.events, {
         type: 'project.saved',
         actor: 'system',

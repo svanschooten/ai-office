@@ -261,7 +261,7 @@ export function createOffice(
     maxConcurrentTeams: global.max_concurrent_teams,
   });
   const messageTemplates = config.messages;
-  const budgets = new BudgetService({
+  const budgets: BudgetService = new BudgetService({
     templates: messageTemplates,
     usage: database.usage,
     messages: database.messages,
@@ -270,6 +270,7 @@ export function createOffice(
       get: id => office.getProject(id),
       save: id => office.saveProject(id),
       pauseForBudget: id => office.pauseForBudget(id),
+      spent: (id, cost): Promise<void> => ceo.board.checkpoints.spent(id, cost),
     },
     pricing: (backend, model) =>
       config.backends.get(backend) === undefined
@@ -344,6 +345,13 @@ export function createOffice(
     if (projectId === undefined) return;
     if (event.type === 'project.completed') {
       return ceo.savePoints?.save(projectId, { reason: 'completed' });
+    }
+    if (event.type === 'project.checkpoint' && event.data.what === 'reached') {
+      const { checkpoint } = event.data;
+      return ceo.savePoints?.save(projectId, {
+        reason: 'checkpoint',
+        checkpoint,
+      });
     }
     if (
       event.type === 'task.updated' &&
@@ -421,6 +429,8 @@ export function createOffice(
       Array.from(office.getActiveWorkers().values()).some(
         w => w.getConfig().current_project === id && w.isGenerating
       ),
+    waitsAtCheckpoint: id => ceo.board.checkpoints.onlyWaits(id),
+    unplaced: id => ceo.board.checkpoints.overdue(id),
     minutes: global.stall.minutes,
   });
 

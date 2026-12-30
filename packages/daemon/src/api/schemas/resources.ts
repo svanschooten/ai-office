@@ -4,6 +4,10 @@
  */
 import { EDITOR_IDS } from '@svanschooten/ai-office-core/desktop';
 import {
+  CHECKPOINT_KINDS,
+  CHECKPOINT_STATUSES,
+} from '@svanschooten/ai-office-core/checkpoints';
+import {
   NOTIFICATION_KIND_IDS,
   NOTIFICATION_WAY_IDS,
 } from '@svanschooten/ai-office-core/notifications';
@@ -218,6 +222,8 @@ export const SavePointResource = z
     reason: z.enum(SAVE_POINT_REASONS),
     /** The accepted task, for the reason `task`. */
     taskId: z.string().optional(),
+    /** The checkpoint reached, for the reason `checkpoint`. */
+    checkpoint: z.string().optional(),
     /** The save point gone back to, for the reason `before_restore`. */
     restored: z.string().optional(),
     files: z.number().int(),
@@ -233,6 +239,46 @@ export const SavePointResource = z
     error: z.string().optional(),
   })
   .meta({ id: 'SavePoint' });
+
+export const CheckpointResource = z
+  .object({
+    /** `C1`, `C2`, … within its project. */
+    id: z.string(),
+    projectId: z.string(),
+    kind: z.enum(CHECKPOINT_KINDS),
+    /** When it comes, in words. */
+    text: z.string(),
+    /** In US dollars; only of the kind `cost`. */
+    amount: z.number().optional(),
+    /** Whether the work waits for you; if not, it only notifies. */
+    approval: z.boolean(),
+    status: z.enum(CHECKPOINT_STATUSES),
+    /** The tasks that must be finished for it. */
+    after: z.array(z.string()),
+    /** Tasks that may go on while it isn't answered. */
+    meanwhile: z.array(z.string()),
+    /** The tasks that came along, as those it is for build on them. */
+    needs: z.array(z.string()),
+    /** The unfinished tasks that can't start because of it. */
+    holds: z.array(z.string()),
+    /** Those it is for that were cancelled. */
+    cancelled: z.array(z.string()),
+    /**
+     * The unanswered one that the project manager says it comes after, when
+     * you added it while the work ran.
+     */
+    comesAfter: z.string().optional(),
+    /** How often it was answered; for `milestones`. */
+    rounds: z.number().int(),
+    /** The save point made when it was reached. */
+    savePoint: z.string().optional(),
+    /** The save point to compare with; the first one when left out. */
+    since: z.string().optional(),
+    createdAt: z.string(),
+    reachedAt: z.string().optional(),
+    answeredAt: z.string().optional(),
+  })
+  .meta({ id: 'Checkpoint' });
 
 export const FileChangesResource = z
   .object({

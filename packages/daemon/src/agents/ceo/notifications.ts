@@ -7,12 +7,16 @@ import {
   type Notification,
 } from '@svanschooten/ai-office-core/notifications';
 import type { InboxMessage } from '@svanschooten/ai-office-core/message-bus';
+import type { ProjectCheckpoints } from './checkpoints';
 import type { CeoContext } from './context';
 
 type NotificationSettings = CeoContext['globalConfig']['notifications'];
 
 export class OfficeNotifications {
-  constructor(private readonly ctx: CeoContext) {}
+  constructor(
+    private readonly ctx: CeoContext,
+    private readonly checkpoints: Pick<ProjectCheckpoints, 'waiting'>
+  ) {}
 
   async read(): Promise<{
     settings: NotificationSettings;
@@ -28,6 +32,7 @@ export class OfficeNotifications {
       ...this.teams(),
       ...this.plans(),
       ...(await this.staff()),
+      ...(await this.reached()),
       ...(await this.messages()),
     ];
     return all
@@ -77,6 +82,19 @@ export class OfficeNotifications {
       projectId,
       createdAt,
     }));
+  }
+
+  private async reached(): Promise<Notification[]> {
+    return (await this.checkpoints.waiting()).map(
+      ({ id, projectId, createdAt, reachedAt = createdAt }) => ({
+        // Another one each time it is reached
+        id: `checkpoint-${projectId}-${id}-${reachedAt}`,
+        kind: 'approvals',
+        text: `${this.nameOf(projectId)} reached a checkpoint, and waits for you`,
+        projectId,
+        createdAt: reachedAt,
+      })
+    );
   }
 
   /** Questions, answers, escalations and the office's own notices. */

@@ -103,8 +103,71 @@ export function createTaskTools(ctx: TaskToolsContext) {
   const done = async (task: Promise<Task>) => ({
     result: describe(await task),
   });
+  /** With what the user's checkpoints mean for it. */
+  const noted = async (made: Promise<Task>) => {
+    const task = await made;
+    const { board } = use();
+    const note = await board.checkpoints?.noteOn(task.projectId, task.id);
+    return {
+      result: [describe(task), note ?? ''].filter(p => p !== '').join('\n\n'),
+    };
+  };
 
   return {
+    checkpoint_place: () =>
+      createTool({
+        id: 'checkpoint_place',
+        description:
+          'Say which tasks must be finished for a checkpoint: a moment where the user wants to look at the work. The office asks the user once those are done. Until the user answers, no other task starts, except those in meanwhile.',
+        inputSchema: z.object({
+          checkpoint: z.string().min(1).describe('Its id, such as C1'),
+          after: z
+            .array(taskId)
+            .default([])
+            .describe(
+              'The tasks that make what the user wants to look at. Those they depend on come along by themselves'
+            ),
+          meanwhile: z
+            .array(taskId)
+            .optional()
+            .describe(
+              "Tasks that can go on before the answer, as it can't change them. The user sees them; leave it out when unsure"
+            ),
+          comes_after: z
+            .string()
+            .optional()
+            .describe(
+              'Only for one that comes later in the work than another checkpoint: the id of that one, such as C1. You can name its tasks later then'
+            ),
+        }),
+        outputSchema: answer,
+        execute: async ({ checkpoint, after, meanwhile, comes_after }) => {
+          const { board, actor } = use();
+          if (board.checkpoints === undefined) {
+            throw new AIOfficeError('This project has no checkpoints');
+          }
+          const placed = await board.checkpoints.place(
+            actor,
+            checkpoint,
+            after,
+            meanwhile ?? [],
+            comes_after
+          );
+          if (placed.after.length === 0) {
+            return {
+              result: `${placed.id} comes after ${placed.comesAfter}: you are asked for its tasks once the user has answered that one.`,
+            };
+          }
+          return {
+            result: `${placed.id} comes after ${placed.after.join(', ')}. ${
+              placed.holds.length === 0
+                ? 'No task waits for it yet; any you make later will.'
+                : `These wait for the user's answer: ${placed.holds.join(', ')}.`
+            }`,
+          };
+        },
+      }),
+
     task_create: () =>
       createTool({
         id: 'task_create',
@@ -135,7 +198,7 @@ export function createTaskTools(ctx: TaskToolsContext) {
         outputSchema: answer,
         execute: async input => {
           const { board, actor } = use();
-          return done(
+          return noted(
             board.create(actor, {
               title: input.title,
               description: input.description,

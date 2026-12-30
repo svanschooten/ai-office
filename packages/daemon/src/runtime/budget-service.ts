@@ -55,6 +55,8 @@ export interface BudgetProjects {
   save(id: ProjectId): Promise<void>;
   /** Pause a project that is at work; returns whether it was. */
   pauseForBudget(id: ProjectId): Promise<boolean>;
+  /** Told what a project cost so far: the user may want to look then. */
+  spent?(id: ProjectId, cost: number): Promise<void>;
 }
 
 export interface BudgetDeps {
@@ -291,6 +293,10 @@ export class BudgetService {
   ): Promise<void> {
     const project = this.deps.projects.get(projectId);
     if (project === undefined) return;
+    if (this.deps.projects.spent !== undefined) {
+      const { cost } = await this.deps.usage.totals({ projectId });
+      await this.deps.projects.spent(projectId, cost);
+    }
     const spent = await this.spent(project, workerId);
     const full = spent.find(s => s.used >= s.limit);
     if (full !== undefined) {

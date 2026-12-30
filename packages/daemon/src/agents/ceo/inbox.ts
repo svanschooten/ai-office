@@ -16,13 +16,17 @@ import type { InboxMessage } from '@svanschooten/ai-office-core/message-bus';
 import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import type { InboxItem, Project } from '@svanschooten/ai-office-core/types';
 import { closedMessage } from '../../runtime/user-notices';
+import type { ProjectCheckpoints } from './checkpoints';
 import type { CeoContext } from './context';
 
 /** The sender of what the office itself asks. */
 const FROM_CEO = { senderId: 'ceo', senderName: 'CEO' };
 
 export class OfficeInbox implements InboxService {
-  constructor(private readonly ctx: CeoContext) {}
+  constructor(
+    private readonly ctx: CeoContext,
+    private readonly checkpoints: Pick<ProjectCheckpoints, 'waiting'>
+  ) {}
 
   /** Everything that waits for the user. */
   async listInbox(): Promise<InboxItem[]> {
@@ -31,6 +35,7 @@ export class OfficeInbox implements InboxService {
       ...(await this.waitingWorkers()),
       ...this.teamProposals(),
       ...(await this.staffRequests()),
+      ...(await this.reached()),
       ...this.stoppedProjects(),
     ];
     return Array.from(new Map(items.map(item => [item.id, item])).values());
@@ -97,6 +102,22 @@ export class OfficeInbox implements InboxService {
       projectId: request.projectId,
       createdAt: request.createdAt,
     }));
+  }
+
+  /** Checkpoints where the work waits for the user. */
+  private async reached(): Promise<InboxItem[]> {
+    const { office } = this.ctx;
+    return (await this.checkpoints.waiting()).map(checkpoint => {
+      const { id, projectId, text } = checkpoint;
+      const project = office.getProject(projectId);
+      return {
+        id: `checkpoint-${projectId}-${id}`,
+        ...FROM_CEO,
+        text: `Project '${nonEmpty(project?.name) ?? projectId}' reached checkpoint ${id}: ${text}. The work waits for you. See what changed with 'ai-office checkpoint show ${id} --project ${projectId}', then run 'ai-office checkpoint approve ${id} --project ${projectId}', or ask for a change with 'ai-office checkpoint change "<what to change>" ${id} --project ${projectId}'.`,
+        projectId,
+        createdAt: checkpoint.reachedAt ?? checkpoint.createdAt,
+      };
+    });
   }
 
   /** Projects that are paused, or that nobody works on any more. */
@@ -188,6 +209,8 @@ export class OfficeInbox implements InboxService {
       );
     }
 
+    requireNoCheckpoint(messageId);
+
     throw new NotFoundError('Inbox item', messageId);
   }
 
@@ -232,6 +255,8 @@ export class OfficeInbox implements InboxService {
         `This is a project resumption prompt. Use 'ai-office project resume' to continue.`
       );
     }
+
+    requireNoCheckpoint(messageId);
 
     throw new NotFoundError('Inbox item', messageId);
   }
@@ -283,4 +308,13 @@ function howToGoOn({ id, status, pauseReason }: Project): string {
         ? 'is paused'
         : 'was interrupted';
   return `${reason}. Run 'ai-office project resume ${id}' to continue.`;
+}
+
+/** A checkpoint has answers of its own. */
+function requireNoCheckpoint(messageId: string): void {
+  if (!messageId.startsWith('checkpoint-')) return;
+  const id = messageId.slice(messageId.lastIndexOf('-') + 1);
+  throw new ConflictError(
+    `This is a checkpoint. Answer it with 'ai-office checkpoint approve ${id}', or ask for a change with 'ai-office checkpoint change "<what to change>" ${id}'.`
+  );
 }

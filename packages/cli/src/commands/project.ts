@@ -1,3 +1,4 @@
+import { checkpointOf, WHEN } from './checkpoint';
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { ApiClient, allPages, Project } from '../api/client';
@@ -293,8 +294,9 @@ export function registerProjectCommands(program: Command, run: Runner) {
     async (
       context: CommandContext,
       description: string,
-      options: { name?: string; dir?: string }
+      options: { name?: string; dir?: string; checkpoint?: string[] }
     ) => {
+      const checkpoints = options.checkpoint?.map(checkpointOf);
       const rootDirectory =
         options.dir === undefined
           ? context.environment.cwd
@@ -327,6 +329,7 @@ export function registerProjectCommands(program: Command, run: Runner) {
         description,
         name: options.name,
         rootDirectory,
+        checkpoints,
       });
     }
   );
@@ -343,6 +346,11 @@ export function registerProjectCommands(program: Command, run: Runner) {
       .option(
         '-d, --dir <folder>',
         "The project's folder, on the daemon's machine (default: this one)"
+      )
+      .option(
+        '--checkpoint <when>',
+        `Where you want to look before the work goes on, more than once for more: ${WHEN}`,
+        (when: string, others: string[] = []) => [...others, when]
       )
       .action(create);
   }
