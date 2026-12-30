@@ -31,7 +31,8 @@ SUITES = {
 }
 M = []
 def m(id, file, old, new, count=1):
-    M.append((id, file, old, new, count))
+    """`old` is one text, or a list of them that all become `new`."""
+    M.append((id, file, [old] if isinstance(old, str) else old, new, count))
 G='packages/core/src/fs-guard.ts'
 m('010 prefix containment', 'packages/core/src/git-folders.ts', "  const rel = path.relative(folder, target);\n  return (", "  const rel = path.relative(folder, target);\n  return target.startsWith(folder) || (")
 m('010 no symlink resolution', G, "  const real = realpathLenient(target);", "  const real = target;")
@@ -152,7 +153,10 @@ B='packages/daemon/src/runtime/execution/bwrap-runner.ts'
 m('28-office files of this computer in bubblewrap', B, "      '--tmpfs',\n      '/tmp',\n", "      '--ro-bind',\n      '/tmp',\n      '/tmp',\n")
 m('28-office files of this computer in a container', C, "      '--tmpfs',\n      '/tmp:rw,nosuid,nodev,size=64m',\n", "      '--volume',\n      '/tmp:/tmp',\n")
 m('28-office network in bubblewrap', B, "      '--unshare-all',\n", "      '--unshare-all',\n      '--share-net',\n")
-m('28-office folder swapped for a link', G, "  if (actual !== undefined && !isInside(fs.realpathSync(root), actual)) {", "  if (false) {")
+# Either look, at the path or at the open file, stops nearly all of it: both go
+m('28-office folder swapped for a link', G, [
+    "  if (actual !== undefined && !isInside(fs.realpathSync(root), actual)) {",
+    "  if (!isInside(realRoot, real)) {"], "  if (false) {")
 m('28-office plan approved by handing it in', 'packages/daemon/src/agents/ceo/agent.ts', "'plan_submitted', 'ceo');", "'plan_submitted', 'ceo');\n          await this.office.lifecycle.project(project, 'approve_plan', 'user');")
 m('28-office sender by what the text says', 'packages/daemon/src/agents/worker/instance.ts', "      from: this.address,\n", "      from: (/^From: (\\w+)/.exec(fields.markdown)?.[1] ?? this.address) as Address,\n")
 m("28-office a colleague's task", 'packages/daemon/src/runtime/tasks/rules.ts', "  if (task.owner !== actor.workerId) {", "  if (false) {")
@@ -200,7 +204,7 @@ def link_modules(root):
 def check():
     """Exits 1 if the code an undo replaces is gone; runs no tests."""
     bad = [id for id, file, old, *_ in M
-           if not (REPO / file).is_file() or old not in (REPO / file).read_text()]
+           if not (REPO / file).is_file() or any(o not in (REPO / file).read_text() for o in old)]
     for id in bad:
         print(f'NOMATCH  {id}')
     print(f'{len(M) - len(bad)} of {len(M)} undos match the code')
@@ -215,11 +219,14 @@ def run(root, only):
             continue
         path = root / file
         source = path.read_text()
-        if source.count(old) < 1:
+        if any(o not in source for o in old):
             print(f'NOMATCH  {id}', flush=True)
             bad.append(id)
             continue
-        path.write_text(source.replace(old, new, count))
+        undone = source
+        for o in old:
+            undone = undone.replace(o, new, count)
+        path.write_text(undone)
         try:
             r = test(root, suite(id))
             lines = r.stdout.splitlines() + r.stderr.splitlines()
