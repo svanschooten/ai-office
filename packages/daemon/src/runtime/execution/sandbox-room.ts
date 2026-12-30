@@ -15,6 +15,8 @@ export interface RoomLimits {
   maxSandboxes: number;
   /** Another one starts only if this much stays free; 0 turns it off. */
   minFreeMemoryMb: number;
+  /** What one sandbox may take. */
+  sandboxMemoryMb: number;
 }
 
 /** For status reports. */
@@ -43,7 +45,11 @@ export interface RoomPlace {
  * goes on, one at a time, and nothing waits for ever.
  */
 export class SandboxRoom {
-  private limits: RoomLimits = { maxSandboxes: Infinity, minFreeMemoryMb: 0 };
+  private limits: RoomLimits = {
+    maxSandboxes: Infinity,
+    minFreeMemoryMb: 0,
+    sandboxMemoryMb: 0,
+  };
   /** With when each started. */
   private readonly running = new Map<RoomPlace, number>();
   /** In the order they came. */
@@ -52,8 +58,6 @@ export class SandboxRoom {
   private timer: NodeJS.Timeout | undefined;
 
   constructor(
-    /** What one sandbox may take. */
-    private readonly sandboxMemoryMb: number,
     private readonly readFreeMemory: () => number | undefined = freeMemoryMb
   ) {}
 
@@ -103,14 +107,14 @@ export class SandboxRoom {
   }
 
   status(): RoomStatus {
-    const { maxSandboxes, minFreeMemoryMb } = this.limits;
+    const { maxSandboxes, minFreeMemoryMb, sandboxMemoryMb } = this.limits;
     return {
       running: this.running.size,
       waiting: this.waiting.length,
       maxSandboxes: Number.isFinite(maxSandboxes) ? maxSandboxes : null,
       freeMemoryMb: this.free() ?? null,
       neededMemoryMb:
-        minFreeMemoryMb === 0 ? 0 : minFreeMemoryMb + this.sandboxMemoryMb,
+        minFreeMemoryMb === 0 ? 0 : minFreeMemoryMb + sandboxMemoryMb,
       lacks: this.waiting.length === 0 ? null : (this.lacks() ?? null),
     };
   }
@@ -121,16 +125,16 @@ export class SandboxRoom {
     if (free === undefined) return undefined;
     const since = Date.now() - SETTLE_MS;
     const settling = [...this.running.values()].filter(at => at > since);
-    return Math.max(0, free - settling.length * this.sandboxMemoryMb);
+    return Math.max(0, free - settling.length * this.limits.sandboxMemoryMb);
   }
 
   private lacks(): 'number' | 'memory' | undefined {
-    const { maxSandboxes, minFreeMemoryMb } = this.limits;
+    const { maxSandboxes, minFreeMemoryMb, sandboxMemoryMb } = this.limits;
     if (this.running.size === 0) return undefined;
     if (this.running.size >= maxSandboxes) return 'number';
     if (minFreeMemoryMb === 0) return undefined;
     const free = this.free();
-    return free !== undefined && free < minFreeMemoryMb + this.sandboxMemoryMb
+    return free !== undefined && free < minFreeMemoryMb + sandboxMemoryMb
       ? 'memory'
       : undefined;
   }

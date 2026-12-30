@@ -354,6 +354,7 @@ execution:
       // As many sandboxes as turns, unless it says otherwise
       expect(app.ceo.getStatus().sandboxes).toMatchObject({
         maxSandboxes: 2,
+        neededMemoryMb: 100 + 512,
       });
       const text = fs.readFileSync(file, 'utf8');
       expect(text).toContain('# Mine');

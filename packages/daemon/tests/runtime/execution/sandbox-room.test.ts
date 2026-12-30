@@ -15,7 +15,7 @@ describe('SandboxRoom', () => {
     vi.useFakeTimers();
     free = undefined;
     started = [];
-    room = new SandboxRoom(500, () => free);
+    room = new SandboxRoom(() => free);
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -37,7 +37,11 @@ describe('SandboxRoom', () => {
   }
 
   it('starts those that wait in the order they came', async () => {
-    room.configure({ maxSandboxes: 1, minFreeMemoryMb: 0 });
+    room.configure({
+      maxSandboxes: 1,
+      minFreeMemoryMb: 0,
+      sandboxMemoryMb: 500,
+    });
     const early = room.place();
     const a = await run('a');
     const c = await run('c');
@@ -60,7 +64,11 @@ describe('SandboxRoom', () => {
   });
 
   it('lets one that is stopped out of the line', async () => {
-    room.configure({ maxSandboxes: 1, minFreeMemoryMb: 0 });
+    room.configure({
+      maxSandboxes: 1,
+      minFreeMemoryMb: 0,
+      sandboxMemoryMb: 500,
+    });
     const a = await run('a');
     const b = await run('b');
     await run('c');
@@ -82,7 +90,11 @@ describe('SandboxRoom', () => {
   });
 
   it('waits for memory, and starts by itself once there is enough', async () => {
-    room.configure({ maxSandboxes: 8, minFreeMemoryMb: 1000 });
+    room.configure({
+      maxSandboxes: 8,
+      minFreeMemoryMb: 1000,
+      sandboxMemoryMb: 500,
+    });
     free = 5000;
     await run('a');
     await settle(SETTLE_MS);
@@ -102,7 +114,11 @@ describe('SandboxRoom', () => {
   });
 
   it('counts one that just started with all it may take', async () => {
-    room.configure({ maxSandboxes: 8, minFreeMemoryMb: 1000 });
+    room.configure({
+      maxSandboxes: 8,
+      minFreeMemoryMb: 1000,
+      sandboxMemoryMb: 500,
+    });
     free = 2000;
     await run('a');
     await run('b');
@@ -114,7 +130,11 @@ describe('SandboxRoom', () => {
   });
 
   it('always lets one run, however little is free', async () => {
-    room.configure({ maxSandboxes: 8, minFreeMemoryMb: 1000 });
+    room.configure({
+      maxSandboxes: 8,
+      minFreeMemoryMb: 1000,
+      sandboxMemoryMb: 500,
+    });
     free = 10;
     const a = await run('a');
     await run('b');
@@ -126,7 +146,11 @@ describe('SandboxRoom', () => {
   });
 
   it('goes by the number alone where memory is unknown or off', async () => {
-    room.configure({ maxSandboxes: 2, minFreeMemoryMb: 1000 });
+    room.configure({
+      maxSandboxes: 2,
+      minFreeMemoryMb: 1000,
+      sandboxMemoryMb: 500,
+    });
     const a = await run('a');
     await run('b');
     await run('c');
@@ -134,17 +158,29 @@ describe('SandboxRoom', () => {
     expect(room.status().freeMemoryMb).toBeNull();
 
     free = 10;
-    room.configure({ maxSandboxes: 2, minFreeMemoryMb: 0 });
+    room.configure({
+      maxSandboxes: 2,
+      minFreeMemoryMb: 0,
+      sandboxMemoryMb: 500,
+    });
     a.end();
     await settle();
     expect(started).toEqual(['a', 'b', 'c']);
   });
 
   it('takes on changed limits at once', async () => {
-    room.configure({ maxSandboxes: 1, minFreeMemoryMb: 0 });
+    room.configure({
+      maxSandboxes: 1,
+      minFreeMemoryMb: 0,
+      sandboxMemoryMb: 500,
+    });
     await run('a');
     await run('b');
-    room.configure({ maxSandboxes: 2, minFreeMemoryMb: 0 });
+    room.configure({
+      maxSandboxes: 2,
+      minFreeMemoryMb: 0,
+      sandboxMemoryMb: 500,
+    });
     await settle();
     expect(started).toEqual(['a', 'b']);
   });

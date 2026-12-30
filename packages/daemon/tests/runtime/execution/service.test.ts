@@ -43,7 +43,11 @@ describe('the room on this PC', () => {
       const service = new ExecutionService(execConfig({ runner: 'docker' }), {
         docker: fakeEngine(dir),
       });
-      service.room.configure({ maxSandboxes: 1, minFreeMemoryMb: 0 });
+      service.room.configure({
+        maxSandboxes: 1,
+        minFreeMemoryMb: 0,
+        sandboxMemoryMb: 500,
+      });
       const runner = (await settledRunner(service))!;
       const held = service.room.place();
       await service.room.take(held, undefined, () => undefined);

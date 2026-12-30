@@ -49,7 +49,7 @@ describe('a worker that waits for a sandbox', () => {
     scheduler.listen(events);
     workers = [];
     running = [];
-    room = new SandboxRoom(512, () => undefined);
+    room = new SandboxRoom(() => undefined);
     backend.reply = ({ messages }) => {
       const latest = (JSON.parse(messages) as { role: string }[]).at(-1);
       return latest?.role !== 'tool' && messages.includes('RUN')
@@ -185,7 +185,11 @@ describe('a worker that waits for a sandbox', () => {
   });
 
   it('says so when it waits for room on the PC, and stops waiting when paused', async () => {
-    room.configure({ maxSandboxes: 1, minFreeMemoryMb: 0 });
+    room.configure({
+      maxSandboxes: 1,
+      minFreeMemoryMb: 0,
+      sandboxMemoryMb: 500,
+    });
     await hire('ann');
     const bob = await hire('bob');
     const cas = await hire('cas');

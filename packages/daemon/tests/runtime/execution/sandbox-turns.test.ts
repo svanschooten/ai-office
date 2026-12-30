@@ -314,12 +314,27 @@ describe('withProtectedPaths', () => {
 
     beforeEach(() => {
       write('other/file');
-      room = new SandboxRoom(512, () => undefined);
-      room.configure({ maxSandboxes: 1, minFreeMemoryMb: 0 });
+      room = new SandboxRoom(() => undefined);
+      room.configure({
+        maxSandboxes: 1,
+        minFreeMemoryMb: 0,
+        sandboxMemoryMb: 500,
+      });
     });
 
     const begin = (workspace = project, patterns: string[] = []) =>
       outcome(() => start(workspace, patterns, undefined, room));
+
+    /** Whichever starts first, the other one waits for it. */
+    async function finishBoth(
+      a: ReturnType<typeof start>,
+      b: ReturnType<typeof start>
+    ) {
+      await Promise.race([a.started, b.started]);
+      const [next, last] = a.state.started ? [a, b] : [b, a];
+      expect(last.state.started).toBe(false);
+      await finish(next, last);
+    }
 
     it('waits for another project, and finds what was made meanwhile', async () => {
       const one = await begin(other());
@@ -345,11 +360,7 @@ describe('withProtectedPaths', () => {
       expect([two.first, three.first]).toEqual(['waiting', 'waiting']);
 
       await finish(one);
-      // Whichever is first, both get their turn
-      await Promise.race([two.started, three.started]);
-      const [next, last] = two.state.started ? [two, three] : [three, two];
-      expect(last.state.started).toBe(false);
-      await finish(next, last);
+      await finishBoth(two, three);
     });
 
     it('starts over when one beside it changed what it mounts', async () => {
@@ -359,10 +370,11 @@ describe('withProtectedPaths', () => {
       write('project/later/.env');
 
       await finish(one);
-      await finish(two);
-      await finish(three);
+      await finishBoth(two, three);
 
-      expect(three.state.paths).toContain('later/.env');
+      for (const { state } of [two, three]) {
+        expect(state.paths).toContain('later/.env');
+      }
       expect(room.status()).toMatchObject({ running: 0, waiting: 0 });
     });
   });

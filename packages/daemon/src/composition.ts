@@ -1034,10 +1034,14 @@ function budgetSettings(global: OfficeConfig['global']): BudgetSettings {
   };
 }
 
-function roomLimits({ scheduler }: OfficeConfig['global']): RoomLimits {
+function roomLimits({
+  execution,
+  scheduler,
+}: OfficeConfig['global']): RoomLimits {
   return {
     maxSandboxes: scheduler.max_sandboxes ?? scheduler.max_parallel_turns,
     minFreeMemoryMb: scheduler.min_free_memory_mb,
+    sandboxMemoryMb: execution.memory_mb,
   };
 }
 

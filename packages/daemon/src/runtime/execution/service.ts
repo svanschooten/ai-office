@@ -42,7 +42,7 @@ export type RunnerBinaries = Partial<Record<RunnerKind, string>>;
  */
 export class ExecutionService {
   /** The room on this PC for all that the office runs. */
-  readonly room: SandboxRoom;
+  readonly room = new SandboxRoom();
   private detection: Promise<ExecutionDetection> | undefined;
   private failedAt: number | undefined;
   private officeId: string | undefined;
@@ -51,9 +51,7 @@ export class ExecutionService {
     readonly config: ExecutionConfig,
     private readonly binaries: RunnerBinaries = {},
     private readonly now: () => number = Date.now
-  ) {
-    this.room = new SandboxRoom(config.memory_mb);
-  }
+  ) {}
 
   /**
    * Say which office runs the sandboxes, so that what it left running when it
