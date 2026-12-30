@@ -17,6 +17,7 @@ const api = {
   patchConnectionsById: vi.fn(),
   deleteConnectionsById: vi.fn(),
   postConnectionsByIdCheck: vi.fn(),
+  deleteGoogleClient: vi.fn(),
   putConnectionsByIdTools: vi.fn(),
 };
 let admin = true;
@@ -129,6 +130,17 @@ describe('ConnectionsSettings', () => {
     expect(page().text()).toContain('You already have a connection called "github"');
     await submit();
     expect(api.postConnections).not.toHaveBeenCalled();
+  });
+
+  it('forgets the Google client, also with no connection left', async () => {
+    view = open();
+    expect(button('Forget my Google client')).toBeUndefined();
+    services.value = [{ ...services.value[0]!, sign_in: 'google', client_set: true }];
+    await flushPromises();
+    await click('Forget my Google client');
+    expect(api.deleteGoogleClient).not.toHaveBeenCalled();
+    await submit();
+    expect(api.deleteGoogleClient).toHaveBeenCalledTimes(1);
   });
 
   it('gives a connection another key', async () => {

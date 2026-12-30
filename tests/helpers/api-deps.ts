@@ -63,6 +63,7 @@ export function testApiDeps(
     messageBus: unused('messageBus'),
     eventLog: unused('eventLog'),
     usage: unused('usage'),
+    backups: unused('backups'),
     logsDir: '/nonexistent/ai-office-logs',
     diagnose: async () => [],
     ...given,

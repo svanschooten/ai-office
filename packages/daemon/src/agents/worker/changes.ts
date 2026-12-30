@@ -57,7 +57,6 @@ export interface ChangesHost {
   buildAgent: (toolIds: readonly ToolId[]) => Promise<void>;
   /** A new prompt context, once the old one is done. */
   renewContext: () => Promise<void>;
-  resetSummaries: () => void;
   saveConfig: () => Promise<void>;
   post: (fields: {
     to: Address;
@@ -152,7 +151,6 @@ export class WorkerChanges {
 
   /** Another model from the next turn on. */
   modelMoved(): void {
-    this.host.resetSummaries();
     this.contextStale = true;
   }
 
@@ -160,7 +158,6 @@ export class WorkerChanges {
   private async applyModelMove(): Promise<void> {
     if (!this.contextStale) return;
     this.contextStale = false;
-    this.host.resetSummaries();
     await this.host.renewContext();
   }
 
@@ -329,7 +326,6 @@ export class WorkerChanges {
       this.now.variableDefaults = next.variableDefaults;
       this.now.contextSettings = next.context ?? {};
       if (context) {
-        this.host.resetSummaries();
         await this.host.renewContext();
       }
     }

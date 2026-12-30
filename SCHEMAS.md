@@ -61,7 +61,7 @@ backends:
 | Field | Meaning |
 |---|---|
 | `type` | `ollama`, `openai`, `anthropic` or `openai-compatible` (`fake` is [for tests](docs/testing.md#the-fake-backend)) |
-| `url` | The endpoint. Needed for `openai-compatible` (LM Studio: `http://<host>:1234/v1`); Ollama defaults to `http://localhost:11434` |
+| `url` | The endpoint. Needed for `openai-compatible` (LM Studio: `http://<host>:1234/v1`); Ollama defaults to `http://localhost:11434`. The office follows no redirect from it |
 | `api_key_env` | Name of the environment variable holding the key (preferred; wins over `api_key`) |
 | `api_key` | A literal key, stored in plain text (`doctor` warns). `openai` and `anthropic` need one of the two |
 | `timeout` | Milliseconds, for listing and testing models (default 30000) |
@@ -163,7 +163,7 @@ messages:                         # this position's own message templates
 
 `limits.max_task_steps` (default 20) and `limits.max_message_steps` (default 8) end a worker's turn after that many model steps: the first for a turn on a task, the second for a turn that only answers messages. Each takes 1 to 100, and the office's `budgets.turn.max_steps` caps both.
 
-The forbidden paths always include `.git/`, `.env`, `.env.*`, `.ai-office/project.md`, `.ai-office/project.json`, `.ai-office/positions/`, `.ai-office/playbooks/`, `.ai-office/checks.yaml` and office databases, also in the `.ai-office` of a subfolder. Workers' notes in `.ai-office/notes/` can be read, but only grow through `write_note`.
+The forbidden paths always include `.git/`, `.env`, `.env.*`, `.ai-office/project.md`, `.ai-office/project.json`, `.ai-office/positions/`, `.ai-office/playbooks/`, `.ai-office/checks.yaml` and office databases, also in the `.ai-office` of a subfolder. Workers' notes in `.ai-office/notes/` can be read, but only grow through `write_note`. The file tools also change nothing in a git folder of another name: one that `.git` leads to, as a link or a file, or one in the project by the files in it (`HEAD`, `objects` and `refs`). The work of a worktree that lies in such a folder can be changed.
 
 <a id="positions-of-a-new-project"></a>A folder can hold positions, playbooks or checks before it is a project's: they came with a repository, or code in the sandbox made a missing `sub/.ai-office`, which can't be prevented. So creating a project there, or moving one to it, is refused with `confirmation_required` and the list of files. The web UI and `ai-office project create` show them and ask; through the API, send `acceptOfficeFiles: true`.
 
@@ -424,6 +424,8 @@ turns:
 
 scheduler:
   max_parallel_turns: 8
+  # max_sandboxes: 4              # at once on this PC; as many as max_parallel_turns when unset
+  min_free_memory_mb: 512         # stays free before another sandbox starts; 0 for off
 
 shutdown:
   timeout_seconds: 30             # how long stopping waits for running turns
@@ -448,6 +450,15 @@ memory:                           # what it remembers of you is not here, but in
 
 privacy:
   text_rule: anywhere             # which models may get the text of a new project: anywhere, private or local
+
+backups:                          # one each day, once there is a folder for them
+  # folder: /mnt/backup/ai-office # there already, such as on another disk; not in or around the office's folder or a project's
+  keep: spread                    # one for each of the last 7 days and 12 months, and each year; or last, or custom
+  last: 7                         # with last: how many
+  days: 7                         # with custom: for how many days one each, and so on
+  weeks: 0
+  months: 12
+  years: 10
 
 git:                              # commits of a project's work in your own git
   sign_off: true                  # say below the message how the office made it
@@ -535,6 +546,8 @@ An agent runs one turn at a time: its current task plus a batch of mail (`mail_b
 - **Questions**: a worker that asks another (`ask_worker`) ends its turn and waits. The reply, or after `reply_timeout_seconds` a timeout notice, wakes it with the task it asked for.
 
 `scheduler.max_parallel_turns` caps the turns running at once, fairly across projects and by priority within one. Limits per backend are set in [`backends.yaml`](#backends). An agent with work but no free slot is `waiting` for `capacity`. Code of two workers can't always run in one project at the same time: a worker that has to wait for another's sandbox is `waiting` for `sandbox`, and gives its turn, and its place on its backend, to others until its command has run (see `ai-office worker list` or `ai-office status`).
+
+Two limits keep the sandboxes from taking over your PC. They hold for the whole office and apply at once. `scheduler.max_sandboxes` is how many run at the same time. `scheduler.min_free_memory_mb` is how much memory stays free: another sandbox starts only if that much would be left after it took its `execution.memory_mb`. One that just started counts with all of its memory for 10 seconds. A worker that has to wait is `waiting` for `room`. It gives its turn to others, uses no tokens, and the time limit of its command starts only with the command. Who came first goes first. One sandbox may always run, however little memory is free, so nothing waits for ever. Where free memory can't be read, such as on a Mac, only the number counts.
 
 ### Budgets
 
@@ -631,7 +644,9 @@ When the office stops a run, at its time limit or because a worker is paused, it
 Inside the project folder, the sandbox follows the same rules as the file tools. Paths matching the forbidden patterns (the defaults plus the position's `workspace.forbidden_paths`) are protected:
 
 - The project's `.git` and the whole `.ai-office` folder are read-only: code can't change, add, move or remove anything in them. If you rename `.ai-office` yourself during a run, code in that run can make a new one. Workers write wiki pages with their file tools, which run outside the sandbox. Where a project has no `.ai-office`, the office makes it before a run; where it is a link or a file, nothing runs. `git status` and `git log` work, but commits, hooks and git config can't be written from the sandbox.
-- `.env`, `.env.*`, the worker databases and other forbidden paths are hidden: they appear empty, and writes to them are discarded.
+- Where `.git` is a file that names a git folder in the project, as `gitdir: .bare` does, that folder is read-only too, and so is the one its worktrees share. Where the work itself is in that folder, as with worktrees inside a bare repository, nothing runs: move what is git's to a folder beside the work.
+- A link named `.git`, or named `.ai-office` in a subfolder, can't be protected: nothing runs until you replace it. For `.git`, use a file with the line `gitdir: <path of the link>`; git takes that the same way. Links in `.ai-office` itself are fine.
+- `.env`, `.env.*`, the worker databases and other forbidden paths are hidden: they appear empty, and writes to them are discarded. So is what a link with such a name leads to, when that is in the project; the sandbox can't see what is outside it. Code can put a file of its own in the place of the link, as it can where there is no `.env`.
 - `node_modules` is not scanned, as it can hold hundreds of thousands of files: what is in it is neither hidden nor protected, whatever its name, so code in the sandbox can read and change it. Don't keep secrets there.
 - A folder that can't be read, such as a database's data folder of another user, is hidden as a whole. When the project folder itself can't be read, nothing runs.
 
@@ -656,7 +671,7 @@ Keep secrets outside the project where you can, as hiding a file has limits:
 - A position's own `forbidden_paths` are kept from its own workers. Code that another position runs can read, change and move them.
 - One office can only keep its own sandboxes apart. Don't have two offices run code in the same folder.
 
-Only a `.git` that exists is read-only. In a project that isn't a git repository yet, code can make one with hooks and settings of its own, which run on your machine once you use git there. So run `git init` before agents start. Code can also make one in a subfolder, which counts when you use git in there, or have added that subfolder with `git add`: `find . -name .git` lists them all.
+Only a `.git` that exists is read-only, and a folder that a `.git` file names only when it exists. In a project that isn't a git repository yet, code can make one with hooks and settings of its own, which run on your machine once you use git there. So run `git init` before agents start. Code can also make one in a subfolder, which counts when you use git in there, or have added that subfolder with `git add`: `find . -name .git` lists them all.
 
 When the daemon starts, it removes the containers of this office that are still there, such as one that was running when the daemon crashed. The image is pulled before the first run, outside the tool's timeout. Output is capped, and processes are killed at their timeout; a timed-out container is force-removed. If no runner is available, the execution tools are disabled and `ai-office office doctor` explains why. A failed detection is retried after 30 seconds, so starting Docker later enables execution for new workers. With rootless Docker, containers run as container root, which is the host user.
 

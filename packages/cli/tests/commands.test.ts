@@ -136,6 +136,7 @@ describe('the command set', () => {
         'approve',
         'reject',
       ],
+      backup: ['folder', 'keep', 'make', 'list', 'check', 'restore'],
       lesson: [
         'list',
         'proposals',
@@ -172,6 +173,7 @@ describe('the command set', () => {
       ],
       backend: [
         'connect',
+        'credit',
         'list',
         'test',
         'resume',
@@ -1050,10 +1052,14 @@ describe('working with a project', () => {
     answer = false;
     await cli('worker', 'terminate', coder.name);
     await cli('token', 'revoke', token.id);
+    const [own] = await json('token', 'list');
+    const warned = await cli('token', 'revoke', own.id);
+    expect(warned.out + warned.err).toContain('.ai-office/credentials');
     await cli('project', 'delete');
     expect(asked).toEqual([
       `Terminate ${coder.name} (coder) for good?`,
       'Revoke token x?',
+      'Revoke token bootstrap?',
       expect.stringContaining('Delete project'),
     ]);
     expect(workers()).toHaveLength(2);
@@ -1102,6 +1108,20 @@ describe('working with a project', () => {
     expect(await marked('--none')).toMatchObject({ private_models: [] });
     expect((await cli('backend', 'private', 'far', 'a', '--all')).code).not.toBe(0); // prettier-ignore
     await json('backend', 'remove', 'far');
+  });
+
+  it('says what credit is left, or why that is not known', async () => {
+    await json('backend', 'add', 'claude', '--type', 'anthropic', '--api-key', 'k'); // prettier-ignore
+    expect(await json('backend', 'credit', 'claude')).toMatchObject([
+      { backend: 'claude', state: 'other_key' },
+    ]);
+    // Ends by itself, as nothing will change
+    const { out } = await cli('backend', 'credit', '--now', '--watch');
+    expect(out).toContain('claude: Anthropic');
+    expect(out).toContain('https://platform.claude.com/');
+    expect(out).toContain('uses no credit');
+    expect((await cli('backend', 'credit', 'nothing')).code).not.toBe(0);
+    await json('backend', 'remove', 'claude');
   });
 
   it('says which models of a backend can see images', async () => {

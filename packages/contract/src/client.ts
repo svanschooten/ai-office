@@ -50,11 +50,45 @@ export type Backend = {
   literal_api_key_stored: boolean;
 };
 
+export type BackendCredit = {
+  /** `told`: with the amounts; `unread`: the provider tells, but it was never read; `other_key`: not with this key; `not_told`: not at all */
+  state: 'told' | 'unread' | 'other_key' | 'not_told';
+  amounts?:
+    | Array<{
+        amount: number;
+        unit: string;
+        note?: string | undefined;
+      }>
+    | undefined;
+  read_at?: string | undefined;
+  /** Why the last reading failed */
+  problem?: string | undefined;
+  /** Why it is not told */
+  why?: string | undefined;
+  /** What another key would tell, and what else it could do */
+  other_key?: string | undefined;
+  links?:
+    | Array<{
+        text: string;
+        url: string;
+      }>
+    | undefined;
+  /** When to ask again; without it, nothing will change */
+  next_seconds?: number | undefined;
+};
+
 export type BackendTest = {
   ok: boolean;
   latencyMs: number;
   modelCount?: number | undefined;
   error?: string | undefined;
+};
+
+export type Backup = {
+  name: string;
+  madeAt: string;
+  bytes: number;
+  own: boolean;
 };
 
 export type Benchmark = {
@@ -251,6 +285,21 @@ export type Check = {
   name: string;
   status: 'ok' | 'warn' | 'fail';
   message: string;
+};
+
+export type CheckedBackup = {
+  name: string;
+  madeAt: string;
+  bytes: number;
+  own: boolean;
+  office: string;
+  usable: boolean;
+  files: number;
+  keys: Array<string>;
+  projects: Array<{
+    name?: string | undefined;
+    folder: string;
+  }>;
 };
 
 export type Checkpoint = {
@@ -757,6 +806,22 @@ export type Logs = {
   cursor: string;
 };
 
+export type MadeBackup = {
+  name: string;
+  madeAt: string;
+  bytes: number;
+  own: boolean;
+  office: string;
+  usable: boolean;
+  files: number;
+  keys: Array<string>;
+  projects: Array<{
+    name?: string | undefined;
+    folder: string;
+  }>;
+  removed: Array<string>;
+};
+
 export type McpConnection = {
   id: string;
   url: string;
@@ -950,6 +1015,14 @@ export type OfficeStatus = {
       resumedAt?: string | undefined;
     }>;
     queuedProjects: Array<string>;
+  };
+  sandboxes: {
+    running: number;
+    waiting: number;
+    maxSandboxes: number | null;
+    freeMemoryMb: number | null;
+    neededMemoryMb: number;
+    lacks: 'number' | 'memory' | null;
   };
   ceo: CeoState;
 };
@@ -1213,6 +1286,7 @@ export type Project = {
     | 'budget'
     | 'project_manager'
     | 'recovered_after_crash'
+    | 'restored'
     | 'office_folder'
     | 'text_rule'
     | undefined;
@@ -1612,6 +1686,10 @@ export type Settings = {
     };
     scheduler: {
       max_parallel_turns: number;
+      /** Most sandboxes running at once on this PC, over all projects. Another command waits until one ends. As many as `max_parallel_turns` when unset. */
+      max_sandboxes?: number | undefined;
+      /** Memory of this PC, in MB, that stays free: another sandbox waits as long as it could take more than that leaves (`execution.memory_mb`). One can always run. 0 turns it off. */
+      min_free_memory_mb: number;
     };
     shutdown: {
       timeout_seconds: number;
@@ -1641,6 +1719,22 @@ export type Settings = {
     privacy: {
       /** Which models may get the text of a new project: any, those on your computer or network and those marked private, or local ones only. Each project can have its own. */
       text_rule: 'anywhere' | 'private' | 'local';
+    };
+    backups: {
+      /** Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in or around the office's own folder or a project's. Unset, no backups are made. */
+      folder?: string | undefined;
+      /** Which to keep. spread: one for each of the last 7 days and the last 12 months, and one for each year. last: the newest ones. custom: your own numbers of days, weeks, months and years. */
+      keep: 'spread' | 'last' | 'custom';
+      /** How many to keep, with last */
+      last: number;
+      /** For how many days to keep one each, with custom */
+      days: number;
+      /** For how many weeks to keep one each, with custom */
+      weeks: number;
+      /** For how many months to keep one each, with custom */
+      months: number;
+      /** For how many years to keep one each, with custom */
+      years: number;
     };
     git: {
       /** Say below the message of a commit how the office made it */
@@ -3505,6 +3599,10 @@ export type GetBackendsByIdModelsResponse = {
 
 export type PostBackendsByIdTestResponse = BackendTest;
 
+export type GetBackendsByIdCreditResponse = BackendCredit;
+
+export type PostBackendsByIdCreditResponse = BackendCredit;
+
 export type PostBackendsByIdResumeResponse = {
   resumed: boolean;
 };
@@ -3618,6 +3716,8 @@ export type PatchSettingsBody = {
   scheduler?:
     | {
         max_parallel_turns?: number | null | undefined;
+        max_sandboxes?: number | null | undefined;
+        min_free_memory_mb?: number | null | undefined;
       }
     | null
     | undefined;
@@ -3660,6 +3760,18 @@ export type PatchSettingsBody = {
   privacy?:
     | {
         text_rule?: 'anywhere' | 'private' | 'local' | null | undefined;
+      }
+    | null
+    | undefined;
+  backups?:
+    | {
+        folder?: string | null | undefined;
+        keep?: 'spread' | 'last' | 'custom' | null | undefined;
+        last?: number | null | undefined;
+        days?: number | null | undefined;
+        weeks?: number | null | undefined;
+        months?: number | null | undefined;
+        years?: number | null | undefined;
       }
     | null
     | undefined;
@@ -3815,6 +3927,19 @@ export type PutSettingsNamesBody = {
 };
 
 export type PutSettingsNamesResponse = WorkerNames;
+
+export type GetBackupsResponse = {
+  folder?: string | undefined;
+  items: Array<Backup>;
+};
+
+export type PostBackupsResponse = MadeBackup;
+
+export type PostBackupsCheckBody = {
+  name: string;
+};
+
+export type PostBackupsCheckResponse = CheckedBackup;
 
 export type GetWebSearchResponse = WebSearch;
 
@@ -5973,6 +6098,28 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
+  /** What credit is left at its provider, read at most every 5 minutes */
+  getBackendsByIdCredit(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetBackendsByIdCreditResponse> {
+    return this.request('GET', `/backends/${encodeURIComponent(id)}/credit`, {
+      ...options,
+      route: '/backends/{id}/credit',
+    });
+  }
+
+  /** Read now what credit is left at its provider */
+  postBackendsByIdCredit(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostBackendsByIdCreditResponse> {
+    return this.request('POST', `/backends/${encodeURIComponent(id)}/credit`, {
+      ...options,
+      route: '/backends/{id}/credit',
+    });
+  }
+
   /** Resume the agents paused because a backend could not be used */
   postBackendsByIdResume(
     id: string,
@@ -6063,6 +6210,28 @@ export abstract class ApiClient extends ApiTransport {
       body,
       ...options,
       route: '/settings/names',
+    });
+  }
+
+  /** The backups in the folder for them, newest first */
+  getBackups(options: RequestOptions = {}): Promise<GetBackupsResponse> {
+    return this.request('GET', `/backups`, { ...options, route: '/backups' });
+  }
+
+  /** Make a backup now, check it, and remove those not to be kept any more */
+  postBackups(options: RequestOptions = {}): Promise<PostBackupsResponse> {
+    return this.request('POST', `/backups`, { ...options, route: '/backups' });
+  }
+
+  /** Read a backup whole, and say what is in it */
+  postBackupsCheck(
+    body: PostBackupsCheckBody,
+    options: RequestOptions = {}
+  ): Promise<PostBackupsCheckResponse> {
+    return this.request('POST', `/backups/check`, {
+      body,
+      ...options,
+      route: '/backups/check',
     });
   }
 

@@ -308,6 +308,26 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office memory approve P1 --text "I write American English"',
   ],
   'memory reject': ['ai-office memory reject P1'],
+  backup: ['ai-office backup make'],
+  'backup folder': [
+    'ai-office backup folder /mnt/backup/ai-office',
+    'ai-office backup folder --off',
+  ],
+  'backup keep': [
+    'ai-office backup keep spread',
+    'ai-office backup keep last 7',
+    'ai-office backup keep custom --days 14 --months 6',
+  ],
+  'backup make': ['ai-office backup make'],
+  'backup list': ['ai-office backup list'],
+  'backup restore': [
+    'ai-office backup restore ai-office-3f9a00aa-2026-12-30T214500Z.db.gz',
+    'ai-office backup restore /mnt/backup/ai-office-3f9a00aa-2026-12-30T214500Z.db.gz',
+    'ai-office backup restore --undo',
+  ],
+  'backup check': [
+    'ai-office backup check ai-office-3f9a00aa-2026-12-30T214500Z.db.gz',
+  ],
   'lesson list': ['ai-office lesson list --position coder'],
   'lesson proposals': ['ai-office lesson proposals --project <id>'],
   'lesson approve': [
@@ -384,6 +404,11 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office backend add openai --type openai --api-key-env OPENAI_API_KEY',
   ],
   'backend update': ['ai-office backend update openai --clear-api-key'],
+  'backend credit': [
+    'ai-office backend credit',
+    'ai-office backend credit venice --now',
+    'ai-office backend credit --watch',
+  ],
   'backend test': ['ai-office backend test lmstudio'],
   'backend limits': [
     'ai-office backend limits lmstudio',

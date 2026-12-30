@@ -8,6 +8,7 @@ import type { ModelResolver } from '../../runtime/backends/backend-service';
 import { answerByTool, answersByTool, type AnswerTool } from '../answer-tool';
 import {
   NO_PROVIDER_RETRIES,
+  type BeforeStep,
   type CallMeter,
   type ModelCallOptions,
 } from '../base-agent';
@@ -23,7 +24,7 @@ export interface DraftingDeps {
     projectId: ProjectId,
     model: { backend: string; model: string }
   ) => boolean;
-  beforeStep: (step: { stepNumber: number }) => Promise<undefined>;
+  beforeStep: BeforeStep;
   maxTokensPerCall: (backend: string) => number | undefined;
 }
 

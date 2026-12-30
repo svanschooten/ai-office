@@ -147,3 +147,20 @@ it('takes the shape of the forms from the daemon it talks to', async () => {
     })
   );
 });
+
+it('asks for the credit again when the daemon says so, and only while it is shown', async () => {
+  answers['getBackendsByIdCredit'] = { state: 'unread', next_seconds: 0.02 };
+  use(() => settings.useCredit('x'));
+  await vi.waitFor(() => expect(calls.length).toBeGreaterThan(2));
+  expect(calls[0]).toMatchObject({ method: 'getBackendsByIdCredit', args: ['x'] });
+  unmount();
+  const asked = calls.length;
+  await new Promise(resolve => setTimeout(resolve, 80));
+  expect(calls).toHaveLength(asked);
+
+  // Nothing that will change
+  answers['getBackendsByIdCredit'] = { state: 'not_told' };
+  use(() => settings.useCredit('y'));
+  await new Promise(resolve => setTimeout(resolve, 80));
+  expect(calls).toHaveLength(asked + 1);
+});

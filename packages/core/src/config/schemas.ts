@@ -334,6 +334,46 @@ export const PrivacyConfigSchema = z.object({
     ),
 });
 
+const keepCount = (count: number, period: string) =>
+  z
+    .number()
+    .int()
+    .min(0)
+    .max(1000)
+    .optional()
+    .default(count)
+    .describe(`For how many ${period} to keep one each, with custom`);
+
+// Backups (ADR-037, see src/runtime/backup/ in the daemon)
+export const BackupsConfigSchema = z.object({
+  folder: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in or around the office's own folder or a project's. Unset, no backups are made."
+    ),
+  keep: z
+    .enum(['spread', 'last', 'custom'])
+    .optional()
+    .default('spread')
+    .describe(
+      'Which to keep. spread: one for each of the last 7 days and the last 12 months, and one for each year. last: the newest ones. custom: your own numbers of days, weeks, months and years.'
+    ),
+  last: z
+    .number()
+    .int()
+    .min(1)
+    .max(1000)
+    .optional()
+    .default(7)
+    .describe('How many to keep, with last'),
+  days: keepCount(7, 'days'),
+  weeks: keepCount(0, 'weeks'),
+  months: keepCount(12, 'months'),
+  years: keepCount(10, 'years'),
+});
+
 // Commits in your own git (ADR-035, see src/runtime/own-git/)
 export const GitConfigSchema = z.object({
   sign_off: z
@@ -367,6 +407,24 @@ export const GitConfigSchema = z.object({
 const SchedulerConfigSchema = z.object({
   /** Most turns running at once, over all agents. */
   max_parallel_turns: z.number().int().positive().optional().default(8),
+  /** Also of one turn, that runs several commands at once. */
+  max_sandboxes: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      'Most sandboxes running at once on this PC, over all projects. Another command waits until one ends. As many as `max_parallel_turns` when unset.'
+    ),
+  min_free_memory_mb: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .default(512)
+    .describe(
+      'Memory of this PC, in MB, that stays free: another sandbox waits as long as it could take more than that leaves (`execution.memory_mb`). One can always run. 0 turns it off.'
+    ),
 });
 
 // Retrying model calls (see src/runtime/model-call.ts)
@@ -900,6 +958,7 @@ export const GlobalConfigSchema = z.object({
   lessons: LessonsConfigSchema.prefault({}),
   memory: MemoryConfigSchema.prefault({}),
   privacy: PrivacyConfigSchema.prefault({}),
+  backups: BackupsConfigSchema.prefault({}),
   git: GitConfigSchema.prefault({}),
   notifications: NotificationsConfigSchema.prefault({}),
   desktop: DesktopConfigSchema.prefault({}),

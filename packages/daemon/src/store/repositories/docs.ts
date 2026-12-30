@@ -19,23 +19,12 @@ export interface StoredChunk {
   embedding?: number[] | undefined;
 }
 
-/** How many nearest neighbours are asked for per wanted hit of one scope. */
-const OVERSAMPLE = 10;
-/**
- * A scope with at most this many chunks is compared one by one: exact, and
- * fast enough. The vector index, which is approximate, serves larger ones.
- */
-const EXACT_SEARCH_LIMIT = 5000;
-
 /**
  * Indexed project documents: a hash per file and its embedded sections. The
  * scope is the project's root directory.
  */
 export class DocRepository {
-  constructor(
-    private readonly db: Database,
-    private readonly exactLimit = EXACT_SEARCH_LIMIT
-  ) {}
+  constructor(private readonly db: Database) {}
 
   async getHash(scope: string, path: string): Promise<string | undefined> {
     const result = await this.db.execute({
@@ -134,32 +123,13 @@ export class DocRepository {
     // Another model's vectors can't be compared
     if ((await this.dimensions()) !== embedding.length) return [];
     const vector = JSON.stringify(embedding);
-    const columns = `path, heading, text,
-      vector_distance_cos(embedding, vector32(?)) AS distance`;
-    const exact = {
-      sql: `SELECT ${columns} FROM doc_chunks WHERE scope = ?
-            ORDER BY distance ASC LIMIT ?`,
+    // Each section of the scope is compared: milliseconds for thousands
+    const result = await this.db.execute({
+      sql: `SELECT path, heading, text,
+              vector_distance_cos(embedding, vector32(?)) AS distance
+            FROM doc_chunks WHERE scope = ? ORDER BY distance ASC LIMIT ?`,
       args: [vector, scope, limit],
-    };
-    const size = await this.db.execute({
-      sql: 'SELECT COUNT(*) AS n FROM doc_chunks WHERE scope = ?',
-      args: [scope],
     });
-    let result;
-    if (Number(size.rows[0]!['n']) <= this.exactLimit) {
-      result = await this.db.execute(exact);
-    } else {
-      result = await this.db.execute({
-        sql: `SELECT ${columns}
-              FROM vector_top_k('doc_chunks_vector', vector32(?), ?) AS near
-              JOIN doc_chunks ON doc_chunks.id = near.id
-              WHERE scope = ? ORDER BY distance ASC LIMIT ?`,
-        args: [vector, vector, limit * OVERSAMPLE, scope, limit],
-      });
-      // The index spans every project: when others crowd this one out of
-      // the neighbours, look at all of its chunks after all
-      if (result.rows.length < limit) result = await this.db.execute(exact);
-    }
     return result.rows.map(row => ({
       path: str(row, 'path'),
       heading: str(row, 'heading'),
@@ -168,7 +138,7 @@ export class DocRepository {
     }));
   }
 
-  /** The vector size of the index. */
+  /** The vector size of the stored sections. */
   private async dimensions(): Promise<number> {
     const result = await this.db.execute(
       "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'doc_chunks'"
@@ -178,7 +148,7 @@ export class DocRepository {
   }
 
   /**
-   * A vector index holds one size. Another embedding model with another size
+   * The table holds vectors of one size. Another embedding model with another size
    * rebuilds it, and every file is indexed again.
    */
   private async fit(dims: number): Promise<void> {
@@ -197,10 +167,6 @@ export class DocRepository {
       await tx.execute('DROP TABLE doc_chunks');
       await tx.execute('DELETE FROM doc_files');
       await tx.execute(table);
-      await tx.execute(
-        `CREATE INDEX doc_chunks_vector
-           ON doc_chunks (libsql_vector_idx(embedding, 'metric=cosine'))`
-      );
     });
   }
 }

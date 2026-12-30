@@ -87,7 +87,7 @@ A new route is covered by itself: the sweeps walk the route table, and the one f
 
 `npm run test:security-fixes` checks that claim. It undoes each fix in turn, in a throwaway worktree, and runs the tests of its area, which must then fail. It needs Python 3 and Docker, takes about a quarter of an hour, and isn't part of CI. Arguments pick fixes by the start of their id (`npm run test:security-fixes -- 010 014`). When a fix's code changes, update its undo in `tests/security/undo-fixes.py`; `npm run check:security-fixes`, which CI runs and which needs only Python 3, reports such a fix as `NOMATCH`.
 
-The tests that run real containers are skipped without Docker. CI sets `AI_OFFICE_REQUIRE_DOCKER=true`, which makes that a failure. CI also runs `npm audit --omit=dev --audit-level=high` and Semgrep; mark a false positive with `// nosemgrep: <rule>` and say why on the line above.
+The tests that run real containers are skipped without Docker. Those that run real bubblewrap sandboxes are skipped where bubblewrap doesn't work. CI sets `AI_OFFICE_REQUIRE_DOCKER=true` and `AI_OFFICE_REQUIRE_BWRAP=true`, which make that a failure. CI also runs `npm audit --omit=dev --audit-level=high` and Semgrep; mark a false positive with `// nosemgrep: <rule>` and say why on the line above.
 
 ## Smoke test
 

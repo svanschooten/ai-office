@@ -74,8 +74,11 @@ describe('what the office remembers of the user', { timeout: 30_000 }, () => {
       .readdirSync(home(), { recursive: true, encoding: 'utf8' })
       .filter(file => {
         const full = path.join(home(), file);
+        // Git may take a lock file of its own away meanwhile
         return (
-          fs.statSync(full).isFile() && fs.readFileSync(full).includes(text)
+          !full.endsWith('.lock') &&
+          fs.statSync(full).isFile() &&
+          fs.readFileSync(full).includes(text)
         );
       });
 

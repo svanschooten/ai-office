@@ -230,6 +230,7 @@ ai-office stop
 
 - [Small jobs](guides/small-jobs.md), [routines](guides/routines.md) and [checkpoints](guides/checkpoints.md), with everything they can do.
 - [Connections](guides/connections.md): let workers use GitHub, your mail or your calendar. [Your own git](guides/git.md): put the work on a branch there.
+- [Backups](guides/backup.md): put the office back after a broken disk, or on a new computer.
 - [Where the text of a project may go](guides/text-rule.md): keep it on your own models.
 - [Position templates](../SCHEMAS.md#position-templates): hire your own kinds of worker.
 - [Running the daemon](operations.md) and [reaching it from another machine](deployment.md).
