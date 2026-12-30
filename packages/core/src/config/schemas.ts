@@ -322,8 +322,11 @@ const MemoryConfigSchema = z.object({
 
 // Commits in your own git (ADR-035, see src/runtime/own-git/)
 export const GitConfigSchema = z.object({
-  /** Have a commit say below its message how the office made it. */
-  sign_off: z.boolean().optional().default(true),
+  sign_off: z
+    .boolean()
+    .optional()
+    .default(true)
+    .describe('Say below the message of a commit how the office made it'),
   sign_off_template: z
     .string()
     .max(4000)
@@ -333,14 +336,17 @@ export const GitConfigSchema = z.object({
       error: issue =>
         `has no ${unknownVariables(String(issue.input)).join(', ')}; it can have ${Object.keys(SIGN_OFF_VARIABLES).join(', ')}`,
     })
+    .meta({
+      description: `The lines of it, with variables such as {{project.name}}. A line whose variables are all empty is left out. There are: ${Object.keys(SIGN_OFF_VARIABLES).join(', ')}.`,
+      'x-multiline': true,
+    }),
+  signed_off_by: z
+    .boolean()
+    .optional()
+    .default(false)
     .describe(
-      `The lines of it, with variables such as {{project.name}}. A line whose variables are all empty is left out. There are: ${Object.keys(SIGN_OFF_VARIABLES).join(', ')}.`
+      'Add `Signed-off-by` in your name. In many projects that is a legal statement, by a person: that you may give this code away.'
     ),
-  /**
-   * Add `Signed-off-by` in your name. In many projects that says, as a person,
-   * that you may give this code away.
-   */
-  signed_off_by: z.boolean().optional().default(false),
 });
 
 // Which agent runs a turn next (see src/runtime/scheduler.ts)

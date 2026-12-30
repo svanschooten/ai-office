@@ -312,6 +312,7 @@ const defaultText = computed(() => {
         :id="id"
         v-model="long"
         class="textarea mono long"
+        :rows="Math.min(17, Math.max(6, long.split('\n').length + 2))"
         :aria-describedby="hintId"
         spellcheck="false"
         :disabled="readOnly"
@@ -369,7 +370,7 @@ const defaultText = computed(() => {
 .group legend { font-weight: 600; padding: 0 4px; display: inline-flex; gap: 6px; align-items: center; }
 .setting { display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr); gap: var(--space-3); align-items: start; }
 .setting.wide { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-.long { min-height: 320px; line-height: 18px; }
+.long { line-height: 18px; }
 .add { justify-self: start; }
 .name { padding-top: 6px; display: inline-flex; gap: 6px; align-items: center; flex-wrap: wrap; }
 .control { display: grid; gap: 4px; }

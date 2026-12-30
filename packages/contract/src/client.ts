@@ -1476,9 +1476,11 @@ export type Settings = {
       model?: string | undefined;
     };
     git: {
+      /** Say below the message of a commit how the office made it */
       sign_off: boolean;
       /** The lines of it, with variables such as {{project.name}}. A line whose variables are all empty is left out. There are: project.id, project.name, routine.name, tasks, workers, models, checks, approved.by, office.version, date, tokens, cost. */
       sign_off_template: string;
+      /** Add `Signed-off-by` in your name. In many projects that is a legal statement, by a person: that you may give this code away. */
       signed_off_by: boolean;
     };
     notifications: {

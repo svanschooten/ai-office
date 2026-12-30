@@ -517,6 +517,8 @@ ai-office git push
 
 It uses your own login, as git keeps it. It never pushes with force, and a push that would need you to type a password fails. What is pushed can't be taken back. `ai-office git list` shows the commits, and where they went.
 
+In the web UI this is under **Files → Your own git** on a project's page, and in the building in the *Finished work* of its floor: tick the files, change the message, commit, and push.
+
 ### The sign-off
 
 Below the message, the office says how the work was made:
@@ -528,7 +530,7 @@ Office-Tasks: T1, T2
 Office-Workers: Jordan (coder), Sam (tester)
 ```
 
-`ai-office git sign-off off` leaves it out for a project, and the setting `git.sign_off` for all. `git.sign_off_template` has the lines. It can name `project.id`, `project.name`, `routine.name`, `tasks`, `workers`, `models`, `checks`, `approved.by`, `office.version`, `date`, `tokens` and `cost`, each between `{{` and `}}`. `Signed-off-by` isn't in it, as that is often a legal statement by a person; `git.signed_off_by` adds it in your name.
+`ai-office git sign-off off` leaves it out for a project, and the setting `git.sign_off` for all. In the web UI and the building, that is a tick below the message, and **Settings → Office**. `git.sign_off_template` has the lines. It can name `project.id`, `project.name`, `routine.name`, `tasks`, `workers`, `models`, `checks`, `approved.by`, `office.version`, `date`, `tokens` and `cost`, each between `{{` and `}}`. `Signed-off-by` isn't in it, as that is often a legal statement by a person; `git.signed_off_by` adds it in your name.
 
 ## As a service
 

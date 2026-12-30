@@ -2,7 +2,7 @@
  * What the views read. Each query is refreshed by the live stream when an
  * event makes it stale (keys.ts), so none of them polls.
  */
-import { allPages, ApiRequestError, type Position } from '@svanschooten/ai-office-contract';
+import { allPages, ApiRequestError, type Position, type PostProjectsByIdCommitsPreviewBody } from '@svanschooten/ai-office-contract';
 import { keepPreviousData, useQueries, useQuery } from '@tanstack/vue-query';
 import { computed, toValue, type MaybeRefOrGetter, type Ref } from 'vue';
 import { api, may } from './client';
@@ -443,6 +443,36 @@ export function useSavePoints(id: () => string, enabled: MaybeRefOrGetter<boolea
   return useQuery({
     queryKey: computed(() => [...keys.files(id()), 'points']),
     queryFn: ({ signal }) => capped(query => api.getProjectsByIdSavePoints(id(), query, { signal })),
+    enabled: () => toValue(enabled),
+  });
+}
+
+/** What a commit of a project's work in the user's own git would be; asked for only with a choice. */
+export function useCommitPreview(id: () => string, choice: MaybeRefOrGetter<PostProjectsByIdCommitsPreviewBody | undefined>) {
+  return useQuery({
+    queryKey: computed(() => [...keys.files(id()), 'commit', toValue(choice)]),
+    queryFn: ({ signal }) => api.postProjectsByIdCommitsPreview(id(), toValue(choice)!, { signal }),
+    staleTime: 0,
+    enabled: () => toValue(choice) !== undefined,
+    // While other files are picked, the last look stays on the screen
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** The commits the office made there, oldest first. */
+export function useCommits(id: () => string) {
+  return useQuery({
+    queryKey: computed(() => [...keys.files(id()), 'commits']),
+    queryFn: async ({ signal }) => (await api.getProjectsByIdCommits(id(), { signal })).items,
+  });
+}
+
+/** Where they can be pushed to; asked for once there is one. */
+export function usePush(id: () => string, enabled: MaybeRefOrGetter<boolean>) {
+  return useQuery({
+    queryKey: computed(() => [...keys.files(id()), 'push']),
+    queryFn: ({ signal }) => api.getProjectsByIdCommitsPush(id(), {}, { signal }),
+    staleTime: 0,
     enabled: () => toValue(enabled),
   });
 }
