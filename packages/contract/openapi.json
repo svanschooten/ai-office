@@ -4902,6 +4902,60 @@
         }
       }
     },
+    "/projects/{id}/to-job": {
+      "post": {
+        "operationId": "postProjectsByIdToJob",
+        "summary": "Do a project as a small job, instead of with the proposed team",
+        "tags": [
+          "Jobs"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Project"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{id}/files": {
       "get": {
         "operationId": "getProjectsByIdFiles",
@@ -18764,6 +18818,10 @@
           },
           "budget": {
             "$ref": "#/components/schemas/ProjectBudget"
+          },
+          "smallJob": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [

@@ -132,7 +132,10 @@ Status: {{status}}
       stepNumber: number;
     }) => Promise<undefined> = async () => undefined,
     /** The most workers a team may have, project managers included. */
-    private maxTeamSize: () => number | undefined = () => undefined
+    private maxTeamSize: () => number | undefined = () => undefined,
+    /** Whether the CEO may say that one worker can do a project. */
+    private mayBeJob: (projectId: ProjectId) => Promise<boolean> = async () =>
+      false
   ) {}
 
   public async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
@@ -150,6 +153,8 @@ Status: {{status}}
       prompt: (project: Project) => Promise<string>;
       /** Write the project document. */
       write: (project: Project, analysis: ProjectAnalysis) => Promise<unknown>;
+      /** The user turned the last proposal down. */
+      rejected?: boolean;
     }
   ): Promise<void> {
     const project = this.office.getProject(projectId);
@@ -165,6 +170,14 @@ Status: {{status}}
 
       if (project.namedByUser !== true) {
         project.name = analysis.formal_name || project.name;
+      }
+      // Only a small one, and not where the user chose a team before
+      if (
+        analysis.complexity_estimate !== 'low' ||
+        how.rejected === true ||
+        !(await this.mayBeJob(projectId))
+      ) {
+        analysis.one_worker = undefined;
       }
       project.details = analysis.details;
       takeQuestions(project, analysis);
@@ -261,6 +274,7 @@ Status: {{status}}
       prompt: project => this.reEvaluationPrompt(project, rejection),
       write: (project, analysis) =>
         this.updateProjectDocument(project, analysis),
+      rejected: rejection !== undefined,
     });
   }
 

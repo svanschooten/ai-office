@@ -65,6 +65,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office job continue <id> --cost 0.50',
   ],
   'job to-project': ['ai-office job to-project <id>'],
+  'job from-project': ['ai-office job from-project <id>'],
   folder: ['ai-office folder list'],
   'folder list': ['ai-office folder list', 'ai-office folder list ~/code'],
   'folder create': ['ai-office folder create ~/code/shop'],

@@ -50,6 +50,8 @@ describe('a small job', { timeout: 30_000 }, () => {
   /** The worker answers nothing until this is resolved. */
   let held: Promise<void> | undefined;
   let working: FakeRequest[];
+  /** What the CEO's analysis says besides. */
+  let analysis: Record<string, unknown>;
 
   const boot = async () => {
     app = createOffice(config, {
@@ -97,9 +99,10 @@ describe('a small job', { timeout: 30_000 }, () => {
     script = [];
     held = undefined;
     working = [];
+    analysis = {};
     backend.reply = async request => {
       if (request.messages.includes('Available positions you can use')) {
-        return { text: JSON.stringify(ANALYSIS) };
+        return { text: JSON.stringify({ ...ANALYSIS, ...analysis }) };
       }
       working.push(request);
       await held;
@@ -457,6 +460,111 @@ describe('a small job', { timeout: 30_000 }, () => {
     fs.mkdirSync(other);
     const second = await start({ rootDirectory: other });
     await became(second.id, 'completed');
+  });
+
+  describe('in place of a team', () => {
+    const propose = async (more: Record<string, unknown> = {}) => {
+      const { projectId } = await app.ceo.projects.submitProject({
+        name: 'Sum',
+        description: 'Add it all up',
+        rootDirectory: root,
+        ...more,
+      });
+      await became(projectId, 'proposed');
+      return projectId;
+    };
+    const suggested = async (id: string) =>
+      (await app.ceo.proposals.getTeamProposal(id)).smallJob;
+
+    it('is proposed by the CEO, and done when the user chooses it', async () => {
+      analysis = { one_worker: true, questions: ['Which year?'] };
+      const id = await propose();
+      expect(await suggested(id)).toBe(true);
+      const project = app.office.getProject(id)!;
+      const [question] = project.questions!;
+      await app.ceo.projects.answerQuestion(id, question!, 'The last one');
+
+      script = [START, WRITE, submit()];
+      const job = await app.ceo.jobs.fromProject(id);
+      expect(job).toMatchObject({ id, kind: 'job', name: 'Sum' });
+      await became(id, 'completed');
+      expect(team(id).map(w => w.getConfig().position)).toEqual(['assistant']);
+      // The user's own words, with what they answered since
+      const [task] = await app.ceo.board.list(id);
+      expect(task!.description).toContain('Add it all up');
+      expect(task!.description).toContain('The last one');
+      expect(task!.description).not.toContain('A small site');
+      expect(job.teamId).toBeUndefined();
+      expect(app.office.getTeam(`team-${id}`)).toBeUndefined();
+      const text = fs.readFileSync(
+        path.join(root, '.ai-office', 'project.md'),
+        'utf8'
+      );
+      expect(text).toContain('without a team');
+      expect(text).not.toContain('coder');
+    });
+
+    it('is not proposed for what is larger, or was a job already', async () => {
+      analysis = { one_worker: true, complexity_estimate: 'medium' };
+      const id = await propose();
+      expect(await suggested(id)).toBeUndefined();
+      await app.ceo.projects.deleteProject(id);
+
+      analysis = { one_worker: true };
+      script = [START, block('This is work for a team.')];
+      const job = await start();
+      await stoppedNotice();
+      await idle();
+      await app.ceo.jobs.toProject(job.id);
+      await became(job.id, 'proposed');
+      expect(await suggested(job.id)).toBeUndefined();
+      // The user may still choose it
+      script = [call('task_start', { task_id: 'T2' }), submit('T2')];
+      await app.ceo.jobs.fromProject(job.id);
+      await became(job.id, 'completed');
+      expect(await app.ceo.board.list(job.id)).toMatchObject([
+        { status: 'cancelled' },
+        { status: 'done', description: 'Add it all up' },
+      ]);
+    });
+
+    it('is not proposed again after the team was sent back', async () => {
+      analysis = { one_worker: true };
+      const id = await propose();
+      await app.ceo.proposals.rejectTeamProposal(id, 'Add a writer');
+      await became(id, 'proposed');
+      expect(await suggested(id)).toBeUndefined();
+    });
+
+    it('can not be, with checkpoints or once the team is at work', async () => {
+      analysis = { one_worker: true };
+      const id = await propose({ checkpoints: [{ kind: 'result' }] });
+      expect(await suggested(id)).toBeUndefined();
+      await expect(app.ceo.jobs.fromProject(id)).rejects.toThrow(
+        'has checkpoints'
+      );
+      expect(status(id)).toBe('proposed');
+      await app.ceo.projects.cancelProject(id);
+      await expect(app.ceo.jobs.fromProject(id)).rejects.toThrow(
+        'is cancelled'
+      );
+    });
+
+    it('goes on after a crash that came half-way', async () => {
+      const id = await propose();
+      script = [START, submit()];
+      await asLeft(async database => {
+        const project = (await database.projects.get(id))!;
+        await database.projects.save({
+          ...project,
+          kind: 'job',
+          status: 'staffing',
+        });
+      });
+      await became(id, 'completed');
+      expect(app.office.getProject(id)!.teamId).toBeUndefined();
+      expect(app.office.getTeam(`team-${id}`)).toBeUndefined();
+    });
   });
 
   it('is called off for good', async () => {

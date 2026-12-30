@@ -117,6 +117,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /jobs` | Start a small job: one worker does it, without a team or plan | `approve` | `description` `name?` `rootDirectory` `position?` `backend?` `model?` `budget?` `acceptOfficeFiles?` |
 | `POST /jobs/{id}/continue` | Have a small job that stopped go on, with an answer or budget | `approve` | `note?` `more?` |
 | `POST /jobs/{id}/to-project` | Make a small job that is too large a project with a team | `approve` |  |
+| `POST /projects/{id}/to-job` | Do a project as a small job, instead of with the proposed team | `approve` |  |
 
 ## desktop
 

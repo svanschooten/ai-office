@@ -22,6 +22,7 @@ export type ProjectEvent =
   | 'team_ready'
   | 'start_job'
   | 'to_project'
+  | 'to_job'
   | 'plan_submitted'
   | 'approve_plan'
   | 'reject_plan'
@@ -69,6 +70,8 @@ export const PROJECT_MACHINE: Machine<ProjectState, ProjectEvent> =
     proposed: fromActive({
       reevaluate: 'analyzing',
       approve_team: 'staffing',
+      // One worker does it, without the team
+      to_job: 'staffing',
     }),
     // A small job has no plan: its one worker starts at once
     staffing: fromActive({ team_ready: 'planning', start_job: 'executing' }),

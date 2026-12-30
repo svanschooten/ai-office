@@ -1933,6 +1933,16 @@ in every team, and ADR-003 asks you before work starts.
   and asks before it uses positions, playbooks or checks that are in the folder already.
 - The worker is the `assistant`, a position that is in no team, or one you name.
 
+**What the CEO may say**
+
+- With the team it proposes for a new project, the CEO may say that one worker can do it
+  all. You choose: approve the team, or `ai-office job from-project`. That is open for any
+  project whose team waits for approval, also when the CEO doesn't say so.
+- The office passes it on only for work of low complexity, without checkpoints, and not for
+  what was a job already or whose team you sent back.
+- The worker gets your words and your answers, not the CEO's version of them. The document
+  that the CEO wrote stays, as you may have written in it, and says how the work is done.
+
 **When it ends**
 
 - The worker hands it in, and the required checks of the folder pass. Then it is done, and
@@ -1964,7 +1974,7 @@ in every team, and ADR-003 asks you before work starts.
 - **A record of its own beside projects.** Cleaner to read, but usage, save points, events
   and each client would need a second road for the same things.
 - **Let the CEO decide which road to take.** It costs a model call before every job, and a
-  small model guesses. It may propose the short road later; you choose it.
+  small model guesses. It may only say so with its proposal; you choose.
 
 ---
 

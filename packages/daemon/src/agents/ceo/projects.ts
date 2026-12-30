@@ -29,7 +29,11 @@ import {
 } from '@svanschooten/ai-office-core/lifecycle';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { trustedOfficeFiles } from '@svanschooten/ai-office-core/config/office-files';
-import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
+import {
+  ParsedDocument,
+  ProjectDocument,
+} from '@svanschooten/ai-office-core/project-document';
+import { answersBrief } from '@svanschooten/ai-office-core/project-questions';
 import {
   answerTo,
   askedOf,
@@ -426,6 +430,52 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     throw new ConflictError(
       `${other.name ?? other.id} (${other.id}) is ${other.status} in ${other.rootDirectory}. Wait until it is done, or cancel it first.`
     );
+  }
+
+  /** Whether a project can be done as a small job in its folder. */
+  requireFolderForJob({ id, rootDirectory }: Project): void {
+    requireDirectory(rootDirectory);
+    this.requireNotNested(rootDirectory, id);
+    this.requireNobodyAtWork(rootDirectory, 'job', id);
+  }
+
+  /**
+   * What is left of a project that goes on as a small job: the proposed team,
+   * and a document that still tells of it. Can be done again.
+   */
+  async leaveProposal(project: Project): Promise<void> {
+    const { teamId } = project;
+    if (teamId === undefined) return;
+    await this.disbandTeam(project);
+    await this.ctx.office.deleteTeam(teamId);
+    // The user may have written in it, so it stays
+    await new ProjectDocument(project.rootDirectory)
+      .update(doc => {
+        doc.setStatus('done as a small job');
+        doc.set(
+          'Team Proposal',
+          'One worker does this as a small job, without a team.'
+        );
+      })
+      .catch((error: unknown) => {
+        Logger.warn(`Could not update the document of job ${project.id}`, {
+          error: errorMessage(error),
+        });
+      });
+    project.teamId = undefined;
+    await this.ctx.persistProject(project.id);
+  }
+
+  /** What the user answered about a project, also in its document. */
+  async answersTo(project: Project): Promise<string> {
+    const text = await new ProjectDocument(project.rootDirectory).readLatest();
+    const written = new ParsedDocument(text ?? '').get('Answers')?.trim() ?? '';
+    return [
+      answersBrief(project),
+      written === '' ? '' : `The user also answered:\n${written}`,
+    ]
+      .filter(part => part !== '')
+      .join('\n\n');
   }
 
   /**
