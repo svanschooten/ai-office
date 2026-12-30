@@ -1335,7 +1335,7 @@ do those, and they don't suit an office for one person who stays in charge.
 The project was reviewed from the outside on 2026-12-30, from its documents and published
 results; the reviewer didn't run it. The advice was to keep the architecture, and to work
 on safety, recovery and measuring before more features. Each point was then compared with
-the code.
+the code, and the reviewer refined the advice with what we found.
 
 ### What was there already
 
@@ -1379,8 +1379,9 @@ the code.
   disk or a cloud drive. A restore says which ones to enter again.
 - **Project folders are yours,** and not in it: the backup lists where they are. Save points
   are not a backup, as they are on the same disk.
-- **A restore** checks the copy, sets aside what is there now, and pauses the projects that
-  were at work, since their folders may be newer than the database.
+- **A restore** checks the copy, and that this version can open it. It sets aside what is there now, and pauses the projects that
+  were at work, since their folders may be newer than the database. If the office doesn't
+  start after it, what was set aside comes back.
 
 ### Network for agents' code
 
@@ -1389,7 +1390,19 @@ Your router, other computers and this one are then out of reach, whatever a mode
 It becomes the meaning of an open network, and reaching your own network is a separate
 choice that asks for your yes. A list of addresses that are allowed may come on top. An ADR
 settles how this is enforced, for containers and for bubblewrap, and what happens to an
-office that has `egress` now.
+office that has `egress` now. It holds at the edge of the sandbox, not in a check of
+addresses by the office: for IPv4 and IPv6, for a name that points elsewhere after it was
+checked, and with an answer to what can leak through DNS. The office itself calls the
+models, so agents' code needs no way to them.
+
+### The threat model
+
+One document that says per threat what the office promises: a hostile model, project, web
+page or connected service, a worker that is taken over, a provider that can't be trusted.
+And what it doesn't: somebody with your account, the administrator of the computer, or
+hands on an unlocked one. It draws the lines between the office, the sandbox, the computer,
+the providers and the connections. Each promise has a test where that is possible. The
+[short version](../README.md#security-model) stays in the README.
 
 ### The audit
 
@@ -1405,6 +1418,8 @@ A promise, not a feature. It is released when all of this is true:
 - No serious finding of the audit is open.
 - A backup was restored on another computer, and an office of 0.6.0 was upgraded.
 - Somebody else installed it and finished a project with only the documentation.
+- Every promise of the [threat model](#the-threat-model) has a test, or says why not.
+- The systems it supports are listed, and the release was tried on each.
 - What stays the same is written down: the API, the commands with their `--json`, the
   settings and the files. From then on only a 2.0.0 may break them.
 
@@ -1604,9 +1619,15 @@ Goal: a broken disk or a bad upgrade costs you a day at most. [Design](#backup-a
 Goal: whatever a model tries, it stays in its project.
 [Design](#network-for-agents-code).
 
+- [ ] **[The threat model](#the-threat-model)** first: the tests and the audit go by it.
 - [ ] **Internet without your own network,** for agents' code, with an ADR.
-- [ ] **A hostile worker:** a suite in which a scripted model attacks a whole office, through
-      files, links, races, the network, keys, the API and planted orders. It runs in CI.
+- [ ] **A hostile worker:** a suite in which a scripted model attacks a whole office, with a
+      real sandbox, in CI.
+      - From the sandbox: files outside the project, links swapped at the right moment,
+        another project, keys, the Docker socket, the API, your network, using up the PC,
+        and leaving something behind outside the project.
+      - In the office: messages in another's name or sent twice, the ids of other work, no
+        approval, a task that is never given back, the event log, and planted orders.
 - [ ] **[The audit](#the-audit),** and a pull request for each finding.
 - [ ] Changing or withdrawing a key or token: tested for each kind, and documented.
 
@@ -1615,7 +1636,8 @@ Goal: whatever a model tries, it stays in its project.
 Goal: it doesn't get in the way of your PC, and you see what is wrong.
 
 - [ ] **Limits for the PC:** how many sandboxes run at once, and how much memory stays free.
-      Work waits for room and says so.
+      Work waits for room, and says so: that looks different from work that can't start
+      because something is set up wrong.
 - [ ] **More in the doctor:** whether the database is whole, the age of the last backup, and
       what can be resumed.
 - [ ] **Health in the web UI and the building,** from the same checks.
@@ -1634,7 +1656,7 @@ Goal: you can choose models and see progress on facts.
       position, what did well there and on how many runs that rests. It never changes
       a model by itself (from phase 19).
 - [ ] **Comparing results yourself:** a page with what two models made of the same test side
-      by side, where you say which is better.
+      by side, without their names: A, B, equal, or neither is good enough.
 - [ ] **Cost and time per completed project,** and results across versions of the office,
       with the version of each test shown so that different ones aren't compared.
 - [ ] **Reproduced results:** marked when someone else got the same with the same setup.
