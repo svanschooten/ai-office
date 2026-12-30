@@ -182,7 +182,7 @@ section { grid-template-columns: minmax(0, 1fr); min-width: 0; container-type: i
 article { min-width: 0; }
 h4 { margin: 0 0 6px; overflow-wrap: anywhere; }
 .work { max-height: 70vh; overflow: auto; padding: var(--space-3); background: var(--sunken); border: 1px solid var(--border); border-radius: var(--radius); }
-.work:has(img) { padding: 0; }
+.work:has(> img) { padding: 0; }
 .work img { display: block; width: 100%; }
 .work pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .files .button { overflow-wrap: anywhere; }
