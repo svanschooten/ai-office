@@ -156,6 +156,10 @@ describe('the CLI against a remote office', () => {
     await cli('backend', 'vision', 'spare', 'some-vl');
     await cli('backend', 'private', 'spare', 'some-vl');
     await cli('backend', 'resume', 'spare');
+    // It runs on this machine, so no provider is asked
+    expect(await cli('backend', 'credit', 'spare')).toMatchObject([
+      { backend: 'spare', state: 'not_told' },
+    ]);
     await cli('backend', 'remove', 'spare');
     // A pasted key goes to secrets.yaml alone, even when the test fails;
     // the backend points nowhere, so nothing leaves this machine
