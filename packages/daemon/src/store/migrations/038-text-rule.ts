@@ -1,8 +1,8 @@
 import type { Migration } from './index';
 
 /** Where the text of a project may go (ADR-036). */
-export const migration037: Migration = {
-  version: 37,
+export const migration038: Migration = {
+  version: 38,
   name: 'text-rule',
   statements: [
     // Without one it may go anywhere, as before

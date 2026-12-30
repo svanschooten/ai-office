@@ -180,11 +180,12 @@ export class Scheduler {
     return this.limiters;
   }
 
-  /** Where model calls are metered, if anywhere. */
+  /** Which models may get a project's text. */
   get textRules(): TextRules {
     return this.options.textRules ?? NO_RULES;
   }
 
+  /** Where model calls are metered, if anywhere. */
   get budgets(): BudgetService | undefined {
     return this.options.budgets;
   }

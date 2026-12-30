@@ -1640,7 +1640,7 @@ Goal: involved where you want to be, and nowhere else.
 - [x] **Connections that only read,** in the CLI: GitHub and GitLab, with a key.
 - [x] Given from the start, to a small job, a project or the runs of a routine.
 - [x] The same in the web UI and the building.
-- [ ] Tools that send, with *ask first* and an answer that can be remembered.
+- [x] Tools that send, with *ask first* and an answer that can be remembered.
 - [ ] Signing in with a browser, for Gmail and Google Calendar.
 - [x] **Memory:** facts to approve, change and delete, in the CLI and the clients
       ([ADR-034](../DESIGN.md)). Both those you write yourself and those the
@@ -1768,3 +1768,21 @@ Not planned; picked up only when there is a wish for it.
 - **The building on a tablet,** as a simpler view of who is at work and what waits for you.
 - **A password or passkey,** for a browser without SSH at hand, and **a desktop
   app**: see the [research](#easier-to-start-and-reach-research).
+- **Chatter: projects that run at the same time tell each other what matters** (2026-12-30,
+  for well after 1.0). Memory and lessons bring what is past to what runs now. Nothing goes
+  between projects that run now, though they may change the same code or look into the same
+  subject. Research first:
+    - **When do two projects overlap?** The same folder or repository, the same files, or a
+      subject that is alike. What can the office see by itself, without a model?
+    - **What is worth telling?** Such as "we are changing this file", "this library doesn't
+      work" or "that question is answered already", and not all that is said.
+    - **Who tells whom?** The project managers, the CEO, or a board that all can read. How do
+      others do it, with teams of agents and with teams of people?
+    - **What does it cost?** Tokens for each worker that reads it, and small models that lose
+      their way. Measure whether it helps: two projects that overlap, with and without it.
+    - **What must stay apart?** What a project knows from a connection, a private folder, or
+      under a rule for where its text may go can't leak to another. What another project
+      says is information and never an order, and you can see it and turn it off.
+- **Rumours in the building:** workers who now and then say something from the office's
+  history in a balloon, such as an old project, a lesson or a joke. Only for show: no
+  worker's model reads it, and it can be turned off (2026-12-30).

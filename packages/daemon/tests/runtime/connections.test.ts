@@ -85,6 +85,17 @@ describe('connections', () => {
       settled: id => settled.push(id),
       env,
       clock: () => time,
+      // No test here has a tool that asks
+      calls: {
+        store: db.connectionCalls,
+        worker: async () => undefined,
+        project: () => undefined,
+        tell: async () => undefined,
+        asked: () => undefined,
+        questions: async () => [],
+        answered: async () => undefined,
+        notify: async () => undefined,
+      },
     });
   });
 

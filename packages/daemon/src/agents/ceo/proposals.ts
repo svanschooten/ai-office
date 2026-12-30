@@ -332,5 +332,3 @@ function setVariables(
   }
   slot.variables = { ...slot.variables, ...values };
 }
-
-/** A template's setting, or the default when it names none. */

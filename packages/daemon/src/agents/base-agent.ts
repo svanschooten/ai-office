@@ -260,9 +260,9 @@ export abstract class BaseAgent implements ScheduledAgent {
     stepNumber: number;
   }): Promise<undefined> => {
     if (stepNumber > 0) {
-      // The rule or the backend may have changed since the last request
-      await this.callCheck.getStore()?.();
       await this.callPermit.getStore()?.nextRequest();
+      // Last: the rule or the backend may have changed, also in that wait
+      await this.callCheck.getStore()?.();
     }
     return undefined;
   };
@@ -373,15 +373,18 @@ export abstract class BaseAgent implements ScheduledAgent {
         return await this.callPermit
           .run(permit, () =>
             permit.run(
-              () =>
-                this.recordedCall(
+              async () => {
+                // Again: it may have waited long for its turn
+                await check();
+                return this.recordedCall(
                   () =>
                     this.callCheck.run(check, () =>
                       withDeadline(() => call(feedback, meter), deadline)
                     ),
                   meter,
                   context
-                ),
+                );
+              },
               callReport,
               signal
             )

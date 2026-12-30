@@ -161,6 +161,7 @@ What a background daemon prints before it can log, such as a crash while startin
 | save points | There is no git, so no [save points](#save-points) are made |
 | disk space | Less than 1 GB (warn) or 200 MB (fail) is free |
 | database | Migrations are pending, or the schema is newer than this build |
+| database integrity | SQLite's quick check finds `office.db` damaged (fail), or it can't be checked, such as when it is locked (warn). The check changes nothing. For damage: `ai-office stop` (or stop the service, if the office runs as one), move `office.db` aside with its `-wal` and `-shm` files, and put back those of a [backup](#upgrading). Without one, the next start makes an empty office |
 
 It exits with 1 if anything fails. With this machine's daemon not running, it checks the installation all the same.
 
@@ -283,9 +284,9 @@ In the API these are at `/api/v1/routines`; changing one takes the scope `approv
 
 ## Connections
 
-A connection lets workers read from a service, such as the issues, pull requests and code of a private repository on GitHub. It goes through MCP, the common way to give a model tools. Workers can only read through one for now. How it is made safe is in [ADR-033](../DESIGN.md).
+A connection lets workers use a service, such as the issues, pull requests and code of a private repository on GitHub. It goes through MCP, the common way to give a model tools. They read through it, and can send too, such as a comment on an issue, after asking you. How it is made safe is in [ADR-033](../DESIGN.md).
 
-**1. Make a key** that can do no more than it needs. On GitHub that is a [fine-grained token](https://github.com/settings/personal-access-tokens/new), for only the repositories it is about, with only rights to read. It is the one limit that holds whatever a model does.
+**1. Make a key** that can do no more than it needs. On GitHub that is a [fine-grained token](https://github.com/settings/personal-access-tokens/new), for only the repositories it is about, with only rights to read. If workers should send too, give it the rights to write for that and no others. It is the one limit that holds whatever a model does.
 
 **2. Add the connection.** This asks for the key, without showing it in your shell history:
 
@@ -293,7 +294,9 @@ A connection lets workers read from a service, such as the issues, pull requests
 ai-office connection add github --api-key -
 ```
 
-**3. Look at its tools, and turn on what you want.** They are all off at first. You see all that a model gets of each, also what it says of its arguments. Workers use a tool that is on without asking you:
+For GitHub this gives only its tools that read. Add `--sending` to get those that change and send too. GitLab has both at its one address.
+
+**3. Look at its tools, and turn on what you want.** They are all off at first. You see all that a model gets of each, also what it says of its arguments. A tool that is on is either *allowed* or *asks first*. One that the service says only reads is allowed, so workers use it without asking you. Any other asks first:
 
 ```bash
 ai-office connection show github
@@ -302,6 +305,8 @@ ai-office connection show github
 ```bash
 ai-office connection allow github issue_read list_issues
 ```
+
+`--ask` makes a tool ask first, also one that reads. `--without-asking` allows one beforehand; then what workers send with it goes out unseen.
 
 **4. Give it to a project** or small job. Its workers have it from their next turn on; `--position researcher` gives it to only those:
 
@@ -314,6 +319,28 @@ Or give it from the start, to a small job, a project or each run of a routine. `
 ```bash
 ai-office job start "Sum up the issues of this week" --connection github --no-web
 ```
+
+### A call that asks
+
+When a worker calls a tool that asks first, nothing is sent. The call waits in your inbox, and you are told of it. Its task waits too, while other work goes on. You see the service, the tool, the worker, the project and everything that will be sent:
+
+```bash
+ai-office connection calls
+```
+
+```bash
+ai-office connection approve <id>
+```
+
+```bash
+ai-office connection refuse <id> "Not this week"
+```
+
+The office sends exactly what you saw, once, and the worker gets the answer. With `--remember` your answer counts for that tool from then on: it is allowed, or off, in every project with this connection. A worker can have at most five calls waiting.
+
+- **A call that you allow later** is not sent when the tool changed, was turned off, or the project no longer has the connection. The call is closed and the worker is told. It is also closed when the project ends or the worker is gone.
+- **When the answer is lost,** or the office stops while sending, the call may or may not have been done. It is never tried again by itself: look at the service.
+- **Who may answer.** In the API, allowing and refusing take the scope `approve`, and remembering takes `admin`. A reply to the inbox item sends nothing.
 
 **In the web UI** you add a connection and turn on its tools in **Settings, Tools**, and in the building at the workbench in the engine room. A project's page and its floor sign show under *From outside* what it has, let you change that, and list what went out. The forms for a new project, a small job and a routine have the same choice.
 

@@ -252,6 +252,45 @@ describe('the rule on the text of a project', { timeout: 30_000 }, () => {
     expect(backend.requests).toHaveLength(2);
   });
 
+  it('asks again after a call waited for its turn', async () => {
+    script = [START, BLOCK];
+    const { id } = await api('POST', '/jobs', job('a', {}));
+    await resting();
+    await api('PATCH', '/backends/cloud', { limits: { max_concurrent: 1 } });
+    const { scheduler } = app.ceo as unknown as {
+      scheduler: import('../../src/runtime/scheduler').Scheduler;
+    };
+    const slot = await scheduler.backends.for('cloud').acquire();
+    let sent = false;
+    // As a draft does, which no pause stops
+    const waits = (
+      app.ceo as unknown as {
+        callModel: (
+          call: () => Promise<unknown>,
+          o: object
+        ) => Promise<unknown>;
+      }
+    ).callModel(
+      async () => {
+        sent = true;
+        return { text: 'noted' };
+      },
+      {
+        projectId: id,
+        model: { backend: 'cloud', id: 'cloud-model' },
+        background: true,
+      }
+    );
+    const outcome = expect(waits).rejects.toThrow(
+      'your computer or network only'
+    );
+    await new Promise(resolve => setTimeout(resolve, 50));
+    app.office.getProject(id)!.textRule = 'local';
+    slot.release();
+    await outcome;
+    expect(sent).toBe(false);
+  });
+
   it('goes by what a backend is now', async () => {
     script = [START, BLOCK];
     const { id } = await api(
