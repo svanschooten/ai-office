@@ -7,7 +7,8 @@
 #         UI's server, which the CLI starts
 #   docs  what people read: docs/, skills/, the Markdown in design/ and at the
 #         root, and the README of each package. Not other Markdown, such as the
-#         templates in packages/core: the office works with those
+#         templates in packages/core: the office works with those. Where the
+#         full tests don't run, any Markdown counts, for its links
 #   web   clients/web (the web UI), the contract it builds on and the design
 #         tokens it takes its styles from
 #   results  benchmarks/, the benchmark results others share
@@ -21,7 +22,9 @@ base="${2:-origin/master}"
 if [ "$event" != "pull_request" ]; then
   changed="*"
 else
-  changed="$(git diff --name-only "$(git merge-base "$base" HEAD)" HEAD)"
+  # A move counts at both ends, and a name is given as it is, not quoted
+  changed="$(git -c core.quotePath=false diff --name-only --no-renames \
+    "$(git merge-base "$base" HEAD)" HEAD)"
 fi
 
 documents='^(docs/|skills/|design/[^/]+\.md$|[^/]+\.md$|(packages/[^/]+|clients/web)/README\.md$)'
@@ -41,11 +44,13 @@ if [ "$changed" = "*" ] || matches '^\.github/(workflows|scripts)/'; then
   docs=true
   web=true
 else
-  if grep -Eq "$documents" <<<"$changed"; then
-    docs=true
-  fi
   if matches '^(packages/|clients/web/(server/|package\.json$)|scripts/|tests/|package(-lock)?\.json$|tsconfig.*\.json$|vitest.*\.ts$|eslint\.config\.mjs$|\.prettierrc|\.fallowrc|Dockerfile$|\.dockerignore$)'; then
     node=true
+  fi
+  # The full tests check the links of all Markdown too
+  if grep -Eq "$documents" <<<"$changed" ||
+    { [ "$node" = false ] && grep -Eq '\.md$' <<<"$changed"; }; then
+    docs=true
   fi
   # The web UI builds on the contract package
   if matches '^(clients/web/|packages/contract/|package-lock\.json$)'; then
