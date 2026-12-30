@@ -149,8 +149,10 @@ export class SharedBenchmarks {
   }
 }
 
-/** The body, given up on when it is far larger than these results can be. */
-/** With a time limit of its own: Node can lose that of the request by now. */
+/**
+ * The body, given up on when it is far larger than these results can be. It has
+ * a time limit of its own: Node can lose that of the request by now.
+ */
 async function textOf(response: Response): Promise<string> {
   const reader = response.body?.getReader();
   if (reader === undefined) return '';
