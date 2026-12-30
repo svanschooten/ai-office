@@ -263,6 +263,11 @@ export const CheckpointResource = z
     holds: z.array(z.string()),
     /** Those it is for that were cancelled. */
     cancelled: z.array(z.string()),
+    /**
+     * The unanswered one that the project manager says it comes after, when
+     * you added it while the work ran.
+     */
+    comesAfter: z.string().optional(),
     /** How often it was answered; for `milestones`. */
     rounds: z.number().int(),
     /** The save point made when it was reached. */

@@ -264,6 +264,7 @@ export type Checkpoint = {
   needs: Array<string>;
   holds: Array<string>;
   cancelled: Array<string>;
+  comesAfter?: string | undefined;
   rounds: number;
   savePoint?: string | undefined;
   since?: string | undefined;

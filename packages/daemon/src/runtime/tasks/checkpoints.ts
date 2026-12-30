@@ -29,6 +29,7 @@ import { emitSafely } from '../event-bus';
 import { notifyUser } from '../user-notices';
 import {
   canGoOn,
+  couldFollow,
   holds,
   isClosed,
   isReached,
@@ -266,7 +267,8 @@ export class BoardCheckpoints implements CheckpointPlacer {
     return (
       `The user wants to look at the work at ${open.map(quoted).join(' and ')}. ` +
       `Say which tasks must be finished for it, with checkpoint_place, once those are on the board.` +
-      (held ? ' No task is handed out before that.' : '')
+      (held ? ' No task is handed out before that.' : '') +
+      orAfter(now, checkpoints)
     );
   }
 
@@ -314,23 +316,29 @@ export class BoardCheckpoints implements CheckpointPlacer {
       held
         ? " No task is handed out before that. All other tasks wait for the user's answer, those you make later too; name those that can go on without it in 'meanwhile'."
         : '',
+      orAfter(now, active),
       open.some(c => c.kind === 'milestones')
         ? ' Of the milestones, place the first one now: you are asked for the next one after it.'
         : '',
       later.length === 0
         ? ''
-        : `\n\nThe tasks for ${later.map(c => c.id).join(' and ')} can wait until the user has answered the one before: you are asked for them then. If you know them already, say them now.`,
+        : `\n\nIf ${later.map(c => c.id).join(' or ')} comes earlier in the work than the one before, place it now as well, and let the tasks that follow it depend on those it is for: until then it holds nothing. Else its tasks can wait until the user has answered the one before: you are asked for them then.`,
     ].join('');
   }
 
   // What the manager does
 
-  /** Say which tasks one is for. Made stricter afterwards, never looser. */
+  /**
+   * Say which tasks one is for. Made stricter afterwards, never looser. One
+   * that was added while the work ran holds it all, until this says that it
+   * comes after another; its tasks may be named later then.
+   */
   place(
     actor: TaskActor,
     id: string,
     after: readonly string[],
-    meanwhile: readonly string[]
+    meanwhile: readonly string[],
+    comesAfter?: string
   ): Promise<CheckpointView> {
     return this.deps.change(actor.projectId, async tasks => {
       await this.deps.team.manager(actor);
@@ -344,6 +352,15 @@ export class BoardCheckpoints implements CheckpointPlacer {
         throw new AIOfficeError(
           `${checkpoint.id} was reached already: ${checkpoint.status === 'waiting' ? 'wait for the answer of the user' : 'the user has answered it'}`
         );
+      }
+      const other = nonEmpty(comesAfter?.trim());
+      if (other !== undefined) {
+        const all = await this.repo.list(actor.projectId);
+        comeAfter(checkpoint, (await this.get(actor.projectId, other)).id, all);
+        if (after.length === 0) {
+          await this.repo.save(checkpoint);
+          return this.view(checkpoint, tasks);
+        }
       }
       const forIt = known(tasks, after);
       const onward = known(tasks, meanwhile);
@@ -403,13 +420,12 @@ export class BoardCheckpoints implements CheckpointPlacer {
       }
       requireNew(checkpoint, all);
       checkpoint.id = `C${await this.repo.nextNumber(projectId)}`;
+      const toAsk = isPlaced(checkpoint.kind) && this.underWay(projectId);
+      // It may belong before those there are: nothing goes past it unasked
+      checkpoint.early = toAsk && checkpoint.approval;
       await this.repo.save(checkpoint);
       this.record(checkpoint, 'added');
-      const status = this.deps.project(projectId)?.status;
-      if (
-        isPlaced(checkpoint.kind) &&
-        (status === 'executing' || status === 'paused')
-      ) {
+      if (toAsk) {
         await this.deps.messages.tellManager(
           projectId,
           'system',
@@ -434,6 +450,18 @@ export class BoardCheckpoints implements CheckpointPlacer {
       const checkpoint = await this.get(projectId, id);
       requireUnanswered(checkpoint);
       const { text, amount, approval, after, meanwhile } = changes;
+      if (
+        checkpoint.status === 'open' &&
+        isPlaced(checkpoint.kind) &&
+        this.underWay(projectId) &&
+        (text !== undefined ||
+          (approval === true && !checkpoint.approval) ||
+          (after !== undefined && checkpoint.comesAfter !== undefined))
+      ) {
+        // Where it comes is said anew, as for one that is added
+        checkpoint.early = true;
+        checkpoint.comesAfter = undefined;
+      }
       if (text !== undefined) {
         if (checkpoint.kind !== 'own') {
           throw new ValidationError(
@@ -651,9 +679,9 @@ export class BoardCheckpoints implements CheckpointPlacer {
     before: readonly Checkpoint[],
     tasks: readonly TaskRecord[]
   ): Promise<void> {
-    if (this.deps.project(projectId)?.status !== 'executing') return;
-    if (tasks.every(isClosed)) return;
-    const now = toPlaceNow(await this.repo.list(projectId));
+    if (!this.underWay(projectId) || tasks.every(isClosed)) return;
+    const all = await this.repo.list(projectId);
+    const now = toPlaceNow(all);
     const added = now.filter(c => !before.some(b => b.id === c.id));
     if (added.length === 0) return;
     await this.deps.messages.tellManager(
@@ -661,7 +689,7 @@ export class BoardCheckpoints implements CheckpointPlacer {
       'system',
       {
         subject: `Checkpoint ${added.map(c => c.id).join(' and ')} is next: which tasks are for it?`,
-        markdown: placeNext(added)!,
+        markdown: placeNext(all, added)!,
         metadata: { checkpoint: added[0]!.id },
       },
       'delegate'
@@ -680,6 +708,11 @@ export class BoardCheckpoints implements CheckpointPlacer {
       checkpoint,
       await this.deps.database.tasks.list(projectId)
     );
+  }
+
+  private underWay(projectId: ProjectId): boolean {
+    const status = this.deps.project(projectId)?.status;
+    return status === 'executing' || status === 'paused';
   }
 
   /** The next milestone. */
@@ -749,8 +782,13 @@ function view(
   const held = [...holds(all, tasks)].filter(([, by]) =>
     by.includes(checkpoint.id)
   );
+  const { early: _early, comesAfter, ...shown } = checkpoint;
   return {
-    ...checkpoint,
+    ...shown,
+    // Said until that one is answered, or dropped
+    comesAfter: all.some(c => c.id === comesAfter && c.status !== 'passed')
+      ? comesAfter
+      : undefined,
     holds: held.map(([id]) => id),
     needs: [...neededFor(checkpoint.after, tasks)].filter(
       id => !checkpoint.after.includes(id)
@@ -859,10 +897,51 @@ function requireUnanswered({ id, status }: Checkpoint): void {
 }
 
 /** What the manager is told once it is the turn of one without tasks. */
-function placeNext(checkpoints: readonly Checkpoint[]): string | undefined {
-  const next = toPlaceNow(checkpoints);
+function placeNext(
+  checkpoints: readonly Checkpoint[],
+  next = toPlaceNow(checkpoints)
+): string | undefined {
   if (next.length === 0) return undefined;
-  return `The next one is ${next.map(quoted).join(' and ')}. Say which tasks must be finished for it, with checkpoint_place; put them on the board first if they aren't. No task is handed out before that.`;
+  return `The next one is ${next.map(quoted).join(' and ')}. Say which tasks must be finished for it, with checkpoint_place; put them on the board first if they aren't. No task is handed out before that.${orAfter(next, checkpoints)}`;
+}
+
+/** The way out for one added while the work ran, which may come much later. */
+function orAfter(
+  now: readonly Checkpoint[],
+  all: readonly Checkpoint[]
+): string {
+  return now
+    .filter(c => c.early === true)
+    .map(c => ({ c, before: couldFollow(c, all) }))
+    .filter(({ before }) => before.length > 0)
+    .map(
+      ({ c, before }) =>
+        ` If ${c.id} only comes after ${before.map(quoted).join(' or ')}, say that instead, with comes_after: the work goes on then, and you are asked for its tasks later.`
+    )
+    .join('');
+}
+
+/** The manager says that it comes later: it holds nothing before its turn. */
+function comeAfter(
+  checkpoint: Checkpoint,
+  other: string,
+  all: readonly Checkpoint[]
+): void {
+  if (checkpoint.status !== 'open') {
+    throw new AIOfficeError(
+      `The tasks for ${checkpoint.id} are named already: only the user can have it come later`
+    );
+  }
+  const before = couldFollow(checkpoint, all).map(c => c.id);
+  if (!before.includes(other)) {
+    throw new AIOfficeError(
+      before.length === 0
+        ? `${checkpoint.id} comes next: name its tasks in 'after'`
+        : `${checkpoint.id} can come after ${before.join(' or ')}, not after ${other}`
+    );
+  }
+  checkpoint.early = false;
+  checkpoint.comesAfter = other;
 }
 
 /** An answer to what somebody saw earlier isn't one to what waits now. */

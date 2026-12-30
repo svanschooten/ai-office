@@ -122,8 +122,8 @@ async function changesAt(
 }
 
 async function describe(context: CommandContext, checkpoint: Checkpoint) {
-  const { id, text, after, needs, meanwhile, holds, cancelled, reachedAt } =
-    checkpoint;
+  const { id, text, after, needs, meanwhile, holds, cancelled } = checkpoint;
+  const { comesAfter, reachedAt } = checkpoint;
   const changes =
     reachedAt === undefined
       ? undefined
@@ -140,6 +140,11 @@ async function describe(context: CommandContext, checkpoint: Checkpoint) {
     ...(needs.length === 0
       ? []
       : [`Tasks that come along, as those build on them: ${needs.join(', ')}`]),
+    ...(comesAfter === undefined
+      ? []
+      : [
+          `The project manager says it comes after ${comesAfter}, and holds nothing before that`,
+        ]),
     ...(cancelled.length === 0
       ? []
       : [chalk.yellow(`Cancelled of those: ${cancelled.join(', ')}`)]),

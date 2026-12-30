@@ -226,7 +226,9 @@ With `--notify`, `checkpoint add` makes one that only tells you, while the work 
 ai-office checkpoint edit C1 --after T1,T2 --meanwhile T5
 ```
 
-A task that is in progress when you add a checkpoint goes on.
+**One that you add while the work runs goes first.** A task that is in progress goes on, but no other is handed out until the project manager says which tasks the checkpoint is for, or that it comes after another one. `checkpoint show` says so in that case. If that is wrong, name its tasks with `checkpoint edit`.
+
+Those you give with the project come in the order you name them, unless the tasks for a later one are all needed for an earlier one. So name them in the order you want to look.
 
 When it is reached, it is in your inbox. Look at what changed since the checkpoint before it, or since the start:
 

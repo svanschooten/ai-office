@@ -123,6 +123,7 @@ export function createTaskTools(ctx: TaskToolsContext) {
           checkpoint: z.string().min(1).describe('Its id, such as C1'),
           after: z
             .array(taskId)
+            .default([])
             .describe(
               'The tasks that make what the user wants to look at. Those they depend on come along by themselves'
             ),
@@ -132,9 +133,15 @@ export function createTaskTools(ctx: TaskToolsContext) {
             .describe(
               "Tasks that can go on before the answer, as it can't change them. The user sees them; leave it out when unsure"
             ),
+          comes_after: z
+            .string()
+            .optional()
+            .describe(
+              'Only for one that comes later in the work than another checkpoint: the id of that one, such as C1. You can name its tasks later then'
+            ),
         }),
         outputSchema: answer,
-        execute: async ({ checkpoint, after, meanwhile }) => {
+        execute: async ({ checkpoint, after, meanwhile, comes_after }) => {
           const { board, actor } = use();
           if (board.checkpoints === undefined) {
             throw new AIOfficeError('This project has no checkpoints');
@@ -143,8 +150,14 @@ export function createTaskTools(ctx: TaskToolsContext) {
             actor,
             checkpoint,
             after,
-            meanwhile ?? []
+            meanwhile ?? [],
+            comes_after
           );
+          if (placed.after.length === 0) {
+            return {
+              result: `${placed.id} comes after ${placed.comesAfter}: you are asked for its tasks once the user has answered that one.`,
+            };
+          }
           return {
             result: `${placed.id} comes after ${placed.after.join(', ')}. ${
               placed.holds.length === 0
