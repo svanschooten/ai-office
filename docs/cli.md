@@ -2583,13 +2583,17 @@ Usage: ai-office memory [options] [command]
 What the office remembers of you, for all your projects
 
 Options:
-  -h, --help        display help for command
+  -h, --help              display help for command
 
 Commands:
-  list              List what the office remembers of you
-  add <fact>        Have the office remember something, for all your projects
-  edit <id> <fact>  Change what the office remembers
-  remove <id>       Have the office forget something, and erase its text
+  list                    List what the office remembers of you
+  add <fact>              Have the office remember something, for all your projects
+  edit <id> <fact>        Change what the office remembers
+  remove <id>             Have the office forget something, and erase its text
+  suggest <choice>        Say whether the office may suggest facts from what you type
+  proposals               Facts drafted from what you typed, which wait for you
+  approve [options] <id>  Have the office remember a drafted fact
+  reject <id>             Turn a drafted fact down, and erase its text
 
 Examples:
   $ ai-office memory add "I write British English"
@@ -2660,6 +2664,70 @@ Options:
 
 Examples:
   $ ai-office memory remove M1
+```
+
+## ai-office memory suggest
+
+```text
+Usage: ai-office memory suggest [options] <choice>
+
+Say whether the office may suggest facts from what you type
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office memory suggest on
+```
+
+## ai-office memory proposals
+
+```text
+Usage: ai-office memory proposals [options]
+
+Facts drafted from what you typed, which wait for you
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office memory proposals
+```
+
+## ai-office memory approve
+
+```text
+Usage: ai-office memory approve [options] <id>
+
+Have the office remember a drafted fact
+
+Arguments:
+  id             The proposal, such as P1: see ai-office memory proposals
+
+Options:
+  --text <text>  Your text, instead of the drafted one
+  -h, --help     display help for command
+
+Examples:
+  $ ai-office memory approve P1
+  $ ai-office memory approve P1 --text "I write American English"
+```
+
+## ai-office memory reject
+
+```text
+Usage: ai-office memory reject [options] <id>
+
+Turn a drafted fact down, and erase its text
+
+Arguments:
+  id          The proposal, such as P1: see ai-office memory proposals
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office memory reject P1
 ```
 
 ## ai-office backend

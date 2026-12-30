@@ -108,6 +108,8 @@ A token limited to projects receives only their events; `project=` with another 
 | Type | When | `data` |
 |---|---|---|
 | `memory.changed` | You changed [what the office remembers of you](operations.md#what-the-office-remembers-of-you); its text is not told | `action` (`added`, `edited` or `removed`), `factId` |
+| `memory.proposed` | The office drafted a fact from what you typed, which waits for you | `proposalId` |
+| `memory.rejected` | You turned that down, and its text is erased | `proposalId` |
 
 ### Tasks
 

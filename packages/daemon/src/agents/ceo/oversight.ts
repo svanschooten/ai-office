@@ -206,12 +206,16 @@ export class Oversight implements ProjectOversight {
     }
     Logger.info(`Project ${project.id} completed`, { by: record.id });
     // The project is completed whether or not something is learned from it
-    await this.deps.completed?.(project.id).catch((error: unknown) => {
-      Logger.warn(`Could not have lessons drafted from ${project.id}`, {
+    await this.learnFrom(project.id);
+    return undefined;
+  }
+
+  private async learnFrom(projectId: ProjectId): Promise<void> {
+    await this.deps.completed?.(projectId).catch((error: unknown) => {
+      Logger.warn(`Could not have anything learned from ${projectId}`, {
         error: errorMessage(error),
       });
     });
-    return undefined;
   }
 
   /**
@@ -240,6 +244,7 @@ export class Oversight implements ProjectOversight {
       metadata: { projectId, completed: projectId },
     });
     Logger.info(`Job ${projectId} completed`, { by: last?.owner });
+    await this.learnFrom(projectId);
   }
 
   /** What follows when the work in a project is completed. */

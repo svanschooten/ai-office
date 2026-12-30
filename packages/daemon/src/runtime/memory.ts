@@ -5,6 +5,7 @@
  */
 import {
   ConflictError,
+  errorMessage,
   NotFoundError,
   ValidationError,
 } from '@svanschooten/ai-office-core/errors';
@@ -14,16 +15,38 @@ import {
   MAX_FACTS,
   memoryBrief,
   type MemoryFact,
+  type MemoryProposal,
   type MemoryService,
 } from '@svanschooten/ai-office-core/memory';
 import type { Project } from '@svanschooten/ai-office-core/types';
-import type { MemoryRepository } from '../store/repositories/memory';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import type { OfficeDatabase } from '../store/office-database';
+import { resolveNotices } from './user-notices';
+
+/** On the one notice in the inbox about proposals that wait. */
+export const MEMORY_NOTICE = { memoryProposals: 'waiting' };
+
+/** Of what the user typed at once: a page they pasted is not about them. */
+const MAX_HEARD_CHARS = 2000;
 
 export class OfficeMemory implements MemoryService {
   constructor(
-    private readonly facts: MemoryRepository,
-    private readonly events: EventSink
+    private readonly database: Pick<OfficeDatabase, 'memory' | 'messages'>,
+    private readonly events: EventSink,
+    private readonly options: {
+      project: (id: string) => Project | undefined;
+      /** Whether the user wants facts proposed (`memory.propose`). */
+      proposes: () => boolean;
+    }
   ) {}
+
+  get proposes(): boolean {
+    return this.options.proposes();
+  }
+
+  private get facts() {
+    return this.database.memory;
+  }
 
   list(): Promise<MemoryFact[]> {
     return this.facts.list();
@@ -32,11 +55,7 @@ export class OfficeMemory implements MemoryService {
   async add(text: string): Promise<MemoryFact> {
     const line = await this.checked(text);
     const fact = await this.facts.add(line, MAX_FACTS);
-    if (fact === undefined) {
-      throw new ConflictError(
-        `The office remembers ${MAX_FACTS} facts already, and no more: every worker reads them all. Remove one, or put two in one`
-      );
-    }
+    if (fact === undefined) throw full();
     await this.changed('added', fact.id);
     return fact;
   }
@@ -51,6 +70,60 @@ export class OfficeMemory implements MemoryService {
   async remove(id: string): Promise<void> {
     if (!(await this.facts.remove(id))) throw new NotFoundError('Fact', id);
     await this.changed('removed', id);
+  }
+
+  async hear(projectId: string, text: string): Promise<void> {
+    const project = this.options.project(projectId);
+    if (!this.options.proposes() || project === undefined) return;
+    if (project.withoutMemory === true || text.trim() === '') return;
+    try {
+      await this.facts.hear(projectId, text.trim().slice(0, MAX_HEARD_CHARS));
+    } catch (error) {
+      // What they typed has done its work; only a proposal is missed
+      Logger.warn('Could not keep what the user typed, for its memory', {
+        projectId,
+        error: errorMessage(error),
+      });
+    }
+  }
+
+  /** Erase what was typed and no facts will be drafted from. */
+  async tidy(): Promise<void> {
+    await this.facts.forgetWords(
+      this.options.proposes() ? 'called off' : 'all'
+    );
+  }
+
+  proposals(): Promise<MemoryProposal[]> {
+    return this.facts.proposals();
+  }
+
+  async approve(id: string, text?: string): Promise<MemoryFact> {
+    const drafted = (await this.facts.proposals()).find(p => p.id === id);
+    if (drafted === undefined) throw new NotFoundError('Proposal', id);
+    const line = await this.checked(text ?? drafted.text);
+    const fact = await this.facts.approve(id, line, MAX_FACTS);
+    if (fact === undefined) throw new NotFoundError('Proposal', id);
+    if (fact === 'full') throw full();
+    await this.changed('added', fact.id);
+    await this.settled();
+    return fact;
+  }
+
+  async reject(id: string): Promise<void> {
+    if (!(await this.facts.reject(id))) throw new NotFoundError('Proposal', id);
+    await this.events.emit({
+      type: 'memory.rejected',
+      actor: 'user',
+      data: { proposalId: id },
+    });
+    await this.settled();
+  }
+
+  /** The inbox tells of proposals until none waits. */
+  private async settled(): Promise<void> {
+    if ((await this.facts.proposals()).length > 0) return;
+    await resolveNotices(this.database.messages, 'memoryProposals');
   }
 
   /** What the agents of a project get; empty when it is left out. */
@@ -87,3 +160,8 @@ export class OfficeMemory implements MemoryService {
     });
   }
 }
+
+const full = () =>
+  new ConflictError(
+    `The office remembers ${MAX_FACTS} facts already, and no more: every worker reads them all. Remove one, or put two in one`
+  );

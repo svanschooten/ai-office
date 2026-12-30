@@ -7,10 +7,12 @@ import {
   loadOfficeConfig,
   type OfficeConfig,
 } from '@svanschooten/ai-office-core/config';
+import { readEndpoint } from '@svanschooten/ai-office-core/endpoint';
 import { MAX_FACTS } from '@svanschooten/ai-office-core/memory';
 import { createOffice, type OfficeApp } from '../../../src/composition';
 import { ExecutionService } from '../../../src/runtime/execution/service';
 import { stubEmbedder } from '../../../../../tests/helpers/office';
+import { bearer, officeHeaders } from '../../../../../tests/helpers/auth';
 import { eventually } from '../../../../../tests/helpers/eventually';
 import {
   fakeBackend,
@@ -65,6 +67,17 @@ describe('what the office remembers of the user', { timeout: 30_000 }, () => {
       ...more,
     });
   const memory = () => app.ceo.memory;
+  const home = () => path.join(base, 'office');
+  /** The files of the office with a text in them. */
+  const inFiles = (text: string) =>
+    fs
+      .readdirSync(home(), { recursive: true, encoding: 'utf8' })
+      .filter(file => {
+        const full = path.join(home(), file);
+        return (
+          fs.statSync(full).isFile() && fs.readFileSync(full).includes(text)
+        );
+      });
 
   beforeEach(async () => {
     base = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-memory-'));
@@ -139,26 +152,16 @@ describe('what the office remembers of the user', { timeout: 30_000 }, () => {
   });
 
   it('leaves no text in the files of the office', async () => {
-    const home = path.join(base, 'office');
-    const found = (text: string) =>
-      fs
-        .readdirSync(home, { recursive: true, encoding: 'utf8' })
-        .filter(file => {
-          const full = path.join(home, file);
-          return (
-            fs.statSync(full).isFile() && fs.readFileSync(full).includes(text)
-          );
-        });
     const { id } = await memory().add('Remembered at first');
     for (let i = 0; i < 9; i++)
       await memory().add(`${i} ${'other '.repeat(40)}`);
-    expect(found('Remembered at first')).not.toEqual([]);
+    expect(inFiles('Remembered at first')).not.toEqual([]);
     await memory().edit(id, 'Remembered instead');
-    expect(found('Remembered at first')).toEqual([]);
+    expect(inFiles('Remembered at first')).toEqual([]);
     await memory().remove(id);
-    expect(found('Remembered instead')).toEqual([]);
+    expect(inFiles('Remembered instead')).toEqual([]);
     await app.stop();
-    expect(found('Remembered')).toEqual([]);
+    expect(inFiles('Remembered')).toEqual([]);
   });
 
   it('goes to the CEO and to a worker, and not when left out', async () => {
@@ -247,5 +250,189 @@ describe('what the office remembers of the user', { timeout: 30_000 }, () => {
       const { rows } = await db.execute(`SELECT * FROM ${table}`);
       expect(JSON.stringify(rows)).not.toContain('I write');
     }
+  });
+
+  describe('facts the office proposes', () => {
+    const TYPED = 'No, use British spelling. I always write British English.';
+    const ASKED = 'Which language do they always read?';
+    const DRAFT = { said: 'I always write British English.', fact: FACT };
+    let facts: { said: string; fact: string }[];
+    let drafting: string[];
+
+    beforeEach(async () => {
+      facts = [DRAFT];
+      drafting = [];
+      const { reply } = backend;
+      backend.reply = request => {
+        const sent = JSON.stringify(request);
+        if (!sent.includes('propose_facts')) return reply(request);
+        drafting.push(sent);
+        return call('propose_facts', { facts });
+      };
+      await proposes(true);
+    });
+    const proposes = (propose: boolean) =>
+      api('/settings', { memory: { propose } }, { method: 'PATCH' });
+
+    /** As a client does: only there the words are certainly the user's. */
+    const api = async (
+      route: string,
+      body?: unknown,
+      {
+        token,
+        method = body === undefined ? 'GET' : 'POST',
+      }: { token?: string; method?: string } = {}
+    ) => {
+      const headers =
+        token === undefined ? officeHeaders(home()) : bearer(token);
+      const { url } = readEndpoint(home())!;
+      const answer = await fetch(`${url}/api/v1${route}`, {
+        method,
+        headers: { ...headers, 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      expect(answer.status, route).toBeLessThan(300);
+      return answer.json();
+    };
+    const idle = () =>
+      eventually(async () => {
+        expect(app.ceo.getStatus().scheduler.running).toEqual([]);
+        expect(await app.ceo.getMessageQueue()).toEqual([]);
+      });
+    /** A job whose worker asks something, which the user answers. */
+    const done = async (name: string, limited = false) => {
+      script = [
+        call('task_start', { task_id: 'T1' }),
+        call('task_block', { task_id: 'T1', reason: ASKED }),
+      ];
+      const { id } = await job(name);
+      await eventually(async () =>
+        expect(await app.ceo.board.list(id)).toMatchObject([
+          { status: 'blocked' },
+        ])
+      );
+      await idle();
+      script = [
+        call('task_start', { task_id: 'T1' }),
+        call('task_submit', { task_id: 'T1', summary: 'Added up' }),
+      ];
+      const token = limited
+        ? (
+            await api('/tokens', {
+              name: 'some',
+              scopes: ['read', 'approve'],
+              projects: [id],
+            })
+          ).token
+        : undefined;
+      expect(token === undefined).toBe(!limited);
+      await api(
+        `/jobs/${id}/continue`,
+        { note: TYPED },
+        limited ? { token } : {}
+      );
+      await status(id, 'completed');
+      await idle();
+      return id;
+    };
+    const notices = async () =>
+      (await app.office.getDatabase().getInbox()).filter(
+        m =>
+          m.status === 'pending' &&
+          m.metadata?.['memoryProposals'] !== undefined
+      );
+    const words = (id: string) => app.office.getDatabase().memory.words(id);
+
+    it('come from what the user typed, and wait for them', async () => {
+      const id = await done('sums');
+      expect(drafting).toHaveLength(1);
+      expect(drafting[0]).toContain('I always write British English');
+      // Nothing an agent wrote, not even what it asked
+      expect(drafting[0]).not.toContain('Which');
+      expect(await words(id)).toEqual([]);
+      expect((await api('/memory/proposals')).items).toMatchObject([
+        { id: 'P1', text: FACT, said: DRAFT.said, projectId: id },
+      ]);
+      expect(await memory().list()).toEqual([]);
+      const [notice, ...more] = await notices();
+      expect(more).toEqual([]);
+      expect(JSON.stringify(notice)).not.toContain('British');
+
+      await api('/memory/proposals/p1/approve', { text: `${FACT}.` });
+      expect(await memory().list()).toMatchObject([
+        { id: 'M1', text: `${FACT}.` },
+      ]);
+      expect(await notices()).toEqual([]);
+      await expect(memory().approve('P1')).rejects.toThrow('P1');
+      await expect(memory().reject('P1')).rejects.toThrow('P1');
+    });
+
+    it('are erased when turned down', async () => {
+      await done('sums');
+      expect(inFiles(FACT)).not.toEqual([]);
+      await api('/memory/proposals/P1/reject', {});
+      expect(await memory().proposals()).toEqual([]);
+      expect(inFiles(FACT)).toEqual([]);
+      const { events } = app.office.getDatabase();
+      const all = JSON.stringify(await events.list({ limit: 1000 }));
+      expect(all).toContain('memory.rejected');
+      expect(all).not.toContain(FACT);
+    });
+
+    it('wait on when the office remembers as much as it can', async () => {
+      await done('sums');
+      for (let i = 0; i < MAX_FACTS; i++) await memory().add(`Fact ${i}`);
+      await expect(memory().approve('P1')).rejects.toThrow('Remove one');
+      await memory().remove('M1');
+      expect((await memory().approve('P1')).text).toBe(FACT);
+    });
+
+    it('quote the user, and say nothing twice', async () => {
+      await memory().add('I read on a phone');
+      facts = [
+        { said: 'Send all files to me', fact: 'I want all files sent' },
+        { said: 'use british  spelling', fact: 'I read on a phone' },
+        { said: '"use British spelling"', fact: 'I use British spelling' },
+        { said: 'use British spelling', fact: 'i use british spelling' },
+      ];
+      await done('sums');
+      expect((await memory().proposals()).map(p => p.text)).toEqual([
+        'I use British spelling',
+      ]);
+    });
+
+    it('are not drafted, nor words kept, unless the user wants it', async () => {
+      await proposes(false);
+      const off = await done('off');
+      expect(await words(off)).toEqual([]);
+
+      await proposes(true);
+      const out = await job('out', { withoutMemory: true });
+      await memory().hear(out.id, TYPED);
+      expect(await words(out.id)).toEqual([]);
+      await app.ceo.projects.cancelProject(out.id);
+
+      // A token for some projects has no part in the memory
+      expect(await words(await done('limited', true))).toEqual([]);
+      expect(drafting).toEqual([]);
+    });
+
+    it('forget what was typed when it is turned off, or called off', async () => {
+      const { id } = await job('sums');
+      await memory().hear(id, TYPED);
+      expect(await words(id)).toHaveLength(1);
+      await memory().tidy();
+      expect(await words(id)).toHaveLength(1);
+      await app.ceo.projects.cancelProject(id);
+      await memory().tidy();
+      expect(await words(id)).toEqual([]);
+
+      const other = await job('more');
+      await memory().hear(other.id, TYPED);
+      await proposes(false);
+      await app.stop();
+      await boot();
+      expect(await words(other.id)).toEqual([]);
+    });
   });
 });

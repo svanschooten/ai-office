@@ -82,6 +82,7 @@ export enum AgentMessageType {
   EXECUTE_TASK = 'EXECUTE_TASK',
   PEER_MESSAGE = 'PEER_MESSAGE',
   DRAFT_LESSONS = 'DRAFT_LESSONS',
+  DRAFT_FACTS = 'DRAFT_FACTS',
 }
 
 /**

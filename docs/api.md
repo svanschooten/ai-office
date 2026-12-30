@@ -225,6 +225,9 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /memory` | Have the office remember a fact; agents get it from their next turn on | `approve` | `text` |
 | `PATCH /memory/{id}` | Change a fact | `approve` | `text` |
 | `DELETE /memory/{id}` | Remove a fact, and erase its text | `approve` |  |
+| `GET /memory/proposals` | Facts drafted from what you typed that wait for you, oldest first | `read` |  |
+| `POST /memory/proposals/{id}/approve` | Have the office remember a drafted fact, with your own text if you give one | `approve` | `text?` |
+| `POST /memory/proposals/{id}/reject` | Turn a drafted fact down, and erase its text | `approve` |  |
 
 ## benchmarks
 
@@ -266,7 +269,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /settings` | The office settings in config.yaml, and which wait for a restart | `admin` |  |
-| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `?confirm?` `names_file?` `name_collision_strategy?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `checkpoints?` `lessons?` `notifications?` `desktop?` `benchmarks?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
+| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `?confirm?` `names_file?` `name_collision_strategy?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `checkpoints?` `lessons?` `memory?` `notifications?` `desktop?` `benchmarks?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
 | `POST /settings/server/keep` | Keep the new server settings that are on trial | `admin` |  |
 | `POST /settings/server/undo` | Put the server settings back as they were before the trial, and restart with them now | `admin` |  |
 | `GET /settings/names` | The names new workers get, in this order | `admin` |  |

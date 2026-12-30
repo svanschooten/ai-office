@@ -10400,6 +10400,191 @@
         }
       }
     },
+    "/memory/proposals": {
+      "get": {
+        "operationId": "getMemoryProposals",
+        "summary": "Facts drafted from what you typed that wait for you, oldest first",
+        "tags": [
+          "Memory"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MemoryProposal"
+                      }
+                    },
+                    "enabled": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "enabled"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/memory/proposals/{id}/approve": {
+      "post": {
+        "operationId": "postMemoryProposalsByIdApprove",
+        "summary": "Have the office remember a drafted fact, with your own text if you give one",
+        "tags": [
+          "Memory"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^P\\d+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryFact"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/memory/proposals/{id}/reject": {
+      "post": {
+        "operationId": "postMemoryProposalsByIdReject",
+        "summary": "Turn a drafted fact down, and erase its text",
+        "tags": [
+          "Memory"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^P\\d+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/benchmarks": {
       "get": {
         "operationId": "getBenchmarks",
@@ -13277,6 +13462,37 @@
                       }
                     ]
                   },
+                  "memory": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "propose": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "backend": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "model": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "notifications": {
                     "anyOf": [
                       {
@@ -15553,6 +15769,8 @@
               "task.updated",
               "task.checks",
               "memory.changed",
+              "memory.proposed",
+              "memory.rejected",
               "lesson.proposed",
               "lesson.dropped",
               "lesson.approved",
@@ -16274,6 +16492,8 @@
               "task.updated",
               "task.checks",
               "memory.changed",
+              "memory.proposed",
+              "memory.rejected",
               "lesson.proposed",
               "lesson.dropped",
               "lesson.approved",
@@ -16385,6 +16605,34 @@
           "text",
           "createdAt",
           "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "MemoryProposal": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "said": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "said",
+          "projectId",
+          "createdAt"
         ],
         "additionalProperties": false
       },
@@ -19133,6 +19381,30 @@
                 ],
                 "additionalProperties": false
               },
+              "memory": {
+                "type": "object",
+                "properties": {
+                  "propose": {
+                    "default": false,
+                    "type": "boolean"
+                  },
+                  "backend": {
+                    "description": "What drafts them; the CEO's backend when unset.",
+                    "x-pick": "backend",
+                    "type": "string"
+                  },
+                  "model": {
+                    "description": "The model on it; the CEO's when unset.",
+                    "x-pick": "model",
+                    "x-backend": "backend",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "propose"
+                ],
+                "additionalProperties": false
+              },
               "notifications": {
                 "type": "object",
                 "properties": {
@@ -19524,6 +19796,7 @@
               "stall",
               "checkpoints",
               "lessons",
+              "memory",
               "notifications",
               "desktop",
               "benchmarks",
