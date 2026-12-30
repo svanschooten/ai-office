@@ -23,6 +23,7 @@ import {
   type OutsideOptions,
 } from './outside';
 import { onDaemon } from './folder';
+import { describeWorker } from './worker';
 
 export const listProjects = (client: ApiClient) =>
   allPages(query => client.getProjects(query));
@@ -512,6 +513,26 @@ export function registerProjectCommands(program: Command, run: Runner) {
     .argument('<folder>', "The folder, on the daemon's machine")
     .argument('[id]', ID_ARGUMENT)
     .action(run.action(move));
+
+  project
+    .command('workers')
+    .description('Everyone who worked on a project, also who left')
+    .argument('[id]', ID_ARGUMENT)
+    .action(
+      run.action(async (context: CommandContext, id: string | undefined) => {
+        const projectId = await context.requireProject(id);
+        const workers = await allPages(query =>
+          context.client.getProjectsByIdWorkers(projectId, query)
+        );
+        return {
+          data: workers,
+          text:
+            workers.length === 0
+              ? 'Nobody has worked on this project yet.'
+              : workers.map(describeWorker),
+        };
+      })
+    );
 
   // To look only: `approve` shows them too, and then asks
   project

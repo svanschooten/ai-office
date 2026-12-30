@@ -37,7 +37,7 @@ const COMMANDS = [
 ] as const;
 
 /** One line per worker, e.g. `Ada (coder)  waiting: capacity  worker-…`. */
-function describeWorker(w: Worker): string {
+export function describeWorker(w: Worker): string {
   const state =
     w.status === 'waiting' && w.waitReason !== null
       ? `waiting: ${w.waitReason}`

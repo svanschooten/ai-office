@@ -1832,6 +1832,28 @@ export type Team = {
     | undefined;
 };
 
+export type TeamMember = {
+  id: string;
+  name: string;
+  position: string;
+  /** Whether it manages its project or works in it */
+  role: 'worker' | 'project_manager';
+  /** The project it works on */
+  projectId?: string | undefined;
+  /** Its team in that project */
+  team?: string | undefined;
+  /** The part of the work it takes on in its team */
+  workstream?: string | undefined;
+  /** Whether it leads its team */
+  lead?: boolean | undefined;
+  backend: string;
+  model: string;
+  status?: string | undefined;
+  waitReason: string | null;
+  /** What it was called by id before it left and came back */
+  earlierIds: Array<string>;
+};
+
 export type TeamProposal = {
   projectId: string;
   teamId: string;
@@ -2855,6 +2877,16 @@ export type GetWorkersQuery = {
 
 export type GetWorkersResponse = {
   items: Array<Worker>;
+  nextCursor?: string | undefined;
+};
+
+export type GetProjectsByIdWorkersQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetProjectsByIdWorkersResponse = {
+  items: Array<TeamMember>;
   nextCursor?: string | undefined;
 };
 
@@ -5133,6 +5165,19 @@ export abstract class ApiClient extends ApiTransport {
       query,
       ...options,
       route: '/workers',
+    });
+  }
+
+  /** Everyone who worked on a project, also who left; who came back is there once */
+  getProjectsByIdWorkers(
+    id: string,
+    query: GetProjectsByIdWorkersQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdWorkersResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(id)}/workers`, {
+      query,
+      ...options,
+      route: '/projects/{id}/workers',
     });
   }
 
