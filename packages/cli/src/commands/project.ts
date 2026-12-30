@@ -214,6 +214,11 @@ async function change(
         change: text,
         ...(limits === '' ? {} : { more: { tokens, cost } }),
       });
+      const office = await context.client
+        .getOfficeStatus()
+        .catch(() => undefined);
+      const waits =
+        office?.scheduler.queuedProjects.includes(projectId) === true;
       return {
         data,
         text:
@@ -225,7 +230,7 @@ async function change(
               ]
             : [
                 chalk.green(
-                  `The team goes on. The change is on the board as ${data.taskId}.`
+                  `${waits ? 'The team goes on once another team is done: as many as may (max_concurrent_teams) are at work now.' : 'The team goes on.'} The change is on the board as ${data.taskId}.`
                 ),
                 `Follow it with: ai-office task show ${data.taskId}`,
               ],

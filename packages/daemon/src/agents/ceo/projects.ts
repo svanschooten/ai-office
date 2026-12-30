@@ -793,6 +793,11 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       const { office, board, events, scheduler } = this.ctx;
       const project = this.completed(id, 'ask for a change');
       this.ctx.requireAwayFromOffice(project);
+      if (!isDirectory(project.rootDirectory)) {
+        throw new ConflictError(
+          `The folder of project ${id}, ${project.rootDirectory}, is not there or can't be opened. Put it back, or say where it is now: ai-office project move <folder> ${id}`
+        );
+      }
       await this.ctx.hiring.requireRoomFor(id);
       const { budget, acceptedAt } = project;
       let taskId: string;
@@ -824,9 +829,6 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
         projectId: id,
         data: { taskId },
       });
-      await new ProjectDocument(project.rootDirectory).update(doc =>
-        doc.setStatus(project.status)
-      );
       office.startProjectEngine(id);
       // They find the message about the change when they are back
       await this.restoreWorkers(project);
@@ -836,6 +838,14 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
         // It waits for a new manager, which the user is asked about
         if ((project.status as ProjectState) !== 'paused') throw error;
       }
+      // The team goes on without it, so it comes last and may fail
+      await new ProjectDocument(project.rootDirectory)
+        .update(doc => doc.setStatus(project.status))
+        .catch((error: unknown) => {
+          Logger.warn(`Could not write the document of project ${id}`, {
+            error: errorMessage(error),
+          });
+        });
       this.ctx.updateSubscriptions();
       return { project, taskId };
     });
@@ -1227,15 +1237,18 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
   }
 }
 
-/** A project moves only to a folder that is there: the office makes none. */
-function requireDirectory(folder: string): void {
-  let found = false;
+function isDirectory(folder: string): boolean {
   try {
-    found = statSync(folder).isDirectory();
+    return statSync(folder).isDirectory();
   } catch {
     // Not there, or not to be looked at
+    return false;
   }
-  if (!found) {
+}
+
+/** A project moves only to a folder that is there: the office makes none. */
+function requireDirectory(folder: string): void {
+  if (!isDirectory(folder)) {
     throw new ValidationError(
       'rootDirectory',
       `${folder} is not a folder the office can open: move or copy the project's folder there first`

@@ -135,7 +135,8 @@ describe('a completed project', { timeout: 30_000 }, () => {
     await idle();
     await app.ceo.projects.approveProjectPlan(id);
     await idle();
-  });
+    // It takes a project all the way there: as long as a test may take
+  }, 30_000);
 
   afterEach(async () => {
     for (const each of apps) await each.stop().catch(() => undefined);
@@ -211,6 +212,44 @@ describe('a completed project', { timeout: 30_000 }, () => {
     await app.ceo.projects.askForChange(id, 'Make it blue');
     expect(team()).toHaveLength(2);
   });
+
+  it('is refused a change while its folder is gone', async () => {
+    await complete('the page');
+    const site = path.join(base, 'site');
+    fs.renameSync(site, `${site}-kept`);
+    await expect(
+      app.ceo.projects.askForChange(id, 'Make it blue')
+    ).rejects.toThrow('ai-office project move');
+    expect(status()).toBe('completed');
+    expect(await app.ceo.board.list(id)).toHaveLength(1);
+
+    await app.ceo.projects.updateProject(
+      id,
+      { rootDirectory: `${site}-kept` },
+      { acceptOfficeFiles: true }
+    );
+    await app.ceo.projects.askForChange(id, 'Make it blue');
+    expect(status()).toBe('executing');
+  });
+
+  // Nothing is closed to root
+  it.skipIf(process.getuid?.() === 0)(
+    'has its team back when its document can not be written',
+    async () => {
+      await complete('the page');
+      await rest();
+      const closed = path.join(base, 'site', '.ai-office');
+      fs.chmodSync(closed, 0o555);
+      try {
+        await app.ceo.projects.askForChange(id, 'Make it blue');
+        expect(status()).toBe('executing');
+        expect(team()).toHaveLength(2);
+        await idle();
+      } finally {
+        fs.chmodSync(closed, 0o755);
+      }
+    }
+  );
 
   it('gets its budget on top of what it used', async () => {
     await complete('the page');
