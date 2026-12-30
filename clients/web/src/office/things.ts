@@ -50,7 +50,7 @@ export const THINGS = {
   plan: { name: 'Meeting table', about: 'The plan', icon: ScrollText, on: 'project' },
   boxes: { name: 'Finished work', about: 'The tasks that are done, and the files', icon: Package, on: 'project' },
   sign: { name: 'Floor sign', about: 'Pause, resume and the budget', icon: Signpost, on: 'project', narrow: true },
-  note: { name: 'Reception', about: 'While you were away', icon: NotebookPen, on: 'lobby', narrow: true },
+  note: { name: 'Reception', about: 'Small jobs, and what you missed', icon: NotebookPen, on: 'lobby', narrow: true },
   directory: { name: 'Directory', about: 'The office, floor by floor', icon: SquareMenu, on: 'lobby' },
   mail: { name: 'Mail room', about: 'What the whole office writes', icon: Mails, on: 'lobby' },
   plaques: { name: 'Plaques', about: 'The completed projects', icon: Medal, on: 'lobby' },

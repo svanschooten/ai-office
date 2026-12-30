@@ -84,7 +84,7 @@ describe('the result of a project', () => {
     const { button } = open();
     await button('Ask for a change')!.trigger('click');
     await flushPromises();
-    expect(dialog().textContent).toContain('So far the project cost');
+    expect(dialog().textContent).toContain('So far it cost');
     expect(dialog().textContent).toContain('there is none to what the change may use');
     expect(submit().disabled).toBe(true);
     await type('textarea', ' Make it blue ');

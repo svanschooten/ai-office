@@ -23,7 +23,6 @@ import { may } from '@/api/client';
 import type { Away } from '../away';
 import { projectFloorId, type Building, type Person } from '../model';
 import { thing, type Opened, type Target } from '../things';
-import AwayPanel from './AwayPanel.vue';
 import BenchesPanel from './BenchesPanel.vue';
 import BoardPanel from './BoardPanel.vue';
 import ControlPanel from './ControlPanel.vue';
@@ -40,6 +39,7 @@ import PersonPanel from './PersonPanel.vue';
 import PinboardPanel from './PinboardPanel.vue';
 import PlaquesPanel from './PlaquesPanel.vue';
 import PlaybooksPanel from './PlaybooksPanel.vue';
+import ReceptionPanel from './ReceptionPanel.vue';
 import SignPanel from './SignPanel.vue';
 
 const props = defineProps<{
@@ -104,17 +104,18 @@ onBeforeUnmount(() => {
       <PersonPanel v-if="opened.kind === 'person'" :key="opened.id" :opened="opened" :project="project" />
       <MessagePanel v-else-if="opened.kind === 'message'" :id="opened.id" :building="building" @go="emit('goto', $event)" />
       <template v-else-if="project">
-        <ProjectMessages v-if="opened.id === 'postbox'" :project-id="project.id" />
+        <ProjectMessages v-if="opened.id === 'postbox'" :project-id="project.id" :job="project.kind === 'job' ? project : undefined" />
         <DonePanel v-else-if="opened.id === 'boxes'" :project="project" />
         <SignPanel v-else-if="opened.id === 'sign'" :key="project.id" :building="building" :project="project" />
         <BoardPanel
           v-else
           :key="opened.id"
           :project-id="project.id"
+          :job="project.kind === 'job'"
           :first="opened.id === 'plan' ? 'plan' : 'tasks'"
         />
       </template>
-      <AwayPanel v-else-if="opened.id === 'note'" :away="away" :waiting="building.waiting" @goto="emit('goto', $event)" />
+      <ReceptionPanel v-else-if="opened.id === 'note'" :away="away" :waiting="building.waiting" @goto="emit('goto', $event)" />
       <DirectoryPanel v-else-if="opened.id === 'directory'" :building="building" @go="emit('goto', { floor: $event })" />
       <MailPanel v-else-if="opened.id === 'mail'" @open="emit('goto', { floor: 'lobby', message: $event })" />
       <MetersPanel v-else-if="opened.id === 'meters'" :building="building" :first="opened.which" @go="emit('goto', { floor: $event })" />

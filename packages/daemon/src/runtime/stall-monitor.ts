@@ -173,7 +173,11 @@ export class StallMonitor {
       subject: 'Job stalled',
       markdown: `Your job '${name}' has made no progress since ${since}, and its worker isn't at work. Look at it with \`ai-office project show ${project.id}\`, and tell the worker what to do: \`ai-office job continue ${project.id} "<text>"\`.`,
       projectId: project.id,
-      metadata: { projectId: project.id, stalledSince: since },
+      metadata: {
+        projectId: project.id,
+        stalledSince: since,
+        jobStopped: project.id,
+      },
     });
   }
 
