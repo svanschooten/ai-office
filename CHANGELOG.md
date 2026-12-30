@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.8.0 (unreleased)
+## 0.8.0 (2026-12-31)
 
 An office that looks after the PC it runs on, and that you can reach from your phone.
 
