@@ -565,7 +565,8 @@ export class ConnectionCalls implements ConnectionCallService {
         ? []
         : [
             no?.told ??
-              'The service asked the user to confirm it, and they said yes.',
+              // Not "said yes": a form can have a choice such as deny in it
+              'The service asked the user something first, and they answered. Only what the service says next tells if it was done.',
           ];
     await this.tell(
       call,
