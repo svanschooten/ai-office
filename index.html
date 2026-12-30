@@ -427,8 +427,8 @@
       <article class="stop flip">
         <div class="stop-text">
           <h3>The office in your pocket</h3>
-          <p>Put the office on your phone's home screen and it opens like an app, on Android and iPhone, without an app store. When it needs you, your phone gets a notification, also while the app is closed. Then <a class="t" href="#pin-p-look">see what <span class="n">changed<b aria-hidden="true">1</b></span></a> and <a class="t" href="#pin-p-yes">approve <span class="n">it<b aria-hidden="true">2</b></span></a>, or answer a question, wherever you are.</p>
-          <p>Your phone reaches the computer at home over a private network such as Tailscale, so nothing is open to the internet. A notification names the project and what is asked, never what is in it. <a href="#on-your-phone">How to set it up</a></p>
+          <p>Put the office on your phone's home screen and it opens like an app, without an app store. When it needs you, your phone gets a notification, also while the app is closed. Then <a class="t" href="#pin-p-look">see what <span class="n">changed<b aria-hidden="true">1</b></span></a> and <a class="t" href="#pin-p-yes">approve <span class="n">it<b aria-hidden="true">2</b></span></a>, or answer a question, wherever you are.</p>
+          <p>Your phone reaches the computer at home over a private network such as Tailscale, so nothing is open to the internet. Notifications come through the push service of your phone's browser, which can't read them. <a href="#on-your-phone">How to set it up</a></p>
         </div>
         <div class="stop-pic">
           <div class="shot ui-shot phone-shot">
@@ -590,7 +590,7 @@ tools:
       </div>
       <ul class="guards">
         <li><h3>Approvals</h3><p>Teams, plans and extra staff need your yes.</p></li>
-        <li><h3>Sandbox</h3><p>Code and commands run in a sealed, throwaway space (a container) that sees only the project folder, without a network. You can give it the internet, and your home network still stays out of reach. No sandbox, no running code.</p></li>
+        <li><h3>Sandbox</h3><p>Code and commands run in a sealed, throwaway space (a container) that sees only the project folder, without a network. You can give it the internet without your home network (not yet with Podman, rootless Docker or on a Mac). No sandbox, no running code.</p></li>
         <li><h3>Limited tools</h3><p>A worker gets the tools its position lists, plus those for messaging and for its role.</p></li>
         <li><h3>Budgets</h3><p>A project that spends too much pauses.</p></li>
         <li><h3>Checks</h3><p>Your own commands, such as tests, run before a task is reviewed. If they fail, the task goes straight back to the worker.</p></li>
@@ -709,7 +709,7 @@ ai-office open</code></pre>
             <div class="code-head"><span class="code-label" id="code-16">On the computer of the office</span></div>
             <pre role="group" aria-label="Code: On the computer of the office"><code>tailscale serve --bg 5310</code></pre>
           </div>
-          <p>Open that address on your phone and sign in. Choose <strong>Add to home screen</strong>, on an iPhone under <strong>Share</strong>. Then press the bell and turn on <strong>Tell me on this phone</strong>. <a href="https://github.com/svanschooten/ai-office/blob/HEAD/docs/deployment.md#on-your-phone">The guide</a> has every step.</p>
+          <p>Open that address on your phone and sign in. Choose <strong>Add to home screen</strong>, on an iPhone under <strong>Share</strong>. Then press the bell and turn on <strong>Tell me on this phone</strong>. We tried this on Android, not yet on an iPhone. <a href="https://github.com/svanschooten/ai-office/blob/HEAD/docs/deployment.md#on-your-phone">The guide</a> has every step.</p>
           </div>
           <div>
           <h3>Rather use the terminal?</h3>
