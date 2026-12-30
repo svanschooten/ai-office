@@ -161,6 +161,7 @@ What a background daemon prints before it can log, such as a crash while startin
 | save points | There is no git, so no [save points](#save-points) are made |
 | disk space | Less than 1 GB (warn) or 200 MB (fail) is free |
 | database | Migrations are pending, or the schema is newer than this build |
+| database integrity | SQLite's quick check finds `office.db` damaged (fail), or it can't be checked, such as when it is locked (warn). The check changes nothing. For damage: `ai-office stop` (or stop the service, if the office runs as one), move `office.db` aside with its `-wal` and `-shm` files, and put back those of a [backup](#upgrading). Without one, the next start makes an empty office |
 
 It exits with 1 if anything fails. With this machine's daemon not running, it checks the installation all the same.
 
