@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { hiddenLinks } from './hidden-links';
+import { HIDDEN_LINKS_FILE, hiddenLinks } from './hidden-links';
 import { setImmediate as nextTurn } from 'timers/promises';
 import { isInFolder as isInside, isInGitFolder } from './git-folders';
 
@@ -285,6 +285,8 @@ interface HiddenByLink {
   link: string;
   pattern: string;
   real: string;
+  /** It is on the office's list, so it stays hidden without the link. */
+  kept?: boolean;
 }
 
 /** How long the links that were found count: a model often reads many files. */
@@ -319,7 +321,11 @@ export async function assertNotHiddenByLink(
   const hit = (await found).find(({ real }) => isInside(real, target));
   if (hit !== undefined) {
     throw new FsGuardError(
-      `Path is forbidden by workspace policy (${hit.pattern}): ${hit.link} leads to it`
+      `Path is forbidden by workspace policy (${hit.pattern}): ${hit.link} ${
+        hit.kept === true
+          ? `led to it, or still does. Only the user can show it again: remove that link, and then its entry in ${HIDDEN_LINKS_FILE}`
+          : 'leads to it'
+      }`
     );
   }
 }
@@ -333,7 +339,10 @@ async function findHiddenByLink(
   for (const { link, pattern, target } of hiddenLinks(realRoot)) {
     const real = realpathOf(path.join(realRoot, target));
     if (!patterns.includes(pattern) || real === undefined) continue;
-    if (real !== realRoot) found.push({ link, pattern, real });
+    // The file may have come with a repository
+    if (real !== realRoot && isInside(realRoot, real)) {
+      found.push({ link, pattern, real, kept: true });
+    }
   }
   const folders = [''];
   let since = performance.now();

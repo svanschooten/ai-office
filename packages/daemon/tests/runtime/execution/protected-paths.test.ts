@@ -379,6 +379,40 @@ describe('findProtectedPaths', () => {
       expect(await hidden()).toEqual([]);
     });
 
+    it('says how to show again what a link made by code hides', async () => {
+      write('src/a.ts');
+      fs.symlinkSync('src', at('.env'));
+      await findProtectedPaths(project);
+      fs.rmSync(at('.env'));
+      await expect(
+        assertNotHiddenByLink(project, at('src/a.ts'), {})
+      ).rejects.toThrow('its entry in .ai-office/hidden.json');
+    });
+
+    it('is not blocked for good by code that makes many links', async () => {
+      const links = Array.from({ length: 201 }, (_, i) => `.env.${i}`);
+      for (const link of links) {
+        write(`made/${link.slice(5)}`);
+        fs.symlinkSync(`made/${link.slice(5)}`, at(link));
+      }
+      await expect(list()).rejects.toThrow(
+        /more than 200 places.*hidden\.json/
+      );
+      for (const link of links) fs.rmSync(at(link));
+      expect((await list()).filter(p => p.startsWith('made'))).toEqual([]);
+    });
+
+    it("keeps its list where a worker's file can't be in the way", async () => {
+      write('.ai-office/hidden.json.new/x');
+      write('config/a');
+      fs.symlinkSync('config/a', at('.env'));
+      await findProtectedPaths(project);
+      expect(fs.readdirSync(at('.ai-office')).sort()).toEqual([
+        'hidden.json',
+        'hidden.json.new',
+      ]);
+    });
+
     it('leaves a link with a hidden name that leads to nothing it can hide', async () => {
       fs.writeFileSync(path.join(outside, 'env'), 'x');
       fs.symlinkSync(path.join(outside, 'env'), at('.env'));

@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -6,7 +7,12 @@ import * as path from 'path';
  * the sandbox can remove such a link, so the office keeps this where code
  * can't change it. Only the user takes something out.
  */
-const FILE = '.ai-office/hidden.json';
+export const HIDDEN_LINKS_FILE = '.ai-office/hidden.json';
+const FILE = HIDDEN_LINKS_FILE;
+
+/** Far more than anyone links; each one slows the start of a sandbox. */
+const MAX_HIDDEN = 200;
+const MAX_FILE_BYTES = 1024 * 1024;
 
 export interface HiddenLink {
   /** Relative to the project, as `target`, with posix separators. */
@@ -21,7 +27,10 @@ export function hiddenLinks(root: string): HiddenLink[] {
   const file = path.join(root, FILE);
   let said: unknown;
   try {
-    if (fs.lstatSync(file, { throwIfNoEntry: false }) === undefined) return [];
+    const stat = fs.lstatSync(file, { throwIfNoEntry: false });
+    if (stat === undefined) return [];
+    if (!stat.isFile()) throw new Error('it is no file');
+    if (stat.size > MAX_FILE_BYTES) throw new Error('it is too large');
     said = JSON.parse(fs.readFileSync(file, 'utf8'));
   } catch (error) {
     throw unreadable((error as Error).message);
@@ -50,16 +59,30 @@ export function rememberHiddenLinks(
   found: readonly HiddenLink[]
 ): HiddenLink[] {
   const known = hiddenLinks(root);
-  const added = found.filter(
-    one =>
-      !known.some(
-        other => other.target === one.target && other.pattern === one.pattern
-      )
-  );
-  if (added.length === 0) return known;
-  const all = [...known, ...added];
+  const keyOf = (one: HiddenLink) => JSON.stringify([one.pattern, one.target]);
+  const all = new Map(known.map(one => [keyOf(one), one]));
+  const before = all.size;
+  for (const one of found) {
+    if (!all.has(keyOf(one))) all.set(keyOf(one), one);
+  }
+  if (all.size === before) return known;
+  // Not saved: else the project would stay blocked once the links are gone
+  if (all.size > MAX_HIDDEN) {
+    throw new Error(
+      `links with a hidden name, such as ${found[0]!.link}, lead to more than ${MAX_HIDDEN} places, with those that ${FILE} keeps hidden. Remove the links you don't need, and then what doesn't have to stay hidden from that file.`
+    );
+  }
+  const list = [...all.values()];
   const file = path.join(root, FILE);
-  fs.writeFileSync(`${file}.new`, `${JSON.stringify(all, null, 2)}\n`);
-  fs.renameSync(`${file}.new`, file);
-  return all;
+  // A name that no worker can take first
+  const temporary = `${file}.${randomUUID()}.tmp`;
+  try {
+    fs.writeFileSync(temporary, `${JSON.stringify(list, null, 2)}\n`, {
+      flag: 'wx',
+    });
+    fs.renameSync(temporary, file);
+  } finally {
+    fs.rmSync(temporary, { force: true });
+  }
+  return list;
 }
