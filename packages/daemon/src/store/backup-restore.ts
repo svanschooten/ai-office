@@ -8,16 +8,29 @@ import { createClient } from '@libsql/client';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { DatabaseError } from '@svanschooten/ai-office-core/errors';
+import type { ProjectState } from '@svanschooten/ai-office-core/lifecycle';
 import { quoted, SIGN_INS } from './backup-copy';
 import { Database, type Executor } from './database';
 import { MIGRATIONS } from './migrations';
+import { comesAlong } from './repositories/office-state';
 import { now, optStr, str } from './repositories/rows';
 
 /** Documents are read again: their folders may be newer than the backup. */
 const MADE_AGAIN = ['doc_files', 'doc_chunks'];
 
-/** Work that would go on by itself. The other states wait for the user. */
-const AT_WORK = ['analyzing', 'staffing', 'planning', 'executing'];
+/**
+ * States in which a project has no team and waits for the user. In any other,
+ * also one that is added later, it would go on by itself.
+ */
+const AT_REST = [
+  'draft',
+  'proposed',
+  'completed',
+  'archived',
+  'paused',
+  'failed',
+  'cancelled',
+] as const satisfies readonly ProjectState[];
 
 /** Without what follows the `?`, which a backup leaves out. */
 const address = (url: string) => url.split('?', 1)[0]!;
@@ -32,6 +45,48 @@ export async function filesInBackup(
       'SELECT name, content FROM backup_files ORDER BY name'
     );
     return new Map(rows.map(row => [str(row, 'name'), str(row, 'content')]));
+  } finally {
+    client.close();
+  }
+}
+
+export interface ProjectInBackup {
+  id: string;
+  name: string;
+  folder: string;
+  /** Where its text may go. */
+  textRule: string | undefined;
+}
+
+export interface RoutineInBackup {
+  name: string;
+  folder: string;
+}
+
+/** The projects and routines in the backup `from`, without archived ones. */
+export async function foldersInBackup(
+  from: string
+): Promise<{ projects: ProjectInBackup[]; routines: RoutineInBackup[] }> {
+  const client = createClient({ url: `file:${from}`, concurrency: 1 });
+  try {
+    const projects = await client.execute(
+      "SELECT * FROM projects WHERE status <> 'archived' ORDER BY created_at"
+    );
+    const routines = await client.execute(
+      'SELECT name, root_directory FROM routines ORDER BY number'
+    );
+    return {
+      projects: projects.rows.map(row => ({
+        id: str(row, 'id'),
+        name: optStr(row, 'name') ?? str(row, 'id'),
+        folder: str(row, 'root_directory'),
+        textRule: optStr(row, 'text_rule'),
+      })),
+      routines: routines.rows.map(row => ({
+        name: str(row, 'name'),
+        folder: str(row, 'root_directory'),
+      })),
+    };
   } finally {
     client.close();
   }
@@ -125,6 +180,8 @@ async function copyRows(tx: Executor): Promise<void> {
 export interface KnownConnection {
   url: string;
   keyEnv: string | undefined;
+  /** The tools that are on. */
+  tools: string[];
 }
 
 /** The connections of an office, as they are now. */
@@ -134,12 +191,21 @@ export async function connectionsIn(
   const db = new Database(file, { readOnly: true });
   try {
     const { rows } = await db.execute(
-      'SELECT id, url, key_env FROM connections'
+      'SELECT id, url, key_env FROM connections ORDER BY id'
+    );
+    const { rows: tools } = await db.execute(
+      'SELECT connection, name FROM connection_tools WHERE enabled = 1 ORDER BY name'
     );
     return new Map(
       rows.map(row => [
         str(row, 'id'),
-        { url: address(str(row, 'url')), keyEnv: optStr(row, 'key_env') },
+        {
+          url: address(str(row, 'url')),
+          keyEnv: optStr(row, 'key_env'),
+          tools: tools
+            .filter(tool => str(tool, 'connection') === str(row, 'id'))
+            .map(tool => str(tool, 'name')),
+        },
       ])
     );
   } finally {
@@ -164,23 +230,29 @@ export interface Settled {
 
 /**
  * Let nothing go on by itself in a restored database. `known` are the
- * connections of the office before the restore.
+ * connections of the office before the restore, and `held` the ids of projects
+ * whose folder they may not have.
  */
 export async function settleRestored(
   db: Database,
-  known: ReadonlyMap<string, KnownConnection>
+  known: ReadonlyMap<string, KnownConnection>,
+  held: readonly string[] = []
 ): Promise<Settled> {
   const settled = await db.transaction(async tx => {
     const at = now();
-    const states = AT_WORK.map(state => `'${state}'`).join(', ');
-    const projects = await tx.execute(
-      `SELECT id, name FROM projects WHERE status IN (${states}) ORDER BY created_at`
-    );
+    const states = AT_REST.map(state => `'${state}'`).join(', ');
+    // A proposed one starts at the user's yes to its team
+    const toPause = `(status NOT IN (${states}) OR
+      (status = 'proposed' AND id IN (SELECT value FROM json_each(?))))`;
+    const projects = await tx.execute({
+      sql: `SELECT id, name FROM projects WHERE ${toPause} ORDER BY created_at`,
+      args: [JSON.stringify(held)],
+    });
     await tx.execute({
       sql: `UPDATE projects SET paused_from = status, status = 'paused',
               pause_reason = 'restored', updated_at = ?
-            WHERE status IN (${states})`,
-      args: [at],
+            WHERE ${toPause}`,
+      args: [at, JSON.stringify(held)],
     });
     const routines = await tx.execute(
       "SELECT name FROM routines WHERE status = 'on' ORDER BY number"
@@ -225,14 +297,14 @@ export async function settleRestored(
       });
       withoutVariable.push(id);
     }
-    // It was made while the office ran, which isn't a crash. And no folder is
-    // put back to a save point because that was going on then
-    await tx.execute(
-      "UPDATE office_state SET value = '0' WHERE key = 'running'"
-    );
-    await tx.execute(
-      "UPDATE office_state SET value = '' WHERE key LIKE 'restoring:%'"
-    );
+    const state = await tx.execute('SELECT key FROM office_state');
+    for (const key of state.rows.map(row => str(row, 'key'))) {
+      if (comesAlong(key)) continue;
+      await tx.execute({
+        sql: 'DELETE FROM office_state WHERE key = ?',
+        args: [key],
+      });
+    }
     return {
       projects: projects.rows.map(r => optStr(r, 'name') ?? str(r, 'id')),
       routines: routines.rows.map(row => str(row, 'name')),

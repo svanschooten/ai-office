@@ -171,6 +171,21 @@ interface RestorePlan {
   office: string;
   risks: string[];
   host?: string;
+  fresh: boolean;
+  folders: PlannedFolder[];
+  backends: { id: string; address: string; now?: string }[];
+  privateModels: string[];
+  positions: { id: string; isNew: boolean; more: string[] }[];
+  otherPositions: number;
+  connections: { id: string; address: string; tools: string[] }[];
+  refused: string[];
+  checksum: string;
+}
+
+interface PlannedFolder {
+  name: string;
+  folder: string;
+  refused?: string;
 }
 
 interface Restored extends RestorePlan {
@@ -179,7 +194,7 @@ interface Restored extends RestorePlan {
   calls: number;
   forCeo: number;
   keys: string[];
-  missing: { name: string; folder: string }[];
+  missing: PlannedFolder[];
   ignored: string[];
   otherVariables: boolean;
   aside: string;
@@ -216,13 +231,87 @@ const listed = (title: string, items: string[]) =>
     ? []
     : [title, ...items.map(item => `  ${printable(item)}`)];
 
+const refusedIn = (folders: PlannedFolder[]) =>
+  folders.flatMap(({ name, folder, refused }) =>
+    refused === undefined ? [] : [`${name}: ${folder}. ${refused}`]
+  );
+
+const REFUSED = "Folders of the backup that can't be used:";
+
+/** What to know before saying yes. */
+function planned(plan: RestorePlan): string[] {
+  const { fresh, risks, backends, privateModels, folders } = plan;
+  const warn = (title: string, items: string[]) =>
+    listed(chalk.yellow(title), items);
+  return [
+    ...warn(
+      fresh
+        ? "What its settings do that those of a new office don't:"
+        : "What its settings do that those of now don't:",
+      risks
+    ),
+    ...warn(
+      fresh
+        ? 'Text of your projects can go to these models:'
+        : 'Models at another address than now, where text of your projects can go:',
+      backends.map(
+        ({ id, address, now }) =>
+          `${id}: ${address}${now === undefined ? (fresh ? '' : ' (not here now)') : ` (now ${now})`}`
+      )
+    ),
+    ...warn(
+      fresh ? 'Marked as private models:' : 'Marked private, and not so now:',
+      privateModels
+    ),
+    ...warn(
+      fresh
+        ? 'Positions that may do more than those that come with the office:'
+        : 'Positions that may do more than now:',
+      plan.positions.map(
+        ({ id, isNew, more }) =>
+          `${id}${isNew ? ' (new)' : ''}: ${more.join('; ')}`
+      )
+    ),
+    ...(plan.otherPositions === 0
+      ? []
+      : [
+          `${plan.otherPositions} other position${plan.otherPositions === 1 ? ' has' : 's have'} other instructions, and may do no more.`,
+        ]),
+    ...warn(
+      'Connections that are new, elsewhere or with more tools on; each tool asks you first:',
+      plan.connections.map(
+        ({ id, address, tools }) =>
+          `${id}: ${address}${tools.length === 0 ? '' : `, with ${tools.join(', ')}`}`
+      )
+    ),
+    ...warn(
+      "Folders that a new project couldn't have. A project there that is at work or proposed stays paused:",
+      refusedIn(folders)
+    ),
+    ...listed(
+      'Folders its projects work in:',
+      folders
+        .filter(({ refused }) => refused === undefined)
+        .map(({ name, folder }) => `${name}: ${folder}`)
+    ),
+    ...warn(REFUSED, plan.refused),
+  ];
+}
+
 const toLookAt = (restored: Restored): string[] => [
   ...listed('Keys and sign-ins to enter again:', restored.keys),
   ...listed(
-    "Projects whose folder isn't there:",
+    "Folders that a new project couldn't have:",
+    refusedIn(restored.folders)
+  ),
+  ...listed(
+    "Projects whose folder isn't there. Put it back, or say where it is: ai-office project move <folder> <id>",
     restored.missing.map(({ name, folder }) => `${name}: ${folder}`)
   ),
-  ...listed('Paused projects, which were at work:', restored.projects),
+  ...listed(
+    'Paused projects, which were at work or waited for you:',
+    restored.projects
+  ),
   ...listed('Paused routines:', restored.routines),
   ...(restored.calls === 0
     ? []
@@ -247,6 +336,8 @@ const toLookAt = (restored: Restored): string[] => [
           `It listened on ${printable(restored.host)}, where other devices could reach it. Now only this computer can. To open it again: ai-office token create --name <device> --scopes read,interact,approve, then set server.host.`
         ),
       ]),
+  ...listed(REFUSED, restored.refused),
+  'A position that may reach your own network asks you for that again.',
   'Tools of connections ask you first again, and everyone has to sign in again.',
   `The office of before is in ${printable(restored.aside)}. It holds your keys: delete it once all is well.`,
   'To go back to it: ai-office stop, then ai-office backup restore --undo',
@@ -298,14 +389,14 @@ async function restore(
   context.info(
     `The backup is whole. It is of ${when(plan.madeAt)}, by version ${printable(plan.office)}. The office of now is set aside, not deleted.`
   );
-  if (plan.risks.length > 0) {
-    context.info(
-      chalk.yellow('Its settings open the office further than now:')
-    );
-    for (const risk of plan.risks) context.info(`  ${printable(risk)}`);
-  }
+  for (const line of planned(plan)) context.info(line);
   return context.ifConfirmed('restore this backup', async () => {
-    const data = await byDaemon<Restored>(context, '--restore', given);
+    const data = await byDaemon<Restored>(
+      context,
+      '--restore',
+      given,
+      plan.checksum
+    );
     try {
       await startThisDaemon(context);
     } catch (error) {

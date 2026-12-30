@@ -307,7 +307,15 @@ export class LayeredRegistry<T> {
       const parent = folder.projectRoot ?? path.dirname(folder.dir);
       if (folder.level === 'builtin' || !fs.existsSync(parent)) return;
       if (!isPlainPath(folder)) return;
-      fs.mkdirSync(folder.dir, { recursive: true });
+      try {
+        fs.mkdirSync(folder.dir, { recursive: true });
+      } catch (error) {
+        // Such as a project of another user. The rest of the office goes on
+        Logger.warn(
+          `Changes to the ${this.kind.name} files of ${parent} are not seen: ${errorMessage(error)}`
+        );
+        return;
+      }
     }
     folder.watcher = watchFolder(
       folder.dir,

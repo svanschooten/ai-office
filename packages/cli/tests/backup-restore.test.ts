@@ -21,6 +21,20 @@ const PLAN = {
   madeAt: '2026-12-30T21:45:00.000Z',
   office: '0.8.0',
   risks: ['Code can reach the internet.'],
+  fresh: false,
+  folders: [
+    { name: 'Shop', folder: '/w/shop' },
+    { name: 'Far', folder: '/far', refused: 'It is outside.' },
+  ],
+  backends: [
+    { id: 'mine', address: 'https://b.example', now: 'https://a.example' },
+  ],
+  privateModels: ['mine: big'],
+  positions: [{ id: 'coder', isNew: false, more: ['tools web_search'] }],
+  otherPositions: 3,
+  connections: [{ id: 'gh', address: 'https://gh.example', tools: ['send'] }],
+  refused: ['backups.folder: /gone is not a folder'],
+  checksum: 'abc123',
 };
 const RESTORED = {
   ...PLAN,
@@ -55,7 +69,8 @@ afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
 function daemon(answers: Record<string, object>): void {
   fs.writeFileSync(
     entry,
-    `const [action] = process.argv.slice(2);
+    `const [action, , sum] = process.argv.slice(2);
+     if (action === '--restore' && sum !== 'abc123') throw new Error('no checksum');
      require('fs').appendFileSync(${JSON.stringify(path.join(home, 'asked'))}, action + '\\n');
      const answer = ${JSON.stringify(answers)}[action];
      if (answer) console.log(JSON.stringify(answer));
@@ -93,6 +108,32 @@ describe('backup restore', () => {
     ]) {
       expect(out).toContain(part);
     }
+  });
+
+  it('says what comes along before the yes', async () => {
+    daemon({ '--restore-plan': PLAN });
+    // The restore itself fails: all of this was said before it
+    const { out } = await cli('one.db.gz', '--yes');
+    for (const part of [
+      'mine: https://b.example (now https://a.example)',
+      'mine: big',
+      'coder: tools web_search',
+      '3 other positions have other instructions',
+      'gh: https://gh.example, with send',
+      'Shop: /w/shop',
+      'Far: /far. It is outside.',
+      'backups.folder: /gone',
+    ]) {
+      expect(out).toContain(part);
+    }
+  });
+
+  it('says it in other words on a new computer', async () => {
+    const plan = { ...PLAN, fresh: true };
+    daemon({ '--restore-plan': plan });
+    const { out } = await cli('one.db.gz', '--yes');
+    expect(out).toContain('Text of your projects can go to these models');
+    expect(out).not.toContain('than now');
   });
 
   it('brings the office of before back when it does not start', async () => {
