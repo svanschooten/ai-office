@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **See a project's files:** `ai-office file list`, `file show` and `file download`, also for an office on another machine and as they were at a save point. `ai-office save-point diff --output` saves the changes as a patch. The web UI shows files and changes in the *Files* tab of a project, the building in *Finished work*.
 - **Save points:** the office saves a project's files when you approve its plan, at each accepted task and at the end, with or without git in the project. `ai-office save-point diff` shows what changed, and `ai-office save-point restore <id>` takes the files and the tasks of a paused project back. See [Save points](docs/operations.md#save-points). It needs git on the office's computer; the Docker image has it now.
 - **Accept a result, or ask for a change:** a completed project can go on. `ai-office project change "<what to change>"` shows what the project spent, asks you to agree, and brings its team back with what it remembers; `--cost` and `--tokens` limit what the change may use. `ai-office project accept` notes that you are content. In the web UI and the building this comes later. See [Accept a result, or ask for a change](docs/operations.md#accept-a-result-or-ask-for-a-change).
 - **Workers of a completed project rest:** with `auto_terminate_idle_workers` on, they were let go for good.

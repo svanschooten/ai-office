@@ -245,8 +245,10 @@ describe('the project of a folder', () => {
     expect(unconfirmed.out).toContain('The change may use $0.5 more.');
     expect(app.office.getProject(site)!.status).toBe('completed');
 
+    app.office.setMaxConcurrentTeams(0);
     const done = await run(at('site'), [...change, '--yes']);
     expect(done.code, done.err).toBe(EXIT.ok);
+    expect(done.out).toContain('goes on once another team is done');
     expect(done.out).toContain('on the board as T1');
     expect(app.office.getProject(site)!).toMatchObject({
       status: 'executing',

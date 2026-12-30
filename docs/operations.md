@@ -219,6 +219,26 @@ Asking for a change makes the project go on at once, without a new plan to appro
 - The team comes back with what it remembers. Until then its workers stay with the project, and use no model. If the project manager has left, the project pauses, and your inbox has the new one to approve.
 - For a large change with a plan of its own, create a new project in the same folder once this one is archived.
 
+## A project's files
+
+See what the team made, also when the office is on another machine:
+
+```bash
+ai-office file list
+```
+
+```bash
+ai-office file show src/app.js
+```
+
+```bash
+ai-office file download report.pdf
+```
+
+`list src` shows a folder, `--at S2` the files as they were at a [save point](#save-points), and `--output` says where a download goes. The files are the same as those of a save point: what a `.gitignore` leaves out, `.env` files and files above 10 MB are not among them. A file above 200 kB, or one that isn't text, can be downloaded but not shown. Workers wrote them, so look at a script or program before you run it.
+
+In the web UI they are in the *Files* tab of a project, and in the building in the *Finished work* of its floor: what changed between two save points or since one, line by line for a small change, and all files, with downloads.
+
 ## Save points
 
 The office saves a project's files when you approve its plan, each time the project manager accepts a task, and when the project is completed. So you can see what changed, and go back:
@@ -231,7 +251,7 @@ ai-office save-point list
 ai-office save-point diff
 ```
 
-Without more, `diff` compares the files as they are now with the first save point. `diff S2 S3` compares two, `--patch` shows the changes themselves, and `--file <path>` only those of one file.
+Without more, `diff` compares the files as they are now with the first save point. `diff S2 S3` compares two, `--patch` shows the changes themselves, and `--file <path>` only those of one file. `--output changes.patch` saves the changes on your computer, to use with `git apply`.
 
 To go back, pause the project first, and look at what it would do:
 

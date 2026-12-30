@@ -385,6 +385,15 @@ describe('the CLI against a remote office', () => {
         expect.objectContaining({ path: 'later.txt', change: 'added' }),
       ]),
     });
+    // On the laptop now, from the office's machine
+    const saved = path.join(laptop, 'later.txt');
+    await cli('file', 'list', '--project', done);
+    await cli('file', 'show', 'later.txt', '--project', done);
+    await cli(
+      ...['file', 'download', 'later.txt', '--project', done],
+      ...['--output', saved]
+    );
+    expect(fs.readFileSync(saved, 'utf8')).toBe('later\n');
     expect(
       await cli('save-point', 'restore', 'S1', '--project', done, '--yes')
     ).toMatchObject({ before: { id: 'S2' } });

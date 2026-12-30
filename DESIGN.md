@@ -1730,6 +1730,14 @@ name programs for git to run, in its hooks, filters, diff drivers and
   other decisions about a project. A comparison is the text of workers: the
   clients show it as text, without its control characters.
 
+**Reading and downloading files**
+
+- What a client can list, read or download is what a save point has, or would have
+  now. It is read from the office's repository and not from the project's folder, so
+  a `.env` file, a link and a path that leads outside are never followed or given.
+- A download is data in JSON, not a page or file at an address of the office: what a
+  worker wrote never runs as if it were the office's own.
+
 **Opening on the desktop**
 
 - Off, unless the office knows that the browser is on its own computer. An

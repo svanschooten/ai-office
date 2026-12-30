@@ -28,6 +28,18 @@ export function printable(text: string): string {
   return text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '?');
 }
 
+/** The same for a text of more lines: a tab only says where to go on. */
+export const printableText = (text: string): string[] =>
+  text.split(/\r?\n/).map(line => line.split('\t').map(printable).join('\t'));
+
+/** Why a file isn't in a save point, or shown. */
+export const LEFT_OUT = {
+  large: 'too large',
+  secret: 'can hold keys',
+  repository: 'a git repository of its own',
+  unreadable: "can't be read",
+} as const;
+
 /** The first line of a text, cut to `max` characters. */
 export function excerpt(text: string, max = 50): string {
   const line = text.replace(/\s+/g, ' ').trim();
