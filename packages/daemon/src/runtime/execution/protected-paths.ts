@@ -104,7 +104,7 @@ function refuseLink(rel: string): never {
   const instead =
     path.posix.basename(rel).toLowerCase() === '.git'
       ? 'Put a file named .git in its place, with the line `gitdir: ` and the path of the link; git takes that the same way.'
-      : 'Put the file or folder itself in its place, or rename the link.';
+      : 'Put the folder itself in its place, or rename the link.';
   throw new UnprotectablePathError(
     `Nothing runs in the sandbox: ${rel} is a link, and the sandbox can't protect a link with that name. ${instead}`
   );
@@ -117,10 +117,9 @@ function refuseLink(rel: string): never {
  * plant git hooks that later run on the host, read `.env` secrets or
  * corrupt the worker databases.
  *
- * No engine can mount over a link itself, only over what it leads to, so a
- * link with a protected name is refused. Other links are skipped: inside the
- * sandbox they resolve against the sandbox filesystem, which only contains the
- * workspace.
+ * What a link with a hidden name leads to is hidden, and a link named `.git`
+ * or `.ai-office` is refused. Other links are skipped: inside the sandbox they
+ * resolve against the sandbox filesystem, which only contains the workspace.
  */
 export async function findProtectedPaths(
   workspace: string,
@@ -133,6 +132,8 @@ export async function findProtectedPaths(
   let seen = 0;
   const locked = new Set<string>();
   const gits: Array<{ rel: string; mode: ProtectedPath['mode'] }> = [];
+  /** What links with a hidden name lead to. */
+  const toHide: string[] = [];
   let pathBytes = 0;
 
   const add = (
@@ -178,15 +179,21 @@ export async function findProtectedPaths(
 
   /** Protect a path outside the order of the walk. */
   const mountLate = (rel: string, mode: ProtectedPath['mode']) => {
-    const covered = found.some(
+    const cover = found.find(
       p => p.mode !== 'locked' && (rel === p.rel || rel.startsWith(`${p.rel}/`))
     );
     // One that isn't there is as a project without `.git`
-    if (covered || !fs.existsSync(path.join(workspace, rel))) return;
-    const stat = fs.lstatSync(path.join(workspace, rel));
+    if (!fs.existsSync(path.join(workspace, rel))) return;
+    const isDirectory = fs.statSync(path.join(workspace, rel)).isDirectory();
+    if (cover !== undefined) {
+      // Hidden in a folder that is read-only: nothing moves in there
+      const within = cover.rel !== rel && cover.mode === 'readonly';
+      if (mode === 'hidden' && within) add(rel, isDirectory, mode);
+      return;
+    }
     const above = found.find(p => p.rel === rel);
     if (above === undefined) {
-      mount(rel, stat.isDirectory(), mode);
+      mount(rel, isDirectory, mode);
       return;
     }
     above.mode = mode;
@@ -198,23 +205,29 @@ export async function findProtectedPaths(
     );
   };
 
-  /** A link with a protected name; true for one that needs nothing. */
-  const linkIsSafe = (rel: string, inOffice: boolean): boolean => {
-    const hit = patterns.filter(p => matchesForbidden(rel, p));
-    // Its name is safe in the office folder, and the office follows no link
-    // to what it trusts. What should be hidden must not be in the project
-    if (inOffice) {
-      if (hit.every(isReadOnlyPattern)) return true;
-      try {
-        return !isInFolder(
-          workspace,
-          fs.realpathSync(path.join(workspace, rel))
-        );
-      } catch {
-        return false;
-      }
+  /**
+   * No engine can mount over a link itself, only over what it leads to. For
+   * one that should be hidden that is enough: code can put a file of its own
+   * in the link's place, as it can where there is none. One that should be
+   * read-only is refused, but not in the office folder: that is mounted as a
+   * whole, and the office follows no link to what it trusts.
+   */
+  const link = (rel: string, inOffice: boolean) => {
+    const name = path.posix.basename(rel);
+    if (!inOffice && (name.toLowerCase() === '.git' || isOfficeFolder(name))) {
+      refuseLink(rel);
     }
-    return hit.length === 0 && !isOfficeFolder(path.posix.basename(rel));
+    const hit = patterns.filter(p => matchesForbidden(rel, p));
+    if (hit.every(isReadOnlyPattern)) return;
+    try {
+      const real = fs.realpathSync(path.join(workspace, rel));
+      // The sandbox has nothing from outside the project
+      if (real !== workspace && isInFolder(workspace, real)) {
+        toHide.push(path.relative(workspace, real).split(path.sep).join('/'));
+      }
+    } catch {
+      // It leads nowhere
+    }
   };
 
   /**
@@ -255,7 +268,7 @@ export async function findProtectedPaths(
       // Without case, as the patterns: a drive may not tell the names apart
       const inOffice = relDir.split('/').some(isOfficeFolder);
       if (entry.isSymbolicLink()) {
-        if (!linkIsSafe(rel, inOffice)) refuseLink(rel);
+        link(rel, inOffice);
         continue;
       }
       const isDirectory = entry.isDirectory();
@@ -284,6 +297,7 @@ export async function findProtectedPaths(
   };
 
   await walk(workspace, '');
+  for (const rel of toHide) mountLate(rel, 'hidden');
   for (const { rel, mode } of gits) {
     const git = path.join(workspace, rel);
     for (const { path: folder, links } of gitPlaces(

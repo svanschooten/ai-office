@@ -279,16 +279,13 @@ describe('findProtectedPaths', () => {
       ['.GIT', 'real'],
       ['.git', 'gone'],
       ['sub/.git', '../real'],
-      ['.env', 'real/file'],
-      ['.Env.local', 'real/file'],
       ['sub/.ai-office', '../real'],
-      ['certs/key.pem', '../real/file'],
     ])('refuses a link named %s to %s', async (rel, target) => {
       write('real/file');
       fs.mkdirSync(path.dirname(at(rel)), { recursive: true });
       fs.symlinkSync(target, at(rel));
 
-      const found = findProtectedPaths(project, ['*.pem']);
+      const found = findProtectedPaths(project);
 
       await expect(found).rejects.toThrow(UnprotectablePathError);
       await expect(found).rejects.toThrow(`${rel} is a link`);
@@ -319,7 +316,46 @@ describe('findProtectedPaths', () => {
       expect(await list()).toEqual(['.git readonly']);
     });
 
-    it('takes links in the office folder that hide nothing in the project', async () => {
+    it('hides what a link with a hidden name leads to', async () => {
+      write('config/dev/settings');
+      write('config/dev/keys/a');
+      write('config/dev/keys/sub/.env');
+      write('.git/keys');
+      write('certs/readme');
+      fs.symlinkSync('config/next', at('.env'));
+      fs.symlinkSync('dev/settings', at('config/next'));
+      fs.symlinkSync('../config/dev/keys', at('certs/secret.pem'));
+      fs.symlinkSync('.git/keys', at('.Env.local'));
+
+      const found = await findProtectedPaths(project, ['*.pem']);
+
+      expect(found).toEqual(
+        expect.arrayContaining([
+          { rel: 'config', isDirectory: true, mode: 'locked' },
+          { rel: 'config/dev', isDirectory: true, mode: 'locked' },
+          { rel: 'config/dev/settings', isDirectory: false, mode: 'hidden' },
+          { rel: 'config/dev/keys', isDirectory: true, mode: 'hidden' },
+          { rel: '.git', isDirectory: true, mode: 'readonly' },
+          { rel: '.git/keys', isDirectory: false, mode: 'hidden' },
+        ])
+      );
+      // Nothing for the links themselves, or in the folder that is hidden
+      expect(found).toHaveLength(7);
+      const place = (rel: string) => found.findIndex(p => p.rel === rel);
+      expect(place('.git')).toBeLessThan(place('.git/keys'));
+      expect(place('config/dev')).toBeLessThan(place('config/dev/settings'));
+    });
+
+    it('leaves a link with a hidden name that leads to nothing it can hide', async () => {
+      fs.writeFileSync(path.join(outside, 'env'), 'x');
+      fs.symlinkSync(path.join(outside, 'env'), at('.env'));
+      fs.symlinkSync('gone', at('.env.gone'));
+      fs.symlinkSync('.env.loop', at('.env.loop'));
+      fs.symlinkSync('.', at('.env.all'));
+      expect(await list()).toEqual([]);
+    });
+
+    it('takes links in the office folder, and hides a database elsewhere', async () => {
       write('docs/page.md');
       fs.mkdirSync(at('.ai-office'));
       fs.symlinkSync('../docs', at('.ai-office/wiki'));
@@ -329,9 +365,7 @@ describe('findProtectedPaths', () => {
 
       write('data/w.db');
       fs.symlinkSync('../data/w.db', at('.ai-office/w.db'));
-      await expect(findProtectedPaths(project)).rejects.toThrow(
-        /\.ai-office\/w\.db is a link/
-      );
+      expect(await list()).toEqual(['data locked', 'data/w.db hidden']);
     });
 
     it('protects the git folder in the project that a .git file names', async () => {
