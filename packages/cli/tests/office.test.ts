@@ -230,6 +230,17 @@ describe('office start', () => {
     expect(slow.err).toContain('did not answer within 3s (it still runs)');
     expect(slow.err).toContain('still thinking');
   });
+
+  it('shows the whole message of a daemon that failed in the background', async () => {
+    const lines = Array.from({ length: 30 }, (_, i) => `line ${i + 1}`);
+    program(
+      `console.error(${JSON.stringify(lines.join('\n'))}); process.exit(1);`
+    );
+    const failed = await cli('start', '--timeout', '10');
+    expect(failed.code).toBe(EXIT.usage);
+    expect(failed.err).toContain('line 1\n');
+    expect(failed.err).toContain('line 30');
+  });
 });
 
 describe('office logs', () => {
