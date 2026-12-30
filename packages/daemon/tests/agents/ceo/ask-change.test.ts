@@ -135,7 +135,8 @@ describe('a completed project', { timeout: 30_000 }, () => {
     await idle();
     await app.ceo.projects.approveProjectPlan(id);
     await idle();
-  });
+    // It takes a project all the way there: as long as a test may take
+  }, 30_000);
 
   afterEach(async () => {
     for (const each of apps) await each.stop().catch(() => undefined);
