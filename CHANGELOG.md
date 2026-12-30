@@ -25,6 +25,10 @@
 - **Forget your Google client** under **Settings, Tools** in the web UI and the building, also when no connection is left.
 - **A faster install on Linux and WSL2:** the guide says how to leave out a download of 236 MB for NVIDIA cards, which the office doesn't use.
 
+### Fixed
+
+- **Your git hooks and settings:** the sandbox and the file tools now also protect what git takes from elsewhere in a project: the folder that `core.hooksPath` names, `.husky`, included settings, what links in `.git` lead to, and bare repositories. The files beside a linked worker database are protected too. Workers can still run the scripts for your hooks, but no longer change them: do that yourself. In the few cases that can't be protected nothing runs, and the message says what to do. See [the sandbox](SCHEMAS.md#execution-sandbox).
+
 ## 0.7.1 (2026-12-30)
 
 Fixes that keep your projects apart and your git safer, and three small additions. Update if you have 0.7.0.
