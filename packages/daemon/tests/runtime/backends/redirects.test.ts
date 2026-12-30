@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as http from 'http';
 import type { AddressInfo } from 'net';
+import { createRequire } from 'module';
 import { Agent } from '@mastra/core/agent';
 import { BackendService } from '../../../src/runtime/backends/backend-service';
 import {
@@ -139,5 +140,13 @@ describe('a backend that redirects', () => {
       `to ${other}`
     );
     expect(arrived).toEqual([]);
+  });
+
+  it('is installed with the version of Mastra that these tests ran with', () => {
+    // BackendModel uses the inside of Mastra, which any version may change
+    const { dependencies } = createRequire(import.meta.url)(
+      '../../../package.json'
+    ) as { dependencies: Record<string, string> };
+    expect(dependencies['@mastra/core']).toMatch(/^\d+\.\d+\.\d+$/);
   });
 });
