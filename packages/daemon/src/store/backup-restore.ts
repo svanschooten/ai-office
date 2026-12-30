@@ -188,6 +188,12 @@ export async function settleRestored(
     await tx.execute(
       "UPDATE routines SET status = 'paused', next_at = NULL WHERE status = 'on'"
     );
+    // Its files may be newer now: resuming all after a crash leaves it out
+    await tx.execute({
+      sql: `UPDATE projects SET pause_reason = 'restored', updated_at = ?
+            WHERE status = 'paused' AND pause_reason = 'recovered_after_crash'`,
+      args: [at],
+    });
     // They may have been sent after the backup was made
     const calls = await tx.execute({
       sql: `UPDATE connection_calls SET state = 'closed', question = NULL,
