@@ -6,11 +6,13 @@ import { keys } from '@/api/keys';
 import { useAction } from '@/lib/action';
 import { forgetNewJob, newJob as form } from '@/lib/drafts';
 import { useOfficeFiles } from '@/lib/office-files';
+import { startOutside } from '@/lib/outside';
 import { limitsOf } from '@/lib/result';
 import ErrorNote from './ErrorNote.vue';
 import FolderField from './FolderField.vue';
 import OfficeFilesNote from './OfficeFilesNote.vue';
 import WithoutMemory from './memory/WithoutMemory.vue';
+import OutsideFields from './outside/OutsideFields.vue';
 import LimitFields from './project/LimitFields.vue';
 import WorkerFields from './WorkerFields.vue';
 
@@ -38,6 +40,7 @@ async function start() {
       ...chosen,
       ...(limits.value.limits === undefined ? {} : { budget: limits.value.limits }),
       ...(form.withoutMemory ? { withoutMemory: true } : {}),
+      ...startOutside(form),
       ...accepted,
     });
     id = job.id;
@@ -66,6 +69,7 @@ async function start() {
         <LimitFields v-model="form.limits" label="What it may use (optional)" />
         <p class="muted hint">Without one, the office's limit for small jobs applies.</p>
         <WithoutMemory v-model="form.withoutMemory" />
+        <OutsideFields v-model="form" single />
       </div>
     </details>
     <p v-if="limits.problem" class="problem" role="alert">{{ limits.problem }}</p>

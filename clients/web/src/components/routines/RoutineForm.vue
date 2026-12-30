@@ -12,6 +12,7 @@ import { changesOf, dayName, planOf, typedOf, WEEK, whenOf } from '@/lib/routine
 import ErrorNote from '../ErrorNote.vue';
 import FolderField from '../FolderField.vue';
 import OfficeFilesNote from '../OfficeFilesNote.vue';
+import OutsideFields from '../outside/OutsideFields.vue';
 import LimitFields from '../project/LimitFields.vue';
 import WorkerFields from '../WorkerFields.vue';
 
@@ -99,6 +100,7 @@ async function save() {
           <input v-model="form.name" class="input" maxlength="200" />
         </label>
         <WorkerFields v-if="form.kind === 'job'" v-model="form" />
+        <OutsideFields v-model="form" :single="form.kind === 'job'" />
       </div>
     </details>
 

@@ -315,6 +315,8 @@ Or give it from the start, to a small job, a project or each run of a routine. `
 ai-office job start "Sum up the issues of this week" --connection github --no-web
 ```
 
+**In the web UI** you add a connection and turn on its tools in **Settings, Tools**, and in the building at the workbench in the engine room. A project's page and its floor sign show under *From outside* what it has, let you change that, and list what went out. The forms for a new project, a small job and a routine have the same choice.
+
 - **What a service says is not trusted.** What a tool answers is marked as from outside, like a web page. It can still fool a model, so think of who can write there: anyone can open an issue in a public repository.
 - **What workers read goes to the models they run on.** `ai-office connection project <project>` shows which backends those are.
 - **The web is on beside it.** So a worker that was fooled can put what it read in an address it opens. `ai-office connection log <project>` shows every call, address and search since the project had a connection. What code does in a sandbox with a network isn't in there. `ai-office connection web <project> off` turns the web off for a project, also in the sandbox.

@@ -30,6 +30,10 @@ vi.mock('@/api/queries', () => ({
   usePendingStaff: (id: () => string) => (asked('staff', id()), { data: staff }),
   useFolder: (at: { value: string | undefined }) => (asked('folder', at.value), { data: ref(), error: ref(null), isPlaceholderData: ref(false) }),
   useUsage: (id: () => string) => (asked('usage', id()), { data: usage, error: ref(null) }),
+  useOutside: () => ({ data: ref({ connections: [], web: true, backends: [] }), error: ref(null) }),
+  useConnections: () => ({ data: ref([]), error: ref(null) }),
+  usePositions: () => ({ data: ref(new Map()), error: ref(null) }),
+  useOutgoing: () => ({ data: ref([]), error: ref(null) }),
   useSnapshot: () => ({ data: ref({ seq: 1, projects: [], workers: workers.value }) }),
 }));
 

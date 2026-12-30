@@ -199,6 +199,10 @@ function textOf(block: ContentBlock): string {
   }
 }
 
+/** A server knows its key, and could say it back in anything it sends. */
+const withoutKey = ({ key }: McpServer, text: string): string =>
+  key === undefined ? text : text.replaceAll(key, '[key]');
+
 export const mcpClient: McpCaller = {
   tools: server =>
     connected(server, async client => {
@@ -210,8 +214,10 @@ export const mcpClient: McpCaller = {
       }
       return tools.map(tool => ({
         name: tool.name,
-        description: tool.description ?? tool.title ?? '',
-        inputSchema: tool.inputSchema,
+        description: withoutKey(server, tool.description ?? tool.title ?? ''),
+        inputSchema: JSON.parse(
+          withoutKey(server, JSON.stringify(tool.inputSchema))
+        ) as Record<string, unknown>,
         claim: claimOf(tool),
       }));
     }),
@@ -220,10 +226,7 @@ export const mcpClient: McpCaller = {
     connected(
       server,
       async client => {
-        const redacted = (text: string) =>
-          server.key === undefined
-            ? text
-            : text.replaceAll(server.key, '[key]');
+        const redacted = (text: string) => withoutKey(server, text);
         try {
           const result = await client.callTool(
             { name, arguments: args },

@@ -6,6 +6,7 @@ import { ref, watch } from 'vue';
 import { useUsage } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import ProjectMemory from '@/components/memory/ProjectMemory.vue';
+import ProjectOutside from '@/components/outside/ProjectOutside.vue';
 import ProjectPause from '@/components/project/ProjectPause.vue';
 import ProjectSpend from '@/components/project/ProjectSpend.vue';
 import StateBadge from '@/components/StateBadge.vue';
@@ -35,6 +36,10 @@ watch(() => props.project.status, () => (error.value = null));
   <ErrorNote :error="error ?? usage.error.value" />
   <ProjectSpend :project="project" :usage="usage.data.value" :name-of="nameOf" />
   <ProjectMemory :project="project" />
+  <template v-if="project.status !== 'archived'">
+    <h3>From outside</h3>
+    <ProjectOutside :project="project" />
+  </template>
   <div class="row">
     <ProjectLink :id="project.id" />
   </div>

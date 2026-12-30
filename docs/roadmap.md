@@ -1639,15 +1639,15 @@ Goal: involved where you want to be, and nowhere else.
       keys are kept ([ADR-033](../DESIGN.md)).
 - [x] **Connections that only read,** in the CLI: GitHub and GitLab, with a key.
 - [x] Given from the start, to a small job, a project or the runs of a routine.
-- [ ] The same in the web UI and the building.
+- [x] The same in the web UI and the building.
 - [ ] Tools that send, with *ask first* and an answer that can be remembered.
 - [ ] Signing in with a browser, for Gmail and Google Calendar.
 - [x] **Memory:** facts to approve, change and delete, in the CLI and the clients
       ([ADR-034](../DESIGN.md)). Both those you write yourself and those the
       office proposes, which is off at first.
 - [ ] **A rule per project** for where its text may go, with Venice tried as a backend.
-- [ ] A test that a benchmark run gets no connections and no memory.
-- [ ] **Tests with orders planted in what a connection brings in:** a worker that follows
+- [x] A test that a benchmark run gets no connections and no memory.
+- [x] **Tests with orders planted in what a connection brings in:** a worker that follows
       them still can't send, reach another project, or turn a tool on.
 
 ## Phase 26: Your own git, and release 0.7.0
