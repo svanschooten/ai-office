@@ -11,7 +11,7 @@ Set it for the office under **Settings, Office**, or for one position in its tem
 ## The internet only
 
 - It needs Linux with `nft` (package `nftables`), and with bubblewrap also `slirp4netns`. With Podman, rootless Docker or on a Mac the office can't guarantee it yet: such programs don't run there, and say why.
-- When [the office itself runs in a container](../operations.md#in-a-container), `nft` has to be in that image and on the host. The office's own image doesn't have it.
+- The office itself may run in a container, from its own image ([what differs](#with-the-office-in-a-container)).
 - It has no IPv6, as computers at home have public addresses there.
 - Names are looked up at Quad9, unless you [turn that off](#who-looks-up-names).
 - Code with internet can still send files of its project out. Leave it at `none` where that matters.
