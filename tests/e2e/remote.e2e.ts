@@ -502,6 +502,9 @@ describe('the CLI against a remote office', () => {
     await cli('worker', 'resume', other!.id);
     await office.status(finished, 'completed');
     expect((await cli('project', 'accept', finished)).acceptedAt).toBeDefined();
+    expect(await cli('project', 'results')).toContainEqual(
+      expect.objectContaining({ id: finished, activeMs: expect.any(Number) })
+    );
     const asked = await cli(
       'project',
       'change',

@@ -42,9 +42,8 @@ index over the documents of projects. Without it, a compressed copy was 14 MB. S
 - **Never a key.** Not `secrets.yaml`, the CLI's token, a TLS key or the tokens and sign-ins
   of the office. A key typed into `backends.yaml` is taken out, as are the values of
   `execution.env`, the comments in both settings files, and what follows the `?` in an
-  address. The backup has the names of the
-  keys that are missing, and the guide says to keep the keys themselves in a password manager,
-  such as KeePass.
+  address. The backup has the names of the keys that are missing, and the guide says to keep
+  the keys themselves in a password manager, such as KeePass.
 - Not the search index, which is built again; not the log files, downloaded models or save
   points; and not the project folders, which are yours. It lists where those are.
 
