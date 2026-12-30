@@ -467,6 +467,14 @@ describe('working with a project', () => {
     const patch = path.join(home, 'changes.patch');
     await cli('save-point', 'diff', '--output', patch);
     expect(fs.readFileSync(patch, 'utf8')).toContain('+two\u001b[2J');
+    fs.writeFileSync(path.join(root, '.gitignore'), 'hid\u001bden/\n');
+    fs.mkdirSync(path.join(root, 'hid\u001bden'));
+    fs.writeFileSync(path.join(root, 'hid\u001bden', 'x'), 'x');
+    const hides = await cli('save-point', 'diff');
+    expect(hides.out).toContain('Changed since S1: .gitignore. That hides 1');
+    expect(hides.out).toContain('hid?den/ (1 file)');
+    fs.rmSync(path.join(root, '.gitignore'));
+    fs.rmSync(path.join(root, 'hid\u001bden'), { recursive: true });
 
     const dry = await json('save-point', 'restore', 'S1', '--dry-run');
     expect(dry).toMatchObject({ changes: { count: 1 }, blocked: [] });

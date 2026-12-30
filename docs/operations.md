@@ -51,7 +51,7 @@ ai-office notifications test
 ai-office notifications on sound
 ```
 
-- Kinds: `approvals`, `questions`, `answers`, `budgets`, `problems` and `finished` are on at first. `other` is off: that is what can wait, such as lessons to look at.
+- Kinds: `approvals`, `questions`, `answers`, `budgets`, `problems` and `finished` are on at first. `gitignore` is off: a team changed a `.gitignore`, which can [hide files from you](#save-points). So is `other`: that is what can wait, such as lessons to look at.
 - Ways: `popup` and `title` are on at first, `sound` is off.
 - They are the section `notifications` of `config.yaml`, so you also find them in the settings of the web UI and the building. They hold for every terminal that watches, and apply at once.
 
@@ -252,6 +252,12 @@ They are made with git, in `save-points` in the office's home folder. A project 
 - `.env` and `.env.*`, as they can hold keys;
 - files above 10 MB, and git repositories that were inside the project at the first save point; `save-point list` names them. Of a repository that came later the files are saved, without its `.git`;
 - what only you or the office writes in `.ai-office`: positions, playbooks, checks, `project.md` and the workers' notes.
+
+A worker can change a `.gitignore`, and so hide files from you. The office compares each `.gitignore` with how it was at the first save point. `save-point list` and `save-point diff` name those that changed, and the files that are hidden since. To be told when it happens, switch that on:
+
+```bash
+ai-office notifications on gitignore
+```
 
 A project of more than 100,000 files or 1 GB gets none; a `.gitignore` can bring it below that. The office keeps the first save point and the newest 100, and deletes them with the project. Until then they hold every version of a file, also one that was deleted from the project: if a key ended up in a file, replace the key.
 

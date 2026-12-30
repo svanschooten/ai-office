@@ -10738,6 +10738,12 @@
                                       "null"
                                     ]
                                   },
+                                  "gitignore": {
+                                    "type": [
+                                      "boolean",
+                                      "null"
+                                    ]
+                                  },
                                   "other": {
                                     "type": [
                                       "boolean",
@@ -12842,6 +12848,53 @@
           "patchTooLarge": {
             "type": "boolean",
             "const": true
+          },
+          "ignored": {
+            "type": "object",
+            "properties": {
+              "changed": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "hidden": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "files": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "files"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "count": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "atLeast": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "changed",
+              "hidden",
+              "count"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -13763,6 +13816,7 @@
               "budgets",
               "problems",
               "finished",
+              "gitignore",
               "other"
             ]
           },
@@ -13808,6 +13862,9 @@
               "finished": {
                 "type": "boolean"
               },
+              "gitignore": {
+                "type": "boolean"
+              },
               "other": {
                 "type": "boolean"
               }
@@ -13819,6 +13876,7 @@
               "budgets",
               "problems",
               "finished",
+              "gitignore",
               "other"
             ],
             "additionalProperties": false
@@ -15332,6 +15390,53 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "ignored": {
+            "type": "object",
+            "properties": {
+              "changed": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "hidden": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "path": {
+                      "type": "string"
+                    },
+                    "files": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "files"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "count": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "atLeast": {
+                "type": "boolean",
+                "const": true
+              }
+            },
+            "required": [
+              "changed",
+              "hidden",
+              "count"
+            ],
+            "additionalProperties": false
+          },
           "error": {
             "type": "string"
           }
@@ -15914,6 +16019,12 @@
                         "x-example": "Website is completed",
                         "type": "boolean"
                       },
+                      "gitignore": {
+                        "default": false,
+                        "description": "A change to .gitignore by a team, as it hides files from the changes and the save points",
+                        "x-example": "A .gitignore of Website changed",
+                        "type": "boolean"
+                      },
                       "other": {
                         "default": false,
                         "description": "What can wait, such as lessons to look at or settings that need a restart",
@@ -15928,6 +16039,7 @@
                       "budgets",
                       "problems",
                       "finished",
+                      "gitignore",
                       "other"
                     ],
                     "additionalProperties": false

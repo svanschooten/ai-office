@@ -235,6 +235,88 @@ describe('the saved files of a project', () => {
     expect(fs.existsSync(at('app/.git/HEAD'))).toBe(true);
   });
 
+  it('says what a changed .gitignore hides, and only that', async () => {
+    write('.gitignore', '*.log\nbuild/*\n');
+    write('saved.txt', 'x');
+    write('old.log', 'x');
+    write('build/o', 'x');
+    write('tool/.gitignore', '*\n');
+    write('tool/a', 'x');
+    const first = await folder.save();
+    const then = { id: 'S1', tree: (await folder.hold('S1', first)).tree };
+    // Tools ignore a folder of their own from inside: it stays as it is
+    expect(Object.keys(first.ownRules)).toEqual(['tool/.gitignore']);
+    write('more.log', 'x');
+    write('tool/b', 'x');
+    expect(
+      await folder.ignoreChanges(then, await folder.save())
+    ).toBeUndefined();
+
+    // Build was hidden, but for what is in a folder of it
+    write('.gitignore', '*.log\nbuild/\ndist/\n*.tmp\nsaved.txt\n.env\n');
+    write('dist/a.js', 'x');
+    write('dist/deep/b.js', 'x');
+    write('dist/node_modules/c.js', 'x');
+    write('with space.tmp', 'x');
+    write('.env', 'KEY=1');
+    write('venv/.gitignore', '*\n');
+    write('venv/lib/p.py', 'x');
+    write('src/.gitignore', 'gen\n');
+    write('src/gen/g.js', 'x');
+    fs.mkdirSync(at('app'));
+    git(at('app'), 'init', '-q');
+    write('app/.gitignore', 'out/\n');
+    write('app/out/x.js', 'x');
+    write('app/x.tmp', 'x');
+    const now = await folder.save();
+    expect(await folder.ignoreChanges(then, now)).toEqual({
+      changed: [
+        '.gitignore',
+        'app/.gitignore',
+        'src/.gitignore',
+        'venv/.gitignore',
+      ],
+      hidden: [
+        { path: 'app/out/', files: 1 },
+        { path: 'app/x.tmp', files: 1 },
+        { path: 'dist/', files: 2 },
+        { path: 'src/gen/', files: 1 },
+        { path: 'venv/', files: 2 },
+        { path: 'with space.tmp', files: 1 },
+      ],
+      count: 8,
+    });
+    await folder.hold('S2', now);
+    const later = { id: 'S2', tree: now.tree };
+    expect(await folder.changedRules(later, now)).toEqual([]);
+    write('venv/.gitignore', '*\n# more\n');
+    expect(await folder.changedRules(later, await folder.save())).toEqual([
+      'venv/.gitignore',
+    ]);
+    expect(fs.existsSync(path.join(base, 'saved.git', 'ignore-rules'))).toBe(
+      false
+    );
+  });
+
+  it('writes no rules through a link of the project', async () => {
+    const outside = path.join(base, 'outside');
+    fs.mkdirSync(outside);
+    fs.symlinkSync(outside, at('.gitignore'));
+    fs.symlinkSync(outside, at('sub'));
+    const first = await folder.save();
+    await folder.hold('S1', first);
+    fs.rmSync(at('.gitignore'));
+    fs.rmSync(at('sub'));
+    write('.gitignore', 'sub/x/\n');
+    write('sub/x/y', 'x');
+    const changes = await folder.ignoreChanges(
+      { id: 'S1', tree: first.tree },
+      await folder.save()
+    );
+    expect(changes?.hidden).toEqual([{ path: 'sub/x/', files: 1 }]);
+    expect(fs.readdirSync(outside)).toEqual([]);
+  });
+
   it('brings back the permissions, and never opens a private file', async () => {
     write('secret/key.txt', 'private\n');
     write('shared.txt', 'open\n');

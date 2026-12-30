@@ -187,6 +187,17 @@ export const TaskResource = z
   })
   .meta({ id: 'Task' });
 
+const IgnoreChangesResource = z.object({
+  /** The `.gitignore` files that are new, changed or gone. */
+  changed: z.array(z.string()),
+  /** Files that weren't ignored before; of a folder, how many in it. */
+  hidden: z.array(z.object({ path: z.string(), files: z.number().int() })),
+  /** How many files are hidden, those not in the list included. */
+  count: z.number().int(),
+  /** There are more: they weren't all counted. */
+  atLeast: z.literal(true).optional(),
+});
+
 export const SavePointResource = z
   .object({
     /** `S1`, `S2`, … within its project. */
@@ -205,6 +216,8 @@ export const SavePointResource = z
     ),
     /** `leftOut` has the first ones only. */
     leftOutCount: z.number().int(),
+    /** What changes to `.gitignore` hide since the first save point. */
+    ignored: IgnoreChangesResource.optional(),
     /** Why it could not be made: it can't be used. */
     error: z.string().optional(),
   })
@@ -233,6 +246,11 @@ export const FileChangesResource = z
     patch: z.string().optional(),
     /** The text was asked for, and is too long to give. */
     patchTooLarge: z.literal(true).optional(),
+    /**
+     * What changes to `.gitignore` hide. Not with `file`, nor between two
+     * save points when `from` isn't the first.
+     */
+    ignored: IgnoreChangesResource.optional(),
   })
   .meta({ id: 'FileChanges' });
 
