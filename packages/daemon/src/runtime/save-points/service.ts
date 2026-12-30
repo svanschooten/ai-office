@@ -16,6 +16,7 @@ import { Logger } from '@svanschooten/ai-office-core/logger';
 import type {
   FileChange,
   FileChanges,
+  IgnoreChanges,
   RestorePreview,
   Restored,
   SavePoint,
@@ -52,6 +53,14 @@ export interface SavePointsDeps {
     projectId: ProjectId,
     point: SavePointRecord
   ) => Promise<TaskReturn[]>;
+  /** A `.gitignore` changed since the save point before. */
+  ignoreChanged?:
+    | ((
+        projectId: ProjectId,
+        changed: string[],
+        point: SavePoint
+      ) => Promise<void>)
+    | undefined;
   limits?: Partial<FileLimits> | undefined;
   /** Next to the first; for tests. */
   keep?: number | undefined;
@@ -76,6 +85,7 @@ const shown = ({
   files,
   leftOut,
   leftOutCount,
+  ignored,
   error,
 }: SavePointRecord): SavePoint => ({
   id,
@@ -87,6 +97,7 @@ const shown = ({
   files,
   leftOut,
   leftOutCount,
+  ignored,
   error,
 });
 
@@ -148,8 +159,31 @@ export class SavePoints implements SavePointService {
     const to = options.to === undefined ? undefined : pick(all, options.to);
     const folder = this.folder(projectId);
     return folder.alone(async () => {
-      const tree = to?.tree ?? (await folder.save()).tree;
-      return this.between(folder, from, { id: to?.id, tree }, options);
+      if (to !== undefined) {
+        const changes = await this.between(
+          folder,
+          from,
+          { id: to.id, tree: to.tree! },
+          options
+        );
+        // It was looked at when that save point was made, since the first
+        return from === usable[0] && options.file === undefined
+          ? { ...changes, ignored: to.ignored }
+          : changes;
+      }
+      const now = await folder.save();
+      const changes = await this.between(
+        folder,
+        from,
+        { tree: now.tree },
+        options
+      );
+      return options.file === undefined
+        ? {
+            ...changes,
+            ignored: await folder.ignoreChanges(heldBy(from), now),
+          }
+        : changes;
     });
   }
 
@@ -389,6 +423,45 @@ export class SavePoints implements SavePointService {
     };
   }
 
+  /** What is hidden since the first one; a save point is made without it, too. */
+  private async ignored(
+    folder: SavedFolder,
+    first: SavePointRecord,
+    files: SavedFiles
+  ): Promise<IgnoreChanges | undefined> {
+    try {
+      return await folder.ignoreChanges(heldBy(first), files);
+    } catch (error) {
+      Logger.warn(`Could not see what .gitignore hides in ${first.projectId}`, {
+        error: errorMessage(error),
+      });
+      return undefined;
+    }
+  }
+
+  private async tellOfRules(
+    folder: SavedFolder,
+    before: readonly SavePointRecord[],
+    point: SavePointRecord,
+    files: SavedFiles
+  ): Promise<void> {
+    const { ignoreChanged } = this.deps;
+    const last = before.at(-1);
+    if (ignoreChanged === undefined || last === undefined) return;
+    // Going back changed them for the user, who asked for that
+    const since = before.find(p => p.id === last.restored) ?? last;
+    try {
+      const changed = await folder.changedRules(heldBy(since), files);
+      if (changed.length > 0) {
+        await ignoreChanged(point.projectId, changed, shown(point));
+      }
+    } catch (error) {
+      Logger.warn(`Could not compare .gitignore in ${point.projectId}`, {
+        error: errorMessage(error),
+      });
+    }
+  }
+
   /** Record a save point, and drop the oldest when there are too many. */
   private async add(
     projectId: ProjectId,
@@ -398,6 +471,9 @@ export class SavePoints implements SavePointService {
     const folder = this.folder(projectId);
     const files = typeof saved === 'string' ? undefined : saved;
     const number = await this.points.nextNumber(projectId);
+    const before = (await this.points.list(projectId)).filter(
+      p => p.tree !== undefined
+    );
     const point: SavePointRecord = {
       id: `S${number}`,
       number,
@@ -410,6 +486,10 @@ export class SavePoints implements SavePointService {
       files: files?.files ?? 0,
       leftOut: files?.leftOut.slice(0, MAX_LEFT_OUT) ?? [],
       leftOutCount: files?.leftOut.length ?? 0,
+      ignored:
+        files === undefined || before[0] === undefined
+          ? undefined
+          : await this.ignored(folder, before[0], files),
       board: boardAt(await this.deps.database.tasks.list(projectId)),
       error: typeof saved === 'string' ? saved : undefined,
     };
@@ -425,6 +505,9 @@ export class SavePoints implements SavePointService {
         projectId,
         data: { savePoint: point.id, reason },
       });
+      if (reason !== 'before_restore') {
+        await this.tellOfRules(folder, before, point, files);
+      }
     }
     const all = await this.points.list(projectId);
     const first = all.find(p => p.tree !== undefined);

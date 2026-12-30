@@ -1,5 +1,6 @@
 import type { Row } from '@libsql/client';
 import type {
+  IgnoreChanges,
   LeftOut,
   SavePoint,
   SavePointReason,
@@ -40,8 +41,8 @@ export class SavePointRepository {
     await this.db.execute({
       sql: `INSERT INTO save_points (project_id, number, created_at, reason,
               task_id, restored, tree, modes, files, left_out, left_out_count, board,
-              error)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              error, ignored)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
         point.projectId,
         point.number,
@@ -56,6 +57,7 @@ export class SavePointRepository {
         point.leftOutCount,
         JSON.stringify(point.board),
         point.error ?? null,
+        point.ignored === undefined ? null : JSON.stringify(point.ignored),
       ],
     });
   }
@@ -94,5 +96,6 @@ function toRecord(row: Row): SavePointRecord {
     leftOutCount: Number(row['left_out_count']),
     board: json<TaskAt[]>(row, 'board') ?? [],
     error: optStr(row, 'error'),
+    ignored: json<IgnoreChanges>(row, 'ignored') ?? undefined,
   };
 }

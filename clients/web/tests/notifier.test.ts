@@ -38,7 +38,7 @@ const item = (id: string, projectId?: string) => ({
 });
 const show = (items: ReturnType<typeof item>[], ways = {}) => {
   data.value = {
-    kinds: { approvals: true, questions: true, answers: true, budgets: true, problems: true, finished: true, other: false },
+    kinds: { approvals: true, questions: true, answers: true, budgets: true, problems: true, finished: true, gitignore: false, other: false },
     ways: { popup: true, sound: false, title: true, ...ways },
     items,
   };

@@ -443,6 +443,7 @@ notifications:                    # what you are told of while you look elsewher
     budgets: true
     problems: true
     finished: true
+    gitignore: false              # a team changed a .gitignore, which can hide files from you
     other: false                  # what can wait
   ways:
     popup: true

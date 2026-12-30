@@ -23,6 +23,7 @@ import { migration022 } from './022-project-ambiguities';
 import { migration023 } from './023-project-named-by-user';
 import { migration024 } from './024-auth-sessions';
 import { migration025 } from './025-save-points';
+import { migration026 } from './026-ignore-changes';
 
 /** A numbered schema change. Never edit one that has shipped; add a new one. */
 export interface Migration {
@@ -58,4 +59,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration023,
   migration024,
   migration025,
+  migration026,
 ];

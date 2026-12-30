@@ -31,6 +31,18 @@ export interface LeftOut {
   why: LeftOutReason;
 }
 
+/** What changes to `.gitignore` files hide from the changes and save points. */
+export interface IgnoreChanges {
+  /** The `.gitignore` files that are new, changed or gone. */
+  changed: string[];
+  /** Files that weren't ignored before; of a folder, how many in it. */
+  hidden: { path: string; files: number }[];
+  /** How many files are hidden, those not in the list included. */
+  count: number;
+  /** There are more: they weren't all counted. */
+  atLeast?: true | undefined;
+}
+
 export interface SavePoint {
   /** `S1`, `S2`, … within its project. */
   id: string;
@@ -46,6 +58,8 @@ export interface SavePoint {
   /** What it doesn't have; the first ones of `leftOutCount`. */
   leftOut: LeftOut[];
   leftOutCount: number;
+  /** Since the first save point; unset without a change. */
+  ignored?: IgnoreChanges | undefined;
   /** Why it could not be made: it can't be compared with or gone back to. */
   error?: string | undefined;
 }
@@ -73,6 +87,8 @@ export interface FileChanges {
   patch?: string | undefined;
   /** The text was asked for, and is too long to give. */
   patchTooLarge?: true | undefined;
+  /** Not with `file`, nor between two when `from` isn't the first. */
+  ignored?: IgnoreChanges | undefined;
 }
 
 /** A task whose status changes when the project goes back. */

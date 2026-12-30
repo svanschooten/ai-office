@@ -14,16 +14,29 @@ import {
   UnavailableError,
   errorMessage,
 } from '@svanschooten/ai-office-core/errors';
-import {
-  DEFAULT_FORBIDDEN_PATHS,
-  DEFAULT_MAX_FILE_BYTES,
-  matchesForbidden,
-} from '@svanschooten/ai-office-core/fs-guard';
+import { DEFAULT_MAX_FILE_BYTES } from '@svanschooten/ai-office-core/fs-guard';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import type {
   FileChange,
+  IgnoreChanges,
   LeftOut,
 } from '@svanschooten/ai-office-core/save-points';
+import {
+  at,
+  codeOf,
+  isOffices,
+  isSecret,
+  listOf,
+  names,
+  type RunOptions,
+} from './git';
+import {
+  changedRules,
+  ignoreChanges,
+  ignoredBy,
+  ownRules,
+  type Rules,
+} from './ignored';
 
 const MB = 1024 * 1024;
 const SAVE_TIMEOUT_MS = 60_000;
@@ -79,6 +92,10 @@ export interface SavedFiles {
   leftOut: LeftOut[];
   /** The permissions that git doesn't keep. */
   modes: Modes;
+  /** What a `.gitignore` leaves out; a folder ends with a slash. */
+  ignored: string[];
+  /** The `.gitignore` files that aren't in the tree, with their text. */
+  ownRules: Record<string, string>;
 }
 
 /** Files that are held, to go back to. */
@@ -93,6 +110,8 @@ interface Beside {
   modes: Modes;
   /** Paths; that of a repository ends with a slash. */
   leftOut: string[];
+  /** The text of each `.gitignore` that ignores itself. */
+  rules: Record<string, string>;
 }
 
 /** What git makes of a file, and what most folders have. */
@@ -108,30 +127,6 @@ const foldersOf = (file: string): string[] =>
     .slice(0, -1)
     .map((_, i, parts) => parts.slice(0, i + 1).join('/'));
 
-/** Only for you or the office to write, so going back leaves it alone. */
-function isOffices(name: string): boolean {
-  // The office writes such a file beside the real one, and then renames it
-  const file = name.replace(/(\.ai-office\/.+)\.[\w-]+\.tmp$/i, '$1');
-  return (
-    /(^|\/)\.ai-office\/notes(\/|$)/i.test(file) ||
-    DEFAULT_FORBIDDEN_PATHS.some(
-      pattern =>
-        pattern.includes('.ai-office') && matchesForbidden(file, pattern)
-    )
-  );
-}
-
-const isSecret = (file: string) =>
-  ['.env', '.env.*'].some(pattern => matchesForbidden(file, pattern));
-
-const listOf = (files: readonly string[]) =>
-  files.map(file => `${file}\0`).join('');
-
-const names = (output: Buffer): string[] =>
-  output.toString('utf8').split('\0').slice(0, -1);
-
-const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code;
-
 /** Give permissions, where they differ. True unless they can't be given. */
 function permit(file: string, now: number, mode: number): boolean {
   if ((now & PERMISSIONS) === mode) return true;
@@ -140,16 +135,6 @@ function permit(file: string, now: number, mode: number): boolean {
     return true;
   } catch {
     return false;
-  }
-}
-
-/** What is at a path, not following a link; undefined for nothing. */
-function at(file: string): fs.Stats | undefined {
-  try {
-    return fs.lstatSync(file);
-  } catch (error) {
-    if (['ENOENT', 'ENOTDIR'].includes(codeOf(error) ?? '')) return undefined;
-    throw error;
   }
 }
 
@@ -210,7 +195,7 @@ export class SavedFolder {
       throw new ConflictError(`The project's folder ${root} is not there`);
     }
     const saved = names(await this.git(['ls-files', '-z']));
-    const others = await this.unsaved(root);
+    const { others, ignored } = await this.unsaved(root);
     if (saved.length + others.length > this.limits.files) {
       throw new AIOfficeError(
         `The project has more than ${this.limits.files} files. A .gitignore can leave out those that don't matter.`
@@ -264,7 +249,14 @@ export class SavedFolder {
     }
     const tree = (await this.git(['write-tree'])).toString().trim();
     const files = names(await this.git(['ls-files', '-z'])).length;
-    return { tree, files, leftOut, modes };
+    return {
+      tree,
+      files,
+      leftOut,
+      modes,
+      ignored,
+      ownRules: ownRules(root, [...ignored, ...leftOut.map(l => l.path)]),
+    };
   }
 
   /**
@@ -273,10 +265,21 @@ export class SavedFolder {
    * the first save. Of a later one the files are given: tools that set up an
    * app make one, and its work would be missed.
    */
-  private async unsaved(root: string): Promise<string[]> {
-    const found = names(
-      await this.git(['ls-files', '-z', '-o', '--exclude-standard'])
-    );
+  private async unsaved(
+    root: string
+  ): Promise<{ others: string[]; ignored: string[] }> {
+    const list = async (hidden: boolean, options?: RunOptions) =>
+      names(
+        await this.git(
+          [
+            ...['ls-files', '-z', '-o', '--exclude-standard'],
+            ...(hidden ? ['-i', '--directory'] : []),
+          ],
+          options
+        )
+      );
+    const found = await list(false);
+    const hidden = await list(true);
     const known = path.join(this.repository, REPOSITORIES);
     if (!fs.existsSync(known)) {
       const first = found.filter(file => file.endsWith('/'));
@@ -293,26 +296,23 @@ export class SavedFolder {
     });
     const within: string[] = [];
     for (let next = later.pop(); next !== undefined; next = later.pop()) {
-      const listed = names(
-        await this.run(
-          [
-            `--git-dir=${this.repository}`,
-            `--work-tree=${path.join(root, next)}`,
-            ...SETTINGS,
-            ...['ls-files', '-z', '-o', '--exclude-standard'],
-          ],
-          // Those of the project are named otherwise
-          { index: path.join(this.repository, 'no-index') }
-        )
-      );
+      const options = {
+        workTree: path.join(root, next),
+        // Those of the project are named otherwise
+        index: path.join(this.repository, 'no-index'),
+      };
+      const listed = await list(false, options);
+      for (const file of await list(true, options)) {
+        hidden.push(`${next}${file}`);
+      }
       for (const file of listed) {
         (file.endsWith('/') ? later : within).push(`${next}${file}`);
       }
       if (files.length + within.length > this.limits.files) break;
     }
-    if (within.length === 0) return files;
+    if (within.length === 0) return { others: files, ignored: hidden };
     // What a `.gitignore` above that repository says holds in it, too
-    const ignored = new Set(
+    const above = new Set(
       names(
         await this.git(['check-ignore', '-z', '--stdin'], {
           input: listOf(within),
@@ -321,7 +321,10 @@ export class SavedFolder {
         })
       )
     );
-    return [...files, ...within.filter(file => !ignored.has(file))];
+    return {
+      others: [...files, ...within.filter(file => !above.has(file))],
+      ignored: [...hidden, ...above],
+    };
   }
 
   private look(root: string, file: string): Look {
@@ -361,9 +364,9 @@ export class SavedFolder {
   /** Keep saved files, under a name. */
   async hold(
     name: string,
-    { tree, modes, leftOut }: SavedFiles
+    { tree, modes, leftOut, ownRules: rules }: SavedFiles
   ): Promise<HeldFiles> {
-    const beside: Beside = { modes, leftOut: leftOut.map(l => l.path) };
+    const beside: Beside = { modes, leftOut: leftOut.map(l => l.path), rules };
     const kept = await this.git(['hash-object', '-w', '--stdin'], {
       input: JSON.stringify(beside),
     });
@@ -371,6 +374,39 @@ export class SavedFolder {
     await this.git(['update-ref', `refs/save-points/${name}`, tree]);
     await this.git(['update-ref', `refs/permissions/${name}`, id]);
     return { tree, modes: id };
+  }
+
+  /** Which files a `.gitignore` hides now and didn't at a save point. */
+  async ignoreChanges(
+    then: HeldFiles,
+    now: SavedFiles
+  ): Promise<IgnoreChanges | undefined> {
+    return ignoreChanges(
+      (args, options) => this.git(args, options),
+      this.root(),
+      this.scratch,
+      await this.rulesAt(then),
+      { tree: now.tree, own: now.ownRules },
+      now.ignored
+    );
+  }
+
+  /** The `.gitignore` files that changed since a save point. */
+  async changedRules(then: HeldFiles, now: SavedFiles): Promise<string[]> {
+    return changedRules(
+      (args, options) => this.git(args, options),
+      await this.rulesAt(then),
+      { tree: now.tree, own: now.ownRules }
+    );
+  }
+
+  /** For the rules of another moment. */
+  private get scratch(): string {
+    return path.join(this.repository, 'ignore-rules');
+  }
+
+  private async rulesAt(then: HeldFiles): Promise<Rules> {
+    return { tree: then.tree, own: (await this.beside(then)).rules };
   }
 
   /** Pack what was saved, once there is much of it: it can take a while. */
@@ -487,7 +523,12 @@ export class SavedFolder {
     const saved = names(
       await this.git(['ls-tree', '-r', '-z', '--name-only', then.tree])
     );
-    const ignored = await this.ignoredThen(then, saved, gone);
+    const ignored = await ignoredBy(
+      (args, options) => this.git(args, options),
+      this.scratch,
+      await this.rulesAt(then),
+      gone
+    );
     // It was no file where a folder was, nor in one that was a file
     const wereFiles = new Set(saved);
     const wereFolders = new Set(saved.flatMap(foldersOf));
@@ -501,47 +542,12 @@ export class SavedFolder {
     );
   }
 
-  /** Which of these files the `.gitignore`s of a save point leave out. */
-  private async ignoredThen(
-    then: HeldFiles,
-    saved: readonly string[],
-    files: readonly string[]
-  ): Promise<Set<string>> {
-    const rules = saved.filter(file => path.basename(file) === '.gitignore');
-    const folder = path.join(this.repository, 'rules');
-    const index = path.join(this.repository, 'rules-index');
-    const clear = () => {
-      for (const left of [folder, index, `${index}.lock`]) {
-        fs.rmSync(left, { recursive: true, force: true });
-      }
-    };
-    clear();
-    fs.mkdirSync(folder);
-    try {
-      await this.git(['read-tree', then.tree], { index });
-      await this.git(
-        ['checkout-index', '-z', '--stdin', `--prefix=${folder}/`],
-        { index, input: listOf(rules) }
-      );
-      const ignored = await this.run(
-        [
-          `--git-dir=${this.repository}`,
-          `--work-tree=${folder}`,
-          ...SETTINGS,
-          ...['check-ignore', '--no-index', '-z', '--stdin'],
-        ],
-        // 1 is for none
-        { index, input: listOf(files), exitCodes: [1] }
-      );
-      return new Set(names(ignored));
-    } finally {
-      clear();
-    }
-  }
-
   private async beside({ modes }: HeldFiles): Promise<Beside> {
     const kept = await this.git(['cat-file', 'blob', modes]);
-    return JSON.parse(kept.toString('utf8')) as Beside;
+    // The first ones were made without `rules`
+    const beside = JSON.parse(kept.toString('utf8')) as Omit<Beside, 'rules'> &
+      Partial<Beside>;
+    return { ...beside, rules: beside.rules ?? {} };
   }
 
   /**
@@ -715,7 +721,7 @@ export class SavedFolder {
     return this.run(
       [
         `--git-dir=${this.repository}`,
-        `--work-tree=${this.root()}`,
+        `--work-tree=${options?.workTree ?? this.root()}`,
         ...SETTINGS,
         ...args,
       ],
@@ -793,18 +799,4 @@ export class SavedFolder {
       child.stdin?.end(input);
     });
   }
-}
-
-interface RunOptions {
-  timeout?: number | undefined;
-  input?: string | undefined;
-  maxOutput?: number | undefined;
-  /** Next to 0, these are no failure. */
-  exitCodes?: readonly number[] | undefined;
-  /** An index other than the repository's. */
-  index?: string | undefined;
-  /** Ends it. */
-  signal?: AbortSignal | undefined;
-  /** What it writes is for nobody else to read. */
-  private?: boolean | undefined;
 }
