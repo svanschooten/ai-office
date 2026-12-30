@@ -480,6 +480,30 @@ execution:
       expect((await patch({ [key]: null })).status).toBe(400);
     });
 
+    it('puts backups only in a folder that is there, once you agree', async () => {
+      const folder = path.join(home, '..', `${path.basename(home)}-backups`);
+      const set = (to: string, query = '') =>
+        api(`/api/v1/settings${query}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ backups: { folder: to } }),
+        });
+      expect((await set(folder)).status).toBe(400);
+      expect((await set('backups')).status).toBe(400);
+      expect((await set(config.paths.configDir)).status).toBe(400);
+      fs.mkdirSync(folder);
+      try {
+        const refused = await set(folder);
+        expect(refused.status).toBe(409);
+        const { error } = await refused.json();
+        expect(error.details[0].message).toContain('the text of all projects');
+        expect((await set(folder, '?confirm=backups.folder')).status).toBe(200);
+        expect(config.global.backups.folder).toBe(folder);
+      } finally {
+        fs.rmdirSync(folder);
+      }
+    });
+
     describe('that give workers more reach', () => {
       const confirm = (body: unknown, keys: string) =>
         api(`/api/v1/settings?confirm=${keys}`, {

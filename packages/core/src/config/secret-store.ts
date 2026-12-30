@@ -162,6 +162,20 @@ export class SecretStore {
     });
   }
 
+  /** Whose keys are here, for a list of what to enter again. */
+  held(): string[] {
+    this.refresh();
+    const of = (section: Section, what: string) =>
+      Object.keys(this.keys[section]).map(id => `${what} ${id}`);
+    return [
+      ...of('backends', 'backend'),
+      ...of('search', 'search service'),
+      ...of('connections', 'connection'),
+      ...(this.google === undefined ? [] : ['your Google client']),
+      ...Object.keys(this.signIns).map(id => `Google sign-in of ${id}`),
+    ];
+  }
+
   private key(section: Section, id: string): string | undefined {
     this.refresh();
     const keys = this.keys[section];

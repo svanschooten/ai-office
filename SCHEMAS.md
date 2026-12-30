@@ -449,6 +449,9 @@ memory:                           # what it remembers of you is not here, but in
 privacy:
   text_rule: anywhere             # which models may get the text of a new project: anywhere, private or local
 
+backups: {}                       # made only once there is a folder for them
+  # folder: /mnt/backup/ai-office # there already, such as on another disk; not in the office's folder or a project's
+
 git:                              # commits of a project's work in your own git
   sign_off: true                  # say below the message how the office made it
   signed_off_by: false            # add Signed-off-by in your name: often a legal statement by a person

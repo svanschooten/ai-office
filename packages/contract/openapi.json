@@ -15727,6 +15727,30 @@
                       }
                     ]
                   },
+                  "backups": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "folder": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "git": {
                     "anyOf": [
                       {
@@ -16609,6 +16633,169 @@
         }
       }
     },
+    "/backups": {
+      "get": {
+        "operationId": "getBackups",
+        "summary": "The backups in the folder for them, newest first",
+        "tags": [
+          "Backups"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "folder": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Backup"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postBackups",
+        "summary": "Make a backup now, and check it",
+        "tags": [
+          "Backups"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckedBackup"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/backups/check": {
+      "post": {
+        "operationId": "postBackupsCheck",
+        "summary": "Read a backup whole, and say what is in it",
+        "tags": [
+          "Backups"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckedBackup"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/web-search": {
       "get": {
         "operationId": "getWebSearch",
@@ -16998,6 +17185,26 @@
         "required": [
           "ok",
           "latencyMs"
+        ],
+        "additionalProperties": false
+      },
+      "Backup": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "madeAt": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "madeAt",
+          "bytes"
         ],
         "additionalProperties": false
       },
@@ -17693,6 +17900,64 @@
           "name",
           "status",
           "message"
+        ],
+        "additionalProperties": false
+      },
+      "CheckedBackup": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "madeAt": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "office": {
+            "type": "string"
+          },
+          "usable": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "number"
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "folder": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "folder"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "name",
+          "madeAt",
+          "bytes",
+          "office",
+          "usable",
+          "files",
+          "keys",
+          "projects"
         ],
         "additionalProperties": false
       },
@@ -22431,6 +22696,17 @@
                 ],
                 "additionalProperties": false
               },
+              "backups": {
+                "type": "object",
+                "properties": {
+                  "folder": {
+                    "description": "Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in the office's own folder or a project's. Unset, no backups are made.",
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "additionalProperties": false
+              },
               "git": {
                 "type": "object",
                 "properties": {
@@ -22852,6 +23128,7 @@
               "lessons",
               "memory",
               "privacy",
+              "backups",
               "git",
               "notifications",
               "desktop",

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Backups:** `ai-office backup make` copies the office while it runs, and checks the copy. You choose the folder, and your keys are never in it.
+
 ## 0.7.0 (2026-12-30)
 
 Let your workers use GitHub, your mail and your calendar, tell the office once what holds for all your work, and get the result in your own git.

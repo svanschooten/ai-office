@@ -39,9 +39,11 @@ index over the documents of projects. Without it, a compressed copy was 14 MB. S
 - One compressed file, made while the office runs, and checked right after: the database, the
   settings, backends, positions, playbooks, message templates and your benchmark results. It
   is a list of what goes in, so a file that somebody left in the folder doesn't.
-- **Never a key.** Not `secrets.yaml`, the CLI's token or a TLS key, and a key typed into
-  `backends.yaml` is taken out. The backup has the names of the keys that are missing, and
-  the guide says to keep the keys themselves in a password manager, such as KeePass.
+- **Never a key.** Not `secrets.yaml`, the CLI's token, a TLS key or the tokens and sign-ins
+  of the office. A key typed into `backends.yaml` is taken out, as are the values of
+  `execution.env` and the comments in both settings files. The backup has the names of the
+  keys that are missing, and the guide says to keep the keys themselves in a password manager,
+  such as KeePass.
 - Not the search index, which is built again; not the log files, downloaded models or save
   points; and not the project folders, which are yours. It lists where those are.
 

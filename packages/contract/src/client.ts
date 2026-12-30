@@ -57,6 +57,12 @@ export type BackendTest = {
   error?: string | undefined;
 };
 
+export type Backup = {
+  name: string;
+  madeAt: string;
+  bytes: number;
+};
+
 export type Benchmark = {
   id: string;
   source: 'published' | 'own';
@@ -251,6 +257,20 @@ export type Check = {
   name: string;
   status: 'ok' | 'warn' | 'fail';
   message: string;
+};
+
+export type CheckedBackup = {
+  name: string;
+  madeAt: string;
+  bytes: number;
+  office: string;
+  usable: boolean;
+  files: number;
+  keys: Array<string>;
+  projects: Array<{
+    name?: string | undefined;
+    folder: string;
+  }>;
 };
 
 export type Checkpoint = {
@@ -1614,6 +1634,10 @@ export type Settings = {
     privacy: {
       /** Which models may get the text of a new project: any, those on your computer or network and those marked private, or local ones only. Each project can have its own. */
       text_rule: 'anywhere' | 'private' | 'local';
+    };
+    backups: {
+      /** Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in the office's own folder or a project's. Unset, no backups are made. */
+      folder?: string | undefined;
     };
     git: {
       /** Say below the message of a commit how the office made it */
@@ -3630,6 +3654,12 @@ export type PatchSettingsBody = {
       }
     | null
     | undefined;
+  backups?:
+    | {
+        folder?: string | null | undefined;
+      }
+    | null
+    | undefined;
   git?:
     | {
         sign_off?: boolean | null | undefined;
@@ -3782,6 +3812,19 @@ export type PutSettingsNamesBody = {
 };
 
 export type PutSettingsNamesResponse = WorkerNames;
+
+export type GetBackupsResponse = {
+  folder?: string | undefined;
+  items: Array<Backup>;
+};
+
+export type PostBackupsResponse = CheckedBackup;
+
+export type PostBackupsCheckBody = {
+  name: string;
+};
+
+export type PostBackupsCheckResponse = CheckedBackup;
 
 export type GetWebSearchResponse = WebSearch;
 
@@ -6018,6 +6061,28 @@ export abstract class ApiClient extends ApiTransport {
       body,
       ...options,
       route: '/settings/names',
+    });
+  }
+
+  /** The backups in the folder for them, newest first */
+  getBackups(options: RequestOptions = {}): Promise<GetBackupsResponse> {
+    return this.request('GET', `/backups`, { ...options, route: '/backups' });
+  }
+
+  /** Make a backup now, and check it */
+  postBackups(options: RequestOptions = {}): Promise<PostBackupsResponse> {
+    return this.request('POST', `/backups`, { ...options, route: '/backups' });
+  }
+
+  /** Read a backup whole, and say what is in it */
+  postBackupsCheck(
+    body: PostBackupsCheckBody,
+    options: RequestOptions = {}
+  ): Promise<PostBackupsCheckResponse> {
+    return this.request('POST', `/backups/check`, {
+      body,
+      ...options,
+      route: '/backups/check',
     });
   }
 

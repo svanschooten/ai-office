@@ -1,5 +1,6 @@
 import type { Route } from '../route';
 import { authRoutes } from './auth';
+import { backupRoutes } from './backups';
 import { benchmarkRunRoutes } from './benchmark-runs';
 import { benchmarkRoutes } from './benchmarks';
 import { backendRoutes } from './backends';
@@ -66,6 +67,7 @@ export function apiRoutes(
     ...backendRoutes(deps),
     ...providerRoutes(deps),
     ...settingsRoutes(deps),
+    ...backupRoutes(deps),
     ...webSearchRoutes(deps),
   ];
 }

@@ -85,6 +85,7 @@ Commands:
   playbook            Work with playbooks, the know-how workers read when needed
   lesson              Work with lessons, what earlier reviews taught a position
   memory              What the office remembers of you, for all your projects
+  backup              Copies of the office, to restore it from
   git                 Put a project's work in your own git, on a branch of its own
                       (--project, or this folder's)
   backend             Manage backends
@@ -2827,6 +2828,91 @@ Options:
 
 Examples:
   $ ai-office memory reject P1
+```
+
+## ai-office backup
+
+```text
+Usage: ai-office backup [options] [command]
+
+Copies of the office, to restore it from
+
+Options:
+  -h, --help                 display help for command
+
+Commands:
+  folder [options] [folder]  Show or choose the folder for backups
+  make                       Make a backup now, while the office runs, and check it
+  list                       List the backups, newest first
+  check <backup>             Read a backup whole, and say what is in it
+
+Examples:
+  $ ai-office backup make
+```
+
+## ai-office backup folder
+
+```text
+Usage: ai-office backup folder [options] [folder]
+
+Show or choose the folder for backups
+
+Arguments:
+  folder      A folder on the office's computer that is there already, such as one on
+              another disk
+
+Options:
+  --off       Use none; the backups you have stay where they are
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office backup folder /mnt/backup/ai-office
+  $ ai-office backup folder --off
+```
+
+## ai-office backup make
+
+```text
+Usage: ai-office backup make [options]
+
+Make a backup now, while the office runs, and check it
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office backup make
+```
+
+## ai-office backup list
+
+```text
+Usage: ai-office backup list [options]
+
+List the backups, newest first
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office backup list
+```
+
+## ai-office backup check
+
+```text
+Usage: ai-office backup check [options] <backup>
+
+Read a backup whole, and say what is in it
+
+Arguments:
+  backup      Its name: see ai-office backup list
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office backup check ai-office-2026-12-30T214500Z.db.gz
 ```
 
 ## ai-office git

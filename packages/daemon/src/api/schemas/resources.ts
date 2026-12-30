@@ -1284,6 +1284,35 @@ export const BenchmarkPreviewResource = z
   })
   .meta({ id: 'BenchmarkPreview' });
 
+const BackupFields = {
+  /** The name of its file. */
+  name: z.string(),
+  madeAt: z.string(),
+  bytes: z.number(),
+};
+
+/** A backup in the folder for them (ADR-037). */
+export const BackupResource = z.object(BackupFields).meta({ id: 'Backup' });
+
+/** A backup that was read whole and is fine, and what is in it. */
+export const CheckedBackupResource = z
+  .object({
+    ...BackupFields,
+    /** The version of the office that made it. */
+    office: z.string(),
+    /** Whether this version of the office can open it. */
+    usable: z.boolean(),
+    /** How many files are in it beside the database. */
+    files: z.number(),
+    /** The keys that aren't in it, to enter again after restoring it. */
+    keys: z.array(z.string()),
+    /** Where the projects were: their folders aren't in it. */
+    projects: z.array(
+      z.object({ name: z.string().optional(), folder: z.string() })
+    ),
+  })
+  .meta({ id: 'CheckedBackup' });
+
 export const MemoryFactResource = z
   .object({
     id: z.string(),

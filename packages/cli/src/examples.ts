@@ -304,6 +304,14 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office memory approve P1 --text "I write American English"',
   ],
   'memory reject': ['ai-office memory reject P1'],
+  backup: ['ai-office backup make'],
+  'backup folder': [
+    'ai-office backup folder /mnt/backup/ai-office',
+    'ai-office backup folder --off',
+  ],
+  'backup make': ['ai-office backup make'],
+  'backup list': ['ai-office backup list'],
+  'backup check': ['ai-office backup check ai-office-2026-12-30T214500Z.db.gz'],
   'lesson list': ['ai-office lesson list --position coder'],
   'lesson proposals': ['ai-office lesson proposals --project <id>'],
   'lesson approve': [

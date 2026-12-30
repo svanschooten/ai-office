@@ -12,6 +12,7 @@ import {
   sandboxOf,
 } from '@svanschooten/ai-office-core/config/positions';
 import type { TemplateChange } from '@svanschooten/ai-office-core/config/template-registry';
+import { Backups } from './runtime/backup/backups';
 import { diagnose } from './doctor';
 import { fenced } from '@svanschooten/ai-office-core/checks';
 import { resolvePath } from '@svanschooten/ai-office-core/paths';
@@ -589,6 +590,11 @@ export function createOffice(
     keyVariablesFile: config.paths.keyVariablesFile,
     home: paths.home,
     projectRoots: () => office.listProjects().map(p => p.rootDirectory),
+    restricted: () =>
+      office
+        .listProjects()
+        .filter(p => (p.textRule ?? 'anywhere') !== 'anywhere')
+        .map(p => ({ name: p.name ?? p.id, rule: p.textRule! })),
     namesFile: paths.namesFile,
     useNames: names => ceo.useNames(names),
     global,
@@ -864,6 +870,11 @@ export function createOffice(
       usage: budgets,
       events,
       shutdownSeconds: () => global.shutdown.timeout_seconds,
+      backups: new Backups({
+        paths,
+        folder: () => global.backups.folder,
+        keys: () => config.secrets.held(),
+      }),
       logsDir: paths.logsDir,
       diagnose: () => diagnose({ home: paths.home, execution: ceo, database }),
     },

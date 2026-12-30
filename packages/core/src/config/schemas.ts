@@ -334,6 +334,17 @@ export const PrivacyConfigSchema = z.object({
     ),
 });
 
+// Backups (ADR-037, see src/runtime/backup/ in the daemon)
+export const BackupsConfigSchema = z.object({
+  folder: z
+    .string()
+    .min(1)
+    .optional()
+    .describe(
+      "Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in the office's own folder or a project's. Unset, no backups are made."
+    ),
+});
+
 // Commits in your own git (ADR-035, see src/runtime/own-git/)
 export const GitConfigSchema = z.object({
   sign_off: z
@@ -900,6 +911,7 @@ export const GlobalConfigSchema = z.object({
   lessons: LessonsConfigSchema.prefault({}),
   memory: MemoryConfigSchema.prefault({}),
   privacy: PrivacyConfigSchema.prefault({}),
+  backups: BackupsConfigSchema.prefault({}),
   git: GitConfigSchema.prefault({}),
   notifications: NotificationsConfigSchema.prefault({}),
   desktop: DesktopConfigSchema.prefault({}),
