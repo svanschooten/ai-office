@@ -31,7 +31,7 @@ archive.
 Goal: you and the agents find what you need without reading everything.
 
 - [ ] [Clean up the documents](tickets/docs-cleanup.md)
-- [ ] [A warning when a document gets long](tickets/docs-size-check.md)
+- [x] [A warning when a document gets long](tickets/docs-size-check.md)
 
 ## Phase 27: Backup and restore
 
@@ -63,7 +63,7 @@ Goal: it doesn't get in the way of your PC, and you see what is wrong, also on y
 - [x] [Health in the web UI and the building](tickets/29-health.md)
 - [x] [What credit is left, per backend](tickets/29-credit-left.md)
 - [ ] [What happens when the PC, WSL or a model stops](tickets/29-when-things-stop.md)
-- [ ] [The web UI on your phone](tickets/29-phone-app.md)
+- [x] [The web UI on your phone](tickets/29-phone-app.md)
 - [x] [Research: as easy as Claude Code on a phone](tickets/29-phone-research.md)
 - [ ] [Release 0.8.0](tickets/29-release-0.8.0.md)
 

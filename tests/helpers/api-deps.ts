@@ -52,6 +52,7 @@ export function testApiDeps(
     lessonProposals: unused('lessonProposals'),
     messageTemplates: unused('messageTemplates'),
     settings: unused('settings'),
+    phones: unused('phones'),
     connections: unused('connections'),
     signIns: unused('signIns'),
     webSearch: unused('webSearch'),

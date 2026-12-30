@@ -1135,6 +1135,21 @@ export type Outgoing = {
   sent?: Record<string, unknown> | undefined;
 };
 
+export type Phone = {
+  id: string;
+  browser: string;
+  token: string;
+  remembered: boolean;
+  current: boolean;
+  createdAt: string;
+  expiresAt: string;
+};
+
+export type PhoneTest = {
+  sent: boolean;
+  why?: string | undefined;
+};
+
 export type Plan = {
   projectId: string;
   status:
@@ -2116,6 +2131,11 @@ export type TeamSlot = {
   model: string;
   reason: string;
   network?: 'egress' | undefined;
+};
+
+export type ThisPhone = {
+  publicKey: string;
+  phone?: Phone | undefined;
 };
 
 export type Thread = {
@@ -3272,6 +3292,36 @@ export type PostInboxByIdRespondResponse = Success;
 export type PostInboxByIdDismissResponse = Success;
 
 export type GetNotificationsResponse = Notifications;
+
+export type GetNotificationsPhoneResponse = ThisPhone;
+
+export type PutNotificationsPhoneBody = {
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+};
+
+export type PutNotificationsPhoneResponse = Success;
+
+export type DeleteNotificationsPhoneResponse = Success;
+
+export type PostNotificationsPhoneTestResponse = PhoneTest;
+
+export type GetNotificationsPhonesQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetNotificationsPhonesResponse = {
+  items: Array<Phone>;
+  nextCursor?: string | undefined;
+};
+
+export type PostNotificationsPhonesByIdTestResponse = PhoneTest;
+
+export type DeleteNotificationsPhonesByIdResponse = Success;
 
 export type GetPositionsQuery = {
   cursor?: string | undefined;
@@ -5727,6 +5777,84 @@ export abstract class ApiClient extends ApiTransport {
       ...options,
       route: '/notifications',
     });
+  }
+
+  /** Whether this browser is told while the web UI is closed, and the key to turn that on with */
+  getNotificationsPhone(
+    options: RequestOptions = {}
+  ): Promise<GetNotificationsPhoneResponse> {
+    return this.request('GET', `/notifications/phone`, {
+      ...options,
+      route: '/notifications/phone',
+    });
+  }
+
+  /** Tell this browser while the web UI is closed (Web Push) */
+  putNotificationsPhone(
+    body: PutNotificationsPhoneBody,
+    options: RequestOptions = {}
+  ): Promise<PutNotificationsPhoneResponse> {
+    return this.request('PUT', `/notifications/phone`, {
+      body,
+      ...options,
+      route: '/notifications/phone',
+    });
+  }
+
+  /** No longer tell this browser while the web UI is closed */
+  deleteNotificationsPhone(
+    options: RequestOptions = {}
+  ): Promise<DeleteNotificationsPhoneResponse> {
+    return this.request('DELETE', `/notifications/phone`, {
+      ...options,
+      route: '/notifications/phone',
+    });
+  }
+
+  /** Send this browser a test notification */
+  postNotificationsPhoneTest(
+    options: RequestOptions = {}
+  ): Promise<PostNotificationsPhoneTestResponse> {
+    return this.request('POST', `/notifications/phone/test`, {
+      ...options,
+      route: '/notifications/phone/test',
+    });
+  }
+
+  /** The phones that are told while the web UI is closed */
+  getNotificationsPhones(
+    query: GetNotificationsPhonesQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetNotificationsPhonesResponse> {
+    return this.request('GET', `/notifications/phones`, {
+      query,
+      ...options,
+      route: '/notifications/phones',
+    });
+  }
+
+  /** Send a phone a test notification */
+  postNotificationsPhonesByIdTest(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostNotificationsPhonesByIdTestResponse> {
+    return this.request(
+      'POST',
+      `/notifications/phones/${encodeURIComponent(id)}/test`,
+      { ...options, route: '/notifications/phones/{id}/test' }
+    );
+  }
+
+  /** No longer tell a phone; it stays signed in */
+  deleteNotificationsPhonesById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<DeleteNotificationsPhonesByIdResponse> {
+    return this.request(
+      'DELETE',
+      `/notifications/phones/${encodeURIComponent(id)}`,
+      { ...options, route: '/notifications/phones/{id}' }
+    );
   }
 
   /** Position templates, and the files that are invalid */

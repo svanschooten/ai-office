@@ -11,6 +11,7 @@ import { keys } from '@/api/keys';
 import { useNotifications } from '@/api/queries';
 import { useSettingsSchema } from '@/api/settings';
 import ErrorNote from '@/components/ErrorNote.vue';
+import PhoneSwitch from './PhoneSwitch.vue';
 import { useAction } from '@/lib/action';
 import {
   allowPopups,
@@ -23,6 +24,7 @@ import {
   testTitle,
   type Told,
 } from '@/lib/notifier';
+import { useToldByWorker } from '@/lib/notifications';
 import { humanize, resolve, type JsonSchema } from '@/lib/settings-form';
 
 type Group = 'kinds' | 'ways';
@@ -30,6 +32,7 @@ type Way = keyof Notifications['ways'];
 
 const query = useNotifications();
 const schema = useSettingsSchema();
+const byWorker = useToldByWorker();
 const { busy, error, run } = useAction();
 onMounted(readPopupState);
 
@@ -100,14 +103,16 @@ async function test(group: Group, name: string, example: string | undefined) {
       You are told while a page of the office is open, also in the background. A notification names the project and what
       is asked, not what is in it.
     </p>
-    <div v-if="popupState !== 'granted'" class="note tone-warn row" role="status">
+    <p v-if="popupState === 'phone' && !byWorker" class="muted">{{ POPUP_REASONS.phone }}</p>
+    <div v-else-if="popupState !== 'granted' && !byWorker" class="note tone-warn row" role="status">
       <span class="grow">{{ POPUP_REASONS[popupState] }}</span>
       <button v-if="popupState === 'ask'" type="button" class="button primary small" @click="allowPopups()">
         <BellRing aria-hidden="true" />Allow popups
       </button>
     </div>
-    <p v-else class="muted">This browser may show popups for this page.</p>
+    <p v-else-if="popupState === 'granted'" class="muted">This browser may show popups for this page.</p>
 
+    <PhoneSwitch />
     <ErrorNote :error="query.error.value ?? error" />
     <fieldset v-for="group in groups" :key="group.id" class="group">
       <legend>{{ group.title }}</legend>
@@ -137,7 +142,8 @@ async function test(group: Group, name: string, example: string | undefined) {
       </div>
     </fieldset>
     <p class="muted">
-      The switches hold for every browser, and for <code>ai-office inbox --watch --notify</code> in a terminal.
+      The switches hold for every browser, and for <code>ai-office inbox --watch --notify</code> in a terminal. A phone that is told with this page
+      closed follows <i>What to tell you</i>; its own settings are for how.
       <template v-if="!may('admin')">Changing them needs a token with the admin scope.</template>
     </p>
   </div>
