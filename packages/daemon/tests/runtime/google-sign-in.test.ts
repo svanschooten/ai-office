@@ -274,6 +274,15 @@ describe('signing in with Google', () => {
     // Nothing is shown to one who doesn't know the state
     expect((await get(back(url, { state: 'wrong' }))).status).toBe(404);
     expect((await get(back(url), { host: 'evil.example' })).status).toBe(404);
+    // What is no address at all does no harm
+    const { port } = new URL(url.searchParams.get('redirect_uri')!);
+    const odd = await new Promise(done =>
+      http.get({ host: '127.0.0.1', port, path: '//' }, res => {
+        res.resume();
+        done(res.statusCode);
+      })
+    );
+    expect(odd).toBe(404);
     expect(signIns.status('gmail').state).toBe('waiting');
 
     const page = await get(back(url));
@@ -401,6 +410,25 @@ describe('signing in with Google', () => {
     expect(connection.projects).toEqual(['p1']);
     await search();
     expect(google.revoked).toEqual([]);
+  });
+
+  it('says to sign in, not to give a key, when its server keeps refusing', async () => {
+    await connect();
+    await allow();
+    mcp.status = 401;
+    for (let i = 0; i < 3; i++) await expect(search()).rejects.toThrow('401');
+    expect(notices).toHaveLength(1);
+    expect(notices[0]!.markdown).toContain('connection sign-in gmail');
+    expect(notices[0]!.markdown).not.toContain('--api-key');
+  });
+
+  it('checks again with a new token after the service refused one', async () => {
+    await connect();
+    mcp.status = 401;
+    await expect(service.check('gmail')).rejects.toThrow('401');
+    mcp.status = undefined;
+    await service.check('gmail');
+    expect(mcp.requests.at(-1)!.authorization).toBe('Bearer access-token-2');
   });
 
   it('takes no key for one that signs in', async () => {

@@ -639,6 +639,8 @@ export class Connections
         await this.took(record, tools);
       } catch (error) {
         await this.store.setProblem(id, errorMessage(error));
+        // Its token may be why: the next try gets a new one
+        this.deps.signIns?.renew(id);
         throw error;
       }
       const after = new Map((await this.get(id)).tools.map(t => [t.name, t]));
@@ -708,10 +710,14 @@ export class Connections
       until: aside ? this.now() + ASIDE_MS : 0,
     });
     if (!aside) return;
+    const mend =
+      this.deps.signIns?.has(id) === true
+        ? `sign in again with \`ai-office connection sign-in ${id}\``
+        : `give another key with \`ai-office connection key ${id} --api-key -\``;
     this.deps.notify({
       notify: { kind: 'problems', text: `The connection ${id} does not work` },
       subject: `The connection ${id} does not work`,
-      markdown: `Calls to \`${id}\` fail: ${error.message}. Workers go on without it, and the office tries again after a few minutes.\n\nTry it with \`ai-office connection check ${id}\`, or give another key with \`ai-office connection key ${id} --api-key -\`.`,
+      markdown: `Calls to \`${id}\` fail: ${error.message}. Workers go on without it, and the office tries again after a few minutes.\n\nTry it with \`ai-office connection check ${id}\`, or ${mend}.`,
       metadata: { connection: id },
     });
   }
