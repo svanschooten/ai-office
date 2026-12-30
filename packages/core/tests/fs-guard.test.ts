@@ -164,7 +164,7 @@ describe('fs-guard', () => {
         return target;
       };
 
-      it('lets nothing be read through it', () => {
+      it('reads no file outside', () => {
         const target = checkThenSwap('data.txt');
         // The link does lead there
         expect(fs.readFileSync(target, 'utf8')).toBe('OUTSIDE');
@@ -173,7 +173,7 @@ describe('fs-guard', () => {
         );
       });
 
-      it('lets no file be changed through it', () => {
+      it('changes no file outside', () => {
         const target = checkThenSwap('data.txt');
         for (const append of [false, true]) {
           expect(() =>
@@ -185,7 +185,7 @@ describe('fs-guard', () => {
         );
       });
 
-      it('leaves no new file behind it', () => {
+      it('leaves no new file outside', () => {
         const target = checkThenSwap('new.txt');
         expect(() => writeFileGuarded(root, target, 'new')).toThrow(
           'resolves outside the sandbox'
