@@ -32,8 +32,12 @@ async function add(text: string) {
 }
 
 const suggesting = useAction();
-const suggest = (propose: boolean) =>
-  suggesting.run(() => api.patchSettings({ memory: { propose } }), [keys.memory, keys.settings]);
+async function suggest(event: Event) {
+  const box = event.target as HTMLInputElement;
+  const propose = box.checked;
+  const saved = await suggesting.run(() => api.patchSettings({ memory: { propose } }), [keys.memory, keys.settings]);
+  if (!saved) box.checked = !propose;
+}
 </script>
 
 <template>
@@ -83,7 +87,7 @@ const suggest = (propose: boolean) =>
         type="checkbox"
         :checked="proposals.data.value.enabled"
         :disabled="suggesting.busy.value"
-        @change="suggest(($event.target as HTMLInputElement).checked)"
+        @change="suggest"
       />
       <span>Let the office suggest facts</span>
     </label>

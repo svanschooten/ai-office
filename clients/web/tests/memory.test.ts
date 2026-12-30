@@ -168,6 +168,16 @@ describe('the Memory page', () => {
     expect(other.text()).toContain('may suggest facts');
   });
 
+  it('shows what still holds when suggestions could not be turned on', async () => {
+    api.patchSettings.mockRejectedValueOnce(new Error('No'));
+    const view = await open();
+    const box = view.get<HTMLInputElement>('input[type=checkbox]');
+    await box.setValue(true);
+    await flushPromises();
+    expect(view.get('[role=alert]').text()).toContain('No');
+    expect(box.element.checked).toBe(false);
+  });
+
   it('only shows it to who may only read', async () => {
     scopes = ['read'];
     proposals = [PROPOSAL];
