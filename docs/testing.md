@@ -77,7 +77,7 @@ A new route is covered by itself: the sweeps walk the route table, and the one f
 
 `npm run test:security-fixes` checks that claim. It undoes each fix in turn, in a throwaway worktree, and runs the tests of its area, which must then fail. It needs Python 3 and Docker, takes about a quarter of an hour, and isn't part of CI. Arguments pick fixes by the start of their id (`npm run test:security-fixes -- 010 014`). When a fix's code changes, update its undo in `tests/security/undo-fixes.py`; `npm run check:security-fixes`, which CI runs and which needs only Python 3, reports such a fix as `NOMATCH`.
 
-The tests that run real containers are skipped without Docker. CI sets `AI_OFFICE_REQUIRE_DOCKER=true`, which makes that a failure. CI also runs `npm audit --omit=dev --audit-level=high` and Semgrep; mark a false positive with `// nosemgrep: <rule>` and say why on the line above.
+The tests that run real containers are skipped without Docker. Those that run real bubblewrap sandboxes are skipped where bubblewrap doesn't work. CI sets `AI_OFFICE_REQUIRE_DOCKER=true` and `AI_OFFICE_REQUIRE_BWRAP=true`, which make that a failure. CI also runs `npm audit --omit=dev --audit-level=high` and Semgrep; mark a false positive with `// nosemgrep: <rule>` and say why on the line above.
 
 ## Smoke test
 
@@ -223,7 +223,7 @@ Each result is a file in `~/.ai-office/benchmarks/`, saved after every project. 
 
 For each position that took part, the result says which model it had, whether its template is the one that comes with the office, and what it did: its turns, and those cut short at their limit; time, tokens and cost; tool calls that failed, by tool; and its tasks that were done, sent back or blocked. That shows where the time, the money and the failures are. It is no grade: the checks judge what the team made, not who made it. It also says when each project began, and the prices the cost was counted with, in dollars per million tokens. A provider can charge more for a long prompt: that is in the cost, not in the prices. Results from before 0.5.0 have none of this.
 
-Each test has a version in `TEST_VERSIONS` (`packages/core/src/benchmarks.ts`). A change to a test, its settings or its checks raises it, as only results of one version can be compared. The results of the other tests stay valid. [ADR-028](../DESIGN.md) has the reasons.
+Each test has a version in `TEST_VERSIONS` (`packages/core/src/benchmarks.ts`). A change to a test, its settings or its checks raises it, as only results of one version can be compared. The results of the other tests stay valid. [ADR-028](decisions/028-benchmarks-per-position.md) has the reasons.
 
 ### From the web UI or in the background
 

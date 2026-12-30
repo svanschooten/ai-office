@@ -291,20 +291,35 @@ export async function runWhileMountsDiffer(
   return second;
 }
 
-/** True when bubblewrap can create a sandbox on this host. */
+/**
+ * True when bubblewrap can create a sandbox on this host. With
+ * `AI_OFFICE_REQUIRE_BWRAP` set, as in CI, it must.
+ */
 export function bwrapWorks(): boolean {
-  if (process.platform !== 'linux') {
-    return false;
+  const problem = bwrapProblem();
+  if (problem !== undefined && process.env.AI_OFFICE_REQUIRE_BWRAP === 'true') {
+    throw new Error(`AI_OFFICE_REQUIRE_BWRAP is set, but ${problem}`);
   }
+  return problem === undefined;
+}
+
+/** Why the tests can't use bubblewrap, or undefined when they can. */
+function bwrapProblem(): string | undefined {
+  if (process.platform !== 'linux') return 'bubblewrap needs Linux';
   const result = spawnSync(
     'bwrap',
     [
       ...['--unshare-all', '--unshare-user', '--disable-userns'],
-      ...['--ro-bind', '/', '/', '--proc', '/proc', 'true'],
+      // Not all of /: with thousands of mounts below it that takes too long
+      ...['--ro-bind', '/usr', '/usr', '--ro-bind-try', '/lib', '/lib'],
+      ...['--ro-bind-try', '/lib64', '/lib64', '--proc', '/proc'],
+      '/usr/bin/true',
     ],
     { timeout: 15_000 }
   );
-  return result.status === 0;
+  return result.status === 0
+    ? undefined
+    : `bubblewrap can't make a sandbox: ${reason(result)}`;
 }
 
 /**
