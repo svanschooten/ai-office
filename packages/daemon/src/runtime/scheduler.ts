@@ -157,6 +157,8 @@ export class Scheduler {
   private readonly served = new Map<string, number>();
   private serveCount = 0;
   private readonly limiters: BackendLimiters;
+  /** How often each backend's config changed. */
+  private readonly changes = new Map<string, number>();
   /** Backends that can't be used; their agents get no turns. */
   readonly faults: BackendFaults;
   /** Turns that want their slot back; they go before new ones. */
@@ -207,11 +209,17 @@ export class Scheduler {
 
   /** A backend's config changed: apply its limits and settings. */
   backendChanged(backendId: string): void {
+    this.changes.set(backendId, this.changesOf(backendId) + 1);
     this.limiters.reconfigure(backendId);
     for (const { agent } of this.entries.values()) {
       if (agent.backendId === backendId) agent.refreshModel?.();
     }
     this.wake();
+  }
+
+  /** Tells whether a backend changed since: its key may be another. */
+  changesOf(backendId: string): number {
+    return this.changes.get(backendId) ?? 0;
   }
 
   /** Apply changed settings. */
