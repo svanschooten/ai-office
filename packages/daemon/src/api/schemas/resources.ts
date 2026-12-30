@@ -453,7 +453,19 @@ export const ProjectCommitResource = z
 export const PushPreviewResource = z
   .object({
     commit: ProjectCommitResource,
-    remotes: z.array(z.object({ name: z.string(), url: z.string() })),
+    /** Those with one address: git pushes to all that a remote has. */
+    remotes: z.array(
+      z.object({
+        name: z.string(),
+        url: z.string(),
+        /** Commits of your own that go along, as they aren't there yet. */
+        along: z.object({
+          count: z.number().int(),
+          /** Newest first; the first ones only. */
+          commits: z.array(z.object({ commit: z.string(), title: z.string() })),
+        }),
+      })
+    ),
   })
   .meta({ id: 'PushPreview' });
 

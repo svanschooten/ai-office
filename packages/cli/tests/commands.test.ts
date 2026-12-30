@@ -685,7 +685,13 @@ describe('working with a project', () => {
       const wrong = await cli('git', 'push', '--remote', 'elsewhere');
       expect(wrong.err).toContain('--remote: origin');
       asked = [];
-      expect((await cli('git', 'push')).out).toContain('Pushed');
+      const pushed = await cli('git', 'push');
+      expect(pushed.out).toContain('Pushed');
+      expect(pushed.out + pushed.err).toContain(
+        'commit of your own goes along'
+      );
+      expect(pushed.out + pushed.err).toMatch(/[0-9a-f]{10} Mine/);
+      expect(asked[0]).toContain('and 1 of your own before it');
       expect(asked[0]).toContain(`the branch pages at ${there}`);
       expect(asked[0]).toContain("can't be taken back");
       expect((await cli('git', 'list')).out).toContain(there);

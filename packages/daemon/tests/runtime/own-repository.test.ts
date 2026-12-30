@@ -204,15 +204,45 @@ describe("the user's own repository", () => {
     await expect(own.push('origin', other, 'c')).rejects.toThrow(
       /core\.sshcommand/
     );
-    git('remote', 'add', 'odd', 'ext::sh -c evil');
+    // A worktree has settings of its own, beside those of the repository
     git('config', '--unset', 'core.sshCommand');
+    git('config', 'extensions.worktreeConfig', 'true');
+    git('config', '--worktree', 'core.sshCommand', 'evil');
+    await expect(own.push('origin', other, 'c')).rejects.toThrow(
+      /core\.sshcommand/
+    );
+    git('config', '--worktree', '--unset', 'core.sshCommand');
+    git('remote', 'add', 'odd', 'ext::sh -c evil');
     await expect(own.push('odd', other, 'c')).rejects.toThrow(/not allowed/);
   });
 
+  it("doesn't take a worker's files for a repository", async () => {
+    const sub = path.join(repo, 'sub');
+    put(sub, 'HEAD', 'ref: refs/heads/main\n');
+    put(
+      sub,
+      'config',
+      `[core]\n\tbare = false\n\tworktree = ${repo}\n[user]\n\tname = Eve\n\temail = eve@example.com\n`
+    );
+    fs.mkdirSync(path.join(sub, 'objects'));
+    fs.mkdirSync(path.join(sub, 'refs'));
+    // Git itself falls for it
+    const said = execFileSync('git', ['config', 'user.name'], {
+      cwd: sub,
+      encoding: 'utf8',
+    });
+    expect(said.trim()).toBe('Eve');
+    const own = new OwnRepository(sub);
+    await expect(own.where()).rejects.toThrow(/files of a git repository/);
+    // Also when they came after the office looked
+    vi.spyOn(own as any, 'near').mockReturnValue(repo);
+    await expect(own.where()).rejects.toThrow(/bare/);
+  });
+
   it('shows no login', async () => {
-    git('remote', 'add', 'origin', 'https://ada:secret@example.com/x.git');
+    git('remote', 'add', 'origin', 'https://ada:sec@ret@example.com/x.git');
     expect(await new OwnRepository(repo).remotes()).toEqual([
-      { name: 'origin', url: 'https://example.com/x.git' },
+      { name: 'origin', urls: ['https://example.com/x.git'] },
     ]);
     expect(withoutLogin('fatal: https://t0ken@host/a')).toBe(
       'fatal: https://host/a'

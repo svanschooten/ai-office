@@ -18965,11 +18965,46 @@
                 },
                 "url": {
                   "type": "string"
+                },
+                "along": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "commits": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "commit": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "commit",
+                          "title"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "commits"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
                 "name",
-                "url"
+                "url",
+                "along"
               ],
               "additionalProperties": false
             }

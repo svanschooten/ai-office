@@ -515,7 +515,7 @@ To push the branch, after you saw the commit and the address:
 ai-office git push
 ```
 
-It uses your own login, as git keeps it. It never pushes with force, and a push that would need you to type a password fails. What is pushed can't be taken back. `ai-office git list` shows the commits, and where they went.
+The branch starts at the commit you are on. So commits of your own that you didn't push yet go along, and it names them first. It uses your own login, as git keeps it. A remote with more than one address is refused. It never pushes with force, and a push that would need you to type a password fails. What is pushed can't be taken back. `ai-office git list` shows the commits, and where they went.
 
 ### The sign-off
 
