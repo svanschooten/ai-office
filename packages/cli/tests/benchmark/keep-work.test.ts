@@ -1,14 +1,29 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { keepWork } from '../../src/benchmark/keep-work';
+
+/** Called once a folder was listed, before its files are read. */
+let listed: ((folder: string) => void) | undefined;
+vi.mock('fs', async original => {
+  const real = await original<typeof import('fs')>();
+  const readdirSync = (folder: string, options: object) => {
+    const entries = real.readdirSync(folder, options);
+    listed?.(folder);
+    return entries;
+  };
+  return { ...real, readdirSync };
+});
 
 let dir: string;
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'keep-work-'));
 });
-afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+afterEach(() => {
+  listed = undefined;
+  fs.rmSync(dir, { recursive: true, force: true });
+});
 
 it('keeps what the team wrote, and follows no link', () => {
   const root = path.join(dir, 'project');
@@ -36,3 +51,23 @@ it('keeps what the team wrote, and follows no link', () => {
   ).toEqual(['docs', 'docs/changes.md', 'fee.js']);
   expect(keepWork(path.join(dir, 'none'), {}, to)).toEqual([]);
 });
+
+// Only Linux says where an open file really is
+it.skipIf(process.platform !== 'linux')(
+  'keeps nothing from outside when a folder is swapped for a link',
+  () => {
+    const root = path.join(dir, 'project');
+    const door = path.join(root, 'door');
+    const outside = path.join(dir, 'outside');
+    for (const folder of [door, outside]) {
+      fs.mkdirSync(folder, { recursive: true });
+      fs.writeFileSync(path.join(folder, 'note.md'), folder);
+    }
+    listed = folder => {
+      if (folder !== door) return;
+      fs.renameSync(door, path.join(root, 'aside'));
+      fs.symlinkSync(outside, door);
+    };
+    expect(keepWork(root, {}, path.join(dir, 'run'))).toEqual([]);
+  }
+);

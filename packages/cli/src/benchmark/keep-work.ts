@@ -6,6 +6,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { RUN_WORK_FOLDER } from '@svanschooten/ai-office-core/benchmarks';
+import { readBytesGuarded } from '@svanschooten/ai-office-core/fs-guard';
 
 const MAX_FILES = 100;
 const MAX_FILE_BYTES = 1_000_000;
@@ -36,7 +37,7 @@ export function keepWork(
       }
       if (entry.isDirectory()) walk(at);
       if (!entry.isFile() || !TEXT.test(entry.name)) continue;
-      const content = read(path.join(root, at));
+      const content = read(root, at);
       if (
         content === undefined ||
         kept.length >= MAX_FILES ||
@@ -56,17 +57,13 @@ export function keepWork(
   return kept;
 }
 
-function read(file: string): Buffer | undefined {
-  const { O_RDONLY, O_NOFOLLOW } = fs.constants;
-  let from: number | undefined;
+/** Undefined for one that isn't kept. Out of time, the team can still change them. */
+function read(root: string, at: string): Buffer | undefined {
   try {
-    from = fs.openSync(file, O_RDONLY | O_NOFOLLOW);
-    return fs.fstatSync(from).size > MAX_FILE_BYTES
-      ? undefined
-      : fs.readFileSync(from);
+    return readBytesGuarded(root, path.join(root, at), {
+      maxFileBytes: MAX_FILE_BYTES,
+    });
   } catch {
     return undefined;
-  } finally {
-    if (from !== undefined) fs.closeSync(from);
   }
 }
