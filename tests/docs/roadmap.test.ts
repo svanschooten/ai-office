@@ -1,13 +1,15 @@
 /**
  * The roadmap and its tickets belong together, as do the list of decisions and
- * their files, and all their links lead somewhere.
+ * their files. The links in all documents lead somewhere.
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { documents } from '../../scripts/check-docs-size';
 
 const ROADMAP = 'docs/roadmap.md';
 const DECISIONS = 'DESIGN.md';
 const OPERATIONS = 'docs/operations.md';
+const ON_GITHUB = 'https://github.com/svanschooten/ai-office/blob/master/';
 const markdown = (folder: string): string[] =>
   fs
     .readdirSync(folder)
@@ -54,26 +56,15 @@ it('names each guide in the guide for running the office', () => {
   expect([...new Set(linked)].sort()).toEqual(markdown('docs/guides').sort());
 });
 
-it.each([
-  ROADMAP,
-  DECISIONS,
-  OPERATIONS,
-  'README.md',
-  'SCHEMAS.md',
-  'CHANGELOG.md',
-  'docs/tutorial.md',
-  'docs/events.md',
-  'docs/positions.md',
-  ...markdown('docs/guides'),
-  ...markdown('docs/tickets'),
-  ...markdown('docs/archive'),
-  ...markdown('docs/decisions'),
-])('has only links that lead somewhere: %s', file => {
-  const broken = [...read(file).matchAll(/\]\((?!\w+:)([^)\s]+)\)/g)]
+it.each(documents('.'))('has only links that lead somewhere: %s', file => {
+  // The packages' pages on npm need the full address of a file here
+  const text = read(file).replaceAll(`](${ON_GITHUB}`, '](/');
+  const broken = [...text.matchAll(/\]\((?!\w+:)([^)\s]+)\)/g)]
     .map(([, link]) => link!)
     .filter(link => {
       const [to = '', anchor] = link.split('#');
-      const target = to === '' ? file : path.join(path.dirname(file), to);
+      const folder = to.startsWith('/') ? '.' : path.dirname(file);
+      const target = to === '' ? file : path.join(folder, to);
       if (!fs.existsSync(target)) return true;
       return anchor !== undefined && !anchors(target).includes(anchor);
     });

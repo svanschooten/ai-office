@@ -156,6 +156,10 @@ describe('the CLI against a remote office', () => {
     await cli('backend', 'vision', 'spare', 'some-vl');
     await cli('backend', 'private', 'spare', 'some-vl');
     await cli('backend', 'resume', 'spare');
+    // It runs on this machine, so no provider is asked
+    expect(await cli('backend', 'credit', 'spare')).toMatchObject([
+      { backend: 'spare', state: 'not_told' },
+    ]);
     await cli('backend', 'remove', 'spare');
     // A pasted key goes to secrets.yaml alone, even when the test fails;
     // the backend points nowhere, so nothing leaves this machine
@@ -354,6 +358,13 @@ describe('the CLI against a remote office', () => {
     await cli('notifications', 'show');
     await cli('notifications', 'on', 'sound');
     await cli('notifications', 'off', 'sound');
+    // Only a browser turns one on, and nothing here may send to a push service
+    expect(await cli('notifications', 'phone', 'list')).toEqual([]);
+    for (const what of ['test', 'remove']) {
+      const phone = ['notifications', 'phone', what, 'nobody'];
+      note(phone);
+      expect((await office.runCli(phone, laptop, remote)).code).toBe(3);
+    }
     // It says so when there is no terminal to show it
     const title = ['notifications', 'test', 'title'];
     note(title);
@@ -530,6 +541,16 @@ describe('the CLI against a remote office', () => {
     await office.status(id, 'proposed');
     expect((await cli('job', 'from-project', id, '--yes')).kind).toBe('job');
     await cli('project', 'cancel', id);
+  });
+
+  it('makes a backup, lists it and checks it', async () => {
+    const folder = path.join(office.work, 'backups');
+    fs.mkdirSync(folder);
+    expect(await cli('backup', 'folder', folder, '--yes')).toEqual({ folder });
+    expect(await cli('backup', 'keep', 'last', '3')).toMatchObject({ last: 3 });
+    const { name } = await cli('backup', 'make');
+    expect((await cli('backup', 'list')).items).toMatchObject([{ name }]);
+    expect(await cli('backup', 'check', name)).toMatchObject({ usable: true });
   });
 
   it('remembers what the user tells it', async () => {
@@ -779,6 +800,8 @@ describe('the CLI against a remote office', () => {
     // Of the machine they are typed on: `benchmark.e2e.ts` runs them
     note(['benchmark', 'run']);
     note(['benchmark', 'share']);
+    // Only on the office's own computer: `backup.e2e.ts` runs it
+    note(['backup', 'restore']);
     // The folders of the daemon's machine, from the laptop
     const { path: made, git } = await cli(
       'folder',

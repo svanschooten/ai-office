@@ -3,6 +3,7 @@
 import { nextTick, ref, watch } from 'vue';
 import { LOG_LINES, useDaemonLog } from '@/api/settings';
 import ErrorNote from '@/components/ErrorNote.vue';
+import BackupsPanel from '@/components/health/BackupsPanel.vue';
 import HealthChecks from '@/components/health/HealthChecks.vue';
 import RestartButtons from './RestartButtons.vue';
 
@@ -25,6 +26,7 @@ watch(
 <template>
   <div class="stack-3 tab-panel">
     <HealthChecks />
+    <BackupsPanel />
     <section class="panel stack-3">
       <header class="row">
         <h2 class="grow">Restart</h2>

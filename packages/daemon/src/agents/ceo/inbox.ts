@@ -307,9 +307,11 @@ function howToGoOn({ id, status, pauseReason }: Project): string {
   const reason =
     pauseReason === 'recovered_after_crash'
       ? 'was paused after a crash'
-      : status === 'paused'
-        ? 'is paused'
-        : 'was interrupted';
+      : pauseReason === 'restored'
+        ? 'was paused when the office was restored from a backup'
+        : status === 'paused'
+          ? 'is paused'
+          : 'was interrupted';
   return `${reason}. Run 'ai-office project resume ${id}' to continue.`;
 }
 

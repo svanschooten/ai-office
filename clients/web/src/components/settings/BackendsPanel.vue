@@ -12,6 +12,7 @@ import ErrorNote from '@/components/ErrorNote.vue';
 import ModelSelect from '@/components/ModelSelect.vue';
 import { useAction } from '@/lib/action';
 import { faultOf, keyLabel, limitsText } from '@/lib/backends';
+import BackendCredit from './BackendCredit.vue';
 import BackendForm from './BackendForm.vue';
 import ConnectProvider from './ConnectProvider.vue';
 import RemoveBackend from './RemoveBackend.vue';
@@ -207,6 +208,16 @@ function moveCeo() {
       </div>
     </div>
 
+    <section v-if="backends.data.value?.length" class="panel stack-3">
+      <header><h2>Credit left</h2></header>
+      <dl class="credits">
+        <template v-for="b in backends.data.value" :key="b.id">
+          <dt class="mono">{{ b.id }}</dt>
+          <dd><BackendCredit :id="b.id" /></dd>
+        </template>
+      </dl>
+    </section>
+
     <section class="panel stack-3">
       <header><h2>The CEO's model</h2></header>
       <p class="muted">
@@ -250,6 +261,9 @@ function moveCeo() {
   .url { display: block; }
 }
 tr[aria-current='true'] { background: color-mix(in srgb, var(--accent-fill) 14%, transparent); }
+.credits { margin: 0; display: grid; grid-template-columns: fit-content(40%) 1fr; gap: var(--space-2) var(--space-4); }
+.credits dt { overflow-wrap: anywhere; }
+.credits dd { margin: 0; }
 .nowrap { flex-wrap: nowrap; gap: 2px; justify-content: flex-end; }
 .ceo { align-items: flex-start; }
 .narrow { width: auto; min-width: 160px; }

@@ -101,6 +101,16 @@ describe.skipIf(!built)('serve.mjs', () => {
     expect(answer.headers['content-security-policy']).toMatch(/script-src 'self' 'sha256-/);
   });
 
+  it('serves what makes it an app, and never an old service worker', async () => {
+    const worker = await get(`${base}/sw.js`);
+    expect(worker.headers).toMatchObject({ 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache' });
+    const manifest = await get(`${base}/app.webmanifest`);
+    expect(manifest.headers['content-type']).toBe('application/manifest+json');
+    for (const { src } of (JSON.parse(manifest.body) as { icons: { src: string }[] }).icons) {
+      expect((await get(`${base}${src}`)).headers['content-type']).toBe('image/png');
+    }
+  });
+
   it('keeps its record in a folder that is not there yet', async () => {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'aio-web-record-'));
     const record = path.join(folder, 'office', 'web.json');

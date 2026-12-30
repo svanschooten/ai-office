@@ -28,6 +28,7 @@ import {
   takeLinkCode,
 } from './api/client';
 import App from './App.vue';
+import { startWorker } from './lib/push';
 import { router } from './router';
 
 const queryClient = new QueryClient({
@@ -45,6 +46,8 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+void startWorker();
 
 const code = takeLinkCode();
 if (code !== undefined) await signInWithLink(code);
