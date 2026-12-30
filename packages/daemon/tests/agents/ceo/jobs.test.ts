@@ -36,6 +36,15 @@ const START = call('task_start', { task_id: 'T1' });
 const WRITE = call('write_file', { path: 'sum.md', content: '# Sum\n' });
 const submit = (task = 'T1', summary = 'The sum is in sum.md') =>
   call('task_submit', { task_id: task, summary });
+/**
+ * What a worker does next, by what it did in this turn: for jobs that work
+ * side by side, whose calls come in any order.
+ */
+const nextStep = ({ messages }: FakeRequest): FakeReply => {
+  const turn = messages.slice(messages.lastIndexOf('"role":"user"'));
+  if (turn.includes('"name":"task_submit"')) return { text: 'noted' };
+  return turn.includes('"name":"task_start"') ? submit() : START;
+};
 const block = (reason: string) => call('task_block', { task_id: 'T1', reason });
 
 describe('a small job', { timeout: 30_000 }, () => {
@@ -46,7 +55,7 @@ describe('a small job', { timeout: 30_000 }, () => {
   let apps: OfficeApp[];
   let app: OfficeApp;
   /** What the worker answers next; after that it only talks. */
-  let script: FakeReply[];
+  let script: FakeReply[] | ((request: FakeRequest) => FakeReply);
   /** The worker answers nothing until this is resolved. */
   let held: Promise<void> | undefined;
   let working: FakeRequest[];
@@ -106,6 +115,7 @@ describe('a small job', { timeout: 30_000 }, () => {
       }
       working.push(request);
       await held;
+      if (typeof script === 'function') return script(request);
       return script.shift() ?? { text: 'noted' };
     };
     await boot();
@@ -431,16 +441,16 @@ describe('a small job', { timeout: 30_000 }, () => {
     fs.mkdirSync(other);
     let release!: () => void;
     held = new Promise(resolve => (release = resolve));
-    script = [START, submit()];
+    script = nextStep;
+    const before = working.length;
     const second = await start({ rootDirectory: other });
-    await eventually(() => expect(working.length).toBeGreaterThan(2));
+    await eventually(() => expect(working.length).toBeGreaterThan(before));
     expect(app.office.admission(second.id)).toBe('run');
     expect(app.office.queuedProjects()).toEqual([]);
 
     // Helped on, it waits for its turn, and gets it
     await app.ceo.jobs.goOn(first.id, { note: 'The last one' });
     expect(app.office.queuedProjects()).toEqual([first.id]);
-    script.push(START, submit());
     release();
     await became(second.id, 'completed');
     await became(first.id, 'completed');
