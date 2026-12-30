@@ -23,7 +23,7 @@ import { emitSafely } from './event-bus';
 
 export interface MessageServiceDeps {
   database: Database;
-  workers: Pick<WorkerRepository, 'listActive'>;
+  workers: Pick<WorkerRepository, 'listActive' | 'get'>;
   events?: EventSink | undefined;
 }
 
@@ -159,11 +159,12 @@ export class MessageService implements MessageBus {
   /**
    * The concrete recipients of an address, resolved now: a name or a
    * position becomes worker ids, so a later rename or hire changes nothing
-   * about messages already sent.
+   * about messages already sent. A worker reaches its own project, the CEO
+   * and the user, and nobody else, whatever address it uses.
    */
   async resolve(to: Address, from?: Address): Promise<Address[]> {
     if (to === 'ceo' || to === 'user') return [to];
-    const workers = (await this.deps.workers.listActive()).map(w => ({
+    const everyone = (await this.deps.workers.listActive()).map(w => ({
       id: w.config.id,
       name: w.config.name,
       position: w.config.position,
@@ -172,7 +173,30 @@ export class MessageService implements MessageBus {
       lead: w.config.lead === true,
       workstream: w.config.workstream,
     }));
-    const ids = (list: typeof workers): Address[] =>
+    const byWorker = from?.startsWith('worker:') === true;
+    // One that left is still the sender of news about its tasks
+    const sender = byWorker
+      ? await this.deps.workers.get(from!.slice('worker:'.length))
+      : undefined;
+    const home =
+      sender?.currentProject ?? sender?.config.current_project ?? undefined;
+    const workers = !byWorker
+      ? everyone
+      : everyone.filter(
+          w =>
+            `worker:${w.id}` === from ||
+            (home !== undefined && w.project === home)
+        );
+    const unknown = (reason: string) =>
+      new UnknownAddressError(
+        to,
+        byWorker
+          ? `${reason} in your project. ${whomToWrite(
+              workers.filter(w => `worker:${w.id}` !== from)
+            )}`
+          : reason
+      );
+    const ids = (list: typeof everyone): Address[] =>
       list.map(w => `worker:${w.id}` as const);
 
     const [kind, ...rest] = to.split(':');
@@ -187,15 +211,11 @@ export class MessageService implements MessageBus {
         if (found !== undefined) return ids([found]);
         // `worker:<position>` addresses everyone in that role. A worker
         // means its own project's; the CEO or the user, every project's.
-        const sender = workers.find(w => `worker:${w.id}` === from);
         const holders = workers.filter(
-          w =>
-            w.position === target &&
-            (sender?.project === undefined || w.project === sender.project) &&
-            `worker:${w.id}` !== from
+          w => w.position === target && `worker:${w.id}` !== from
         );
         if (holders.length > 0) return ids(holders);
-        throw new UnknownAddressError(to, 'no such worker or position');
+        throw unknown('no such worker or position');
       }
       case 'position': {
         const [position, project] = target.split('@');
@@ -203,7 +223,7 @@ export class MessageService implements MessageBus {
           w => w.position === position && w.project === project
         );
         if (found.length === 0) {
-          throw new UnknownAddressError(to, 'nobody holds that position');
+          throw unknown('nobody holds that position');
         }
         return ids(found);
       }
@@ -212,25 +232,25 @@ export class MessageService implements MessageBus {
         const managers = workers.filter(
           w => w.project === target && w.manager && `worker:${w.id}` !== from
         );
-        const sender = workers.find(w => `worker:${w.id}` === from);
+        const asker = workers.find(w => `worker:${w.id}` === from);
         const own =
-          sender === undefined || sender.manager
+          asker === undefined || asker.manager
             ? undefined
             : managers.find(
                 w =>
                   w.workstream !== undefined &&
-                  w.workstream === sender.workstream
+                  w.workstream === asker.workstream
               );
         const found = own ?? managers.find(w => w.lead) ?? managers[0];
         if (found === undefined) {
-          throw new UnknownAddressError(
-            to,
-            'the project has no project manager'
-          );
+          throw byWorker
+            ? unknown('no such project manager')
+            : new UnknownAddressError(to, 'the project has no project manager');
         }
         return ids([found]);
       }
       case 'project': {
+        if (byWorker && target !== home) throw unknown('no such project');
         const members = ids(workers.filter(w => w.project === target));
         return ['ceo' as Address, ...members].filter(a => a !== from);
       }
@@ -299,6 +319,18 @@ export class MessageService implements MessageBus {
       });
     }
   }
+}
+
+/** Told to a model whose message can't go where it wanted. */
+function whomToWrite(
+  team: readonly { id: string; name: string; position: string }[]
+): string {
+  const names = team.map(w => `${w.name} (${w.position}, '${w.id}')`);
+  return `You can write only to ${
+    names.length === 0
+      ? 'the CEO'
+      : `the workers of your own project: ${names.join(', ')}; and to the CEO`
+  } ('ceo'). Ask the user with ask_user.`;
 }
 
 function eventData(message: Message) {

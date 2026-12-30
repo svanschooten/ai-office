@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- **The web UI on your phone:** add it to your home screen, and turn on **Tell me on this phone** behind the bell to be told while it is closed, of the same things as in the browser. It needs an https address, such as the one of Tailscale Serve. The push service of the browser, such as Google's, passes a notification on and can't read it. `ai-office notifications phone` lists the phones, tests one and removes it, and signing a phone out ends its notifications. See [On your phone](docs/deployment.md#on-your-phone).
+- **Links and git files in a project:** the sandbox and the file tools now also protect the git folder that a `.git` *file* or link leads to, and what a link named `.env`, or another hidden name, leads to in the project. A `.git` that is a link can't be protected in the sandbox, so nothing runs in that project until you replace it with a file; the message says how. The same goes for worktrees inside a bare repository. See [the sandbox](SCHEMAS.md#execution-sandbox).
 - **Results of finished projects:** `ai-office project results` compares them by time, time at work, cost, tokens and models.
 - **What stands still:** `ai-office office doctor` names the projects that are paused or wait for you, since when, why, and the command that gets each going again.
 - **Starting with a missing backend:** `ai-office start` now says that the backend of your CEO isn't set up, which file to change and how. For other settings that name one that isn't there, the log and `ai-office office doctor` say which.
+- **Fixed: messages between projects:** a worker could send a message to a worker of another project, so text could reach a model that its project's rule doesn't allow. Workers now reach only their own project, the CEO and you. A message of another project that a worker still has goes to no model that project doesn't allow, and your inbox names it.
+- **The web UI on your phone:** add it to your home screen, and turn on **Tell me on this phone** behind the bell to be told while it is closed, of the same things as in the browser. It needs an https address, such as the one of Tailscale Serve. The push service of the browser, such as Google's, passes a notification on and can't read it. `ai-office notifications phone` lists the phones, tests one and removes it, and signing a phone out ends its notifications. See [On your phone](docs/deployment.md#on-your-phone).
 
 ## 0.7.0 (2026-12-30)
 
