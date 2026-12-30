@@ -465,11 +465,11 @@ describe('the art', () => {
   it('has every look of the things that change', () => {
     const { frames } = read('sprites/furniture.json') as { frames: Record<string, { footprint: unknown }> };
     const looks = [0, 1, 2, 3, 4, 5, 6, 9].flatMap(n => [
-      ...framesOf({ tray: n, thinking: n > 0, note: n > 0, undeliverable: n, plaques: 0, requests: n, unready: n > 0, proposals: n, delivered: n }),
+      ...framesOf({ tray: n, thinking: n > 0, note: n > 0, undeliverable: n, plaques: 0, requests: n, unready: n > 0, proposals: n, delivered: n, routines: n === 0 ? 'none' : n > 1 ? 'stopped' : 'on' }),
     ]);
     // One is drawn in the place of the other
     for (const [name, look] of looks) expect(frames[look]?.footprint).toEqual(frames[name]!.footprint);
-    expect(new Set(looks.map(([, look]) => look)).size).toBe(26);
+    expect(new Set(looks.map(([, look]) => look)).size).toBe(29);
     expect(framesOf(undefined)).toEqual(framesOf({ tray: 0, thinking: false, note: false, undeliverable: 0, plaques: 0 }));
     expect(Object.keys(frames)).toEqual(expect.arrayContaining(['plaque', 'crate', ...METER_FRAMES, ...DRAWER_FRAMES, ...RACK_FRAMES, ...BENCH_FRAMES, ...BOOK_FRAMES, ...SIGN_FRAMES]));
     for (const frame of SIGN_FRAMES) expect(frames[frame]?.footprint).toEqual(frames['sign-go-none']!.footprint);

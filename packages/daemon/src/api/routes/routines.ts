@@ -21,12 +21,14 @@ const Params = z.strictObject({
   id: z.string().regex(/^R\d+$/i, 'is not a routine'),
 });
 
+const NO_LIMIT = 'names no limit';
+const namesLimit = (budget: object) => Object.keys(budget).length > 0;
 const Budget = z
   .strictObject({
     tokens: z.number().int().positive().optional(),
     cost: z.number().positive().optional(),
   })
-  .refine(b => Object.keys(b).length > 0, 'names no limit');
+  .refine(namesLimit, NO_LIMIT);
 
 const Name = z.string().trim().min(1).max(200);
 const Description = z.string().trim().min(1).max(100_000);
@@ -62,8 +64,15 @@ const EditBody = z
     description: Description.optional(),
     rootDirectory: z.string().min(1).optional(),
     schedule: ScheduleResource.optional(),
-    /** Null for none of its own. */
-    budget: Budget.nullable().optional(),
+    /** Null for none of its own, or for one limit; one that isn't named stays. */
+    budget: z
+      .strictObject({
+        tokens: Budget.shape.tokens.nullable(),
+        cost: Budget.shape.cost.nullable(),
+      })
+      .refine(namesLimit, NO_LIMIT)
+      .nullable()
+      .optional(),
     position: Id.nullable().optional(),
     backend: Id.nullable().optional(),
     model: Id.nullable().optional(),

@@ -59,6 +59,17 @@ const DEFAULT_WORKER_QUESTIONS =
 const GENERATED_SECTIONS = new Set(
   ['Description', 'Details', 'Questions', 'Team Proposal'].map(sectionKey)
 );
+/** Those the office makes; the user or a worker added any other. */
+export const DOCUMENT_SECTIONS: ReadonlySet<string> = new Set([
+  ...GENERATED_SECTIONS,
+  ...[
+    'Worker Questions',
+    'Answers',
+    'Plan',
+    'Tasks',
+    'Done as a small job',
+  ].map(sectionKey),
+]);
 const DEFAULT_TASKS = '*No tasks yet.*';
 
 /** The user's name for the project, else the analysis' formal name. */
@@ -132,7 +143,10 @@ Status: {{status}}
       stepNumber: number;
     }) => Promise<undefined> = async () => undefined,
     /** The most workers a team may have, project managers included. */
-    private maxTeamSize: () => number | undefined = () => undefined
+    private maxTeamSize: () => number | undefined = () => undefined,
+    /** Whether the CEO may say that one worker can do a project. */
+    private mayBeJob: (projectId: ProjectId) => Promise<boolean> = async () =>
+      false
   ) {}
 
   public async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
@@ -150,6 +164,8 @@ Status: {{status}}
       prompt: (project: Project) => Promise<string>;
       /** Write the project document. */
       write: (project: Project, analysis: ProjectAnalysis) => Promise<unknown>;
+      /** The user turned the last proposal down. */
+      rejected?: boolean;
     }
   ): Promise<void> {
     const project = this.office.getProject(projectId);
@@ -165,6 +181,14 @@ Status: {{status}}
 
       if (project.namedByUser !== true) {
         project.name = analysis.formal_name || project.name;
+      }
+      // Only a small one, and not where the user chose a team before
+      if (
+        analysis.complexity_estimate !== 'low' ||
+        how.rejected === true ||
+        !(await this.mayBeJob(projectId))
+      ) {
+        analysis.one_worker = undefined;
       }
       project.details = analysis.details;
       takeQuestions(project, analysis);
@@ -261,6 +285,7 @@ Status: {{status}}
       prompt: project => this.reEvaluationPrompt(project, rejection),
       write: (project, analysis) =>
         this.updateProjectDocument(project, analysis),
+      rejected: rejection !== undefined,
     });
   }
 

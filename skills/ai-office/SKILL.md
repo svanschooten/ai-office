@@ -25,9 +25,9 @@ It spends tokens and writes in its folder. So first settle with the user what sh
 ai-office project create "<what to make, and when it is done>" --name <name> --dir <folder>
 ```
 
-It needs a token with the `approve` scope; without one the user runs it. If it says that the folder already holds office files, show the user which: they can give workers tools and the network.
+It needs a token with the `approve` scope; without one the user runs it. If the folder holds office files, show the user which: they can give workers tools and the network.
 
-For something small, `ai-office job start "<what to do>" --dir <folder>` has one worker do it, without a team or plan. Its result or question comes in the inbox; `ai-office job continue <id> "<their words>"` answers it, and `ai-office job to-project <id>` gives it a team. `ai-office routine add` repeats one at set times.
+For something small `ai-office job start "<what to do>" --dir <folder>` has one worker do it. Its result or question comes in the inbox; `ai-office job continue <id> "<their words>"` answers it, `ai-office job to-project <id>` gives it a team. If a proposal says one worker suffices, `ai-office job from-project <id>` does that. `ai-office routine add` repeats one at set times.
 
 ## Follow it
 

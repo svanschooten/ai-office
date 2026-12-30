@@ -1,6 +1,6 @@
 # Your first AI.Office project
 
-You give the office a task, approve the team and the plan it proposes, answer its questions and collect the result. This takes the small example of a blog post; anything that ends in files in a folder works the same way.
+You give the office a task, approve the team and the plan it proposes, answer its questions and collect the result. This takes the small example of a blog post; anything that ends in files in a folder works the same way. For something that one worker can do alone, a [small job](#something-smaller-or-every-week) is quicker.
 
 Each step is given for the terminal, and says where the same is **in the browser**. Use either, or both at once.
 
@@ -122,13 +122,15 @@ ai-office inbox reply <id> "Make it cheerful."
 
 When the plan is submitted, review it. It is also the Plan section of `.ai-office/project.md`.
 
+The plan may propose one or two [checkpoints](operations.md#checkpoints): moments when the work waits until you have looked. Approving the plan keeps them. `ai-office checkpoint drop` takes one away, and `ai-office checkpoint add` adds your own.
+
 ```bash
 ai-office approve plan
 ```
 
 To send it back instead: `ai-office reject plan --reason "Shorter, please"`.
 
-**In the browser:** the plan is on the project's page, with *Approve plan*, and *Reject* to send it back with a reason.
+**In the browser:** the plan is on the project's page, with *Approve plan*, and *Reject* to send it back with a reason. Its checkpoints are there too, to keep, change or drop.
 
 ## 7. Follow the work
 
@@ -154,6 +156,10 @@ ai-office message send worker:<name> "Keep it under 200 words."
 
 **In the browser:** the project's page has the board, the messages and the team, with pause and resume. **Building** shows everyone at work; click someone to talk to them.
 
+When the work reaches a checkpoint, it arrives in your inbox. `ai-office checkpoint show` tells what changed. Then `ai-office checkpoint approve` lets the work go on, and `ai-office checkpoint change "<what to change>"` has it done differently first.
+
+**In the browser:** the same is under **Inbox**, with *See what changed*, *Approve* and *Ask for a change*.
+
 If the work took a wrong turn, the office can take the files and the tasks back to an earlier [save point](operations.md#save-points):
 
 ```bash
@@ -172,7 +178,13 @@ ai-office project status
 ai-office events verify
 ```
 
-Look at the result in the folder. To have something changed, say what: the team goes on with it.
+Look at the result in the folder, or at what changed since you approved the plan:
+
+```bash
+ai-office save-point diff
+```
+
+To have something changed, say what: the team goes on with it.
 
 ```bash
 ai-office project change "Make the title larger"
@@ -188,16 +200,33 @@ ai-office project accept
 ai-office project archive
 ```
 
+**In the browser:** its page has *Accept*, *Ask for a change* and *Archive*, and *Files* shows what changed. **Audit** verifies the event log.
+
+## Something smaller, or every week
+
+A small job has one worker do something at once, in the folder you are in. There is no team or plan to approve, and the result comes in your inbox:
+
+```bash
+ai-office job start "Correct the spelling in the blog post"
+```
+
+A routine does a small job at set times, while the office is running. You approve it once:
+
+```bash
+ai-office routine add "Sum up what changed in this folder in weekly.md" --every monday --at 08:00
+```
+
+**In the browser:** *Small job* under **Projects**, and **Routines**.
+
+When you are done for the day, stop the office. Everything is there when you start it again:
+
 ```bash
 ai-office stop
 ```
 
-**In the browser:** its page has *Accept*, *Ask for a change* and *Archive*. **Audit** verifies the event log.
-
 ## Next
 
-- [Small jobs](operations.md#small-jobs): have one worker do something, without a team or a plan.
-- [Routines](operations.md#routines): have a small job or a project done at set times.
+- [Small jobs](operations.md#small-jobs), [routines](operations.md#routines) and [checkpoints](operations.md#checkpoints), with everything they can do.
 - [Position templates](../SCHEMAS.md#position-templates): hire your own kinds of worker.
 - [Running the daemon](operations.md) and [reaching it from another machine](deployment.md).
 - [CLI reference](cli.md).

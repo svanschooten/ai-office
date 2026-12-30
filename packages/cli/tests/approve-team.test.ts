@@ -24,5 +24,18 @@ describe('a proposal shown', () => {
 
     expect(lines[1]).toContain('[opens the network]');
     expect(lines[2]).not.toContain('network');
+    expect(lines).toHaveLength(3);
+  });
+
+  it('says when one worker can do it, and how', () => {
+    const lines = proposalLines({
+      projectId: 'p',
+      teamId: 'team-p',
+      status: 'proposed',
+      project_managers: 0,
+      slots: [],
+      smallJob: true,
+    });
+    expect(lines.at(-1)).toContain('ai-office job from-project p');
   });
 });

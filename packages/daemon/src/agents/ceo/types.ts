@@ -69,6 +69,12 @@ export const ProjectAnalysisSchema = z.object({
     .describe(
       'With more than one project manager: a short name for the workstream of each manager after the first'
     ),
+  one_worker: z
+    .boolean()
+    .optional()
+    .describe(
+      'true only when one worker can do all of it in one go, without a plan or a second look: one summary, one short text, one small script. Leave it out when in doubt, or when the user wants a team'
+    ),
   complexity_estimate: z
     .enum(['low', 'medium', 'high'])
     .describe('Estimated overall complexity of the project'),
