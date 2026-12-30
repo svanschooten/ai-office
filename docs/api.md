@@ -139,6 +139,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 |---|---|---|---|
 | `GET /connections` | The connections, with their tools as you agreed to them | `read` | `?cursor?` `?limit?` |
 | `POST /connections` | Add an MCP server and read its tools, which are all off at first | `admin` | `id` `service?` `url?` `local?` `api_key?` `api_key_env?` |
+| `GET /connection-services` | The services the office knows the address of | `admin` |  |
 | `GET /connections/{id}` | A connection | `read` |  |
 | `PATCH /connections/{id}` | Give a connection another key, which is tried first | `admin` | `api_key?` `api_key_env?` |
 | `DELETE /connections/{id}` | Remove a connection and its key; projects lose its tools | `admin` |  |
