@@ -3,7 +3,11 @@ import * as path from 'node:path';
 import { GUARD_ARGS, guardSandbox } from './bwrap-sandbox';
 import { openInternetOnly, problemOf } from './internet-only';
 import { failure, hostToolEnv, spawnBounded } from './process';
-import { findProtectedPaths, type ProtectedPath } from './protected-paths';
+import {
+  envFor,
+  findProtectedPaths,
+  type ProtectedPath,
+} from './protected-paths';
 import type { SandboxRoom } from './sandbox-room';
 import { withProtectedPaths } from './sandbox-turns';
 import {
@@ -71,7 +75,18 @@ export class BwrapRunner implements ExecutionRunner {
   ): Promise<string[]> {
     const workspace = resolveWorkspace(request.workspace);
     const network = request.network ?? this.config.network;
-    const env = sandboxEnv(this.config.env, request.env);
+    const protectedPaths =
+      found ??
+      (await findProtectedPaths(
+        workspace,
+        request.forbiddenPaths,
+        request.signal
+      ));
+    const env = sandboxEnv(
+      envFor(protectedPaths),
+      this.config.env,
+      request.env
+    );
     if (network === 'egress' && netFiles === undefined) {
       throw new Error('The internet needs a network of its own');
     }
@@ -126,13 +141,6 @@ export class BwrapRunner implements ExecutionRunner {
       SANDBOX_WORKSPACE
     );
     // Git and office folders stay read-only; secrets and databases are hidden.
-    const protectedPaths =
-      found ??
-      (await findProtectedPaths(
-        workspace,
-        request.forbiddenPaths,
-        request.signal
-      ));
     for (const entry of protectedPaths) {
       const target = `${SANDBOX_WORKSPACE}/${entry.rel}`;
       if (entry.mode === 'locked') {
