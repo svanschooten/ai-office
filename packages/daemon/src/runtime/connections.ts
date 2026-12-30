@@ -260,7 +260,7 @@ export class Connections
       key: signIn.access.token,
     });
     await this.record(id);
-    this.deps.signIns!.keep(id, signIn);
+    await this.deps.signIns!.replace(id, signIn);
     await this.store.setProblem(id, undefined);
     await this.took({ ...record, problem: undefined }, tools);
     await this.changed(id, 'key');
