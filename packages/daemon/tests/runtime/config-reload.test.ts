@@ -104,6 +104,31 @@ describe('hot reload', () => {
     });
   });
 
+  it('takes on a key changed or removed in secrets.yaml by hand', async () => {
+    const [id] = config.backends.ids() as [string];
+    const scheduler = (app.ceo as any).scheduler;
+    const refresh = vi.spyOn(scheduler, 'backendChanged');
+    const secrets = config.paths.secretsFile;
+    const write = (key: string) =>
+      fs.writeFileSync(secrets, `backends:\n  ${id}:\n    api_key: ${key}\n`);
+
+    write('made-up-1');
+    await soon(() => expect(refresh).toHaveBeenCalledTimes(1));
+    expect(config.backends.get(id)?.api_key).toBe('made-up-1');
+
+    write('[made-up-2');
+    await soon(async () =>
+      expect(await inbox()).toContain('Invalid secrets.yaml')
+    );
+    const told = JSON.stringify(await app.office.getDatabase().getInbox());
+    expect(told).not.toContain('made-up');
+    expect(config.backends.get(id)?.api_key).toBe('made-up-1');
+
+    fs.writeFileSync(secrets, 'backends: {}\n');
+    await soon(() => expect(refresh).toHaveBeenCalledTimes(2));
+    expect(config.backends.get(id)?.api_key).toBeUndefined();
+  });
+
   it('keeps the running config when a file is invalid, and says so', async () => {
     const before = config.backends.ids();
 
