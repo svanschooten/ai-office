@@ -68,6 +68,14 @@ export class SignInKeeper {
     this.ended.delete(id);
   }
 
+  /** Keep it in place of the one before, which is withdrawn at Google. */
+  async replace(id: string, signIn: KeptSignIn): Promise<void> {
+    const before = this.deps.secrets.signIn(id);
+    this.keep(id, signIn);
+    // Not when it is the same Google project's: that grant is in use
+    if (before !== undefined) await this.withdraw(before);
+  }
+
   /** Forget the access token: the next call gets a new one. */
   renew(id: string): void {
     this.access.delete(id);

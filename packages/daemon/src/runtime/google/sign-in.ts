@@ -317,8 +317,9 @@ export class GoogleSignIn implements SignInService {
         await this.deps.connections.addSignedIn(id, url, signIn);
       }
     } catch (error) {
-      // Nothing keeps it; one that signs in again may still use the grant
-      if (!again) await this.deps.keeper.withdraw(keys);
+      // Nothing keeps it. Not withdrawn where another sign-in uses the grant,
+      // as the one before does when signing in again failed
+      await this.deps.keeper.withdraw(keys);
       throw error;
     }
     return asked.filter(r => !given.includes(r)).map(r => r.text);

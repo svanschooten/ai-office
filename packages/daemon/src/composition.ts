@@ -598,6 +598,7 @@ export function createOffice(
     checkServer: (was, is) => checkServer(was, is, paths.home),
     serverRisks,
     backends: config.backends,
+    secrets: config.secrets,
     events,
     notify: notifyOnce,
     apply: next => {

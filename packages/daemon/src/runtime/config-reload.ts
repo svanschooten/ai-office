@@ -1,6 +1,6 @@
 /**
- * Hot reload of `config.yaml` and `backends.yaml`: watched, validated and
- * swapped in. An invalid file keeps the running configuration and puts a
+ * Hot reload of `config.yaml`, `backends.yaml` and the keys of backends in
+ * `secrets.yaml`: watched, validated and swapped in. An invalid file keeps the running configuration and puts a
  * notice in the user's inbox. Clients change `config.yaml` through `update`,
  * which writes the file and applies it the same way (ADR-027).
  */
@@ -15,6 +15,7 @@ import {
 } from '@svanschooten/ai-office-core/config/loader';
 import { checkSearchKeyVariable } from '@svanschooten/ai-office-core/config/key-variables';
 import type { BackendsStore } from '@svanschooten/ai-office-core/config/backends';
+import type { SecretStore } from '@svanschooten/ai-office-core/config/secret-store';
 import type { GlobalConfig } from '@svanschooten/ai-office-core/config';
 import { GlobalConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
 import {
@@ -106,6 +107,7 @@ export interface ConfigReloadDeps {
   /** What new `server` settings open further. */
   serverRisks: (was: ServerSettings, is: ServerSettings) => Risk[];
   backends: BackendsStore;
+  secrets: Pick<SecretStore, 'filePath' | 'problem'>;
   /** Push the changed config into what copied it. */
   apply: (global: GlobalConfig) => void;
   /** A backend in the file changed. */
@@ -131,7 +133,11 @@ export class ConfigReloader {
 
   watch(): void {
     const files = new Set(
-      [this.deps.configFile, this.deps.backendsFile].map(f => path.basename(f))
+      [
+        this.deps.configFile,
+        this.deps.backendsFile,
+        this.deps.secrets.filePath,
+      ].map(f => path.basename(f))
     );
     this.watcher ??= watchFolder(
       path.dirname(this.deps.configFile),
@@ -146,8 +152,12 @@ export class ConfigReloader {
     await watcher?.close();
   }
 
-  /** Read both files now. */
+  /** Read the files now. */
   reload(): void {
+    this.attempt(this.deps.secrets.filePath, () => {
+      const problem = this.deps.secrets.problem();
+      if (problem !== undefined) throw new Error(problem);
+    });
     this.attempt(this.deps.backendsFile, () => this.reloadBackends());
     this.attempt(this.deps.configFile, () => {
       if (this.reloadGlobal()) {
