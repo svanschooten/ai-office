@@ -286,7 +286,7 @@ describe('a tool that asks', () => {
     );
     expect(mcp.calls).toEqual([]);
     expect((await service.calls.get(id)).state).toBe('closed');
-    expect(told[0]!.markdown).toContain('was not sent');
+    expect(told[0]!.markdown).toContain('Nothing was sent for your call');
     expect((await question(id)).status).toBe('completed');
   });
 

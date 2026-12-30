@@ -386,7 +386,7 @@ export class ConnectionCalls implements ConnectionCallService {
     await this.deps.answered(call.id);
     await this.record(call, 'closed', 'system');
     if (tellWorker) {
-      await this.tell(call, `${whichCall(call)} was not sent: ${why}.`);
+      await this.tell(call, `Nothing was sent for ${whichCall(call)}: ${why}.`);
     }
   }
 
