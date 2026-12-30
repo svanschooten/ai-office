@@ -365,7 +365,8 @@ describe('findProtectedPaths', () => {
 
       write('data/w.db');
       fs.symlinkSync('../data/w.db', at('.ai-office/w.db'));
-      expect(await list()).toEqual(['data locked', 'data/w.db hidden']);
+      // Its folder too: code could make the files that SQLite reads beside it
+      expect(await list()).toEqual(['data readonly', 'data/w.db hidden']);
     });
 
     it('protects the git folder in the project that a .git file names', async () => {
@@ -394,7 +395,6 @@ describe('findProtectedPaths', () => {
       git(at('.bare'), 'worktree', 'add', '-q', '../main', commit);
       expect(await list()).toEqual([
         '.bare readonly',
-        '.bare/worktrees/main readonly',
         'main locked',
         'main/.git readonly',
       ]);
@@ -404,7 +404,7 @@ describe('findProtectedPaths', () => {
       write('.git/modules/lib/HEAD');
       write('lib/.git', 'gitdir: ../.git/modules/lib\n');
       write('copy/.git', `gitdir: ${outside}/worktrees/copy\n`);
-      // As a project without .git
+      // Made, so that code can't make it
       write('stale/.git', 'gitdir: ../gone\n');
       write('file/.git', 'gitdir: ../stale/.git/gone\n');
       expect(await list()).toEqual([
@@ -413,6 +413,7 @@ describe('findProtectedPaths', () => {
         'copy/.git readonly',
         'file locked',
         'file/.git readonly',
+        'gone readonly',
         'lib locked',
         'lib/.git readonly',
         'stale locked',
@@ -427,6 +428,50 @@ describe('findProtectedPaths', () => {
       await expect(findProtectedPaths(project)).rejects.toThrow(
         /\.git leads through through, which is a link/
       );
+    });
+
+    it('protects what the settings of git and a link in .git lead to', async () => {
+      git(project, 'init', '-q');
+      git(project, 'config', 'core.hooksPath', '.husky/_');
+      git(project, 'config', 'include.path', '../more');
+      await expect(findProtectedPaths(project)).rejects.toThrow(
+        /\.git\/config leads to more, which isn't there/
+      );
+      write('more', '[core]\nhooksPath = tools/hooks\n');
+      write('lint.sh');
+      fs.symlinkSync('../../lint.sh', at('.git/hooks/pre-commit'));
+      expect(await list()).toEqual([
+        '.git readonly',
+        '.husky readonly',
+        'lint.sh readonly',
+        'more readonly',
+        'tools locked',
+        'tools/hooks readonly',
+      ]);
+    });
+
+    it('refuses what it cannot protect, and says why', async () => {
+      const refused = (why: RegExp) =>
+        expect(findProtectedPaths(project)).rejects.toThrow(why);
+      git(project, 'init', '-q');
+      git(project, 'config', 'core.hooksPath', '.');
+      await refused(/leads to the project folder itself/);
+      git(project, 'config', 'core.hooksPath', 'now/hooks');
+      fs.symlinkSync('v1', at('now'));
+      await refused(/leads through now, which is a link/);
+      fs.rmSync(at('.git'), { recursive: true });
+      git(project, 'init', '-q', '--bare', '.');
+      await refused(/has the files of a git repository in it/);
+    });
+
+    it('refuses a project that is a part of a git folder, not one beside its parts', async () => {
+      git(outside, 'init', '-q', '--bare');
+      await expect(
+        findProtectedPaths(path.join(outside, 'hooks'))
+      ).rejects.toThrow(/is a part of the git folder/);
+      const main = path.join(outside, 'main');
+      fs.mkdirSync(main);
+      expect(await findProtectedPaths(main)).toHaveLength(1);
     });
 
     it('refuses a git folder with the work in it', async () => {
