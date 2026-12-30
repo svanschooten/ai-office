@@ -344,6 +344,12 @@ The office sends exactly what you saw, once, and the worker gets the answer. Wit
 
 **In the web UI** you add a connection and turn on its tools in **Settings, Tools**, and in the building at the workbench in the engine room. A project's page and its floor sign show under *From outside* what it has, let you change that, and list what went out. The forms for a new project, a small job and a routine have the same choice.
 
+### A call in the web UI and the building
+
+- **What a tool may do** is set under **Settings, Tools**: press **Tools** on the connection, and choose *Off*, *Ask first* or *Allowed* for each. **All tools at once** sets them together, but never turns on one that changed since you agreed: read that one and set it by itself. Choosing *Allowed* for a tool that doesn't say it only reads asks you to confirm it.
+- **GitHub** is added with only reading, unless you choose **Also tools that send** in the form.
+- **A call that waits** is a card in the **Inbox**, on its project's page, and in the building in your tray, in the mail room and in the chat with the worker. It has everything that will be sent; when that is long, scroll in its box. Press **Allow this call**, or **Refuse** and say why if you like. **Remember for this tool** does what `--remember` does, and takes the scope `admin`. There is no reply to write and nothing to dismiss: the card goes when you put it away after your answer, or when you leave the page.
+
 - **What a service says is not trusted.** What a tool answers is marked as from outside, like a web page. It can still fool a model, so think of who can write there: anyone can open an issue in a public repository.
 - **What workers read goes to the models they run on.** `ai-office connection project <project>` shows which backends those are.
 - **The web is on beside it.** So a worker that was fooled can put what it read in an address it opens. `ai-office connection log <project>` shows every call, address and search since the project had a connection. What code does in a sandbox with a network isn't in there. `ai-office connection web <project> off` turns the web off for a project, also in the sandbox.

@@ -103,6 +103,7 @@ vi.mock('@/api/queries', () => ({
   useOutside: () => ({ data: ref({ connections: [], web: true, backends: [] }), error: ref(null) }),
   useConnections: () => ({ data: ref([]), error: ref(null) }),
   useOutgoing: () => ({ data: ref([]), error: ref(null) }),
+  useConnectionCalls: () => ({ data: ref([]), isPending: ref(false), error: ref(null) }),
   useSnapshot: () => ({ data: office, error: ref(null) }),
   CHAT_CAP: 100,
   HISTORY_CAP: 500,

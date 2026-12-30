@@ -1,6 +1,6 @@
 import type { Message } from '@svanschooten/ai-office-contract';
 import { describe, expect, it } from 'vitest';
-import { chatOf, openQuestion, progressOf, subjectOf, unread } from '@/lib/chat';
+import { chatOf, isCall, openQuestion, progressOf, subjectOf, unread } from '@/lib/chat';
 
 const message = (id: string, seq: number, more: Partial<Message> = {}) =>
   ({ id, seq, subject: 'Hello', markdown: id, intent: 'request', status: 'completed', ...more }) as Message;
@@ -29,6 +29,12 @@ describe('a chat with a worker', () => {
   it('knows the question that is open and what is still in the inbox', () => {
     expect(openQuestion(lines)?.id).toBe('q2');
     expect(unread(lines).map(m => m.id)).toEqual(['reply']);
+  });
+
+  it('takes no call of a tool for a question to answer', () => {
+    const call = message('c', 9, { status: 'awaiting_user', metadata: { connectionCall: 'c' } });
+    expect(isCall(call)).toBe(true);
+    expect(openQuestion([{ message: call, mine: false }])).toBeUndefined();
   });
 
   it('says how far a message has come', () => {
