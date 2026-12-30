@@ -4,11 +4,13 @@
 
 ## 0.7.1 (2026-12-30)
 
-Two fixes that keep projects and your git safer. Update if you have 0.7.0.
+Fixes that keep projects and your git safer, and one for the web UI on a phone. Update if you have 0.7.0.
 
 Stop the office, run `npm install -g @svanschooten/ai-office@latest`, and start it again. The database stays as it is, so 0.7.0 can still open it.
 
 ### Fixed
+
+- **The menu on a phone** closes when you tap beside it.
 
 ## 0.7.0 (2026-12-30)
 
