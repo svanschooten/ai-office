@@ -6,6 +6,7 @@ import { AIOfficeError } from '@svanschooten/ai-office-core/errors';
 import {
   FsPolicy,
   assertWriteAllowed,
+  listFolderGuarded,
   readBytesGuarded,
   readFileGuarded,
   resolveInside,
@@ -185,7 +186,10 @@ export const createWriteFileTool = (
         append || existingBytes === 0
           ? undefined
           : lineCount(rootDirectory, fullPath, effective);
-      writeFileGuarded(rootDirectory, fullPath, content, { append });
+      writeFileGuarded(rootDirectory, fullPath, content, {
+        append,
+        policy: effective,
+      });
       const notes = [
         ...(replaced === undefined
           ? []
@@ -252,7 +256,11 @@ export const createListFilesTool = (
       if (!fs.statSync(fullPath).isDirectory()) {
         throw new Error(`Not a directory: ${resolvedPath}`);
       }
-      const files = fs.readdirSync(fullPath).filter(name => {
+      const files = listFolderGuarded(
+        rootDirectory,
+        fullPath,
+        effective
+      ).filter(name => {
         try {
           resolveInside(rootDirectory, path.join(fullPath, name), {
             policy: effective,
