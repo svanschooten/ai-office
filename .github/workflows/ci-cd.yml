@@ -47,6 +47,13 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
+      - name: Warn about documents that get long
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          BASE: origin/${{ github.base_ref }}
+        run: npm run check:docs-size -- "$BASE"
+
       - name: Lint
         run: npm run lint
 

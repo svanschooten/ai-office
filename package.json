@@ -37,6 +37,7 @@
     "generate:openapi": "tsx packages/daemon/src/scripts/generate-openapi.ts && tsx packages/contract/scripts/generate-client.ts",
     "generate:docs": "tsx scripts/generate-docs.ts",
     "check:docs": "tsx scripts/generate-docs.ts --check",
+    "check:docs-size": "tsx scripts/check-docs-size.ts",
     "check:bench": "tsc -p tests/bench",
     "check:shared-benchmarks": "tsx scripts/check-shared-benchmarks.ts",
     "bench:scheduler": "tsx tests/bench/scheduler.ts",

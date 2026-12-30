@@ -14,5 +14,20 @@ Documents grow a little with each change, and nobody notices. From 0.3.0 to 0.7.
 - The skill for assistants keeps its hard limit: a model reads all of it each time.
 - Left out: generated files such as `docs/cli.md`, and the archive.
 
+How it works, and when to raise a number, is in
+[Testing](../testing.md#when-a-document-gets-long). In short: the numbers are in
+`scripts/docs-size.json`. Raise one when all of the text is of use and belongs together, in the
+same pull request, and say why there.
+
+Decided along the way:
+
+- The numbers started from the lengths of 30 December 2026 with about 15% room. A document
+  without a number of its own may have 1,000 words.
+- Only a document that the change made longer gets a warning. Otherwise every pull request
+  would warn about what somebody else wrote.
+- `docs/benchmarks.md` is generated too, and changelogs grow by nature: both are left out.
+- A change to any Markdown file now runs the job with these checks. Before, one to `design/`,
+  `skills/` or `clients/web/README.md` didn't.
+
 It comes after the [first cleanup](docs-cleanup.md), so that the numbers start from short
 documents. A script measures length; whether a text is still of use is for the cleanup.
