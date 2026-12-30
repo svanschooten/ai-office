@@ -10,6 +10,7 @@ Stop the office, run `npm install -g @svanschooten/ai-office@latest`, and start 
 
 ### Fixed
 
+- **Projects stay apart:** a worker's messages reach only the workers of its own project, the CEO and you. The rule for where a project's text may go now also holds for each message that a worker reads.
 - **The menu on a phone** closes when you tap beside it.
 
 ## 0.7.0 (2026-12-30)
