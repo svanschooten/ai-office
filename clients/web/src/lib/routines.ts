@@ -1,7 +1,9 @@
 /** Routines as the UI shows and takes them. Days and times are by the clock of the office's computer. Pure. */
+import type { TextRule } from './text-rule';
 import type { Routine, RoutineRun, Schedule } from '@svanschooten/ai-office-contract';
 import { CircleCheck, CircleOff, CircleSlash, CircleX, Loader, Pause, Repeat, TriangleAlert } from '@lucide/vue';
 import { tokens } from './format';
+import { copyGrant, sameGrants, startOutside, unfinished, UNFINISHED, type Grant } from './outside';
 import { limitsOf, type TypedLimits } from './result';
 import type { StateLook } from './states';
 
@@ -111,12 +113,17 @@ export interface TypedRoutine {
   backend: string;
   model: string;
   limits: TypedLimits;
+  connections: Grant[];
+  web: boolean;
+  /** Empty for the office's setting. */
+  textRule: TextRule | '';
 }
 
 export const emptyRoutine = (): TypedRoutine => ({
   kind: 'job', name: '', description: '', rootDirectory: '',
   every: 'week', weekdays: ['monday'], monthDays: '1', at: ['08:00'],
   position: '', backend: '', model: '', limits: { cost: '', tokens: '' },
+  connections: [], web: true, textRule: '',
 });
 
 export function typedOf(routine: Routine): TypedRoutine {
@@ -135,6 +142,9 @@ export function typedOf(routine: Routine): TypedRoutine {
     backend: routine.backend ?? '',
     model: routine.model ?? '',
     limits: { cost: String(routine.budget?.cost ?? ''), tokens: String(routine.budget?.tokens ?? '') },
+    connections: (routine.connections ?? []).map(copyGrant),
+    web: routine.web !== false,
+    textRule: routine.textRule ?? '',
   };
 }
 
@@ -164,6 +174,9 @@ export interface Plan {
   position?: string;
   backend?: string;
   model?: string;
+  connections?: Grant[];
+  web?: false;
+  textRule?: TextRule;
 }
 
 /** Without a name it is called after what it does. */
@@ -183,6 +196,7 @@ export function planOf(typed: TypedRoutine): { plan: Plan } | { problem: string 
   if (problem !== undefined) return { problem };
   const job = typed.kind === 'job';
   if (!job && limits === undefined) return { problem: 'Give a limit in dollars or tokens: nobody looks when a team starts by itself.' };
+  if (unfinished(typed.connections)) return { problem: UNFINISHED };
   // The office takes a backend only with one of its models
   if (job && typed.backend !== '' && typed.model.trim() === '') return { problem: 'Choose a model of that backend.' };
   return {
@@ -195,6 +209,7 @@ export function planOf(typed: TypedRoutine): { plan: Plan } | { problem: string 
       ...(limits === undefined ? {} : { budget: limits }),
       ...(job && typed.position !== '' ? { position: typed.position } : {}),
       ...(job && typed.backend !== '' ? { backend: typed.backend, model: typed.model.trim() } : {}),
+      ...startOutside(typed),
     },
   };
 }
@@ -213,5 +228,8 @@ export function changesOf(before: Routine, after: Plan): Record<string, unknown>
   if (was.cost !== is.cost || was.tokens !== is.tokens) {
     changes['budget'] = after.budget === undefined ? null : { cost: is.cost ?? null, tokens: is.tokens ?? null };
   }
+  if (!sameGrants(before.connections ?? [], after.connections ?? [])) changes['connections'] = after.connections ?? null;
+  if ((before.web ?? true) !== (after.web ?? true)) changes['web'] = after.web ?? true;
+  if (before.textRule !== after.textRule) changes['textRule'] = after.textRule ?? null;
   return changes;
 }

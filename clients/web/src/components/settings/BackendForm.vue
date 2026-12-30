@@ -3,8 +3,8 @@
  * Add a backend, or change one. A key typed here is kept in secrets.yaml,
  * readable by the office's user alone, and never shown again.
  */
-import type { Backend } from '@svanschooten/ai-office-contract';
-import { computed, reactive, watch } from 'vue';
+import { allPages, type Backend } from '@svanschooten/ai-office-contract';
+import { computed, reactive, ref, watch } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';
 import ErrorNote from '@/components/ErrorNote.vue';
@@ -20,7 +20,9 @@ const form = reactive(fieldsOf(props.backend));
 watch(
   () => [open.value, props.backend] as const,
   ([isOpen, backend]) => {
-    if (isOpen) Object.assign(form, fieldsOf(backend));
+    if (!isOpen) return;
+    Object.assign(form, fieldsOf(backend));
+    asked.value = '';
   }
 );
 
@@ -28,6 +30,26 @@ const editing = computed(() => props.backend !== undefined);
 const { busy, error, run } = useAction();
 /** The stored key doesn't go along to another server. */
 const keyAgain = computed(() => needsKeyAgain(props.backend, form.url));
+
+const asking = useAction();
+const asked = ref('');
+/** Fills the form in; nothing is saved yet. */
+async function askProvider() {
+  const { backend } = props;
+  if (backend === undefined) return;
+  asked.value = '';
+  await asking.run(async () => {
+    const models = await allPages(query => api.getBackendsByIdModels(backend.id, query));
+    if (models.every(m => m.private === undefined)) {
+      asked.value = "This provider doesn't say which of its models are private. Name them yourself, after a look at what it promises.";
+      return;
+    }
+    const listed = models.filter(m => m.private).map(m => m.id);
+    form.marked = listed.length === 0 ? 'none' : 'some';
+    form.privateModels = listed.join(', ');
+    asked.value = `${listed.length} of its ${models.length} models. Save to mark them.`;
+  }, []);
+}
 
 async function save() {
   const { backend } = props;
@@ -150,6 +172,30 @@ async function save() {
           />
           <span class="hint">As the backend lists them, with commas in between.</span>
         </label>
+      </div>
+      <p v-if="backend?.local" class="hint">This backend is on your computer or network, so its models may get the text of every project.</p>
+      <div v-else class="two">
+        <label class="field">
+          <span class="label">Models marked private</span>
+          <select v-model="form.marked" class="select" name="private">
+            <option value="none">None</option>
+            <option value="all">All of them</option>
+            <option value="some">Only these</option>
+          </select>
+          <span class="hint">
+            For projects whose text may only go to local and private models. Mark those whose provider says that it keeps no text: the office takes its word for it.
+            Another address takes the marks away.
+          </span>
+        </label>
+        <div class="stack">
+          <label v-if="form.marked === 'some'" class="field">
+            <span class="label">Ids of private models</span>
+            <textarea v-model="form.privateModels" class="textarea mono" name="private-models" rows="3" required />
+          </label>
+          <button v-if="editing" type="button" class="button small" :disabled="asking.busy.value" @click="askProvider">Mark what the provider lists as private</button>
+          <p v-if="asked" class="hint" role="status">{{ asked }}</p>
+          <ErrorNote :error="asking.error.value" />
+        </div>
       </div>
       <div class="two">
         <label class="field">

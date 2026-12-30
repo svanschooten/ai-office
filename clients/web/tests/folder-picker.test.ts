@@ -3,8 +3,8 @@ import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-const api = vi.hoisted(() => ({ postProjects: vi.fn(), getFolders: vi.fn(), postFolders: vi.fn() }));
-vi.mock('@/api/client', () => ({ describeError: (e: Error) => e.message, api }));
+const api = vi.hoisted(() => ({ postProjects: vi.fn(), getFolders: vi.fn(), postFolders: vi.fn(), getConnections: vi.fn(async () => ({ items: [] })) }));
+vi.mock('@/api/client', () => ({ describeError: (e: Error) => e.message, api, may: () => false }));
 
 const { default: NewProjectForm } = await import('@/components/NewProjectForm.vue');
 const { forgetNewProject, newProject } = await import('@/lib/drafts');

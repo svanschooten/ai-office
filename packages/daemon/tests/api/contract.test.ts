@@ -85,6 +85,7 @@ describe('API contract', () => {
       .map(r => `${r.forProjects} ${r.method} ${r.path}`)
       .sort();
     expect(open).toEqual([
+      'filtered get /connection-calls',
       'filtered get /events',
       'filtered get /inbox',
       'filtered get /lessons/proposals',

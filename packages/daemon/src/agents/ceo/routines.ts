@@ -166,7 +166,7 @@ export class Routines implements RoutineService {
           `An office can have ${MAX_ROUTINES} routines at most`
         );
       }
-      const checked = this.checked(plan);
+      const checked = await this.checked(plan);
       const routine = await this.repo.add({
         ...checked,
         status: 'on',
@@ -194,7 +194,7 @@ export class Routines implements RoutineService {
         const none = Object.values(budget).every(limit => limit === undefined);
         given.budget = none ? undefined : budget;
       }
-      const checked = this.checked({ ...routine, ...given });
+      const checked = await this.checked({ ...routine, ...given });
       Object.assign(routine, checked);
       if (
         given.rootDirectory !== undefined ||
@@ -355,6 +355,7 @@ export class Routines implements RoutineService {
     { number }: RoutineRun
   ): Promise<Project> {
     const { rootDirectory, kind, position, backend, model, budget } = routine;
+    const { connections, web, textRule } = routine;
     const day = this.now();
     const params = {
       name: `${routine.name}, ${dateOf(day)}`,
@@ -362,6 +363,9 @@ export class Routines implements RoutineService {
       rootDirectory,
       // Only what the user has seen; when it changed since, it is refused
       acceptOfficeFiles: fingerprint(rootDirectory) === routine.officeFiles,
+      connections,
+      web,
+      textRule,
     };
     if (kind === 'job') {
       return this.jobs.start({ ...params, position, backend, model, budget });
@@ -606,7 +610,7 @@ export class Routines implements RoutineService {
   }
 
   /** The plan with its texts trimmed, or why it can't be. */
-  private checked(plan: RoutinePlan): RoutinePlan {
+  private async checked(plan: RoutinePlan): Promise<RoutinePlan> {
     const need = (field: 'name' | 'description', what: string) => {
       const text = nonEmpty(plan[field].trim());
       if (text === undefined) throw new ValidationError(field, what);
@@ -641,7 +645,10 @@ export class Routines implements RoutineService {
       }
     }
     this.projects.requireFolder(plan.rootDirectory);
-    if (kind === 'job') this.jobs.hireFor(plan);
+    await this.projects.requireOutside(plan.rootDirectory, plan);
+    const textRule = plan.textRule ?? this.ctx.globalConfig.privacy.text_rule;
+    if (kind === 'job') this.jobs.hireFor({ ...plan, textRule });
+    else this.ctx.requireCeoMayRead(textRule);
     return {
       kind,
       name: need('name', 'must have a word'),
@@ -652,6 +659,11 @@ export class Routines implements RoutineService {
       position,
       backend,
       model,
+      connections:
+        plan.connections?.length === 0 ? undefined : plan.connections,
+      // On is what goes without it
+      web: plan.web === false ? false : undefined,
+      textRule: plan.textRule,
     };
   }
 

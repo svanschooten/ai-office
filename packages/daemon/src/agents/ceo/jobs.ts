@@ -62,7 +62,10 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
       }
       const root = params.rootDirectory;
       this.projects.requireJobFolder(root, params.acceptOfficeFiles);
-      const hire = this.hireFor(params);
+      const textRule =
+        params.textRule ?? this.ctx.globalConfig.privacy.text_rule;
+      const hire = this.hireFor({ ...params, textRule });
+      await this.projects.requireOutside(root, params);
       await this.ctx.hiring.requireRoom(1);
 
       const now = new Date().toISOString();
@@ -76,6 +79,7 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
         rootDirectory: root,
         budget: params.budget,
         withoutMemory: params.withoutMemory,
+        textRule,
         status: 'staffing',
         createdAt: now,
         updatedAt: now,
@@ -84,6 +88,7 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
       await state.set(hireKey(project.id), JSON.stringify(hire));
       try {
         await this.projects.addProject(project);
+        await this.projects.giveOutside(project.id, params);
         await this.begin(project);
       } catch (error) {
         // Nothing was done yet, so nothing of it stays
@@ -150,6 +155,7 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
       this.ctx.requireRunning();
       const project = this.job(id);
       this.ctx.requireAwayFromOffice(project);
+      this.ctx.requireCeoMayRead(project.textRule ?? 'anywhere');
       this.projects.requireProjectFolder(project);
       const tasks = await this.ctx.office.getDatabase().tasks.list(id);
       const note = tasks
@@ -205,7 +211,7 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
           `Project ${id} has checkpoints, which a small job can't have: its result comes to you when it is done. Drop them first: ai-office checkpoint list`
         );
       }
-      const hire = this.hireFor({ rootDirectory: project.rootDirectory });
+      const hire = this.hireFor(project);
       await this.ctx.hiring.requireRoom(1);
       const brief = await this.projects.briefOf(project);
       const team = office.getTeam(project.teamId ?? '');
@@ -368,9 +374,7 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
     await this.ctx.hiring.requireRoom(1);
     const kept = await database.state.get(hireKey(project.id));
     const hire =
-      kept === undefined
-        ? this.hireFor({ rootDirectory: project.rootDirectory })
-        : (JSON.parse(kept) as Hire);
+      kept === undefined ? this.hireFor(project) : (JSON.parse(kept) as Hire);
     return this.ctx.hiring.hireForJob(project, {
       template_id: hire.position,
       backend: hire.backend,
@@ -383,7 +387,7 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
   hireFor(
     params: Pick<
       StartJobParams,
-      'rootDirectory' | 'position' | 'backend' | 'model'
+      'rootDirectory' | 'position' | 'backend' | 'model' | 'textRule'
     >
   ): Hire {
     const id = params.position ?? JOB_TEMPLATE_ID;
@@ -403,17 +407,19 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
         "is missing: give both a backend and a model, or neither for the position's own"
       );
     }
-    const { config } = this.ctx;
+    const rule = params.textRule ?? 'anywhere';
+    const usual = this.ctx.modelFor(position, rule);
     const hire = {
       position: id,
-      backend: params.backend ?? position.default_backend ?? config.backend,
-      model: params.model ?? position.default_model ?? config.model,
+      backend: params.backend ?? usual.backend,
+      model: params.model ?? usual.model,
     };
     try {
       this.ctx.models(hire.backend, hire.model);
     } catch (error) {
       throw new UnprocessableError(errorMessage(error));
     }
+    this.ctx.requireMayRead(rule, hire.backend, hire.model, 'its worker');
     return hire;
   }
 

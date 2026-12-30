@@ -4,6 +4,8 @@ import type { Project } from '@svanschooten/ai-office-contract';
 import { usePendingStaff, useUsage } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
+import ProjectOutside from '@/components/outside/ProjectOutside.vue';
+import ProjectTextRule from '@/components/outside/ProjectTextRule.vue';
 import RelTime from '@/components/RelTime.vue';
 import SpendMeters from '@/components/SpendMeters.vue';
 import StaffRequestCard from '@/components/StaffRequestCard.vue';
@@ -67,6 +69,11 @@ const nameOf = (worker: string) => nameIn(props.team, worker);
           <dt>Workers</dt><dd class="mono">{{ team.length }}</dd>
         </dl>
         <ProjectMemory :project="project" />
+        <ProjectTextRule :key="project.id" :project="project" />
+      </section>
+      <section v-if="project.status !== 'archived'" class="panel stack">
+        <h2>From outside</h2>
+        <ProjectOutside :project="project" />
       </section>
       <section class="panel stack">
         <h2>Spend</h2>

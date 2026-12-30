@@ -33,6 +33,10 @@ vi.mock('@/api/queries', () => ({
   useFolder: (at: { value: string | undefined }) => (asked('folder', at.value), { data: ref(), error: ref(null), isPlaceholderData: ref(false) }),
   useUsage: (id: () => string) => (asked('usage', id()), { data: usage, error: ref(null) }),
   useTeam: (id: () => string) => computed(() => withPast(workers.value.filter(w => w.projectId === id()), whole.value)),
+  useOutside: () => ({ data: ref({ connections: [], web: true, backends: [] }), error: ref(null) }),
+  useConnections: () => ({ data: ref([]), error: ref(null) }),
+  usePositions: () => ({ data: ref(new Map()), error: ref(null) }),
+  useOutgoing: () => ({ data: ref([]), error: ref(null) }),
 }));
 
 const { default: ProjectView } = await import('@/views/ProjectView.vue');

@@ -402,6 +402,18 @@
         }
       }
     },
+    "privacy": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "text_rule": {
+          "default": "anywhere",
+          "description": "Which models may get the text of a new project: any, those on your computer or network and those marked private, or local ones only. Each project can have its own.",
+          "type": "string",
+          "enum": ["anywhere", "private", "local"]
+        }
+      }
+    },
     "git": {
       "default": {},
       "type": "object",

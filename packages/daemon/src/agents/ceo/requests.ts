@@ -15,7 +15,7 @@ import {
 import type { MessageBus } from '@svanschooten/ai-office-core/message-bus';
 import { isProjectManager } from '@svanschooten/ai-office-core/roles';
 import type { TaskBoard } from '@svanschooten/ai-office-core/tasks';
-import type { Project } from '@svanschooten/ai-office-core/types';
+import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
 import { InvalidOutputError } from '../../runtime/model-call';
 import { answerByTool, answersByTool } from '../answer-tool';
 import type { CallMeter, ModelCallOptions } from '../base-agent';
@@ -48,6 +48,8 @@ export interface RequestsDeps {
     call: (feedback: string | undefined, meter: CallMeter) => Promise<T>,
     options: ModelCallOptions<T>
   ) => Promise<T>;
+  /** Whether the CEO's model may get the text of a project. */
+  mayAnswer: (projectId: ProjectId) => boolean;
   beforeStep: (step: { stepNumber: number }) => Promise<undefined>;
 }
 
@@ -78,7 +80,17 @@ export class CeoRequests {
     }
     const agent = this.deps.agent();
     if (agent === null) throw new Error('CEO model is not set up');
-    const projectId = projectOf(request);
+    const projectId =
+      projectOf(request) ?? (await this.projectOfSender(request));
+    if (projectId !== undefined && !this.deps.mayAnswer(projectId)) {
+      await this.reply(
+        request,
+        request.from === 'user'
+          ? "The project's rule on where its text may go keeps it from the CEO's model, so the CEO can't answer this. Move the CEO to a model that the rule allows (`ai-office ceo update`), or change the rule (`ai-office project text`)."
+          : "The CEO can't read this: the project's text may not go to its model. If you need an answer, ask the user with the ask_user tool."
+      );
+      return;
+    }
     const project =
       projectId === undefined
         ? undefined
@@ -172,13 +184,20 @@ export class CeoRequests {
     const open = this.deps.office
       .listProjects()
       .filter(p => !ENDED_PROJECT_STATES.includes(p.status));
+    // The CEO doesn't hear of a project that its model may not read
+    const readable = open.filter(p => this.deps.mayAnswer(p.id));
+    const left = open.length - readable.length;
     const projects = await Promise.all(
-      open.map(async p => ({
+      readable.map(async p => ({
         project: p,
         tasks: await this.deps.board.list(p.id),
       }))
     );
-    return `${officeProgress(projects)}\n\n${PROGRESS_RULES}`;
+    const more =
+      left === 0
+        ? ''
+        : `\n\nBesides these there ${left === 1 ? 'is 1 project' : `are ${left} projects`} that you may not read, because of the rule on where the text may go. Say so if it matters: \`ai-office project list\` shows all.`;
+    return `${officeProgress(projects)}${more}\n\n${PROGRESS_RULES}`;
   }
 
   private async reply(request: Message, markdown: string): Promise<void> {
@@ -215,6 +234,16 @@ export class CeoRequests {
     return workers.find(
       w => w.config.current_project === projectId && isProjectManager(w.config)
     )?.id;
+  }
+
+  /** A worker's words are its project's text, also where it names none. */
+  private async projectOfSender(
+    request: Message
+  ): Promise<ProjectId | undefined> {
+    if (request.from === 'user') return undefined;
+    const workers = await this.deps.office.getDatabase().workers.listActive();
+    return workers.find(w => `worker:${w.id}` === request.from)?.config
+      .current_project;
   }
 
   /** Mail from workers; the lead managers' reports are recorded. */

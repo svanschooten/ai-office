@@ -2,6 +2,7 @@
  * Routines (ADR-032): a small job or a project that the office starts at set
  * times. The user approves it once, with what each run may use.
  */
+import type { OutsideChoice } from './connections';
 import type { ProjectBudget, ProjectId } from './types';
 
 /** From Sunday on, as `Date` counts them. */
@@ -46,7 +47,7 @@ export const MAX_ROUTINE_FAILURES = 3;
 export type RunBudget = Pick<ProjectBudget, 'tokens' | 'cost'>;
 
 /** What a routine does, and when. */
-export interface RoutinePlan {
+export interface RoutinePlan extends OutsideChoice {
   name: string;
   kind: RoutineKind;
   /** What to do, for each run the same. */

@@ -53,6 +53,7 @@ const resourceOf: Record<string, string> = {
   'message-templates': 'messageTemplate',
   'staff-requests': 'staff',
   routines: 'routine',
+  connections: 'connection',
   memory: 'fact',
 };
 
@@ -216,10 +217,20 @@ beforeAll(async () => {
     rootDirectory: root,
     schedule: { at: ['08:00'] },
   });
+  const at = new Date().toISOString();
+  await app.office.getDatabase().connections.add({
+    id: 'notes',
+    // Nobody listens there
+    url: 'http://127.0.0.1:9/mcp',
+    local: true,
+    checkedAt: at,
+    createdAt: at,
+  });
   const fact = await json('post', '/memory', { text: 'I like tests' });
   ids = {
     fact: fact.id,
     routine: routine.id,
+    connection: 'notes',
     project: projectId,
     notes: path.basename(notes, '.md'),
     worker: await first('/workers'),
@@ -287,9 +298,11 @@ describe('secrets', () => {
       expectClean(target, answer);
     }
     // The sweep means little unless the routes find what is asked for: these
-    // need an upgrade, a staff request, a backend that answers or a commit
+    // need an upgrade, a staff request, a waiting call, a backend that answers
+    // or a commit
     expect(unanswered.sort()).toEqual([
       '/backends/:id/models',
+      '/connection-calls/:id',
       '/projects/:id/commits/push',
       '/staff-requests/:id',
       '/ws',
@@ -416,6 +429,12 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'patch /memory/:id': { text: 'x' },
   'post /memory/proposals/:id/approve': {},
   'post /routines/:id/resume': {},
+  'post /connections': { id: 'x', url: 'https://example.com/mcp' },
+  'patch /connections/:id': { api_key: 'x' },
+  'put /connections/:id/tools': { tools: [{ name: 'x', on: false }] },
+  'post /connection-calls/:id/allow': {},
+  'post /connection-calls/:id/refuse': {},
+  'put /projects/:id/connections': { connections: [], web: true },
   'post /routines/:id/run': {},
   'post /projects': { description: 'x', rootDirectory: '/tmp/x' },
   'post /folders': { path: '/tmp/x' },

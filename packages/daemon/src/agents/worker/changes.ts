@@ -51,6 +51,8 @@ export interface WorkerSetup {
 /** What the changes ask of their worker. */
 export interface ChangesHost {
   terminated: () => boolean;
+  /** Changes with the tools it has through connections, or the web. */
+  outside: () => Promise<string>;
   /** Set up its tools and prompt from the setup as it is now. */
   buildAgent: (toolIds: readonly ToolId[]) => Promise<void>;
   /** A new prompt context, once the old one is done. */
@@ -84,7 +86,11 @@ export class WorkerChanges {
   private settingsRebuild = false;
   /** What the model agent was last built with. */
   private built:
-    | { toolIds: readonly ToolId[]; messageRevision: number | undefined }
+    | {
+        toolIds: readonly ToolId[];
+        messageRevision: number | undefined;
+        outside: string;
+      }
     | undefined;
   /** Moved to another model: the context is set up again at the next turn. */
   private contextStale = false;
@@ -101,6 +107,7 @@ export class WorkerChanges {
     await this.applyNextTemplate();
     await this.applyNextSettings();
     await this.applyMessageTemplates();
+    await this.applyOutside();
     await this.applyMemory();
   }
 
@@ -108,10 +115,13 @@ export class WorkerChanges {
   async build(toolIds: readonly ToolId[]): Promise<void> {
     const { built } = this;
     const { memory } = this.now;
+    // First: when this fails, nothing has changed yet
+    const outside = await this.host.outside();
     this.now.memory = await this.memory();
     this.built = {
       toolIds,
       messageRevision: this.host.messageTemplates().revision,
+      outside,
     };
     try {
       await this.host.buildAgent(toolIds);
@@ -335,6 +345,18 @@ export class WorkerChanges {
         error: errorMessage(error),
       });
     }
+  }
+
+  /**
+   * The user gave the project a connection or took one, turned a tool on or
+   * off, or the web. The office refuses a call to what is off all the same.
+   */
+  private async applyOutside(): Promise<void> {
+    const built = this.built;
+    if (built === undefined || built.outside === (await this.host.outside())) {
+      return;
+    }
+    await this.build(built.toolIds);
   }
 
   /**

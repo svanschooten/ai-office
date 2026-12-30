@@ -11,6 +11,7 @@ import { buildCli } from '@svanschooten/ai-office-cli/program';
 import { readEndpoint } from '@svanschooten/ai-office-core/endpoint';
 import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-database';
 import { TestOffice } from './harness';
+import { fakeMcp } from '../helpers/fake-mcp';
 
 /** Every command that can be run, as the CLI declares them. */
 function allCommands(): string[] {
@@ -153,6 +154,7 @@ describe('the CLI against a remote office', () => {
     await cli('backend', 'update', 'spare', '--url', 'http://127.0.0.1:9');
     await cli('backend', 'limits', 'spare', '--max-concurrent', '2');
     await cli('backend', 'vision', 'spare', 'some-vl');
+    await cli('backend', 'private', 'spare', 'some-vl');
     await cli('backend', 'resume', 'spare');
     await cli('backend', 'remove', 'spare');
     // A pasted key goes to secrets.yaml alone, even when the test fails;
@@ -539,6 +541,11 @@ describe('the CLI against a remote office', () => {
     expect(job.withoutMemory).toBe(true);
     const told = await cli('project', 'memory', 'on', job.id);
     expect(told.withoutMemory).toBeFalsy();
+    const ruled = await cli('project', 'text', 'private', job.id);
+    expect(ruled.textRule).toBe('private');
+    expect(await cli('project', 'text', 'anywhere', '--new')).toEqual({
+      textRule: 'anywhere',
+    });
     await cli('project', 'cancel', job.id);
     await cli('memory', 'remove', id);
     expect((await cli('memory', 'list')).items).toEqual([]);
@@ -589,6 +596,53 @@ describe('the CLI against a remote office', () => {
       runs: [{ number: 1, projectId }],
     });
     await cli('routine', 'remove', id);
+  });
+
+  it('reads from a service through a connection', async () => {
+    const mcp = await fakeMcp();
+    const folder = path.join(office.work, 'issues');
+    fs.mkdirSync(folder);
+    try {
+      mcp.key = 'first';
+      mcp.tools = [
+        { name: 'look', annotations: { readOnlyHint: true } },
+        { name: 'send' },
+      ];
+      await cli(
+        ...['connection', 'add', 'desk', '--url', mcp.url],
+        ...['--local', '--api-key', 'first']
+      );
+      const on = async () => {
+        const { tools } = await cli('connection', 'show', 'desk');
+        return tools
+          .filter((t: { state: string }) => t.state === 'on')
+          .map((t: { name: string }) => t.name);
+      };
+      await cli('connection', 'allow', 'desk', '--reading', '--yes');
+      expect(await on()).toEqual(['look']);
+      await cli('connection', 'off', 'desk', 'look');
+      expect(await on()).toEqual([]);
+      mcp.key = 'second';
+      await cli('connection', 'key', 'desk', '--api-key', 'second');
+      await cli('connection', 'check', 'desk');
+      const { id } = await cli('job', 'start', 'Look', '--dir', folder);
+      await cli('connection', 'give', id, 'desk', '--position', 'assistant');
+      expect(await cli('connection', 'list')).toMatchObject([
+        { id: 'desk', projects: [id] },
+      ]);
+      await cli('connection', 'web', id, 'off');
+      expect(await cli('connection', 'project', id)).toMatchObject({
+        connections: [{ connection: 'desk', positions: ['assistant'] }],
+        web: false,
+      });
+      expect(await cli('connection', 'log', id)).toEqual([]);
+      await cli('connection', 'take', id, 'desk');
+      await cli('connection', 'remove', 'desk', '--yes');
+      expect(await cli('connection', 'list')).toEqual([]);
+      await cli('project', 'cancel', id);
+    } finally {
+      await mcp.close();
+    }
   });
 
   it('manages tokens and the audit log', async () => {

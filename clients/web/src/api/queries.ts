@@ -420,6 +420,42 @@ export function useMemoryProposals(enabled: MaybeRefOrGetter<boolean> = true) {
   });
 }
 
+/** The connections, with their tools as the user agreed to them. */
+export function useConnections(enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: keys.connections,
+    queryFn: ({ signal }) => capped(query => api.getConnections(query, { signal })),
+    enabled: () => toValue(enabled),
+  });
+}
+
+/** The services the office knows the address of; the admin's to see. */
+export function useConnectionServices(enabled: MaybeRefOrGetter<boolean> = true) {
+  return useQuery({
+    queryKey: keys.connectionServices,
+    queryFn: async ({ signal }) => (await api.getConnectionServices({ signal })).services,
+    enabled: () => toValue(enabled),
+  });
+}
+
+/** What a project has from outside: its connections, and whether its workers may use the web. */
+export function useOutside(project: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => keys.outside(toValue(project))),
+    queryFn: ({ signal }) => api.getProjectsByIdConnections(toValue(project), { signal }),
+  });
+}
+
+/** The latest its workers sent there; only once asked for. */
+export function useOutgoing(project: MaybeRefOrGetter<string>, enabled: MaybeRefOrGetter<boolean>) {
+  return useQuery({
+    queryKey: computed(() => keys.outgoing(toValue(project))),
+    queryFn: async ({ signal }) => (await api.getProjectsByIdOutgoing(toValue(project), { limit: 100 }, { signal })).items,
+    enabled: () => toValue(enabled),
+    staleTime: 0,
+  });
+}
+
 const usageOf = (project: string | undefined) => ({
   queryKey: keys.usageOf(project),
   queryFn: ({ signal }: { signal: AbortSignal }) => api.getUsage({ project }, { signal }),

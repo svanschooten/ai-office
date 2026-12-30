@@ -30,6 +30,7 @@ import {
   ModelResolver,
 } from './runtime/backends/backend-service';
 import { Logger } from '@svanschooten/ai-office-core/logger';
+import { ENDED_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
 import { Office } from './agents/office';
 import { runStopSteps } from './runtime/stop-steps';
 import { Scheduler } from './runtime/scheduler';
@@ -38,6 +39,7 @@ import { BackendFaults } from './runtime/backend-faults';
 import { backendUsers } from './runtime/backend-users';
 import { reportBackendFault } from './runtime/backend-notices';
 import { BudgetService, BudgetSettings } from './runtime/budget-service';
+import { TextRules } from './runtime/text-rules';
 import { ConfigReloader } from './runtime/config-reload';
 import { projectTemplatesDir } from '@svanschooten/ai-office-core/config/template-registry';
 import {
@@ -57,6 +59,8 @@ import {
 } from './runtime/user-notices';
 import { findSearchKey } from '@svanschooten/ai-office-core/config/web-search';
 import { WebSearch } from './tools/web-search';
+import { mcpClient } from './tools/mcp-client';
+import { Connections, type McpCaller } from './runtime/connections';
 import { CEOWorker } from './agents/ceo/agent';
 import { liveSettingsOf } from './agents/worker/spawner';
 import type { ExecutionService } from './runtime/execution/service';
@@ -95,6 +99,8 @@ export interface CreateOfficeOptions {
   /** The computer files are opened on. */
   desktop?: System;
   execution?: ExecutionService;
+  /** Talks to the servers of connections. */
+  mcpClient?: McpCaller;
   messageBus?: MessageBus;
   models?: ModelResolver;
   /**
@@ -173,8 +179,8 @@ export function createOffice(
       data: { messageId: id, subject },
     });
   /** Close the notices whose trouble is over, and have the clients show it. */
-  const closeNotices = async (key: string) => {
-    for (const notice of await resolveNotices(database.messages, key)) {
+  const closeNotices = async (key: string, value?: string) => {
+    for (const notice of await resolveNotices(database.messages, key, value)) {
       emitSafely(events, closedMessage(notice, 'completed', 'system'));
     }
   };
@@ -291,6 +297,11 @@ export function createOffice(
   );
   const scheduler = new Scheduler({
     budgets,
+    textRules: new TextRules({
+      project: id => office.getProject(id),
+      backend: id => config.backends.get(id),
+      hold: (id): Promise<void> => ceo.projects.holdForText(id),
+    }),
     ...schedulerSettings(global),
     limiters: new BackendLimiters(id => backends.limits(id)),
     faults: new BackendFaults(fault =>
@@ -319,6 +330,88 @@ export function createOffice(
       ),
     onWorking: () => closeNotices('webSearch'),
   });
+  const connections = new Connections({
+    store: database.connections,
+    secrets: config.secrets,
+    client: options.mcpClient ?? mcpClient,
+    events,
+    projectFolder: id => office.getProject(id)?.rootDirectory,
+    hasPosition: (id, folder) => templates.find(id, folder) !== undefined,
+    backends: async projectId => {
+      const team = (await database.workers.list()).filter(
+        w => w.currentProject === projectId && w.status !== 'terminated'
+      );
+      // Its text goes to who makes the summaries as well
+      const { summary_backend: summaries } = global.context;
+      return [
+        ...new Set([
+          ...team.map(w => w.config.backend),
+          ...(summaries === undefined ? [] : [summaries]),
+        ]),
+      ].sort();
+    },
+    notify: notice =>
+      void notifyUserUnlessOpen(database.messages, notice, 'connection'),
+    settled: id => void closeNotices('connection', id),
+    calls: {
+      store: database.connectionCalls,
+      worker: async id => {
+        const worker = await database.workers.get(id);
+        return (
+          worker && {
+            name: worker.config.name,
+            position: worker.config.position,
+            projectId: worker.config.current_project,
+            terminated: worker.status === 'terminated',
+          }
+        );
+      },
+      project: id => office.getProject(id),
+      tell: message => messageBus.publish(message),
+      asked: message => database.messages.onNotice?.(message),
+      questions: async () =>
+        (await database.getInbox()).filter(
+          m =>
+            m.status === 'awaiting_user' &&
+            m.metadata?.['connectionCall'] !== undefined
+        ),
+      answered: async id => {
+        const question = await database.messages.get(id);
+        if (
+          question !== undefined &&
+          (await database.messages.setStatus(id, 'completed', [
+            'awaiting_user',
+          ]))
+        ) {
+          emitSafely(events, closedMessage(question, 'completed', 'system'));
+        }
+      },
+      notify: notice => notifyUser(database.messages, notice),
+    },
+  });
+  // What can't be sent any more leaves the inbox at once
+  events.subscribe(async event => {
+    if (event.type === 'worker.terminated') {
+      const { workerId } = event;
+      await connections.calls.close(
+        call => call.workerId === workerId,
+        'its worker is gone',
+        false
+      );
+    } else if (
+      event.type === 'project.status_changed' &&
+      (ENDED_PROJECT_STATES as readonly string[]).includes(event.data.to)
+    ) {
+      const { projectId } = event;
+      await connections.calls.close(
+        call => call.projectId === projectId,
+        'the project has ended',
+        false
+      );
+    } else if (event.type === 'project.deleted') {
+      await connections.calls.sweep();
+    }
+  });
   const ceo = new CEOWorker({
     office,
     config: config.ceo,
@@ -334,6 +427,7 @@ export function createOffice(
     namesFile: paths.namesFile,
     execution: options.execution,
     search: webSearch,
+    connections,
     scheduler,
     deniedRoots,
     savePointsDir: path.join(paths.home, 'save-points'),
@@ -733,6 +827,7 @@ export function createOffice(
       lessonProposals: database.lessonProposals,
       messageTemplates,
       settings: reloader,
+      connections,
       webSearch,
       secrets: config.secrets,
       keyVariablesFile: paths.keyVariablesFile,
@@ -781,8 +876,11 @@ export function createOffice(
       ceo.claimSandboxes(await officeId(database.state, paths.home));
       // Before anything embeds: what still fails is told again
       await closeNotices('embeddingModel');
+      // Before anything can allow a call: one on its way is not tried again
+      await connections.calls.recover();
       await ceo.start();
       started = true;
+      await connections.calls.tidy();
       // What runs now is what is saved: a pending restart is done
       await closeNotices('restartSettings');
       await closeNotices('refusedSettings');

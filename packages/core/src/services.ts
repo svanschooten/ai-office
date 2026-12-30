@@ -2,6 +2,7 @@
  * The services the API and other layers use. The CEO sets them up; callers
  * depend on these interfaces, never on its classes.
  */
+import type { OutsideChoice } from './connections';
 import type { NewCheckpoint } from './checkpoints';
 import type { Restored } from './save-points';
 import type {
@@ -12,7 +13,7 @@ import type {
   TeamId,
 } from './types';
 
-export interface SubmitProjectParams {
+export interface SubmitProjectParams extends OutsideChoice {
   description: string;
   name?: string | undefined;
   rootDirectory: string;

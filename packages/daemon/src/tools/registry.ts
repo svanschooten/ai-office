@@ -67,6 +67,9 @@ export const EXECUTION_TOOL_IDS: readonly ToolId[] = TOOL_CATALOG.filter(
   tool => tool.category === 'execution'
 ).map(tool => tool.id);
 
+/** Tools that go to the web by themselves. */
+export const WEB_TOOL_IDS: readonly ToolId[] = ['web_search', 'web_browse'];
+
 export interface ToolContext {
   /** The worker's id, for what it makes in the folder it shares. */
   workerId?: string | undefined;
