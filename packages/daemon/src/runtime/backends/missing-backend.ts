@@ -79,7 +79,7 @@ export function checkNamedBackends(config: OfficeConfig): void {
   for (const id of named) {
     if (id === undefined || id === '' || ids.includes(id)) continue;
     Logger.warn(
-      `The backend "${id}" isn't set up, so what uses it will fail. It is named by ${namedBy(config, id).join(', ')}. Add it with 'ai-office backend add ${id}', or name another one there.`
+      `The backend "${id}" isn't set up, so what uses it will fail. It is named by ${namedBy(config, id).join(', ')}. Add it with 'ai-office backend add ${id} --type <type>', or name another one there.`
     );
   }
 }

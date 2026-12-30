@@ -109,7 +109,7 @@ describe('missing backend at start', () => {
     }
     const said = warned.mock.calls.map(call => String(call[0]));
     expect(said.filter(line => line.includes('"gone"'))).toEqual([
-      `The backend "gone" isn't set up, so what uses it will fail. It is named by default_backend in config.yaml, context.summary_backend in config.yaml, lessons.backend in config.yaml, memory.backend in config.yaml. Add it with 'ai-office backend add gone', or name another one there.`,
+      `The backend "gone" isn't set up, so what uses it will fail. It is named by default_backend in config.yaml, context.summary_backend in config.yaml, lessons.backend in config.yaml, memory.backend in config.yaml. Add it with 'ai-office backend add gone --type <type>', or name another one there.`,
     ]);
   });
 
