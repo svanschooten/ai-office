@@ -1,4 +1,4 @@
-import type { Message, Snapshot, Thread } from '@svanschooten/ai-office-contract';
+import type { Message, Thread } from '@svanschooten/ai-office-contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,7 +10,7 @@ const thread = { threadId: 't', subject: 'Question', messages: 1, open: 0, lastA
 const message = { id: 'q', seq: 1, from: 'worker:w1', to: 'ceo', intent: 'request', subject: 'Question', markdown: 'Port?', createdAt: '2026-01-01' } as Message;
 vi.mock('@/api/queries', () => ({
   THREAD_CAP: 500,
-  useSnapshot: () => ({ data: ref({ workers: [] } as unknown as Snapshot), error: ref(null) }),
+  useTeam: () => ref([{ id: 'w1', name: 'Ada', earlierIds: [] }]),
   useThreads: () => ({ data: ref([thread]), error: ref(null) }),
   useThread: () => ({ data: ref([message]), error: ref(null) }),
 }));

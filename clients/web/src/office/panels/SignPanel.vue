@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The sign on a project's floor: whether it goes on, what it may spend, and whether it uses the memory. */
+/** The sign on a project's floor: whether it goes on, what it may spend, whether it uses the memory, and which models may get its text. */
 import type { Project } from '@svanschooten/ai-office-contract';
 import { Pause } from '@lucide/vue';
 import { ref, watch } from 'vue';
@@ -7,6 +7,7 @@ import { useUsage } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import ProjectMemory from '@/components/memory/ProjectMemory.vue';
 import ProjectOutside from '@/components/outside/ProjectOutside.vue';
+import ProjectTextRule from '@/components/outside/ProjectTextRule.vue';
 import ProjectPause from '@/components/project/ProjectPause.vue';
 import ProjectSpend from '@/components/project/ProjectSpend.vue';
 import StateBadge from '@/components/StateBadge.vue';
@@ -36,6 +37,7 @@ watch(() => props.project.status, () => (error.value = null));
   <ErrorNote :error="error ?? usage.error.value" />
   <ProjectSpend :project="project" :usage="usage.data.value" :name-of="nameOf" />
   <ProjectMemory :project="project" />
+  <ProjectTextRule :key="project.id" :project="project" />
   <template v-if="project.status !== 'archived'">
     <h3>From outside</h3>
     <ProjectOutside :project="project" />

@@ -2,12 +2,10 @@
  * The connections of the office (ADR-033): what the user added and agreed
  * to, which project has it, and each call a worker makes through one.
  */
-import { createHash } from 'node:crypto';
 import type {
   Connection,
   ConnectionGrant,
   ConnectionService,
-  ConnectionTool,
   NewConnection,
   Outgoing,
   ProjectConnections,
@@ -24,16 +22,19 @@ import {
   ValidationError,
   errorMessage,
 } from '@svanschooten/ai-office-core/errors';
-import {
-  canonicalJson,
-  type EventSink,
-} from '@svanschooten/ai-office-core/events';
+import { type EventSink } from '@svanschooten/ai-office-core/events';
 import type {
   ConnectionRecord,
   ConnectionRepository,
-  ToolRecord,
 } from '../store/repositories/connections';
+import { ConnectionCalls, type CallDeps } from './connection-calls';
+import { asks, toolIdOf, toTool, versionOf } from './connection-tool';
 import type { UserNotice } from './user-notices';
+import {
+  SignInNeededError,
+  type KeptSignIn,
+  type SignInKeeper,
+} from './google/keeper';
 
 /** A server, and the key for it. */
 export interface McpServer {
@@ -55,7 +56,9 @@ export interface McpCaller {
     server: McpServer,
     tool: ToolDefinition,
     args: Record<string, unknown>,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    /** Called once the arguments may reach the server. */
+    sending?: () => void
   ): Promise<CallResult>;
 }
 
@@ -66,9 +69,6 @@ const MAX_FAILURES = 3;
 /** How long it is then left alone. */
 const ASIDE_MS = 5 * 60_000;
 
-/** Most of a tool's name that every provider takes. */
-const MAX_TOOL_ID = 64;
-
 /** The worker that asks. */
 export interface ConnectionUser {
   workerId: string;
@@ -76,6 +76,13 @@ export interface ConnectionUser {
   position: string;
   /** A project manager plans, and gets none. */
   manager: boolean;
+  /** The task it is on, which waits when a call of it does. */
+  taskId?: string | undefined;
+}
+
+/** What the office says itself in place of a server's answer. */
+export interface OfficeAnswer {
+  message: string;
 }
 
 /** A tool as a worker gets it, in the words the user agreed to. */
@@ -83,6 +90,8 @@ export interface OfferedTool {
   id: string;
   connection: string;
   definition: ToolDefinition;
+  /** Whether each call waits for the user. */
+  ask: boolean;
 }
 
 /** What a worker has beside its position's tools. */
@@ -92,7 +101,6 @@ export interface OutsideAccess {
   web: boolean;
 }
 
-/** What a worker asks of the connections. */
 /** Gives a project what it starts with. */
 export type ConnectionGiver = Pick<ConnectionService, 'give'> & {
   /** Throws when a project in this folder can't have these. */
@@ -102,6 +110,7 @@ export type ConnectionGiver = Pick<ConnectionService, 'give'> & {
   ): Promise<void>;
 };
 
+/** What a worker asks of the connections. */
 export interface ConnectionAccess {
   access(user: ConnectionUser): Promise<OutsideAccess>;
   call(
@@ -109,47 +118,15 @@ export interface ConnectionAccess {
     toolId: string,
     args: Record<string, unknown>,
     signal?: AbortSignal
-  ): Promise<string>;
+  ): Promise<string | OfficeAnswer>;
+  /** For each call of a worker that waits, the task it was made for. */
+  waitingCalls(workerId: string): Promise<(string | undefined)[]>;
   /** Before it uses the web: kept, or refused where that is off. */
   web(
     user: ConnectionUser,
     kind: 'browse' | 'search',
     target: string
   ): Promise<void>;
-}
-
-const hash = (text: string) => createHash('sha256').update(text).digest('hex');
-
-export const versionOf = (tool: ToolDefinition): string =>
-  hash(canonicalJson(tool)).slice(0, 16);
-
-/** A name every provider takes; one that had to change gets a mark of its own. */
-export function toolIdOf(connection: string, tool: string): string {
-  const id = `${connection}__${tool}`;
-  if (id.length <= MAX_TOOL_ID && /^[A-Za-z0-9_-]+$/.test(id)) return id;
-  const plain = id.replace(/[^A-Za-z0-9_-]/g, '_');
-  return `${plain.slice(0, MAX_TOOL_ID - 9)}_${hash(id).slice(0, 8)}`;
-}
-
-function toTool({ offered, agreed, enabled }: ToolRecord): ConnectionTool {
-  const now = offered ?? agreed!;
-  const version = versionOf(now);
-  const same = agreed !== undefined && versionOf(agreed) === version;
-  return {
-    ...now,
-    version,
-    state:
-      offered === undefined
-        ? 'gone'
-        : agreed === undefined
-          ? 'new'
-          : !same
-            ? 'changed'
-            : enabled
-              ? 'on'
-              : 'off',
-    ...(agreed === undefined || same ? {} : { agreed }),
-  };
 }
 
 export interface ConnectionDeps {
@@ -168,8 +145,11 @@ export interface ConnectionDeps {
   notify: (notice: UserNotice & { metadata: { connection: string } }) => void;
   /** Settle the notices about a connection. */
   settled: (connection: string) => void;
+  /** The connections that sign in with Google. */
+  signIns?: SignInKeeper;
   env?: NodeJS.ProcessEnv;
   clock?: () => number;
+  calls: CallDeps;
 }
 
 export class Connections
@@ -182,7 +162,14 @@ export class Connections
     { failures: number; until: number }
   >();
 
-  constructor(private readonly deps: ConnectionDeps) {}
+  readonly calls: ConnectionCalls;
+
+  constructor(private readonly deps: ConnectionDeps) {
+    this.calls = new ConnectionCalls(
+      { ...deps.calls, connections: deps.store, events: deps.events },
+      this
+    );
+  }
 
   private get store() {
     return this.deps.store;
@@ -214,6 +201,7 @@ export class Connections
     if ((await this.store.get(id)) !== undefined) throw taken();
     if (key === undefined) this.deps.secrets.removeConnectionKey(id);
     else this.deps.secrets.setConnectionKey(id, key);
+    this.deps.signIns?.drop(id);
     const at = new Date(this.now()).toISOString();
     const record = { id, url, local, keyEnv, checkedAt: at, createdAt: at };
     await this.store.add(record);
@@ -222,12 +210,53 @@ export class Connections
     return this.get(id);
   }
 
+  /** Add one that signed in: its tools are read with the token just got. */
+  async addSignedIn(
+    id: string,
+    url: string,
+    signIn: KeptSignIn
+  ): Promise<void> {
+    const tools = await this.deps.client.tools({
+      url,
+      local: false,
+      key: signIn.access.token,
+    });
+    if ((await this.store.get(id)) !== undefined) {
+      throw new ConflictError(`There is already a connection "${id}"`);
+    }
+    this.deps.secrets.removeConnectionKey(id);
+    this.deps.signIns!.keep(id, signIn);
+    const at = new Date(this.now()).toISOString();
+    const record = { id, url, local: false, checkedAt: at, createdAt: at };
+    await this.store.add(record);
+    await this.store.offer(record, tools, at);
+    await this.changed(id, 'added');
+  }
+
+  /** Signed in again: its tools and projects stay. */
+  async signedInAgain(id: string, signIn: KeptSignIn): Promise<void> {
+    const record = await this.record(id);
+    const tools = await this.deps.client.tools({
+      url: record.url,
+      local: record.local,
+      key: signIn.access.token,
+    });
+    await this.record(id);
+    this.deps.signIns!.keep(id, signIn);
+    await this.store.setProblem(id, undefined);
+    await this.took({ ...record, problem: undefined }, tools);
+    await this.changed(id, 'key');
+  }
+
   async setKey(
     id: string,
     { key, keyEnv }: { key?: string | undefined; keyEnv?: string | undefined }
   ): Promise<Connection> {
     const record = await this.record(id);
     const { url, local } = record;
+    if (this.deps.signIns?.has(id) === true) {
+      throw new ValidationError('api_key', `${id} signs in: sign in again`);
+    }
     const found = this.keyFrom(key, keyEnv);
     if (found === undefined) {
       throw new ValidationError('api_key', 'give a key or a variable');
@@ -254,7 +283,7 @@ export class Connections
   ): Promise<Connection> {
     await this.record(id);
     const tools = new Map((await this.store.tools(id)).map(t => [t.name, t]));
-    const chosen = choices.map(({ name, on, version }) => {
+    const chosen = choices.map(({ name, on, version, ask }) => {
       const tool = tools.get(name);
       if (tool === undefined) {
         throw new ValidationError('tools', `${id} has no tool "${name}"`);
@@ -264,13 +293,22 @@ export class Connections
       if (offered === undefined) {
         throw new ValidationError('tools', `${id} no longer has "${name}"`);
       }
+      // Whether it asks is no new agreement: what is on stays what it was
+      if (version === undefined && ask !== undefined) {
+        if (toTool(tool).state === 'on') return { name, enabled: true, ask };
+      }
       // What is agreed to is what was seen, not what it has become
       if (version !== versionOf(offered)) {
         throw new ConflictError(
           `"${name}" changed since you looked at it: look again`
         );
       }
-      return { name, enabled: true, agreed: offered };
+      return {
+        name,
+        enabled: true,
+        agreed: offered,
+        ask: asks(ask, offered),
+      };
     });
     const on = new Set(
       [...tools.values()].filter(t => toTool(t).state === 'on').map(t => t.name)
@@ -299,6 +337,11 @@ export class Connections
     await this.record(id);
     await this.store.remove(id);
     this.deps.secrets.removeConnectionKey(id);
+    await this.deps.signIns?.remove(id);
+    await this.calls.close(
+      call => call.connection === id,
+      'the connection was removed'
+    );
     this.failing.delete(id);
     this.deps.settled(id);
     await this.changed(id, 'removed');
@@ -370,6 +413,7 @@ export class Connections
           id: toolIdOf(connection, tool.name),
           connection,
           definition: tool.agreed,
+          ask: asks(tool.ask, tool.agreed),
         });
       }
     }
@@ -381,10 +425,10 @@ export class Connections
     toolId: string,
     args: Record<string, unknown>,
     signal?: AbortSignal
-  ): Promise<string> {
+  ): Promise<string | OfficeAnswer> {
     // As it is now: the user may have turned it off during the turn
     let tool = await this.usable(user, toolId);
-    const { connection, definition } = tool;
+    const { connection } = tool;
     const aside = this.failing.get(connection);
     if (aside !== undefined && aside.until > this.now()) {
       throw new UpstreamError(
@@ -393,34 +437,84 @@ export class Connections
     }
     const record = await this.record(connection);
     try {
-      if (this.now() - Date.parse(record.checkedAt) > FRESH_MS) {
-        await this.refresh(record);
-        tool = await this.usable(user, toolId);
-      }
-      const server = this.serverOf(record);
-      // Kept first: what was sent stays known when the office stops here
-      await this.store.noteOutgoing(user.projectId!, {
-        workerId: user.workerId,
-        kind: 'call',
-        target: `${connection}/${definition.name}`,
-        sent: args,
-      });
-      const result = await this.deps.client.call(
-        server,
+      if (await this.freshen(record)) tool = await this.usable(user, toolId);
+      if (tool.ask) return await this.calls.ask(user, tool, args);
+      const result = await this.send(
+        record,
         tool.definition,
         args,
+        { projectId: user.projectId!, workerId: user.workerId },
         signal
       );
-      await this.works(record);
       return result.ok
         ? result.text || '(no result)'
         : `The tool says it failed: ${result.text}`;
     } catch (error) {
       if (!(error instanceof UpstreamError)) throw error;
-      await this.failed(record, error);
       throw new UpstreamError(
         `The connection ${connection} failed: ${error.message}`
       );
+    }
+  }
+
+  waitingCalls(workerId: string): Promise<(string | undefined)[]> {
+    return this.calls.waitingTasks(workerId);
+  }
+
+  /** Read the list of tools again if it is old; whether it was. */
+  async freshen(record: ConnectionRecord): Promise<boolean> {
+    if (this.now() - Date.parse(record.checkedAt) <= FRESH_MS) return false;
+    try {
+      await this.refresh(record);
+    } catch (error) {
+      if (error instanceof UpstreamError) await this.trouble(record, error);
+      throw error;
+    }
+    return true;
+  }
+
+  private async trouble(
+    record: ConnectionRecord,
+    error: UpstreamError
+  ): Promise<void> {
+    // Told already, and waiting will not help
+    if (error instanceof SignInNeededError) {
+      await this.store.setProblem(record.id, error.message);
+    } else await this.failed(record, error);
+    // Its token may be why: the next try gets a new one
+    this.deps.signIns?.renew(record.id);
+  }
+
+  /** Send one call and keep it in the log. */
+  async send(
+    record: ConnectionRecord,
+    definition: ToolDefinition,
+    args: Record<string, unknown>,
+    { projectId, workerId }: { projectId: string; workerId: string },
+    signal?: AbortSignal,
+    sending?: () => void
+  ): Promise<CallResult> {
+    try {
+      const server = await this.serverOf(record);
+      // Kept first: what was sent stays known when the office stops here
+      await this.store.noteOutgoing(projectId, {
+        workerId,
+        kind: 'call',
+        target: `${record.id}/${definition.name}`,
+        sent: args,
+      });
+      const result = await this.deps.client.call(
+        server,
+        definition,
+        args,
+        signal,
+        sending
+      );
+      await this.works(record);
+      return result;
+    } catch (error) {
+      if (error instanceof UpstreamError) await this.trouble(record, error);
+      throw error;
     }
   }
 
@@ -475,7 +569,16 @@ export class Connections
     return value;
   }
 
-  private serverOf({ id, url, local, keyEnv }: ConnectionRecord): McpServer {
+  private async serverOf({
+    id,
+    url,
+    local,
+    keyEnv,
+  }: ConnectionRecord): Promise<McpServer> {
+    const { signIns } = this.deps;
+    if (signIns?.has(id) === true) {
+      return { url, local, key: await signIns.accessToken(id, url) };
+    }
     if (keyEnv === undefined) {
       return { url, local, key: this.deps.secrets.connectionKey(id) };
     }
@@ -488,10 +591,13 @@ export class Connections
 
   private async describe(record: ConnectionRecord): Promise<Connection> {
     const { keyEnv, ...rest } = record;
+    const signedIn = this.deps.signIns?.has(record.id) === true;
     return {
       ...rest,
-      keySource:
-        keyEnv !== undefined
+      ...(signedIn ? { sending: this.deps.signIns!.sends(record.id) } : {}),
+      keySource: signedIn
+        ? 'sign-in'
+        : keyEnv !== undefined
           ? 'env'
           : this.deps.secrets.connectionKey(record.id) === undefined
             ? 'none'
@@ -529,10 +635,12 @@ export class Connections
     const check = (async () => {
       const before = await this.get(id);
       try {
-        const tools = await this.deps.client.tools(this.serverOf(record));
+        const tools = await this.deps.client.tools(await this.serverOf(record));
         await this.took(record, tools);
       } catch (error) {
         await this.store.setProblem(id, errorMessage(error));
+        // Its token may be why: the next try gets a new one
+        this.deps.signIns?.renew(id);
         throw error;
       }
       const after = new Map((await this.get(id)).tools.map(t => [t.name, t]));
@@ -554,7 +662,14 @@ export class Connections
       throw new NotFoundError('Connection', record.id);
     }
     this.failing.delete(record.id);
-    this.settleIfAgreed(await this.get(record.id));
+    const now = await this.get(record.id);
+    await this.store.forgetAllowed(
+      record.id,
+      now.tools
+        .filter(t => t.state === 'changed' || t.state === 'gone')
+        .map(t => t.name)
+    );
+    this.settleIfAgreed(now);
   }
 
   /** The notices are over once it works and nothing of it changed. */
@@ -595,10 +710,14 @@ export class Connections
       until: aside ? this.now() + ASIDE_MS : 0,
     });
     if (!aside) return;
+    const mend =
+      this.deps.signIns?.has(id) === true
+        ? `sign in again with \`ai-office connection sign-in ${id}\``
+        : `give another key with \`ai-office connection key ${id} --api-key -\``;
     this.deps.notify({
       notify: { kind: 'problems', text: `The connection ${id} does not work` },
       subject: `The connection ${id} does not work`,
-      markdown: `Calls to \`${id}\` fail: ${error.message}. Workers go on without it, and the office tries again after a few minutes.\n\nTry it with \`ai-office connection check ${id}\`, or give another key with \`ai-office connection key ${id} --api-key -\`.`,
+      markdown: `Calls to \`${id}\` fail: ${error.message}. Workers go on without it, and the office tries again after a few minutes.\n\nTry it with \`ai-office connection check ${id}\`, or ${mend}.`,
       metadata: { connection: id },
     });
   }

@@ -26,10 +26,12 @@ vi.mock('@/api/queries', () => ({
   useConnections: () => ({ data: ref([{ id: 'github', tools: [{ state: 'on' }] }]), error: ref(null) }),
   useOutside: () => ({ data: ref({ connections: [], web: true, backends: [] }), error: ref(null) }),
   useOutgoing: none,
+  useConnectionCalls: () => ({ data: ref([]), isPending: ref(false), error: ref(null) }),
   useCheckpoints: none,
   usePlan: none,
   useAnswers: none,
   useSnapshot: none,
+  useTeam: () => ref([]),
   useUsage: none,
   useThreads: none,
   useThread: none,
@@ -118,11 +120,18 @@ describe('starting a small job', () => {
   it('takes what to do and where', async () => {
     const view = await filled();
     // Who does it is the admin's to choose
-    expect(view.find('select').exists()).toBe(false);
+    expect(view.findAll('select').map(s => s.attributes('name'))).toEqual(['text-rule']);
     await send(view);
     expect(api.postJobs).toHaveBeenCalledWith({ description: 'Sum it up', rootDirectory: '/work/notes' });
     expect(view.emitted('created')).toEqual([['j1']]);
     expect(view.get('textarea').element.value).toBe('');
+  });
+
+  it('takes a rule on which models may get its text', async () => {
+    const view = await filled();
+    await view.get('select[name="text-rule"]').setValue('local');
+    await send(view);
+    expect(api.postJobs).toHaveBeenCalledWith({ description: 'Sum it up', rootDirectory: '/work/notes', textRule: 'local' });
   });
 
   it('takes a worker, a model and limits of its own', async () => {

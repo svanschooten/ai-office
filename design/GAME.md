@@ -1,6 +1,6 @@
 # The office building (gamified client)
 
-**Status:** built, as a preview. Proposed 2026-12-10; every floor and the day and night cycle are there since 2026-12-25. What is still to come is in [phase 8 of the roadmap](../docs/roadmap.md#phase-8-the-other-floors). See [The building so far](#the-building-so-far).
+**Status:** built, as a preview. Proposed 2026-12-10; every floor and the day and night cycle are there since 2026-12-25. What is still to come is in [phase 8 of the roadmap](../docs/archive/phases-0-to-9.md#phase-8-the-other-floors). See [The building so far](#the-building-so-far).
 
 An isometric pixel-art office building. You watch the workers walk, chat and work, and you run your projects by clicking the things in the rooms. It is a calm thing to leave open, and a lightly gamified project management tool.
 
@@ -281,7 +281,7 @@ One pull request per step.
 | 5 | Worker chat and actions | Message, pause, resume, terminate, reload from a desk | M, done |
 | 6 | Life | Walking, lounge, event reactions; reduced motion respected | M, done |
 | 7 | Lobby and penthouse | Directory, arrivals, while-you-were-away; CEO, tray, blueprint | M, done |
-| — | Wave 2, 3, 4 | A pull request per floor, in the order of [phase 8 of the roadmap](../docs/roadmap.md#phase-8-the-other-floors) | M each, done |
+| — | Wave 2, 3, 4 | A pull request per floor, in the order of [phase 8 of the roadmap](../docs/archive/phases-0-to-9.md#phase-8-the-other-floors) | M each, done |
 
 After step 5, use it for a week before adding more.
 

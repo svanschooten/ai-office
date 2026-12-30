@@ -43,6 +43,8 @@ export type Backend = {
       >
     | undefined;
   vision_models?: Array<string> | undefined;
+  private_models?: Array<string> | undefined;
+  local: boolean;
   has_api_key: boolean;
   api_key_source: 'env' | 'secret' | 'literal' | 'none';
   literal_api_key_stored: boolean;
@@ -310,14 +312,42 @@ export type CommitPreview = {
   version: string;
 };
 
+export type ConnectionCall = {
+  id: string;
+  projectId: string;
+  projectName?: string | undefined;
+  workerId: string;
+  workerName: string;
+  connection: string;
+  url?: string | undefined;
+  tool: string;
+  version: string;
+  arguments: Record<string, unknown>;
+  state:
+    | 'waiting'
+    | 'sending'
+    | 'sent'
+    | 'failed'
+    | 'refused'
+    | 'closed'
+    | 'unknown';
+  note?: string | undefined;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type ConnectionService = {
-  id: 'github' | 'gitlab';
+  id: 'github' | 'gitlab' | 'gmail' | 'google-calendar';
   name: string;
   url: string;
   env: string;
+  can_send: boolean;
+  sending_key_advice?: string | undefined;
   env_set: boolean;
   keys_url: string;
   key_advice: string;
+  sign_in?: 'google' | undefined;
+  client_set?: boolean | undefined;
 };
 
 export type Desktop = {
@@ -418,6 +448,7 @@ export type ApiEvent = {
     | 'routine.changed'
     | 'routine.run'
     | 'connection.changed'
+    | 'connection.call'
     | 'project.connections'
     | 'task.created'
     | 'task.updated'
@@ -662,6 +693,7 @@ export type LogEntry = {
     | 'routine.changed'
     | 'routine.run'
     | 'connection.changed'
+    | 'connection.call'
     | 'project.connections'
     | 'task.created'
     | 'task.updated'
@@ -727,7 +759,8 @@ export type McpConnection = {
   id: string;
   url: string;
   local: boolean;
-  keySource: 'env' | 'secret' | 'none';
+  keySource: 'env' | 'secret' | 'sign-in' | 'none';
+  sending?: boolean | undefined;
   keyEnv?: string | undefined;
   problem?: string | undefined;
   checkedAt: string;
@@ -743,6 +776,7 @@ export type McpTool = {
   claim: 'reads' | 'changes' | 'none';
   version: string;
   state: 'new' | 'on' | 'off' | 'changed' | 'gone';
+  ask: boolean;
   agreed?:
     | {
         name: string;
@@ -820,6 +854,7 @@ export type Model = {
   description?: string | undefined;
   contextWindow?: number | undefined;
   capabilities?: Array<string> | undefined;
+  private?: boolean | undefined;
 };
 
 export type Notes = {
@@ -1177,10 +1212,12 @@ export type Project = {
     | 'project_manager'
     | 'recovered_after_crash'
     | 'office_folder'
+    | 'text_rule'
     | undefined;
   budget?: ProjectBudget | undefined;
   draftLessons?: boolean | undefined;
   withoutMemory?: boolean | undefined;
+  textRule?: 'anywhere' | 'private' | 'local' | undefined;
   withoutSignOff?: boolean | undefined;
   maxCheckpoints?: number | undefined;
   acceptedAt?: string | undefined;
@@ -1375,6 +1412,7 @@ export type Routine = {
         positions?: Array<string> | undefined;
       }>
     | undefined;
+  textRule?: 'anywhere' | 'private' | 'local' | undefined;
   web?: boolean | undefined;
   status: 'on' | 'paused' | 'stopped';
   failures: number;
@@ -1551,6 +1589,10 @@ export type Settings = {
       /** The model on it; the CEO's when unset. */
       model?: string | undefined;
     };
+    privacy: {
+      /** Which models may get the text of a new project: any, those on your computer or network and those marked private, or local ones only. Each project can have its own. */
+      text_rule: 'anywhere' | 'private' | 'local';
+    };
     git: {
       /** Say below the message of a commit how the office made it */
       sign_off: boolean;
@@ -1680,6 +1722,13 @@ export type Settings = {
     | undefined;
 };
 
+export type SignIn = {
+  id: string;
+  state: 'waiting' | 'done' | 'failed';
+  problem?: string | undefined;
+  missing?: Array<string> | undefined;
+};
+
 export type Snapshot = {
   seq: number;
   projects: Array<Project>;
@@ -1781,6 +1830,28 @@ export type Team = {
         workerIds: Array<string>;
       }>
     | undefined;
+};
+
+export type TeamMember = {
+  id: string;
+  name: string;
+  position: string;
+  /** Whether it manages its project or works in it */
+  role: 'worker' | 'project_manager';
+  /** The project it works on */
+  projectId?: string | undefined;
+  /** Its team in that project */
+  team?: string | undefined;
+  /** The part of the work it takes on in its team */
+  workstream?: string | undefined;
+  /** Whether it leads its team */
+  lead?: boolean | undefined;
+  backend: string;
+  model: string;
+  status?: string | undefined;
+  waitReason: string | null;
+  /** What it was called by id before it left and came back */
+  earlierIds: Array<string>;
 };
 
 export type TeamProposal = {
@@ -2115,6 +2186,7 @@ export type PostProjectsBody = {
       }>
     | undefined;
   web?: boolean | undefined;
+  textRule?: 'anywhere' | 'private' | 'local' | undefined;
   withoutMemory?: boolean | undefined;
 };
 
@@ -2132,6 +2204,7 @@ export type PatchProjectsByIdBody = {
   acceptOfficeFiles?: boolean | undefined;
   draftLessons?: boolean | null | undefined;
   withoutMemory?: boolean | undefined;
+  textRule?: 'anywhere' | 'private' | 'local' | undefined;
   withoutSignOff?: boolean | undefined;
   maxCheckpoints?: number | null | undefined;
 };
@@ -2349,6 +2422,7 @@ export type PostJobsBody = {
       }>
     | undefined;
   web?: boolean | undefined;
+  textRule?: 'anywhere' | 'private' | 'local' | undefined;
   acceptOfficeFiles?: boolean | undefined;
   withoutMemory?: boolean | undefined;
 };
@@ -2403,6 +2477,7 @@ export type PostRoutinesBody = {
       }>
     | undefined;
   web?: boolean | undefined;
+  textRule?: 'anywhere' | 'private' | 'local' | undefined;
   acceptOfficeFiles?: boolean | undefined;
 };
 
@@ -2433,6 +2508,7 @@ export type PatchRoutinesByIdBody = {
     | null
     | undefined;
   web?: boolean | undefined;
+  textRule?: 'anywhere' | 'private' | 'local' | null | undefined;
   acceptOfficeFiles?: boolean | undefined;
 };
 
@@ -2464,6 +2540,31 @@ export type PostRoutinesByIdRunBody = {
 
 export type PostRoutinesByIdRunResponse = RoutineRun;
 
+export type GetConnectionCallsQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetConnectionCallsResponse = {
+  items: Array<ConnectionCall>;
+  nextCursor?: string | undefined;
+};
+
+export type GetConnectionCallsByIdResponse = ConnectionCall;
+
+export type PostConnectionCallsByIdAllowBody = {
+  remember?: boolean | undefined;
+};
+
+export type PostConnectionCallsByIdAllowResponse = ConnectionCall;
+
+export type PostConnectionCallsByIdRefuseBody = {
+  why?: string | undefined;
+  remember?: boolean | undefined;
+};
+
+export type PostConnectionCallsByIdRefuseResponse = ConnectionCall;
+
 export type GetConnectionsQuery = {
   cursor?: string | undefined;
   limit?: number | undefined;
@@ -2476,9 +2577,10 @@ export type GetConnectionsResponse = {
 
 export type PostConnectionsBody = {
   id: string;
-  service?: 'github' | 'gitlab' | undefined;
+  service?: 'github' | 'gitlab' | 'gmail' | 'google-calendar' | undefined;
   url?: string | undefined;
   local?: boolean | undefined;
+  sending?: boolean | undefined;
   api_key?: string | undefined;
   api_key_env?: string | undefined;
 };
@@ -2507,6 +2609,7 @@ export type PutConnectionsByIdToolsBody = {
     name: string;
     on: boolean;
     version?: string | undefined;
+    ask?: boolean | undefined;
   }>;
 };
 
@@ -2533,6 +2636,29 @@ export type GetProjectsByIdOutgoingResponse = {
   items: Array<Outgoing>;
   nextCursor?: string | undefined;
 };
+
+export type PostConnectionsSignInBody = {
+  id: string;
+  service?: 'github' | 'gitlab' | 'gmail' | 'google-calendar' | undefined;
+  sending?: boolean | undefined;
+  client_id?: string | undefined;
+  client_secret?: string | undefined;
+};
+
+export type PostConnectionsSignInResponse = {
+  id: string;
+  address: string;
+};
+
+export type GetConnectionsSignInByIdResponse = SignIn;
+
+export type PostConnectionsSignInByIdFinishBody = {
+  address: string;
+};
+
+export type PostConnectionsSignInByIdFinishResponse = SignIn;
+
+export type DeleteGoogleClientResponse = Success;
 
 export type GetProjectsByIdFilesQuery = {
   folder?: string | undefined;
@@ -2751,6 +2877,16 @@ export type GetWorkersQuery = {
 
 export type GetWorkersResponse = {
   items: Array<Worker>;
+  nextCursor?: string | undefined;
+};
+
+export type GetProjectsByIdWorkersQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetProjectsByIdWorkersResponse = {
+  items: Array<TeamMember>;
   nextCursor?: string | undefined;
 };
 
@@ -3240,6 +3376,7 @@ export type PostBackendsBody = {
       >
     | undefined;
   vision_models?: Array<string> | undefined;
+  private_models?: Array<string> | undefined;
   id: string;
 };
 
@@ -3285,6 +3422,7 @@ export type PatchBackendsByIdBody = {
     | null
     | undefined;
   vision_models?: Array<string> | null | undefined;
+  private_models?: Array<string> | null | undefined;
 };
 
 export type PatchBackendsByIdResponse = Backend;
@@ -3452,6 +3590,12 @@ export type PatchSettingsBody = {
         propose?: boolean | null | undefined;
         backend?: string | null | undefined;
         model?: string | null | undefined;
+      }
+    | null
+    | undefined;
+  privacy?:
+    | {
+        text_rule?: 'anywhere' | 'private' | 'local' | null | undefined;
       }
     | null
     | undefined;
@@ -3934,7 +4078,7 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, or whether commits of its work have a sign-off */
+  /** Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, which models may get its text, or whether commits of its work have a sign-off */
   patchProjectsById(
     id: string,
     body: PatchProjectsByIdBody | undefined = {},
@@ -4451,6 +4595,55 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
+  /** The calls of tools that wait for you */
+  getConnectionCalls(
+    query: GetConnectionCallsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetConnectionCallsResponse> {
+    return this.request('GET', `/connection-calls`, {
+      query,
+      ...options,
+      route: '/connection-calls',
+    });
+  }
+
+  /** A call of a tool, with all that it sends */
+  getConnectionCallsById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetConnectionCallsByIdResponse> {
+    return this.request('GET', `/connection-calls/${encodeURIComponent(id)}`, {
+      ...options,
+      route: '/connection-calls/{id}',
+    });
+  }
+
+  /** Send a call that waits; remember allows the tool from now on (scope admin) */
+  postConnectionCallsByIdAllow(
+    id: string,
+    body: PostConnectionCallsByIdAllowBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostConnectionCallsByIdAllowResponse> {
+    return this.request(
+      'POST',
+      `/connection-calls/${encodeURIComponent(id)}/allow`,
+      { body, ...options, route: '/connection-calls/{id}/allow' }
+    );
+  }
+
+  /** Refuse a call that waits; remember turns the tool off (scope admin) */
+  postConnectionCallsByIdRefuse(
+    id: string,
+    body: PostConnectionCallsByIdRefuseBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostConnectionCallsByIdRefuseResponse> {
+    return this.request(
+      'POST',
+      `/connection-calls/${encodeURIComponent(id)}/refuse`,
+      { body, ...options, route: '/connection-calls/{id}/refuse' }
+    );
+  }
+
   /** The connections, with their tools as you agreed to them */
   getConnections(
     query: GetConnectionsQuery = {},
@@ -4532,7 +4725,7 @@ export abstract class ApiClient extends ApiTransport {
     );
   }
 
-  /** Turn tools that read on or off; the others stay as they are */
+  /** Turn tools on or off, and say whether they ask first; the others stay as they are */
   putConnectionsByIdTools(
     id: string,
     body: PutConnectionsByIdToolsBody,
@@ -4580,6 +4773,53 @@ export abstract class ApiClient extends ApiTransport {
       query,
       ...options,
       route: '/projects/{id}/outgoing',
+    });
+  }
+
+  /** Start signing in with Google; open the address that comes back */
+  postConnectionsSignIn(
+    body: PostConnectionsSignInBody,
+    options: RequestOptions = {}
+  ): Promise<PostConnectionsSignInResponse> {
+    return this.request('POST', `/connections/sign-in`, {
+      body,
+      ...options,
+      route: '/connections/sign-in',
+    });
+  }
+
+  /** How a sign-in is going */
+  getConnectionsSignInById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetConnectionsSignInByIdResponse> {
+    return this.request(
+      'GET',
+      `/connections/sign-in/${encodeURIComponent(id)}`,
+      { ...options, route: '/connections/sign-in/{id}' }
+    );
+  }
+
+  /** Finish with the address Google sent you to, when its page didn't load */
+  postConnectionsSignInByIdFinish(
+    id: string,
+    body: PostConnectionsSignInByIdFinishBody,
+    options: RequestOptions = {}
+  ): Promise<PostConnectionsSignInByIdFinishResponse> {
+    return this.request(
+      'POST',
+      `/connections/sign-in/${encodeURIComponent(id)}/finish`,
+      { body, ...options, route: '/connections/sign-in/{id}/finish' }
+    );
+  }
+
+  /** Forget your Google client; connections that are there go on */
+  deleteGoogleClient(
+    options: RequestOptions = {}
+  ): Promise<DeleteGoogleClientResponse> {
+    return this.request('DELETE', `/google-client`, {
+      ...options,
+      route: '/google-client',
     });
   }
 
@@ -4925,6 +5165,19 @@ export abstract class ApiClient extends ApiTransport {
       query,
       ...options,
       route: '/workers',
+    });
+  }
+
+  /** Everyone who worked on a project, also who left; who came back is there once */
+  getProjectsByIdWorkers(
+    id: string,
+    query: GetProjectsByIdWorkersQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdWorkersResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(id)}/workers`, {
+      query,
+      ...options,
+      route: '/projects/{id}/workers',
     });
   }
 

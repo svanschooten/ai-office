@@ -36,9 +36,12 @@ export function chatOf({ sent, received, toCeo, fromCeo }: Sources): Line[] {
   ].sort((a, b) => a.message.seq - b.message.seq);
 }
 
+/** A call of a tool that asks: allowed or refused, never answered with words. */
+export const isCall = ({ metadata }: Pick<Message, 'metadata'>): boolean => metadata?.['connectionCall'] !== undefined;
+
 /** The worker's question that still waits for an answer, if one does. */
 export const openQuestion = (lines: readonly Line[]): Message | undefined =>
-  lines.find(l => !l.mine && l.message.status === 'awaiting_user')?.message;
+  lines.find(l => !l.mine && l.message.status === 'awaiting_user' && !isCall(l.message))?.message;
 
 /** What of the worker's is still in the user's inbox, questions aside. */
 export const unread = (lines: readonly Line[]): Message[] =>

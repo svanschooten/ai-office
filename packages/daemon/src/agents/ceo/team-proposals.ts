@@ -246,11 +246,16 @@ export class TeamProposals implements ProposalService, ProposalSteps {
     return {
       positions: this.ctx.positions,
       projectRoot: project.rootDirectory,
-      defaults: {
-        backend: this.ctx.config.backend,
-        model: this.ctx.config.model,
+      modelFor: template => this.ctx.modelFor(template, project.textRule),
+      checkModel: (backend, model) => {
+        this.ctx.models(backend, model);
+        this.ctx.requireMayRead(
+          project.textRule ?? 'anywhere',
+          backend,
+          model,
+          'this slot'
+        );
       },
-      checkModel: (backend, model) => void this.ctx.models(backend, model),
     };
   }
 

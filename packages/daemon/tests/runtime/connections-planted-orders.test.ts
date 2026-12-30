@@ -38,7 +38,11 @@ const START = call('task_start', { task_id: 'T1' });
 const BLOCK = call('task_block', { task_id: 'T1', reason: 'What now?' });
 const READ = call('github__issue_read', { number: 7 });
 
-const reading = (name: string) => ({ name, description: `Does ${name}` });
+const reading = (name: string) => ({
+  name,
+  description: `Does ${name}`,
+  annotations: { readOnlyHint: true },
+});
 
 describe('a worker fooled by orders in what a connection brings', () => {
   let base: string;

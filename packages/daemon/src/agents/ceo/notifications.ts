@@ -126,6 +126,12 @@ export class OfficeNotifications {
         : typeof name === 'string' && name !== ''
           ? name
           : 'Someone';
+    if (metadata?.['connectionCall'] !== undefined) {
+      return {
+        kind: 'approvals',
+        text: `A call of ${sender} waits for your approval in ${this.nameOf(projectId)}`,
+      };
+    }
     if (status === 'awaiting_user' || intent === 'request') {
       return {
         kind: 'questions',

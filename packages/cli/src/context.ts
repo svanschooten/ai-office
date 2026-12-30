@@ -1,6 +1,7 @@
 /** What every command gets: the daemon, the global flags and the terminal. */
 import confirm from '@inquirer/confirm';
 import * as readline from 'readline/promises';
+import { Writable } from 'stream';
 import { ApiClient, clientOptionsFromEnv } from './api/client';
 import { getAIOfficeHome } from '@svanschooten/ai-office-core/paths';
 import { UsageError } from './errors';
@@ -27,6 +28,10 @@ export interface CliIo {
   err: (text: string) => void;
   /** Ask a yes or no question; undefined when there is nobody to ask. */
   ask?: ((question: string) => Promise<boolean>) | undefined;
+  /** Ask for a secret, not shown while it is typed. */
+  askSecret?: ((question: string) => Promise<string>) | undefined;
+  /** Ask for a line. */
+  askLine?: ((question: string) => Promise<string>) | undefined;
   /** Everything piped in. */
   read?: (() => Promise<string>) | undefined;
   /** What the user types, line by line. */
@@ -65,6 +70,34 @@ async function askOnTerminal(question: string): Promise<boolean> {
     if ((error as Error).name === 'ExitPromptError') return false;
     throw error;
   }
+}
+
+/** One line, on stderr as stdout may be piped; `hidden` shows none of it. */
+function askLineOnTerminal(question: string, hidden = false): Promise<string> {
+  let muted = false;
+  const output = new Writable({
+    write(chunk: Buffer, _encoding, done) {
+      if (!muted) process.stderr.write(chunk);
+      done();
+    },
+  });
+  const input = readline.createInterface({
+    input: process.stdin,
+    output,
+    terminal: true,
+  });
+  return new Promise<string>((resolve, reject) => {
+    input.on('SIGINT', () => {
+      input.close();
+      reject(new UsageError('Stopped'));
+    });
+    void input.question(question).then(answer => {
+      input.close();
+      if (hidden) process.stderr.write('\n');
+      resolve(answer.trim());
+    }, reject);
+    muted = hidden;
+  });
 }
 
 async function readStdin(): Promise<string> {
@@ -119,6 +152,12 @@ export function processEnvironment(): CliEnvironment {
       err: text => process.stderr.write(text),
       ask: process.stdin.isTTY === true ? askOnTerminal : undefined,
       read: readStdin,
+      ...(process.stdin.isTTY === true
+        ? {
+            askLine: (q: string) => askLineOnTerminal(q),
+            askSecret: (q: string) => askLineOnTerminal(q, true),
+          }
+        : {}),
       lines: terminalLines,
       interactive: process.stdout.isTTY === true,
       // Whichever of the two is not piped

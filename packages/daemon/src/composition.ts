@@ -30,6 +30,7 @@ import {
   ModelResolver,
 } from './runtime/backends/backend-service';
 import { Logger } from '@svanschooten/ai-office-core/logger';
+import { ENDED_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
 import { Office } from './agents/office';
 import { runStopSteps } from './runtime/stop-steps';
 import { Scheduler } from './runtime/scheduler';
@@ -38,6 +39,7 @@ import { BackendFaults } from './runtime/backend-faults';
 import { backendUsers } from './runtime/backend-users';
 import { reportBackendFault } from './runtime/backend-notices';
 import { BudgetService, BudgetSettings } from './runtime/budget-service';
+import { TextRules } from './runtime/text-rules';
 import { ConfigReloader } from './runtime/config-reload';
 import { projectTemplatesDir } from '@svanschooten/ai-office-core/config/template-registry';
 import {
@@ -59,6 +61,10 @@ import { findSearchKey } from '@svanschooten/ai-office-core/config/web-search';
 import { WebSearch } from './tools/web-search';
 import { mcpClient } from './tools/mcp-client';
 import { Connections, type McpCaller } from './runtime/connections';
+import { GoogleApi } from './runtime/google/api';
+import { googlePost } from './tools/google-post';
+import { SignInKeeper } from './runtime/google/keeper';
+import { GoogleSignIn } from './runtime/google/sign-in';
 import { CEOWorker } from './agents/ceo/agent';
 import { liveSettingsOf } from './agents/worker/spawner';
 import type { ExecutionService } from './runtime/execution/service';
@@ -99,6 +105,8 @@ export interface CreateOfficeOptions {
   execution?: ExecutionService;
   /** Talks to the servers of connections. */
   mcpClient?: McpCaller;
+  /** Talks to Google for sign-ins; only for tests, never a setting. */
+  google?: GoogleApi;
   messageBus?: MessageBus;
   models?: ModelResolver;
   /**
@@ -295,6 +303,11 @@ export function createOffice(
   );
   const scheduler = new Scheduler({
     budgets,
+    textRules: new TextRules({
+      project: id => office.getProject(id),
+      backend: id => config.backends.get(id),
+      hold: (id): Promise<void> => ceo.projects.holdForText(id),
+    }),
     ...schedulerSettings(global),
     limiters: new BackendLimiters(id => backends.limits(id)),
     faults: new BackendFaults(fault =>
@@ -323,7 +336,17 @@ export function createOffice(
       ),
     onWorking: () => closeNotices('webSearch'),
   });
+  const tellConnection = (
+    notice: UserNotice & { metadata: { connection: string } }
+  ) => void notifyUserUnlessOpen(database.messages, notice, 'connection');
+  const google = options.google ?? new GoogleApi(googlePost);
+  const signInKeeper = new SignInKeeper({
+    secrets: config.secrets,
+    google,
+    notify: tellConnection,
+  });
   const connections = new Connections({
+    signIns: signInKeeper,
     store: database.connections,
     secrets: config.secrets,
     client: options.mcpClient ?? mcpClient,
@@ -343,9 +366,72 @@ export function createOffice(
         ]),
       ].sort();
     },
-    notify: notice =>
-      void notifyUserUnlessOpen(database.messages, notice, 'connection'),
+    notify: tellConnection,
     settled: id => void closeNotices('connection', id),
+    calls: {
+      store: database.connectionCalls,
+      worker: async id => {
+        const worker = await database.workers.get(id);
+        return (
+          worker && {
+            name: worker.config.name,
+            position: worker.config.position,
+            projectId: worker.config.current_project,
+            terminated: worker.status === 'terminated',
+          }
+        );
+      },
+      project: id => office.getProject(id),
+      tell: message => messageBus.publish(message),
+      asked: message => database.messages.onNotice?.(message),
+      questions: async () =>
+        (await database.getInbox()).filter(
+          m =>
+            m.status === 'awaiting_user' &&
+            m.metadata?.['connectionCall'] !== undefined
+        ),
+      answered: async id => {
+        const question = await database.messages.get(id);
+        if (
+          question !== undefined &&
+          (await database.messages.setStatus(id, 'completed', [
+            'awaiting_user',
+          ]))
+        ) {
+          emitSafely(events, closedMessage(question, 'completed', 'system'));
+        }
+      },
+      notify: notice => notifyUser(database.messages, notice),
+    },
+  });
+  // What can't be sent any more leaves the inbox at once
+  events.subscribe(async event => {
+    if (event.type === 'worker.terminated') {
+      const { workerId } = event;
+      await connections.calls.close(
+        call => call.workerId === workerId,
+        'its worker is gone',
+        false
+      );
+    } else if (
+      event.type === 'project.status_changed' &&
+      (ENDED_PROJECT_STATES as readonly string[]).includes(event.data.to)
+    ) {
+      const { projectId } = event;
+      await connections.calls.close(
+        call => call.projectId === projectId,
+        'the project has ended',
+        false
+      );
+    } else if (event.type === 'project.deleted') {
+      await connections.calls.sweep();
+    }
+  });
+  const signIns = new GoogleSignIn({
+    secrets: config.secrets,
+    google,
+    keeper: signInKeeper,
+    connections,
   });
   const ceo = new CEOWorker({
     office,
@@ -704,6 +790,7 @@ export function createOffice(
       ['close the scheduler', () => scheduler.close()],
       ['remove endpoint.json', () => removeEndpoint(paths.home, process.pid)],
       ['close the API', () => api.close()],
+      ['stop waiting for sign-ins', () => signIns.close()],
       ['close the office', () => office.close()],
       ['close the embeddings', () => embeddings.close?.()],
       ['close the model calls', () => modelCalls.close()],
@@ -763,6 +850,7 @@ export function createOffice(
       messageTemplates,
       settings: reloader,
       connections,
+      signIns,
       webSearch,
       secrets: config.secrets,
       keyVariablesFile: paths.keyVariablesFile,
@@ -811,8 +899,11 @@ export function createOffice(
       ceo.claimSandboxes(await officeId(database.state, paths.home));
       // Before anything embeds: what still fails is told again
       await closeNotices('embeddingModel');
+      // Before anything can allow a call: one on its way is not tried again
+      await connections.calls.recover();
       await ceo.start();
       started = true;
+      await connections.calls.tidy();
       // What runs now is what is saved: a pending restart is done
       await closeNotices('restartSettings');
       await closeNotices('refusedSettings');

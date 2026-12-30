@@ -326,12 +326,20 @@ export class WorkerInstance extends BaseAgent {
       board: () => this.board,
       oversight: () => this.oversight,
       db: this.db,
+      waitingCalls: async () =>
+        (await this.connections?.waitingCalls(this.config.id)) ?? [],
     });
     this.summarizer = new Summarizer({
       config: () => this.config,
       settings: () => this.now.contextSettings,
       models: (backend, model) => this.models(backend, model),
       callModel: (call, options) => this.callModel(call, options),
+      mayUse: (backend, model) =>
+        this.scheduler.textRules.mayUse(
+          this.config.current_project,
+          backend,
+          model
+        ),
       beforeStep: this.beforeStep,
       maxTokensPerCall: backend =>
         this.scheduler.backends.for(backend).maxTokensPerCall,
@@ -653,6 +661,8 @@ export class WorkerInstance extends BaseAgent {
           own: this.position.messages,
           hasRead: file => this.turnLedger().hasRead(file),
           sentBack: () => this.turnLedger().allowRewrites(),
+          waitingCalls: async () =>
+            (await this.connections?.waitingCalls(this.config.id)) ?? [],
         }),
       },
     };
@@ -676,9 +686,12 @@ export class WorkerInstance extends BaseAgent {
         ...Object.fromEntries(
           offered.map(tool => [
             tool.id,
-            createConnectionTool(tool, (args, signal) =>
+            createConnectionTool(tool, async (args, signal) =>
               this.connections!.call(
-                this.connectionUser(),
+                {
+                  ...this.connectionUser(),
+                  taskId: await this.unfinished.currentTask(),
+                },
                 tool.id,
                 args,
                 signal
@@ -804,6 +817,13 @@ export class WorkerInstance extends BaseAgent {
    */
   async moveTo(backend: string, model: string): Promise<void> {
     this.checkModel({ backend, id: model });
+    const { textRules } = this.scheduler;
+    textRules.check(
+      textRules.ruleOf(this.config.current_project),
+      backend,
+      model,
+      'this'
+    );
     const config = { ...this.config, backend, model };
     await this.db.updateState(this.config.id, {}, config);
     this.now.config = config;
@@ -859,6 +879,11 @@ export class WorkerInstance extends BaseAgent {
 
   get label(): string {
     return `Worker ${this.config.name}`;
+  }
+
+  /** It can't go on, so its project waits for the user. */
+  protected override textRefused(projectId: string): Promise<void> {
+    return this.scheduler.textRules.hold(projectId);
   }
 
   eventScope(): EventScope {
@@ -1308,6 +1333,9 @@ export class WorkerInstance extends BaseAgent {
   /** Let a worker go, or rest, that has had nothing to do for too long. */
   async retire(): Promise<void> {
     if (this.terminated || (await this.db.status()) !== 'idle') return;
+    // The outcome of its call has to find it
+    const calls = await this.connections?.waitingCalls(this.config.id);
+    if (calls !== undefined && calls.length > 0) return;
     const choice = this.whenIdle?.(this.config) ?? 'leave';
     if (choice === 'stay') return;
     if (choice === 'rest') {

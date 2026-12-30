@@ -1,6 +1,7 @@
 /** What the user gives a project from outside (ADR-033). */
 import { z } from 'zod';
 import { CONNECTION_ID } from '@svanschooten/ai-office-core/connections';
+import { TEXT_RULES } from '@svanschooten/ai-office-core/text-rule';
 
 export const Grants = z
   .array(
@@ -17,4 +18,6 @@ export const outside = {
   connections: Grants.optional(),
   /** False keeps its workers off the web, also from a sandbox. */
   web: z.boolean().optional(),
+  /** Which models may get its text; `privacy.text_rule` when left out. */
+  textRule: z.enum(TEXT_RULES).optional(),
 };

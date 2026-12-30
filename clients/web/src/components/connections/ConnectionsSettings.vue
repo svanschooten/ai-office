@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** The services workers can read from, through MCP. */
+/** The services workers can use, through MCP. */
 import { Plus } from '@lucide/vue';
 import { ref } from 'vue';
 import { may } from '@/api/client';
@@ -29,8 +29,8 @@ function added(id: string) {
       </button>
     </header>
     <p class="muted">
-      Workers can read from a service such as GitHub through MCP, with the tools you turn on, in the
-      projects you choose.
+      Workers can use a service such as GitHub through MCP: the tools you turn on, in the projects
+      you choose. A tool can also ask you before each call.
     </p>
     <ErrorNote :error="connections.error.value" />
     <p v-if="connections.data.value?.length === 0" class="empty">No connections yet.</p>

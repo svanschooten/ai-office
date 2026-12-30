@@ -222,10 +222,12 @@ export const mcpClient: McpCaller = {
       }));
     }),
 
-  call: (server, { name, inputSchema }, args, signal) =>
+  call: (server, { name, inputSchema }, args, signal, sending) =>
     connected(
       server,
       async client => {
+        // From here on the service may have it
+        sending?.();
         const redacted = (text: string) => withoutKey(server, text);
         try {
           const result = await client.callTool(

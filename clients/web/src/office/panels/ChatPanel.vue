@@ -11,7 +11,8 @@ import ErrorNote from '@/components/ErrorNote.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import RelTime from '@/components/RelTime.vue';
 import { useAction } from '@/lib/action';
-import { chatOf, openQuestion, progressOf, subjectOf, unread } from '@/lib/chat';
+import ConnectionCallCard from '@/components/connections/ConnectionCallCard.vue';
+import { chatOf, isCall, openQuestion, progressOf, subjectOf, unread } from '@/lib/chat';
 import { letterTo, typedSince, type Letter } from '@/lib/drafts';
 
 /** A worker, or the CEO as `ceo`. */
@@ -143,22 +144,20 @@ watch(
     <ErrorNote :error="chat.error.value" />
     <p v-if="capped" class="muted">Only the latest messages are shown.</p>
     <p v-if="chat.data.value && lines.length === 0" class="empty">You haven't written to each other yet.</p>
-    <article
-      v-for="{ message, mine } in lines"
-      :key="message.id"
-      class="bubble"
-      :class="{ mine, asks: message === question }"
-    >
-      <div class="from">{{ mine ? 'You' : who.name }} · <RelTime :at="message.createdAt" /></div>
-      <b v-if="message.intent === 'notification'">{{ message.subject }}</b>
-      <MarkdownText :source="message.markdown" />
-      <span v-if="message === question" class="state tone-warn">
-        <MessageCircleQuestionMark aria-hidden="true" />Waits for your answer
-      </span>
-      <span v-else-if="mine" class="state" :class="`tone-${progressOf(message, lines, who.status === 'paused').tone}`">
-        {{ progressOf(message, lines, who.status === 'paused').label }}
-      </span>
-    </article>
+    <template v-for="{ message, mine } in lines" :key="message.id">
+      <ConnectionCallCard v-if="!mine && isCall(message)" :id="message.id" />
+      <article v-else class="bubble" :class="{ mine, asks: message === question }">
+        <div class="from">{{ mine ? 'You' : who.name }} · <RelTime :at="message.createdAt" /></div>
+        <b v-if="message.intent === 'notification'">{{ message.subject }}</b>
+        <MarkdownText :source="message.markdown" />
+        <span v-if="message === question" class="state tone-warn">
+          <MessageCircleQuestionMark aria-hidden="true" />Waits for your answer
+        </span>
+        <span v-else-if="mine" class="state" :class="`tone-${progressOf(message, lines, who.status === 'paused').tone}`">
+          {{ progressOf(message, lines, who.status === 'paused').label }}
+        </span>
+      </article>
+    </template>
     <div v-if="waiting.length && may('interact')" class="row muted inbox">
       <span class="grow">{{ waiting.length }} of these {{ waiting.length === 1 ? 'is' : 'are' }} still in your inbox</span>
       <button type="button" class="button small" :disabled="busy" @click="clear">Clear</button>

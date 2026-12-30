@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { Office } from '../../agents/office';
 import type { WorkerInstance } from '../../agents/worker/instance';
+import type { WorkerRecord } from '../../store/repositories/workers';
 import type { ConversationEntry } from '../../store/repositories/conversations';
 import { actionsOf } from '../../runtime/conversation-context';
 import { NotFoundError } from '@svanschooten/ai-office-core/errors';
@@ -11,9 +12,15 @@ import {
   HistoryEntryResource,
   QueuedMessageResource,
   Success,
+  TeamMemberResource,
   WorkerResource,
 } from '../schemas/resources';
-import { IdParams, modelChange, ModelChangeBody } from './common';
+import {
+  IdParams,
+  modelChange,
+  ModelChangeBody,
+  requireProject,
+} from './common';
 import type { ApiDeps } from './deps';
 
 /** A worker as the API shows it. */
@@ -27,6 +34,35 @@ export async function describeWorker(office: Office, worker: WorkerInstance) {
     status: record?.status,
     waitReason: record?.waitReason ?? null,
   };
+}
+
+/**
+ * Everyone who worked on a project, the present first. Whoever left and came
+ * back got a new id, but keeps the name and position: that is one person, as
+ * a name is never held by two at a time.
+ */
+export function wholeTeam(records: readonly WorkerRecord[]) {
+  const people = new Map<string, WorkerRecord[]>();
+  for (const record of records) {
+    const { name, position } = record.config;
+    const who = JSON.stringify([name, position]);
+    people.set(who, [...(people.get(who) ?? []), record]);
+  }
+  const team = Array.from(people.values(), hires => {
+    const now =
+      hires.find(h => h.status !== 'terminated') ?? hires[hires.length - 1]!;
+    const { config, status, waitReason } = now;
+    return {
+      ...config,
+      role: roleOf({ id: config.position, role: config.role }),
+      projectId: config.current_project ?? undefined,
+      status,
+      waitReason,
+      earlierIds: hires.filter(h => h !== now).map(h => h.id),
+    };
+  });
+  const gone = (status: string) => Number(status === 'terminated');
+  return team.sort((a, b) => gone(a.status) - gone(b.status));
 }
 
 /** A history entry as the API shows it. */
@@ -116,6 +152,25 @@ export function workerRoutes(deps: ApiDeps): Route[] {
             page.items.map(w => describeWorker(office, w))
           ),
         };
+      },
+    }),
+    route({
+      method: 'get',
+      path: '/projects/:id/workers',
+      summary:
+        'Everyone who worked on a project, also who left; who came back is there once',
+      tag,
+      access: 'read',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      query: PageQuery,
+      response: pageOf(TeamMemberResource),
+      handler: async ({ params, query }) => {
+        requireProject(deps, params.id);
+        const hired = (await office.getDatabase().workers.list()).filter(
+          w => w.config.current_project === params.id
+        );
+        return paginate(wholeTeam(hired), query, w => w.id);
       },
     }),
     route({

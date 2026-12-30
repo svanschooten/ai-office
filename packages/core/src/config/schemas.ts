@@ -12,6 +12,7 @@ import { checkpointOf } from '../checkpoints';
 import { NO_CHECKS } from '../checks';
 import { TOOL_CATALOG, TOOL_IDS, type ToolMeta } from '../tool-catalog';
 import { POSITION_ROLES } from '../roles';
+import { TEXT_RULES } from '../text-rule';
 import { SEARCH_SERVICE_IDS } from './web-search';
 import {
   DEFAULT_SIGN_OFF,
@@ -78,6 +79,8 @@ export const BackendSchema = z.object({
   pricing: z.record(z.string(), ModelPricingSchema).optional(),
   /** The models that can see images; `*` for all. Default: all on Anthropic's and OpenAI's own servers, else none. */
   vision_models: z.array(z.string().min(1)).optional(),
+  /** The models whose provider says it keeps no text; `*` for all (ADR-036). */
+  private_models: z.array(z.string().min(1)).optional(),
 });
 
 export const BackendsConfigSchema = z.object({
@@ -318,6 +321,17 @@ const MemoryConfigSchema = z.object({
     .string()
     .optional()
     .meta(picksModel('backend', "The model on it; the CEO's when unset.")),
+});
+
+// Where the text of projects may go (ADR-036)
+export const PrivacyConfigSchema = z.object({
+  text_rule: z
+    .enum(TEXT_RULES)
+    .optional()
+    .default('anywhere')
+    .describe(
+      'Which models may get the text of a new project: any, those on your computer or network and those marked private, or local ones only. Each project can have its own.'
+    ),
 });
 
 // Commits in your own git (ADR-035, see src/runtime/own-git/)
@@ -885,6 +899,7 @@ export const GlobalConfigSchema = z.object({
   checkpoints: CheckpointsConfigSchema.prefault({}),
   lessons: LessonsConfigSchema.prefault({}),
   memory: MemoryConfigSchema.prefault({}),
+  privacy: PrivacyConfigSchema.prefault({}),
   git: GitConfigSchema.prefault({}),
   notifications: NotificationsConfigSchema.prefault({}),
   desktop: DesktopConfigSchema.prefault({}),

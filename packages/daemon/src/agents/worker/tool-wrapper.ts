@@ -227,13 +227,16 @@ export function wrapTools<T extends Record<string, unknown>>(
             await ctx.noteFile(toolId, file, rewrite);
           }
           Logger.debug(`Worker ${name} tool ${toolId} completed successfully`);
-          await ctx.succeeded?.(toolId, args, result);
+          // The office's own word in place of a server's: nothing was done,
+          // and nothing from outside came
+          const office = connection !== undefined && typeof result === 'object';
+          if (!office) await ctx.succeeded?.(toolId, args, result);
           ctx.recordCall({
             tool: toolId,
             durationMs: Date.now() - started,
             ok: true,
           });
-          if (source === undefined) return result;
+          if (source === undefined || office) return result;
           const id = newMarkId();
           rememberMark(marks, id);
           return markExternal(result, source, connection ?? refOf(args), id);

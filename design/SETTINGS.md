@@ -1,7 +1,7 @@
 # Settings From Clients
 
 Proposal of 2026-12-10, built since: see
-[phase 6 of the roadmap](../docs/roadmap.md#phase-6-settings-from-clients-adr-027-done).
+[phase 6 of the roadmap](../docs/archive/phases-0-to-9.md#phase-6-settings-from-clients-adr-027-done).
 "Today" and "What is missing" below are about the office before it. Decision
 record: [ADR-027](../DESIGN.md#adr-027-settings-managed-from-clients).
 

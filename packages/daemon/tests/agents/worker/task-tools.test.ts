@@ -90,3 +90,21 @@ describe('checkpoint_place', () => {
     );
   });
 });
+
+describe('task_submit', () => {
+  it('is not handed in while a call made for the task waits for the user', async () => {
+    const submit = vi.fn();
+    const tool = createTaskTools({
+      config: { id: 'worker-1', name: 'Ada', current_project: 'p1' },
+      board: () => ({ submit }) as unknown as TaskBoard,
+      templates: { fields: () => [] } as never,
+      waitingCalls: async () => ['T1'],
+    }).task_submit() as unknown as {
+      execute: (input: object) => Promise<void>;
+    };
+    await expect(
+      tool.execute({ task_id: 'T1', summary: 'Sent' })
+    ).rejects.toThrow('still waits for the user');
+    expect(submit).not.toHaveBeenCalled();
+  });
+});
