@@ -16,6 +16,7 @@ import type { Principal } from '@svanschooten/ai-office-core/auth';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { route, type Route } from '../route';
 import {
+  AnswerBody,
   ConnectionCallResource,
   ConnectionResource,
   ConnectionServiceResource,
@@ -206,6 +207,18 @@ export function connectionRoutes(deps: ApiDeps): Route[] {
         requireRemember(body.remember, principal);
         return connections.calls.refuse(params.id, body);
       },
+    }),
+    route({
+      method: 'post',
+      path: '/connection-calls/:id/answer',
+      summary: 'Answer what the service asks before it does a call',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => projectOfCall(params.id),
+      params: IdParams,
+      body: AnswerBody,
+      response: ConnectionCallResource,
+      handler: ({ params, body }) => connections.calls.answer(params.id, body),
     }),
     route({
       method: 'get',

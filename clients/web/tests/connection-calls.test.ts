@@ -24,6 +24,7 @@ vi.mock('@/api/queries', () => ({
 const api = vi.hoisted(() => ({
   postConnectionCallsByIdAllow: vi.fn(),
   postConnectionCallsByIdRefuse: vi.fn(),
+  postConnectionCallsByIdAnswer: vi.fn(),
   postInboxByIdDismiss: vi.fn(),
 }));
 const scopes = new Set<string>();
@@ -59,7 +60,7 @@ const ITEM: InboxItem = { id: 'c1', senderId: 'worker:w1', senderName: 'Ann', te
 const becomes = (change: Partial<ConnectionCall>) => {
   const now = { ...all.value['c1']!, ...change };
   all.value = { c1: now };
-  calls.value = now.state === 'waiting' || now.state === 'sending' ? [now] : [];
+  calls.value = ['waiting', 'sending', 'asks'].includes(now.state) ? [now] : [];
   if (calls.value.length === 0) inbox.value = [];
   return now;
 };
@@ -88,6 +89,7 @@ beforeEach(() => {
   mail.value = [];
   loading.value = false;
   api.postConnectionCallsByIdAllow.mockReset().mockImplementation(async () => becomes({ state: 'sent' }));
+  api.postConnectionCallsByIdAnswer.mockReset().mockImplementation(async () => becomes({ state: 'sent' }));
   api.postConnectionCallsByIdRefuse.mockReset().mockImplementation(async (_id: string, { why }: { why?: string }) => becomes({ state: 'refused', ...(why ? { note: why } : {}) }));
 });
 
@@ -197,6 +199,131 @@ describe('a call that waits', () => {
   });
 });
 
+describe('a question of the service', () => {
+  type Question = NonNullable<ConnectionCall['question']>;
+  const PLAIN: Question = { id: 'q1', text: 'Change **Dentist**?\n<a href="https://x.example">Yes</a>\u202E', fields: [], until: '2026-12-30T10:10:00Z' };
+  const FIELDS: Question['fields'] = [
+    { name: 'note', label: 'A note', kind: 'text', required: true },
+    { name: 'minutes', label: 'Minutes', kind: 'number', required: false, usual: 30 },
+    { name: 'guests', label: 'Tell the guests', kind: 'yes-no', required: true },
+    { name: 'room', label: 'Room', kind: 'choice', options: [{ value: 'r1', label: 'Blue' }, { value: 'r2', label: 'Red' }], required: false },
+    { name: 'days', label: 'Days', kind: 'choices', options: [{ value: 'mo', label: 'Monday' }, { value: 'tu', label: 'Tuesday' }], required: false, usual: ['mo'] },
+  ];
+  const asks = (question: Question = PLAIN) => becomes({ state: 'asks', question });
+
+  it('comes in the same card once the call is allowed', async () => {
+    api.postConnectionCallsByIdAllow.mockImplementation(async () => asks());
+    const view = card();
+    await click(view, 'Allow this call');
+    expect(view.get('h3').text()).toBe('GitHub asks you something before it goes on with add_issue_comment');
+    expect(view.text()).toContain('You can answer until');
+    expect(view.text()).not.toContain('elsewhere');
+    expect(button(view, 'Allow this call')).toBeUndefined();
+    await view.get('form').trigger('submit');
+    await flushPromises();
+    expect(api.postConnectionCallsByIdAnswer).toHaveBeenCalledWith('c1', { question: 'q1', yes: true });
+    expect(view.get('[role=status]').text()).toBe('Sent. The worker has the answer.');
+    expect(view.text()).not.toContain('elsewhere');
+  });
+
+  it('shows the words of the service as plain text, with what was sent', () => {
+    asks();
+    const view = card();
+    expect(view.get('.words').text()).toBe('Change **Dentist**?\n<a href="https://x.example">Yes</a>⟨U+202E⟩');
+    expect(view.find('.words a').exists()).toBe(false);
+    expect(view.get('pre').text()).toContain('Done **now**');
+    expect(view.text()).not.toContain('password');
+    expect(button(view, 'Put away')).toBeUndefined();
+  });
+
+  it('passes on a no, and does not call that sent', async () => {
+    asks({ ...PLAIN, fields: FIELDS });
+    api.postConnectionCallsByIdAnswer.mockImplementation(async () => becomes({ state: 'failed' }));
+    const view = card();
+    await click(view, 'No');
+    expect(api.postConnectionCallsByIdAnswer).toHaveBeenCalledWith('c1', { question: 'q1', yes: false });
+    expect(view.get('[role=status]').text()).toBe('You said no to GitHub. The worker has its answer.');
+  });
+
+  it('asks for what is needed, and sends each value as its kind', async () => {
+    asks({ ...PLAIN, fields: FIELDS });
+    const view = card();
+    expect(view.text()).toContain('Never fill in a password, key or code here');
+    await view.get('form').trigger('submit');
+    expect(view.get('[role=alert]').text()).toBe('Fill in “A note”.');
+    const [note, minutes] = view.findAll('input[type=text]');
+    const [guests, room] = view.findAll('select');
+    await note!.setValue('See you');
+    // Nothing the service didn't suggest is chosen beforehand
+    expect(guests!.element.value).toBe('');
+    await guests!.setValue('no');
+    await minutes!.setValue('soon');
+    await view.get('form').trigger('submit');
+    expect(view.get('[role=alert]').text()).toBe('“Minutes” takes a number.');
+    await minutes!.setValue('45');
+    await room!.setValue('r2');
+    await view.findAll('input[type=checkbox]')[1]!.setValue(true);
+    expect(api.postConnectionCallsByIdAnswer).not.toHaveBeenCalled();
+    await view.get('form').trigger('submit');
+    await flushPromises();
+    expect(api.postConnectionCallsByIdAnswer).toHaveBeenCalledWith('c1', { question: 'q1', yes: true, values: { note: 'See you', minutes: 45, guests: false, room: 'r2', days: ['mo', 'tu'] } });
+  });
+
+  it('leaves out what is optional and empty', async () => {
+    asks({ ...PLAIN, fields: FIELDS.slice(3, 4) });
+    const view = card();
+    await view.get('form').trigger('submit');
+    expect(api.postConnectionCallsByIdAnswer).toHaveBeenCalledWith('c1', { question: 'q1', yes: true, values: {} });
+  });
+
+  it('keeps what was typed while the list is read again, and starts anew for a next question', async () => {
+    asks({ ...PLAIN, fields: FIELDS.slice(0, 1) });
+    const view = card();
+    await view.get('input').setValue('See you');
+    asks({ ...PLAIN, fields: FIELDS.slice(0, 1) });
+    await flushPromises();
+    expect(view.get('input').element.value).toBe('See you');
+    api.postConnectionCallsByIdAnswer.mockImplementation(async () => asks({ id: 'q2', text: 'Really?', fields: FIELDS.slice(0, 1), until: '2026-12-30T10:12:00Z' }));
+    await view.get('form').trigger('submit');
+    await flushPromises();
+    expect(view.get('.words').text()).toBe('Really?');
+    expect(view.get('input').element.value).toBe('');
+  });
+
+  it('says why an answer was not taken, and can be answered again', async () => {
+    asks();
+    api.postConnectionCallsByIdAnswer.mockRejectedValue(new Error('Too long'));
+    const view = card();
+    await view.get('form').trigger('submit');
+    await flushPromises();
+    expect(view.get('[role=alert]').text()).toContain('Too long');
+    expect(button(view, 'Yes')!.attributes('disabled')).toBeUndefined();
+  });
+
+  it('says when it was answered elsewhere, also after this card allowed the call', async () => {
+    api.postConnectionCallsByIdAllow.mockImplementation(async () => asks());
+    const view = card();
+    await click(view, 'Allow this call');
+    becomes({ state: 'sent' });
+    await flushPromises();
+    expect(view.text()).toContain('answered elsewhere');
+  });
+
+  it('is in the inbox without having waited, and needs the approve scope', () => {
+    scopes.delete('approve');
+    asks({ ...PLAIN, fields: FIELDS });
+    const view = show(InboxList);
+    expect(view.get('[data-call]').text()).toContain('GitHub asks you something');
+    expect(view.find('[data-call] input').exists()).toBe(false);
+    expect(button(view as View, 'Yes')).toBeUndefined();
+  });
+
+  it('is in the building too', () => {
+    asks();
+    expect(show(MessagePanel, { id: 'c1', building: { floors: [] } }).text()).toContain('GitHub asks you something');
+  });
+});
+
 describe('the inbox', () => {
   it('has the card in place of the message, with no reply or dismiss', () => {
     const view = show(InboxList);
@@ -244,7 +371,7 @@ describe('in the building', () => {
 
   it('offers only to open one in the mail', () => {
     const view = show(MailList, { messages: [message], empty: '' });
-    expect(view.text()).toContain('Open it to see all that it will send');
+    expect(view.text()).toContain('Open it to see all of it, and to answer');
     expect(view.text()).not.toContain('ai-office connection');
     expect(view.findAll('button').map(b => b.text())).toEqual(['Open']);
   });

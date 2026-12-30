@@ -1,7 +1,7 @@
 /**
  * Talks to an MCP server for the office (ADR-033): reads its list of tools
- * and calls one. Nothing the server can ask of a client is offered, and what
- * it says goes to a model only as a marked result.
+ * and calls one. All it can ask of a client is a question for the user, and
+ * what it says goes to a model only as a marked result.
  */
 import { isIP } from 'node:net';
 import { lookup } from 'node:dns/promises';
@@ -18,6 +18,7 @@ import { isPrivateAddress } from '@svanschooten/ai-office-core/addresses';
 import type { ToolClaim } from '@svanschooten/ai-office-core/connections';
 import type { McpCaller, McpServer } from '../runtime/connections';
 import { UpstreamError } from '@svanschooten/ai-office-core/errors';
+import { questionOf } from './mcp-question';
 import {
   DEFAULT_WEB_POLICY,
   WebGuardError,
@@ -26,7 +27,12 @@ import {
 } from './web-guard';
 
 const CONNECT_MS = 20_000;
+/** How long the server may take, not counting the time the user takes. */
 const CALL_MS = 60_000;
+/** Longer than any call with its questions: `patience` ends it before this. */
+const FLOW_MS = 2 * 60 * 60_000;
+/** Questions in one call; more is not a service that wants to get on. */
+const MAX_QUESTIONS = 5;
 /** Most that one answer of a server may hold. */
 const MAX_BYTES = 5_000_000;
 /** Most of a result that a model gets. */
@@ -64,7 +70,8 @@ function limited(response: Response): Response {
 /** Only to the address the user gave, and never on to another. */
 function fetchOf(
   server: McpServer,
-  failed: (error: unknown) => void
+  failed: (error: unknown) => void,
+  timeoutMs: number
 ): typeof fetch {
   const own = new URL(server.url);
   const send: typeof fetch = async (input, init = {}) => {
@@ -94,6 +101,7 @@ function fetchOf(
           ...DEFAULT_WEB_POLICY,
           allow_private: server.local,
           max_redirects: 0,
+          timeout_ms: timeoutMs,
         },
         {
           resolver: async name => {
@@ -140,18 +148,26 @@ function problemOf(error: unknown, server: McpServer): string {
 async function connected<T>(
   server: McpServer,
   act: (client: Client) => Promise<T>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  { questions = false } = {}
 ): Promise<T> {
   const client = new Client(
     { name: 'ai-office', version: '1' },
-    { capabilities: {}, versionNegotiation: { mode: 'auto' } }
+    {
+      capabilities: questions ? { elicitation: { form: {} } } : {},
+      versionNegotiation: { mode: 'auto' },
+    }
   );
   // The client can answer with an error of its own instead of this one
   let unsent: unknown;
   const transport = new StreamableHTTPClientTransport(new URL(server.url), {
-    fetch: fetchOf(server, error => {
-      unsent = error;
-    }),
+    fetch: fetchOf(
+      server,
+      error => {
+        unsent = error;
+      },
+      questions ? FLOW_MS : DEFAULT_WEB_POLICY.timeout_ms
+    ),
     requestInit:
       server.key === undefined
         ? {}
@@ -203,6 +219,40 @@ function textOf(block: ContentBlock): string {
 const withoutKey = ({ key }: McpServer, text: string): string =>
   key === undefined ? text : text.replaceAll(key, '[key]');
 
+/** Gives up on the server after a while, but not while the user thinks. */
+function patience(ms: number) {
+  const over = new AbortController();
+  let timer: NodeJS.Timeout | undefined;
+  let thinking = 0;
+  let ended = false;
+  const wait = () => {
+    clearTimeout(timer);
+    timer = setTimeout(
+      () => over.abort(new WebGuardError('it did not answer in time')),
+      ms
+    );
+  };
+  wait();
+  return {
+    signal: over.signal,
+    /** The time that the user takes; questions may overlap. */
+    during: async <T>(answer: () => Promise<T>): Promise<T> => {
+      thinking += 1;
+      clearTimeout(timer);
+      try {
+        return await answer();
+      } finally {
+        thinking -= 1;
+        if (thinking === 0 && !ended) wait();
+      }
+    },
+    end: () => {
+      ended = true;
+      clearTimeout(timer);
+    },
+  };
+}
+
 export const mcpClient: McpCaller = {
   tools: server =>
     connected(server, async client => {
@@ -222,19 +272,37 @@ export const mcpClient: McpCaller = {
       }));
     }),
 
-  call: (server, { name, inputSchema }, args, signal, sending) =>
+  call: (server, { name, inputSchema }, args, signal, sending, ask) =>
     connected(
       server,
       async client => {
+        const redacted = (text: string) => withoutKey(server, text);
+        const patient = patience(CALL_MS);
+        let asked = 0;
+        if (ask !== undefined) {
+          client.setRequestHandler('elicitation/create', async ({ params }) => {
+            const question =
+              'requestedSchema' in params && ++asked <= MAX_QUESTIONS
+                ? questionOf(
+                    redacted(params.message),
+                    JSON.parse(redacted(JSON.stringify(params.requestedSchema)))
+                  )
+                : undefined;
+            if (question === undefined) return { action: 'cancel' };
+            return patient.during(() => ask(question));
+          });
+        }
         // From here on the service may have it
         sending?.();
-        const redacted = (text: string) => withoutKey(server, text);
         try {
           const result = await client.callTool(
             { name, arguments: args },
             {
-              timeout: CALL_MS,
-              ...(signal === undefined ? {} : { signal }),
+              timeout: FLOW_MS,
+              signal: AbortSignal.any([
+                patient.signal,
+                ...(signal === undefined ? [] : [signal]),
+              ]),
               // Else it would ask for the whole list first
               toolDefinition: {
                 name,
@@ -260,9 +328,12 @@ export const mcpClient: McpCaller = {
           if (ProtocolError.isInstance(error)) {
             return { ok: false, text: redacted(error.message).slice(0, 2000) };
           }
-          throw error;
+          throw patient.signal.aborted ? patient.signal.reason : error;
+        } finally {
+          patient.end();
         }
       },
-      signal
+      signal,
+      { questions: ask !== undefined }
     ),
 };

@@ -318,7 +318,7 @@ function requireNoCall({ id, status, metadata }: InboxMessage): void {
   if (metadata?.['connectionCall'] === undefined) return;
   if (status !== 'awaiting_user') return;
   throw new ConflictError(
-    `This is a call that waits for you, and nothing was sent. Answer it with 'ai-office connection approve ${id}' or 'ai-office connection refuse ${id} "why"'.`
+    `This is a call that waits for you, and a reply doesn't answer it. See it and how to answer with 'ai-office connection call ${id}'.`
   );
 }
 

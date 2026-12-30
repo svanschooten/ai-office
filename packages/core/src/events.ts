@@ -98,6 +98,10 @@ export interface EventDataMap {
       | 'waits'
       | 'allowed'
       | 'refused'
+      /** The service asks the user something first, and the answer. */
+      | 'asks'
+      | 'confirmed'
+      | 'denied'
       | 'sent'
       | 'failed'
       | 'unknown'

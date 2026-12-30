@@ -31,6 +31,7 @@ archive.
 Most of it is [done](archive/phases-20-to-26.md#phase-25-connections-and-memory).
 
 - [x] [Sign in with a browser, for Gmail and Google Calendar](tickets/25-browser-sign-in.md)
+- [x] [Answer a service that asks you something first](tickets/25-service-questions.md)
 - [ ] [Release 0.7.0](tickets/26-release-0.7.0.md)
 
 ## First after 0.7.0: shorter documents
