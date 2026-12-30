@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 import type {
   Connection,
+  ConnectionGrant,
   ConnectionService,
   ConnectionTool,
   NewConnection,
@@ -92,6 +93,15 @@ export interface OutsideAccess {
 }
 
 /** What a worker asks of the connections. */
+/** Gives a project what it starts with. */
+export type ConnectionGiver = Pick<ConnectionService, 'give'> & {
+  /** Throws when a project in this folder can't have these. */
+  checkGrants(
+    grants: readonly ConnectionGrant[],
+    folder: string
+  ): Promise<void>;
+};
+
 export interface ConnectionAccess {
   access(user: ConnectionUser): Promise<OutsideAccess>;
   call(
@@ -162,7 +172,9 @@ export interface ConnectionDeps {
   clock?: () => number;
 }
 
-export class Connections implements ConnectionService, ConnectionAccess {
+export class Connections
+  implements ConnectionService, ConnectionAccess, ConnectionGiver
+{
   private readonly checking = new Map<string, Promise<void>>();
   /** Calls that failed in a row, and until when it is left alone. */
   private readonly failing = new Map<
@@ -305,12 +317,27 @@ export class Connections implements ConnectionService, ConnectionAccess {
     projectId: string,
     { connections, web }: Pick<ProjectConnections, 'connections' | 'web'>
   ): Promise<ProjectConnections> {
-    const folder = this.folderOf(projectId);
+    await this.checkGrants(connections, this.folderOf(projectId));
     const ids = connections.map(c => c.connection);
+    await this.store.give(projectId, connections, web);
+    await this.deps.events.emit({
+      type: 'project.connections',
+      actor: 'user',
+      projectId,
+      data: { connections: ids, web },
+    });
+    return this.ofProject(projectId);
+  }
+
+  async checkGrants(
+    grants: readonly ConnectionGrant[],
+    folder: string
+  ): Promise<void> {
+    const ids = grants.map(c => c.connection);
     if (new Set(ids).size !== ids.length) {
       throw new ValidationError('connections', 'names one twice');
     }
-    for (const { connection, positions } of connections) {
+    for (const { connection, positions } of grants) {
       await this.record(connection);
       const unknown = positions?.find(p => !this.deps.hasPosition(p, folder));
       if (unknown !== undefined) {
@@ -321,14 +348,6 @@ export class Connections implements ConnectionService, ConnectionAccess {
       }
     }
     await this.checkCount(ids);
-    await this.store.give(projectId, connections, web);
-    await this.deps.events.emit({
-      type: 'project.connections',
-      actor: 'user',
-      projectId,
-      data: { connections: ids, web },
-    });
-    return this.ofProject(projectId);
   }
 
   async outgoing(projectId: string): Promise<Outgoing[]> {

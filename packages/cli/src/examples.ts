@@ -53,11 +53,13 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'project create': [
     'ai-office project create "A blog with markdown support"',
     'ai-office project create "A shop" --name shop --dir ~/code/shop',
+    'ai-office project create "Answer the open questions" --connection github=researcher',
   ],
   job: ['ai-office job start "Summarize the PDF files in this folder"'],
   'job start': [
     'ai-office job start "Summarize the PDF files in this folder"',
     'ai-office job start "Fix the broken links in the docs" --dir ~/code/shop --position coder --cost 0.50',
+    'ai-office job start "Sum up the issues of this week" --connection github --no-web',
   ],
   'job list': ['ai-office job list'],
   'job continue': [
@@ -79,6 +81,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'routine edit': [
     'ai-office routine edit R1 --every weekday --at 09:00',
     'ai-office routine edit R1 --cost 0.50',
+    'ai-office routine edit R1 --connection github',
   ],
   'routine pause': ['ai-office routine pause R1'],
   'routine resume': ['ai-office routine resume R1'],

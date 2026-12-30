@@ -4,6 +4,7 @@
  * after a restart.
  */
 import { checkpointOf } from '@svanschooten/ai-office-core/checkpoints';
+import type { OutsideChoice } from '@svanschooten/ai-office-core/connections';
 import { BoardCheckpoints } from '../../runtime/tasks/checkpoints';
 import { statSync } from 'fs';
 import * as path from 'path';
@@ -14,6 +15,7 @@ import {
   LimitExceededError,
   NotFoundError,
   UnavailableError,
+  UnprocessableError,
   ValidationError,
   errorMessage,
 } from '@svanschooten/ai-office-core/errors';
@@ -101,6 +103,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     if (params.acceptOfficeFiles !== true) {
       requireNoOfficeFiles(params.rootDirectory);
     }
+    await this.requireOutside(params.rootDirectory, params);
 
     const projectId = newId();
     const now = new Date().toISOString();
@@ -117,6 +120,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     };
 
     await this.addProject(project);
+    await this.giveOutside(projectId, params);
     for (const checkpoint of checkpoints) {
       await this.ctx.board.checkpoints.add(projectId, checkpoint);
     }
@@ -134,6 +138,27 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     });
 
     return { projectId, projectUrl };
+  }
+
+  /** Throws when a project in this folder can't have this from outside. */
+  async requireOutside(
+    folder: string,
+    { connections = [] }: OutsideChoice
+  ): Promise<void> {
+    if (connections.length === 0) return;
+    if (this.ctx.connections === undefined) {
+      throw new UnprocessableError('This office has no connections');
+    }
+    await this.ctx.connections.checkGrants(connections, folder);
+  }
+
+  /** Before anybody works on it: they would start without. */
+  async giveOutside(
+    id: ProjectId,
+    { connections = [], web = true }: OutsideChoice
+  ): Promise<void> {
+    if (connections.length === 0 && web) return;
+    await this.ctx.connections?.give(id, { connections, web });
   }
 
   /**

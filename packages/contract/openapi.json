@@ -1938,6 +1938,36 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 20
+                  },
+                  "connections": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "connection": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,19}$"
+                        },
+                        "positions": {
+                          "minItems": 1,
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        }
+                      },
+                      "required": [
+                        "connection"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "web": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -4725,6 +4755,36 @@
                     },
                     "additionalProperties": false
                   },
+                  "connections": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "connection": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,19}$"
+                        },
+                        "positions": {
+                          "minItems": 1,
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        }
+                      },
+                      "required": [
+                        "connection"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "web": {
+                    "type": "boolean"
+                  },
                   "acceptOfficeFiles": {
                     "type": "boolean"
                   }
@@ -5116,6 +5176,36 @@
                     "minLength": 1,
                     "maxLength": 200
                   },
+                  "connections": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "connection": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9-]{0,19}$"
+                        },
+                        "positions": {
+                          "minItems": 1,
+                          "maxItems": 50,
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          }
+                        }
+                      },
+                      "required": [
+                        "connection"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "web": {
+                    "type": "boolean"
+                  },
                   "acceptOfficeFiles": {
                     "type": "boolean"
                   }
@@ -5332,6 +5422,43 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "connections": {
+                    "anyOf": [
+                      {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "connection": {
+                              "type": "string",
+                              "pattern": "^[a-z][a-z0-9-]{0,19}$"
+                            },
+                            "positions": {
+                              "minItems": 1,
+                              "maxItems": 50,
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              }
+                            }
+                          },
+                          "required": [
+                            "connection"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "web": {
+                    "type": "boolean"
                   },
                   "acceptOfficeFiles": {
                     "type": "boolean"
@@ -19067,6 +19194,30 @@
           },
           "model": {
             "type": "string"
+          },
+          "connections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "connection": {
+                  "type": "string"
+                },
+                "positions": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "connection"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "web": {
+            "type": "boolean"
           },
           "status": {
             "type": "string",

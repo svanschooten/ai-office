@@ -43,6 +43,9 @@ export const migration033: Migration = {
       target TEXT NOT NULL,
       sent TEXT
     )`,
+    // What each run gets; web is 0 for off
+    `ALTER TABLE routines ADD COLUMN connections TEXT`,
+    `ALTER TABLE routines ADD COLUMN web INTEGER`,
     `CREATE INDEX outgoing_by_project ON outgoing(project_id, number)`,
   ],
 };

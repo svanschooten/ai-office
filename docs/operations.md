@@ -309,6 +309,12 @@ ai-office connection allow github issue_read list_issues
 ai-office connection give <project> github
 ```
 
+Or give it from the start, to a small job, a project or each run of a routine. `--no-web` keeps its workers off the web, and `github=researcher` gives it to that position only:
+
+```bash
+ai-office job start "Sum up the issues of this week" --connection github --no-web
+```
+
 - **What a service says is not trusted.** What a tool answers is marked as from outside, like a web page. It can still fool a model, so think of who can write there: anyone can open an issue in a public repository.
 - **What workers read goes to the models they run on.** `ai-office connection project <project>` shows which backends those are.
 - **The web is on beside it.** So a worker that was fooled can put what it read in an address it opens. `ai-office connection log <project>` shows every call, address and search since the project had a connection. What code does in a sandbox with a network isn't in there. `ai-office connection web <project> off` turns the web off for a project, also in the sandbox.
@@ -317,7 +323,7 @@ ai-office connection give <project> github
 - **When it fails three times in a row,** it is left alone for five minutes and your inbox says why. Give another key with `ai-office connection key github --api-key -`.
 - **GitLab** works the same, with `connection add gitlab`. Its key has to be a fine-grained token with *MCP tool: Execute*. For your own GitLab, use a name of your own and `--url https://<address>/api/v4/mcp`.
 - **Any other MCP server** with an address works with a name of your own and `--url`. One on your own network needs `--local`. The office doesn't start servers itself, and services where you sign in with a browser, such as Gmail, don't work yet.
-- **Project managers** and the CEO never have a connection, and a run of a routine doesn't either yet.
+- **Project managers** and the CEO never have a connection.
 
 In the API these are at `/api/v1/connections` and `/api/v1/projects/<id>/connections`. Adding one or turning on tools takes the scope `admin`, giving one to a project `approve`.
 

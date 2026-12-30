@@ -104,6 +104,13 @@ export interface ConnectionGrant {
   positions?: string[] | undefined;
 }
 
+/** What the user gives a project from outside when it starts. */
+export interface OutsideChoice {
+  connections?: ConnectionGrant[] | undefined;
+  /** On when unset. */
+  web?: boolean | undefined;
+}
+
 export interface ProjectConnections {
   connections: ConnectionGrant[];
   /** Whether workers may use the web, also from a sandbox. */

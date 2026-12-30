@@ -16,6 +16,7 @@ import { allPages } from '../api/client';
 import type { CommandContext } from '../context';
 import { UsageError } from '../errors';
 import { excerpt, printable, printableText, table } from '../format';
+import { describeGrants } from './outside';
 
 interface KeyOptions {
   apiKey?: string;
@@ -296,12 +297,7 @@ function describeProject(
   return [
     connections.length === 0
       ? 'This project has no connections.'
-      : `This project has: ${connections
-          .map(
-            c =>
-              `${c.connection} (${c.positions === undefined ? 'all workers' : c.positions.join(', ')})`
-          )
-          .join('; ')}`,
+      : `This project has: ${describeGrants(connections)}`,
     `The web is ${web ? 'on' : 'off'} for its workers.`,
     ...(connections.length === 0
       ? []

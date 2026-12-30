@@ -20,6 +20,7 @@ import {
 } from '../schemas/resources';
 import { IdParams, done } from './common';
 import type { ApiDeps } from './deps';
+import { Grants } from './grants';
 
 const tag = 'connections';
 
@@ -72,19 +73,7 @@ const ToolsBody = z.strictObject({
 });
 
 const GiveBody = z.strictObject({
-  connections: z
-    .array(
-      z.strictObject({
-        connection: Id,
-        /** All workers when left out; never the project manager. */
-        positions: z
-          .array(z.string().min(1).max(200))
-          .min(1)
-          .max(50)
-          .optional(),
-      })
-    )
-    .max(20),
+  connections: Grants,
   /** Whether workers may use the web, also from a sandbox. */
   web: z.boolean(),
 });

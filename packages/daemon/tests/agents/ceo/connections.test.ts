@@ -104,6 +104,7 @@ describe('a worker with a connection', { timeout: 30_000 }, () => {
       env: {},
     });
     config.server.port = 0;
+    config.server.workspaceRoots = [base];
     backend = await fakeBackend();
     asked = [];
     script = [START, BLOCK];
@@ -194,5 +195,128 @@ describe('a worker with a connection', { timeout: 30_000 }, () => {
     expect(asked[0]!.tools).not.toContain('web_browse');
     expect(asked[0]!.tools).not.toContain('web_search');
     expect(asked[0]!.tools).toContain('github__issue_read');
+  });
+
+  describe('when it starts', () => {
+    const connections = [{ connection: 'github' }];
+    let folder: string;
+    beforeEach(() => {
+      folder = path.join(base, 'other');
+      fs.mkdirSync(folder);
+      asked.length = 0;
+      script = [START, READ, BLOCK];
+    });
+    const job = (more: object = {}) => ({
+      description: 'Look at issue 7',
+      rootDirectory: folder,
+      position: 'reader',
+      ...more,
+    });
+    const refused = async (route: string, body: object) => {
+      const { url } = readEndpoint(path.join(base, 'office'))!;
+      const response = await fetch(`${url}/api/v1${route}`, {
+        method: 'POST',
+        headers: {
+          ...officeHeaders(path.join(base, 'office')),
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify(body),
+      });
+      expect(response.ok).toBe(false);
+      return JSON.stringify(await response.json());
+    };
+
+    it('gives a job its connections from the first turn on', async () => {
+      const started = await api(
+        'POST',
+        '/jobs',
+        job({ connections, web: false })
+      );
+      await eventually(() => expect(script).toEqual([]));
+      expect(asked[0]!.tools).toContain('github__issue_read');
+      expect(asked[0]!.tools).not.toContain('web_browse');
+      expect(mcp.calls).toHaveLength(1);
+      expect(
+        await api('GET', `/projects/${started.id}/connections`)
+      ).toMatchObject({ connections, web: false });
+    });
+
+    it('starts nothing with a connection that is not there', async () => {
+      const before = app.office.listProjects().length;
+      const wrong = [{ connection: 'gitlab' }];
+      const nobody = [{ connection: 'github', positions: ['pirate'] }];
+      expect(await refused('/jobs', job({ connections: wrong }))).toContain(
+        'gitlab'
+      );
+      expect(await refused('/jobs', job({ connections: nobody }))).toContain(
+        'pirate'
+      );
+      expect(
+        await refused('/projects', {
+          description: 'A report',
+          rootDirectory: folder,
+          connections: wrong,
+        })
+      ).toContain('gitlab');
+      expect(app.office.listProjects()).toHaveLength(before);
+      expect(asked).toEqual([]);
+    });
+
+    it('gives a project its connections before it has a team', async () => {
+      const { projectId } = await api('POST', '/projects', {
+        description: 'A report',
+        rootDirectory: folder,
+        connections: [{ connection: 'github', positions: ['reader'] }],
+      });
+      expect(
+        await api('GET', `/projects/${projectId}/connections`)
+      ).toMatchObject({
+        connections: [{ connection: 'github', positions: ['reader'] }],
+        web: true,
+      });
+    });
+
+    it('gives each run of a routine its own, until you take them', async () => {
+      const plan = {
+        name: 'Issues',
+        schedule: { at: ['08:00'] },
+        ...job({ connections, web: false }),
+      };
+      const { id: routine } = await api('POST', '/routines', plan);
+      const { projectId } = await api('POST', `/routines/${routine}/run`, {});
+      await eventually(() => expect(script).toEqual([]));
+      expect(asked[0]!.tools).toContain('github__issue_read');
+      expect(asked[0]!.tools).not.toContain('web_browse');
+      await app.ceo.projects.cancelProject(projectId);
+
+      // What is not named stays
+      expect(
+        await api('PATCH', `/routines/${routine}`, { name: 'Bugs' })
+      ).toMatchObject({ name: 'Bugs', connections, web: false });
+      const without = await api('PATCH', `/routines/${routine}`, {
+        connections: null,
+        web: true,
+      });
+      expect(without).not.toHaveProperty('connections');
+      expect(without).not.toHaveProperty('web');
+
+      asked.length = 0;
+      script = [START, BLOCK];
+      await api('POST', `/routines/${routine}/run`, {});
+      await eventually(() => expect(script).toEqual([]));
+      expect(asked[0]!.tools).not.toContain('github__issue_read');
+      expect(asked[0]!.tools).toContain('web_browse');
+    });
+
+    it('does not start a run without the connection it should have', async () => {
+      const { id: routine } = await api('POST', '/routines', {
+        name: 'Issues',
+        schedule: { at: ['08:00'] },
+        ...job({ connections }),
+      });
+      await api('DELETE', '/connections/github');
+      expect(await refused(`/routines/${routine}/run`, {})).toContain('github');
+      expect(asked).toEqual([]);
+    });
   });
 });

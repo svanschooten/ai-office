@@ -1600,7 +1600,8 @@ Goal: involved where you want to be, and nowhere else.
 - [x] An ADR first, on what may go in and out, where an MCP server runs and where its
       keys are kept ([ADR-033](../DESIGN.md)).
 - [x] **Connections that only read,** in the CLI: GitHub and GitLab, with a key.
-- [ ] The same in the web UI and the building, and for the runs of a routine.
+- [x] Given from the start, to a small job, a project or the runs of a routine.
+- [ ] The same in the web UI and the building.
 - [ ] Tools that send, with *ask first* and an answer that can be remembered.
 - [ ] Signing in with a browser, for Gmail and Google Calendar.
 - [ ] **Memory:** facts to approve, change and delete, in the CLI and the clients.

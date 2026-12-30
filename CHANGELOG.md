@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Connections:** workers can read from GitHub, GitLab or another service through MCP. `ai-office connection add github --api-key -` adds it with a key of your own, `connection allow` turns on the tools you want, and `connection give` gives them to a project. Everything is off at first, a tool that changes goes off, and `connection log` shows what workers sent, with the web pages and searches. They can only read for now, and it is not in the web UI and the building yet. See [Connections](docs/operations.md#connections).
+- **Connections:** workers can read from GitHub, GitLab or another service through MCP. `ai-office connection add github --api-key -` adds it with a key of your own, `connection allow` turns on the tools you want, and `connection give` gives them to a project. `--connection` gives one from the start to a small job, a project or a routine, and `--no-web` keeps its workers off the web. Everything is off at first, a tool that changes goes off, and `connection log` shows what workers sent, with the web pages and searches. They can only read for now, and it is not in the web UI and the building yet. See [Connections](docs/operations.md#connections).
 
 ## 0.6.0 (2026-12-30)
 

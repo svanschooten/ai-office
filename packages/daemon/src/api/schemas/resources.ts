@@ -151,6 +151,12 @@ export const RoutineRunResource = z
   })
   .meta({ id: 'RoutineRun' });
 
+const GrantResource = z.object({
+  connection: z.string(),
+  /** All workers when unset. */
+  positions: z.array(z.string()).optional(),
+});
+
 export const RoutineResource = z
   .object({
     /** `R1`, `R2`, … */
@@ -165,6 +171,10 @@ export const RoutineResource = z
     position: z.string().optional(),
     backend: z.string().optional(),
     model: z.string().optional(),
+    /** What each run has from outside. */
+    connections: z.array(GrantResource).optional(),
+    /** False when its workers may not use the web. */
+    web: z.boolean().optional(),
     /** `stopped` is by the office, after runs that went wrong. */
     status: z.enum(ROUTINE_STATUSES),
     /** Runs in a row that went wrong. */
@@ -220,13 +230,7 @@ export const ConnectionResource = z
 
 export const ProjectConnectionsResource = z
   .object({
-    connections: z.array(
-      z.object({
-        connection: z.string(),
-        /** All workers when unset. */
-        positions: z.array(z.string()).optional(),
-      })
-    ),
+    connections: z.array(GrantResource),
     /** Whether workers may use the web, also from a sandbox. */
     web: z.boolean(),
     /** The backends its text goes to, with what tools answer. */

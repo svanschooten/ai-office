@@ -1284,6 +1284,13 @@ export type Routine = {
   position?: string | undefined;
   backend?: string | undefined;
   model?: string | undefined;
+  connections?:
+    | Array<{
+        connection: string;
+        positions?: Array<string> | undefined;
+      }>
+    | undefined;
+  web?: boolean | undefined;
   status: 'on' | 'paused' | 'stopped';
   failures: number;
   nextAt?: string | undefined;
@@ -2001,6 +2008,13 @@ export type PostProjectsBody = {
       }>
     | undefined;
   maxCheckpoints?: number | undefined;
+  connections?:
+    | Array<{
+        connection: string;
+        positions?: Array<string> | undefined;
+      }>
+    | undefined;
+  web?: boolean | undefined;
 };
 
 export type PostProjectsResponse = {
@@ -2225,6 +2239,13 @@ export type PostJobsBody = {
         cost?: number | undefined;
       }
     | undefined;
+  connections?:
+    | Array<{
+        connection: string;
+        positions?: Array<string> | undefined;
+      }>
+    | undefined;
+  web?: boolean | undefined;
   acceptOfficeFiles?: boolean | undefined;
 };
 
@@ -2271,6 +2292,13 @@ export type PostRoutinesBody = {
   position?: string | undefined;
   backend?: string | undefined;
   model?: string | undefined;
+  connections?:
+    | Array<{
+        connection: string;
+        positions?: Array<string> | undefined;
+      }>
+    | undefined;
+  web?: boolean | undefined;
   acceptOfficeFiles?: boolean | undefined;
 };
 
@@ -2293,6 +2321,14 @@ export type PatchRoutinesByIdBody = {
   position?: string | null | undefined;
   backend?: string | null | undefined;
   model?: string | null | undefined;
+  connections?:
+    | Array<{
+        connection: string;
+        positions?: Array<string> | undefined;
+      }>
+    | null
+    | undefined;
+  web?: boolean | undefined;
   acceptOfficeFiles?: boolean | undefined;
 };
 

@@ -27,6 +27,7 @@ import {
 } from '../schemas/resources';
 import { BudgetBody, IdParams, done, requireProject, safeRoot } from './common';
 import { NewCheckpointBody } from './checkpoints';
+import { outside } from './grants';
 import type { ApiDeps } from './deps';
 
 /**
@@ -46,6 +47,7 @@ const SubmitBody = z.strictObject({
   /** Where you want to look; your default, `checkpoints.default`, if unset. */
   checkpoints: z.array(NewCheckpointBody).max(20).optional(),
   maxCheckpoints: MaxCheckpoints.optional(),
+  ...outside,
 });
 
 const ProjectPatchBody = z.strictObject({
@@ -197,6 +199,8 @@ export function projectRoutes(deps: ApiDeps): Route[] {
           acceptOfficeFiles: body.acceptOfficeFiles,
           checkpoints: body.checkpoints,
           maxCheckpoints: body.maxCheckpoints,
+          connections: body.connections,
+          web: body.web,
         }),
     }),
     route({

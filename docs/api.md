@@ -60,7 +60,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /projects` | List projects | `read` | `?cursor?` `?limit?` |
-| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` `checkpoints?` `maxCheckpoints?` |
+| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` `checkpoints?` `maxCheckpoints?` `connections?` `web?` |
 | `GET /projects/{id}` | A project | `read` |  |
 | `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), or whether lessons are drafted from it | `approve` | `name?` `description?` `rootDirectory?` `acceptOfficeFiles?` `draftLessons?` `maxCheckpoints?` |
 | `DELETE /projects/{id}` | Delete a project | `approve` |  |
@@ -114,7 +114,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 
 | Route | What | Scope | Takes |
 |---|---|---|---|
-| `POST /jobs` | Start a small job: one worker does it, without a team or plan | `approve` | `description` `name?` `rootDirectory` `position?` `backend?` `model?` `budget?` `acceptOfficeFiles?` |
+| `POST /jobs` | Start a small job: one worker does it, without a team or plan | `approve` | `description` `name?` `rootDirectory` `position?` `backend?` `model?` `budget?` `connections?` `web?` `acceptOfficeFiles?` |
 | `POST /jobs/{id}/continue` | Have a small job that stopped go on, with an answer or budget | `approve` | `note?` `more?` |
 | `POST /jobs/{id}/to-project` | Make a small job that is too large a project with a team | `approve` |  |
 | `POST /projects/{id}/to-job` | Do a project as a small job, instead of with the proposed team | `approve` |  |
@@ -124,9 +124,9 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /routines` | The routines, each with its next time and last run | `read` | `?cursor?` `?limit?` |
-| `POST /routines` | Have a small job or a project done at set times | `approve` | `name` `kind?` `description` `rootDirectory` `schedule` `budget?` `position?` `backend?` `model?` `acceptOfficeFiles?` |
+| `POST /routines` | Have a small job or a project done at set times | `approve` | `name` `kind?` `description` `rootDirectory` `schedule` `budget?` `position?` `backend?` `model?` `connections?` `web?` `acceptOfficeFiles?` |
 | `GET /routines/{id}` | A routine | `read` |  |
-| `PATCH /routines/{id}` | Change a routine, from its next run on | `approve` | `name?` `description?` `rootDirectory?` `schedule?` `budget?` `position?` `backend?` `model?` `acceptOfficeFiles?` |
+| `PATCH /routines/{id}` | Change a routine, from its next run on | `approve` | `name?` `description?` `rootDirectory?` `schedule?` `budget?` `position?` `backend?` `model?` `connections?` `web?` `acceptOfficeFiles?` |
 | `DELETE /routines/{id}` | Remove a routine and its history; what its runs made stays | `approve` |  |
 | `GET /routines/{id}/runs` | The runs of a routine with what they used, the newest first | `read` | `?cursor?` `?limit?` |
 | `POST /routines/{id}/pause` | Pause a routine; a run that is at work goes on | `approve` |  |

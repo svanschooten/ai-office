@@ -14,6 +14,7 @@ import {
 } from '../schemas/resources';
 import { done, safeRoot } from './common';
 import type { ApiDeps } from './deps';
+import { Grants, outside } from './grants';
 
 const tag = 'Routines';
 
@@ -55,6 +56,7 @@ const NewBody = z.strictObject({
   position: Id.optional(),
   backend: Id.optional(),
   model: Id.optional(),
+  ...outside,
   acceptOfficeFiles,
 });
 
@@ -76,6 +78,9 @@ const EditBody = z
     position: Id.nullable().optional(),
     backend: Id.nullable().optional(),
     model: Id.nullable().optional(),
+    /** In place of those it has; null for none. */
+    connections: Grants.nullable().optional(),
+    web: z.boolean().optional(),
     acceptOfficeFiles,
   })
   .refine(body => Object.keys(body).length > 0, 'names no change');

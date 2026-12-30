@@ -8,6 +8,7 @@ import { route, type Route } from '../route';
 import { ProjectResource } from '../schemas/resources';
 import { IdParams, requireProject, safeRoot } from './common';
 import type { ApiDeps } from './deps';
+import { outside } from './grants';
 
 const tag = 'Jobs';
 
@@ -29,6 +30,7 @@ const StartBody = z.strictObject({
   model: z.string().min(1).optional(),
   /** What it may use; `budgets.job` of the settings when unset. */
   budget: JobBudget.optional(),
+  ...outside,
   /**
    * Without it, a folder that holds positions, playbooks or checks is refused
    * with `confirmation_required`, and `details` lists them.
