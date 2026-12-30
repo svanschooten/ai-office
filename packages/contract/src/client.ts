@@ -260,6 +260,39 @@ export type CheckResult = {
   changed?: Array<string> | undefined;
 };
 
+export type Desktop = {
+  available: boolean;
+  why?: string | undefined;
+  editors: Array<{
+    id:
+      | 'vscode'
+      | 'cursor'
+      | 'vscodium'
+      | 'zed'
+      | 'sublime'
+      | 'notepadplusplus'
+      | 'kate'
+      | 'gnome_text_editor'
+      | 'gedit'
+      | 'textedit'
+      | 'notepad';
+    name: string;
+  }>;
+  editor?:
+    | 'vscode'
+    | 'cursor'
+    | 'vscodium'
+    | 'zed'
+    | 'sublime'
+    | 'notepadplusplus'
+    | 'kate'
+    | 'gnome_text_editor'
+    | 'gedit'
+    | 'textedit'
+    | 'notepad'
+    | undefined;
+};
+
 export type Diagnosis = {
   checks: Array<Check>;
 };
@@ -1288,6 +1321,22 @@ export type Settings = {
         title: boolean;
       };
     };
+    desktop: {
+      /** The editor that files are opened in, on the office's own computer. The first one found there when unset; `ai-office file editors` lists them. */
+      editor?:
+        | 'vscode'
+        | 'cursor'
+        | 'vscodium'
+        | 'zed'
+        | 'sublime'
+        | 'notepadplusplus'
+        | 'kate'
+        | 'gnome_text_editor'
+        | 'gedit'
+        | 'textedit'
+        | 'notepad'
+        | undefined;
+    };
     benchmarks: {
       /** Show the benchmark results that others shared. The office fetches them from the website of AI.Office when someone opens the benchmarks, at most once a day, and sends nothing about you or your office. */
       shared: boolean;
@@ -2020,6 +2069,72 @@ export type PostProjectsByIdSavePointsBySavePointRestoreBody = {
 
 export type PostProjectsByIdSavePointsBySavePointRestoreResponse = Restored;
 
+export type GetDesktopResponse = Desktop;
+
+export type PostDesktopProofResponse = {
+  expiresIn: number;
+};
+
+export type PostProjectsByIdFilesShowBody = {
+  path?: string | undefined;
+  /** What `POST /desktop/proof` wrote in the office's home. Without it the request is refused. */
+  proof?: string | undefined;
+};
+
+export type PostProjectsByIdFilesShowResponse = {
+  program: string;
+};
+
+export type PostProjectsByIdFilesEditBody = {
+  path: string;
+  /** Another editor than the one in the settings. */
+  editor?:
+    | 'vscode'
+    | 'cursor'
+    | 'vscodium'
+    | 'zed'
+    | 'sublime'
+    | 'notepadplusplus'
+    | 'kate'
+    | 'gnome_text_editor'
+    | 'gedit'
+    | 'textedit'
+    | 'notepad'
+    | undefined;
+  /** What `POST /desktop/proof` wrote in the office's home. Without it the request is refused. */
+  proof?: string | undefined;
+};
+
+export type PostProjectsByIdFilesEditResponse = {
+  program: string;
+};
+
+export type PostProjectsByIdChangesEditBody = {
+  from?: string | undefined;
+  to?: string | undefined;
+  file?: string | undefined;
+  /** Another editor than the one in the settings. */
+  editor?:
+    | 'vscode'
+    | 'cursor'
+    | 'vscodium'
+    | 'zed'
+    | 'sublime'
+    | 'notepadplusplus'
+    | 'kate'
+    | 'gnome_text_editor'
+    | 'gedit'
+    | 'textedit'
+    | 'notepad'
+    | undefined;
+  /** What `POST /desktop/proof` wrote in the office's home. Without it the request is refused. */
+  proof?: string | undefined;
+};
+
+export type PostProjectsByIdChangesEditResponse = {
+  program: string;
+};
+
 export type GetFoldersQuery = {
   path?: string | undefined;
 };
@@ -2706,6 +2821,25 @@ export type PatchSettingsBody = {
               sound?: boolean | null | undefined;
               title?: boolean | null | undefined;
             }
+          | null
+          | undefined;
+      }
+    | null
+    | undefined;
+  desktop?:
+    | {
+        editor?:
+          | 'vscode'
+          | 'cursor'
+          | 'vscodium'
+          | 'zed'
+          | 'sublime'
+          | 'notepadplusplus'
+          | 'kate'
+          | 'gnome_text_editor'
+          | 'gedit'
+          | 'textedit'
+          | 'notepad'
           | null
           | undefined;
       }
@@ -3564,6 +3698,60 @@ export abstract class ApiClient extends ApiTransport {
         ...options,
         route: '/projects/{id}/save-points/{savePoint}/restore',
       }
+    );
+  }
+
+  /** Whether files can be opened on the office's own computer, and the editors found there */
+  getDesktop(options: RequestOptions = {}): Promise<GetDesktopResponse> {
+    return this.request('GET', `/desktop`, { ...options, route: '/desktop' });
+  }
+
+  /** Write a value in `desktop-proof` in the office's home, to show once that you are on its computer */
+  postDesktopProof(
+    options: RequestOptions = {}
+  ): Promise<PostDesktopProofResponse> {
+    return this.request('POST', `/desktop/proof`, {
+      ...options,
+      route: '/desktop/proof',
+    });
+  }
+
+  /** Show a file, or the project's folder, in the file browser of the office's own computer */
+  postProjectsByIdFilesShow(
+    id: string,
+    body: PostProjectsByIdFilesShowBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdFilesShowResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/files/show`,
+      { body, ...options, route: '/projects/{id}/files/show' }
+    );
+  }
+
+  /** Open a file in an editor on the office's own computer */
+  postProjectsByIdFilesEdit(
+    id: string,
+    body: PostProjectsByIdFilesEditBody,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdFilesEditResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/files/edit`,
+      { body, ...options, route: '/projects/{id}/files/edit' }
+    );
+  }
+
+  /** Open what changed in the files, as a patch, in an editor on the office's own computer */
+  postProjectsByIdChangesEdit(
+    id: string,
+    body: PostProjectsByIdChangesEditBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdChangesEditResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/changes/edit`,
+      { body, ...options, route: '/projects/{id}/changes/edit' }
     );
   }
 

@@ -5,6 +5,7 @@
  */
 
 import { NOTIFICATION_KINDS, NOTIFICATION_WAYS } from '../notifications';
+import { EDITOR_IDS } from '../desktop';
 import { z } from 'zod';
 import { PlaybookIdSchema } from './playbooks';
 import { NO_CHECKS } from '../checks';
@@ -209,6 +210,15 @@ const switches = <T extends string>(of: Record<T, Switch>) =>
 const NotificationsConfigSchema = z.object({
   kinds: switches(NOTIFICATION_KINDS).prefault({}).describe('What to tell you'),
   ways: switches(NOTIFICATION_WAYS).prefault({}).describe('How to tell you'),
+});
+
+const DesktopConfigSchema = z.object({
+  editor: z
+    .enum(EDITOR_IDS)
+    .optional()
+    .describe(
+      "The editor that files are opened in, on the office's own computer. The first one found there when unset; `ai-office file editors` lists them."
+    ),
 });
 
 /** Lets a form offer the backends that are set up. */
@@ -791,6 +801,7 @@ export const GlobalConfigSchema = z.object({
   stall: StallConfigSchema.prefault({}),
   lessons: LessonsConfigSchema.prefault({}),
   notifications: NotificationsConfigSchema.prefault({}),
+  desktop: DesktopConfigSchema.prefault({}),
   benchmarks: BenchmarksConfigSchema.prefault({}),
   model_calls: ModelCallsConfigSchema.prefault({}),
   budgets: BudgetsConfigSchema.prefault({}),

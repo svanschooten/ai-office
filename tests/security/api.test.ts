@@ -397,6 +397,9 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /projects/:id/dismiss-ambiguity': { ambiguity: 'Unclear' },
   'post /projects/:id/reject-plan': { reason: 'x' },
   'post /projects/:id/save-points/:savePoint/restore': { version: 'x' },
+  'post /projects/:id/files/show': {},
+  'post /projects/:id/files/edit': { path: 'x' },
+  'post /projects/:id/changes/edit': {},
   'patch /projects/:id/team': { status: 'approved' },
   'patch /projects/:id/team-proposal': {
     operations: [{ op: 'set_pm_count', count: 1 }],

@@ -1,4 +1,4 @@
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 import chalk from 'chalk';
 import type {
   FileChanges,
@@ -10,7 +10,7 @@ import { allPages } from '../api/client';
 import { Outcome, Runner } from '../action';
 import { CommandContext } from '../context';
 import { LEFT_OUT, printable, table } from '../format';
-import { saveDownload } from './file';
+import { desktopProof, saveDownload } from './file';
 
 /** The most files shown before going back; `diff` shows more. */
 const MAX_FILES = 40;
@@ -138,8 +138,22 @@ async function diff(
   context: CommandContext,
   from: string | undefined,
   to: string | undefined,
-  options: { file?: string; patch?: boolean; output?: string }
+  options: { file?: string; patch?: boolean; output?: string; open?: boolean }
 ): Promise<Outcome> {
+  if (options.open === true) {
+    const projectId = await context.requireProject();
+    const proof = await desktopProof(context);
+    const data = await context.client.postProjectsByIdChangesEdit(projectId, {
+      from,
+      to,
+      file: options.file,
+      proof,
+    });
+    return {
+      data,
+      text: chalk.green(`Opened the changes in ${data.program}.`),
+    };
+  }
   if (options.output !== undefined) {
     return saveDownload(
       context,
@@ -303,6 +317,12 @@ export function registerSavePointCommands(program: Command, run: Runner) {
     .option(
       '--output <path>',
       'Save the changes on this computer, as a patch for git apply'
+    )
+    .addOption(
+      new Option(
+        '--open',
+        "Open the changes in an editor, on the office's own computer"
+      ).conflicts(['patch', 'output'])
     )
     .action(run.action(diff));
 
