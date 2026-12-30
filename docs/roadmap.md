@@ -1582,7 +1582,7 @@ Goal: involved where you want to be, and nowhere else.
 - [x] Both in the web UI and at the reception of the building.
 - [x] The CEO may propose the short road for a new project; you choose it.
 
-## Phase 24: Routines, and release 0.6.0
+## Phase 24: Routines, and release 0.6.0 (done)
 
 [Design](#routines).
 
@@ -1590,7 +1590,7 @@ Goal: involved where you want to be, and nowhere else.
       costs ([ADR-032](../DESIGN.md)).
 - [x] The same in the web UI and on the calendar of the building.
 - [x] A budget per run, one run at a time, and what happens after a missed or failed one.
-- [ ] Release 0.6.0, with all of phases 17 to 24: documentation, tutorial, website, versions,
+- [x] Release 0.6.0 (2026-12-30), with all of phases 17 to 24: documentation, tutorial, website, versions,
       changelog, npm.
 
 ## Phase 25: Connections and memory
