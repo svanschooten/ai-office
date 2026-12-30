@@ -1845,8 +1845,9 @@ you approved it, so the plan can't say which tasks come before a checkpoint.
 **Your answer**
 
 - *Approve*: the tasks that waited go on.
-- *Ask for changes*, in your words: a task is made of them and added to those for the
-  checkpoint, which comes again once it is accepted.
+- *Ask for a change*, in your words: a task is made of them and added to those for the
+  checkpoint, which comes again once it is accepted. It works, and is called,
+  as with the result of a completed project.
 - *Stop*: the project is paused, and the checkpoint stays unanswered. Cancelling is for
   good, and stays a choice of its own.
 - Adding, changing, dropping and answering need the scope `approve`. No agent can do

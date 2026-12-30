@@ -1210,7 +1210,7 @@ you and the work goes on.
   task is handed out. All others wait, except those the manager says may go on, which
   you see. They can't start before you answer, whatever a worker says. An amount of
   money is counted by the office itself.
-- **Your answer** is *Approve*, *Ask for changes*, with your words, or *Stop*, which
+- **Your answer** is *Approve*, *Ask for a change*, with your words, or *Stop*, which
   pauses the project. You see the changes since the checkpoint before it with it.
 
 ### Small jobs
