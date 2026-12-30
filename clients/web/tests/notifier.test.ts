@@ -223,6 +223,11 @@ it('says that a phone shows no popups, though its browser says it may', async ()
   const before = Popup.shown.length;
   expect(await showPopup('News', { silent: true })).toMatchObject({ ok: false, why: expect.stringContaining('phone') });
   expect(Popup.shown).toHaveLength(before);
+  // Firefox has them there too
+  agent.mockReturnValue('Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0');
+  readPopupState();
+  expect(popupState.value).toBe('granted');
+  expect((await showPopup('News', { silent: true })).ok).toBe(true);
   agent.mockRestore();
   readPopupState();
   expect(popupState.value).toBe('granted');
