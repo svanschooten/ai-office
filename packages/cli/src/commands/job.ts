@@ -20,6 +20,8 @@ interface StartOptions extends Limits {
   position?: string;
   backend?: string;
   model?: string;
+  /** False to leave out what the office remembers. */
+  memory: boolean;
 }
 
 const limited = (command: Command, what: string) =>
@@ -32,7 +34,7 @@ const ID = 'ID of the job: see ai-office job list';
 async function start(
   context: CommandContext,
   given: string,
-  { dir, name, position, backend, model, ...limits }: StartOptions
+  { dir, name, position, backend, model, memory, ...limits }: StartOptions
 ): Promise<Outcome> {
   const rootDirectory =
     dir === undefined ? context.environment.cwd : onDaemon(context, dir);
@@ -43,6 +45,7 @@ async function start(
     position,
     backend,
     model,
+    ...(memory ? {} : { withoutMemory: true }),
     budget: budgetOf({ ...limits }),
   };
   const job = await withOfficeFiles(context, rootDirectory, accepted =>
@@ -99,7 +102,8 @@ export function registerJobCommands(program: Command, run: Runner) {
       .option(
         '--model <model>',
         "Model, instead of the position's own; with --backend"
-      ),
+      )
+      .option('--no-memory', 'Leave out what the office remembers of you'),
     ' (default: budgets.job of the settings)'
   ).action(run.action(start));
 

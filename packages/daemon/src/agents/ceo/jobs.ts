@@ -75,6 +75,7 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
         description,
         rootDirectory: root,
         budget: params.budget,
+        withoutMemory: params.withoutMemory,
         status: 'staffing',
         createdAt: now,
         updatedAt: now,

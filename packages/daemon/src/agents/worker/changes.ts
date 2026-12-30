@@ -44,6 +44,8 @@ export interface WorkerSetup {
   web: WebPolicy | undefined;
   variableDefaults: WorkerDeps['variableDefaults'];
   contextSettings: ContextSettings;
+  /** What the office remembers of the user, as the agent was built with. */
+  memory: string;
 }
 
 /** What the changes ask of their worker. */
@@ -64,6 +66,7 @@ export interface ChangesHost {
   }) => Promise<string>;
   templates: WorkerDeps['templates'];
   playbookStore: WorkerDeps['playbooks'];
+  memory: WorkerDeps['memory'];
   messageTemplates: () => MessageRenderer;
 }
 
@@ -98,15 +101,33 @@ export class WorkerChanges {
     await this.applyNextTemplate();
     await this.applyNextSettings();
     await this.applyMessageTemplates();
+    await this.applyMemory();
   }
 
   /** Build the model agent with these tools, and remember with what. */
   async build(toolIds: readonly ToolId[]): Promise<void> {
+    this.now.memory = await this.memory();
     this.built = {
       toolIds,
       messageRevision: this.host.messageTemplates().revision,
     };
     await this.host.buildAgent(toolIds);
+  }
+
+  private async memory(): Promise<string> {
+    const { current_project } = this.now.config;
+    if (current_project === undefined) return '';
+    return (await this.host.memory?.(current_project)) ?? '';
+  }
+
+  /**
+   * What the office remembers changed. No fallback: a fact that the user
+   * removed goes to no model again.
+   */
+  private async applyMemory(): Promise<void> {
+    if (this.built === undefined) return;
+    if ((await this.memory()) === this.now.memory) return;
+    await this.build(this.built.toolIds);
   }
 
   /** Another model from the next turn on. */

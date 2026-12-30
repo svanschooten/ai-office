@@ -1938,6 +1938,9 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 20
+                  },
+                  "withoutMemory": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -2048,7 +2051,7 @@
       },
       "patch": {
         "operationId": "patchProjectsById",
-        "summary": "Change a project's name, description or folder (not while it is under way: pause it first), or whether lessons are drafted from it",
+        "summary": "Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, or whether it gets what the office remembers of you",
         "tags": [
           "projects"
         ],
@@ -2108,6 +2111,9 @@
                       "boolean",
                       "null"
                     ]
+                  },
+                  "withoutMemory": {
+                    "type": "boolean"
                   },
                   "maxCheckpoints": {
                     "anyOf": [
@@ -4726,6 +4732,9 @@
                     "additionalProperties": false
                   },
                   "acceptOfficeFiles": {
+                    "type": "boolean"
+                  },
+                  "withoutMemory": {
                     "type": "boolean"
                   }
                 },
@@ -10143,6 +10152,254 @@
         }
       }
     },
+    "/memory": {
+      "get": {
+        "operationId": "getMemory",
+        "summary": "The facts the office remembers of you, oldest first",
+        "tags": [
+          "Memory"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/MemoryFact"
+                      }
+                    },
+                    "max": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "max"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postMemory",
+        "summary": "Have the office remember a fact; agents get it from their next turn on",
+        "tags": [
+          "Memory"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryFact"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/memory/{id}": {
+      "patch": {
+        "operationId": "patchMemoryById",
+        "summary": "Change a fact",
+        "tags": [
+          "Memory"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^M\\d+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 10000
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryFact"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteMemoryById",
+        "summary": "Remove a fact; its text is not kept, also not in the event log",
+        "tags": [
+          "Memory"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^M\\d+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/benchmarks": {
       "get": {
         "operationId": "getBenchmarks",
@@ -15295,6 +15552,7 @@
               "task.created",
               "task.updated",
               "task.checks",
+              "memory.changed",
               "lesson.proposed",
               "lesson.dropped",
               "lesson.approved",
@@ -16015,6 +16273,7 @@
               "task.created",
               "task.updated",
               "task.checks",
+              "memory.changed",
               "lesson.proposed",
               "lesson.dropped",
               "lesson.approved",
@@ -16102,6 +16361,30 @@
         "required": [
           "lines",
           "cursor"
+        ],
+        "additionalProperties": false
+      },
+      "MemoryFact": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "text",
+          "createdAt",
+          "updatedAt"
         ],
         "additionalProperties": false
       },
@@ -17559,6 +17842,9 @@
             "$ref": "#/components/schemas/ProjectBudget"
           },
           "draftLessons": {
+            "type": "boolean"
+          },
+          "withoutMemory": {
             "type": "boolean"
           },
           "maxCheckpoints": {

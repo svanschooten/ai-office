@@ -80,6 +80,9 @@ function details(project: Project): string[] {
     ...(project.draftLessons === undefined
       ? []
       : ['', `Drafts lessons: ${project.draftLessons ? 'yes' : 'no'}`]),
+    ...(project.withoutMemory === true
+      ? ['', 'It is left out of what the office remembers of you.']
+      : []),
   ];
 }
 
@@ -286,6 +289,8 @@ export function registerProjectCommands(program: Command, run: Runner) {
         /** False for none, also not the default ones. */
         checkpoint?: string[] | false;
         maxCheckpoints?: number;
+        /** False to leave out what the office remembers. */
+        memory: boolean;
       }
     ) => {
       const checkpoints =
@@ -326,6 +331,7 @@ export function registerProjectCommands(program: Command, run: Runner) {
         rootDirectory,
         checkpoints,
         maxCheckpoints: options.maxCheckpoints,
+        ...(options.memory ? {} : { withoutMemory: true }),
       });
     }
   );
@@ -357,6 +363,7 @@ export function registerProjectCommands(program: Command, run: Runner) {
         'The most its plan may propose, in place of the setting',
         checkpointCount
       )
+      .option('--no-memory', 'Leave out what the office remembers of you')
       .action(create);
   }
 
@@ -671,6 +678,37 @@ export function registerProjectCommands(program: Command, run: Runner) {
               'It follows the office: lessons.enabled in config.yaml, off by default.',
           }[choice];
           return { data, text: chalk.green(text) };
+        }
+      )
+    );
+
+  project
+    .command('memory')
+    .description('Say whether it gets what the office remembers of you')
+    .argument('<choice>', 'on or off')
+    .argument('[id]', ID_ARGUMENT)
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          choice: string,
+          id: string | undefined
+        ) => {
+          if (choice !== 'on' && choice !== 'off') {
+            throw new UsageError('Say on or off.');
+          }
+          const projectId = await context.requireProject(id);
+          const data = await context.client.patchProjectsById(projectId, {
+            withoutMemory: choice === 'off',
+          });
+          return {
+            data,
+            text: chalk.green(
+              choice === 'on'
+                ? 'From their next turn on, its workers get what the office remembers of you.'
+                : 'From their next turn on, its workers get nothing of what the office remembers of you.'
+            ),
+          };
         }
       )
     );

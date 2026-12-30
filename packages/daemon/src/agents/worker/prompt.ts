@@ -43,7 +43,9 @@ export function instructionsFor(
   playbooks: readonly Playbook[],
   objective: string | undefined,
   /** It does a small job, without a team. */
-  alone = false
+  alone = false,
+  /** What the office remembers of the user. */
+  memory = ''
 ): string {
   const role = renderTemplate(position.system_prompt, {
     ...promptVariablesOf(position, variables),
@@ -57,7 +59,8 @@ export function instructionsFor(
     role +
     HOW_YOU_WORK +
     playbookIndex(playbooks) +
-    (alone ? JOB_INSTRUCTIONS : teamInstructions(config, objective))
+    (alone ? JOB_INSTRUCTIONS : teamInstructions(config, objective)) +
+    memory
   );
 }
 

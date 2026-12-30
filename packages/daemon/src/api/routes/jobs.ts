@@ -34,6 +34,8 @@ const StartBody = z.strictObject({
    * with `confirmation_required`, and `details` lists them.
    */
   acceptOfficeFiles: z.boolean().optional(),
+  /** Leave out what the office remembers of you. */
+  withoutMemory: z.boolean().optional(),
 });
 
 const ContinueBody = z.strictObject({

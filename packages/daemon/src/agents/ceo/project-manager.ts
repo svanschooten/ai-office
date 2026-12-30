@@ -132,7 +132,9 @@ Status: {{status}}
       stepNumber: number;
     }) => Promise<undefined> = async () => undefined,
     /** The most workers a team may have, project managers included. */
-    private maxTeamSize: () => number | undefined = () => undefined
+    private maxTeamSize: () => number | undefined = () => undefined,
+    /** What the office remembers of the user, for a project. */
+    private memoryFor: (project: Project) => Promise<string> = async () => ''
   ) {}
 
   public async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
@@ -158,7 +160,7 @@ Status: {{status}}
 
     try {
       const analysis = await this.generateAnalysis(
-        await how.prompt(project),
+        `${await this.memoryFor(project)}${await how.prompt(project)}`,
         projectId
       );
       if (!this.stillAnalyzing(project)) return;

@@ -108,6 +108,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       rootDirectory: params.rootDirectory,
       status: 'analyzing',
       maxCheckpoints: params.maxCheckpoints,
+      withoutMemory: params.withoutMemory,
       createdAt: now,
       updatedAt: now,
     };
