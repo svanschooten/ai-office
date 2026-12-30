@@ -75,7 +75,7 @@ import {
   type CeoContext,
   type ProjectSteps,
 } from './context';
-import type { ProjectManager } from './project-manager';
+import { DOCUMENT_SECTIONS, type ProjectManager } from './project-manager';
 
 export class ProjectLifecycle implements ProjectService, ProjectSteps {
   constructor(
@@ -470,13 +470,40 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     await this.ctx.persistProject(project.id);
   }
 
-  /** What the user answered about a project, also in its document. */
-  async answersTo(project: Project): Promise<string> {
+  /**
+   * What the user wants, for a worker who doesn't read the project document:
+   * the description as it is there now, what else they wrote, and what they
+   * answered.
+   */
+  async briefOf(project: Project): Promise<string> {
     const text = await new ProjectDocument(project.rootDirectory).readLatest();
-    const written = new ParsedDocument(text ?? '').get('Answers')?.trim() ?? '';
+    const document = new ParsedDocument(text ?? '');
+    // Headings in the description are sections of the document
+    const given = new ParsedDocument(`## Description\n${project.description}`);
+    const byCeo = new ParsedDocument(`## Details\n${project.details ?? ''}`);
+    const now = document.get('Description') ?? '';
+    const edited = now !== '' && now !== given.get('Description');
+    const added = document
+      .sections()
+      .filter(
+        ({ name, key, body }) =>
+          body !== '' &&
+          !DOCUMENT_SECTIONS.has(key) &&
+          body !== byCeo.get(name) &&
+          (edited || body !== given.get(name))
+      )
+      .map(({ name, body }) => `## ${name}\n${body}`);
+    const details = document.get('Details') ?? '';
+    const answers = document.get('Answers') ?? '';
     return [
+      edited ? now : project.description,
+      ...added,
+      // The CEO wrote these, unless the user changed them since
+      details === '' || details === byCeo.get('Details')
+        ? ''
+        : `Details:\n${details}`,
       answersBrief(project),
-      written === '' ? '' : `The user also answered:\n${written}`,
+      answers === '' ? '' : `The user also answered:\n${answers}`,
     ]
       .filter(part => part !== '')
       .join('\n\n');

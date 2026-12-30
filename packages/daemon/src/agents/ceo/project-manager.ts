@@ -59,6 +59,17 @@ const DEFAULT_WORKER_QUESTIONS =
 const GENERATED_SECTIONS = new Set(
   ['Description', 'Details', 'Questions', 'Team Proposal'].map(sectionKey)
 );
+/** Those the office makes; the user or a worker added any other. */
+export const DOCUMENT_SECTIONS: ReadonlySet<string> = new Set([
+  ...GENERATED_SECTIONS,
+  ...[
+    'Worker Questions',
+    'Answers',
+    'Plan',
+    'Tasks',
+    'Done as a small job',
+  ].map(sectionKey),
+]);
 const DEFAULT_TASKS = '*No tasks yet.*';
 
 /** The user's name for the project, else the analysis' formal name. */

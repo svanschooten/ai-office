@@ -514,6 +514,35 @@ describe('a small job', { timeout: 30_000 }, () => {
       expect(text).not.toContain('coder');
     });
 
+    it('has what the user wrote in the document, and the budget they set', async () => {
+      analysis = { details: 'A site\n\n## Pages\nOne' };
+      const description = 'Add <all> & more\n\n## Style\nPlain';
+      const id = await propose({ description, name: undefined });
+      const file = path.join(root, '.ai-office', 'project.md');
+      const write = (from: string, to: string) => {
+        const text = fs.readFileSync(file, 'utf8');
+        expect(text).toContain(from);
+        fs.writeFileSync(file, text.replace(from, to));
+      };
+      // As it was written, without the words of the CEO
+      const project = app.office.getProject(id)!;
+      expect(await app.ceo.projects.briefOf(project)).toBe(description);
+
+      write('## Description\n', '## Description\nOnly for 2025. ');
+      write('## Plan', '## Currency\nIn euro\n\n## Plan');
+      await app.ceo.proposals.changeTeamProposal(id, [
+        { op: 'set_budget', budget: { cost: 0.5 } },
+      ]);
+      script = [START, submit()];
+      const job = await app.ceo.jobs.fromProject(id);
+      expect(job.budget).toMatchObject({ cost: 0.5 });
+      await became(id, 'completed');
+      const [task] = await app.ceo.board.list(id);
+      expect(task!.description).toBe(
+        'Only for 2025. Add <all> & more\n\n## Style\nPlain\n\n## Currency\nIn euro'
+      );
+    });
+
     it('is not proposed for what is larger, or was a job already', async () => {
       analysis = { one_worker: true, complexity_estimate: 'medium' };
       const id = await propose();

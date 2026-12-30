@@ -206,20 +206,27 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
       }
       const hire = this.hireFor({ rootDirectory: project.rootDirectory });
       await this.ctx.hiring.requireRoom(1);
-      const answers = await this.projects.answersTo(project);
+      const brief = await this.projects.briefOf(project);
+      const team = office.getTeam(project.teamId ?? '');
+      // As when the team is approved: the user may have set one with it
+      const wanted =
+        team && this.ctx.proposals.proposalOf(project, team).budget;
       await state.set(hireKey(id), JSON.stringify(hire));
-      const { kind, description, details } = project;
+      const { kind, description, details, budget } = project;
       // The worker gets the user's own words, not what the CEO made of them
       Object.assign(project, {
         kind: 'job',
-        description:
-          answers === '' ? description : `${description}\n\n${answers}`,
+        description: brief,
         details: undefined,
+        budget:
+          wanted === undefined
+            ? budget
+            : { ...budget, ...wanted, warned: false },
       });
       try {
         await office.lifecycle.project(project, 'to_job', 'user');
       } catch (error) {
-        Object.assign(project, { kind, description, details });
+        Object.assign(project, { kind, description, details, budget });
         throw error;
       }
       try {

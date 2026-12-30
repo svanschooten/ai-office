@@ -232,7 +232,7 @@ The other way round also works. When you create a project and the CEO thinks one
 ai-office job from-project <id>
 ```
 
-You can also choose that when the CEO doesn't say so, as long as the team isn't approved. The worker gets your own words and your answers to the CEO's questions. A project with [checkpoints](#checkpoints) can't become a job: drop them first.
+You can also choose that when the CEO doesn't say so, as long as the team isn't approved. The worker gets your own words, also what you changed or added in `project.md`, and your answers to the CEO's questions. A budget you set in the proposal goes along. A project with [checkpoints](#checkpoints) can't become a job: drop them first.
 
 - **Its budget** is `budgets.job` in the settings, 500,000 tokens at first. `--tokens` and `--cost` set another for one job, and with `job continue` they add to what it used. It counts the tokens of every call, also those a provider has cached. At the limit the job is paused, and your inbox says so.
 - **Who does it** is the position `assistant`. `--position coder` picks another, and `--backend` and `--model` another model.
