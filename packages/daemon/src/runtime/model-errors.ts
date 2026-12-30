@@ -72,7 +72,8 @@ const EXPLAIN: Record<ModelErrorReason, string> = {
   output: 'invalid output',
   auth: 'authentication failed (check the API key)',
   quota: 'quota or credit used up',
-  model_not_found: 'model not found (check that it is loaded, its id and the URL)',
+  model_not_found:
+    'model not found (check that it is loaded, its id and the URL)',
   context_too_long: 'the prompt is too long for the model',
   bad_request: 'request refused',
 };
