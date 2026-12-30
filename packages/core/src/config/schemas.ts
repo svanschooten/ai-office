@@ -298,6 +298,23 @@ const LessonsConfigSchema = z.object({
   max_per_position: z.number().int().min(1).max(50).optional().default(10),
 });
 
+// What the office remembers of the user (ADR-034). The facts are not here
+const MemoryConfigSchema = z.object({
+  /**
+   * Draft facts to remember from what you type for a project, for you to
+   * approve. No worker gets one before that.
+   */
+  propose: z.boolean().optional().default(false),
+  backend: z
+    .string()
+    .optional()
+    .meta(picksBackend("What drafts them; the CEO's backend when unset.")),
+  model: z
+    .string()
+    .optional()
+    .meta(picksModel('backend', "The model on it; the CEO's when unset.")),
+});
+
 // Which agent runs a turn next (see src/runtime/scheduler.ts)
 const SchedulerConfigSchema = z.object({
   /** Most turns running at once, over all agents. */
@@ -833,6 +850,7 @@ export const GlobalConfigSchema = z.object({
   stall: StallConfigSchema.prefault({}),
   checkpoints: CheckpointsConfigSchema.prefault({}),
   lessons: LessonsConfigSchema.prefault({}),
+  memory: MemoryConfigSchema.prefault({}),
   notifications: NotificationsConfigSchema.prefault({}),
   desktop: DesktopConfigSchema.prefault({}),
   benchmarks: BenchmarksConfigSchema.prefault({}),

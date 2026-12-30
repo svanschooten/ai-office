@@ -53,6 +53,7 @@ const resourceOf: Record<string, string> = {
   'message-templates': 'messageTemplate',
   'staff-requests': 'staff',
   routines: 'routine',
+  memory: 'fact',
 };
 
 /** A route's path with real ids in it, where the office has them. */
@@ -215,7 +216,9 @@ beforeAll(async () => {
     rootDirectory: root,
     schedule: { at: ['08:00'] },
   });
+  const fact = await json('post', '/memory', { text: 'I like tests' });
   ids = {
+    fact: fact.id,
     routine: routine.id,
     project: projectId,
     notes: path.basename(notes, '.md'),
@@ -407,6 +410,9 @@ const BODIES: Record<string, Record<string, unknown>> = {
     schedule: { at: ['08:00'] },
   },
   'patch /routines/:id': { name: 'x' },
+  'post /memory': { text: 'I like short tests' },
+  'patch /memory/:id': { text: 'x' },
+  'post /memory/proposals/:id/approve': {},
   'post /routines/:id/resume': {},
   'post /routines/:id/run': {},
   'post /projects': { description: 'x', rootDirectory: '/tmp/x' },

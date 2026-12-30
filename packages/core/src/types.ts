@@ -82,6 +82,7 @@ export enum AgentMessageType {
   EXECUTE_TASK = 'EXECUTE_TASK',
   PEER_MESSAGE = 'PEER_MESSAGE',
   DRAFT_LESSONS = 'DRAFT_LESSONS',
+  DRAFT_FACTS = 'DRAFT_FACTS',
 }
 
 /**
@@ -137,6 +138,8 @@ export interface Project {
    * (ADR-025); `lessons.enabled` in config.yaml when unset.
    */
   draftLessons?: boolean | undefined;
+  /** Its agents don't get what the office remembers of the user (ADR-034). */
+  withoutMemory?: boolean | undefined;
   /**
    * The most checkpoints its plan may propose, in place of the office's
    * `checkpoints.max_proposed`.

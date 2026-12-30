@@ -387,6 +387,9 @@ export type ApiEvent = {
     | 'task.created'
     | 'task.updated'
     | 'task.checks'
+    | 'memory.changed'
+    | 'memory.proposed'
+    | 'memory.rejected'
     | 'lesson.proposed'
     | 'lesson.dropped'
     | 'lesson.approved'
@@ -624,6 +627,9 @@ export type LogEntry = {
     | 'task.created'
     | 'task.updated'
     | 'task.checks'
+    | 'memory.changed'
+    | 'memory.proposed'
+    | 'memory.rejected'
     | 'lesson.proposed'
     | 'lesson.dropped'
     | 'lesson.approved'
@@ -676,6 +682,21 @@ export type LogEntry = {
 export type Logs = {
   lines: Array<string>;
   cursor: string;
+};
+
+export type MemoryFact = {
+  id: string;
+  text: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type MemoryProposal = {
+  id: string;
+  text: string;
+  said: string;
+  projectId: string;
+  createdAt: string;
 };
 
 export type Message = {
@@ -1081,6 +1102,7 @@ export type Project = {
     | undefined;
   budget?: ProjectBudget | undefined;
   draftLessons?: boolean | undefined;
+  withoutMemory?: boolean | undefined;
   maxCheckpoints?: number | undefined;
   acceptedAt?: string | undefined;
   createdAt: string;
@@ -1399,6 +1421,13 @@ export type Settings = {
       /** The model on it; the lead manager's when unset. */
       model?: string | undefined;
       max_per_position: number;
+    };
+    memory: {
+      propose: boolean;
+      /** What drafts them; the CEO's backend when unset. */
+      backend?: string | undefined;
+      /** The model on it; the CEO's when unset. */
+      model?: string | undefined;
     };
     notifications: {
       /** What to tell you */
@@ -1949,6 +1978,7 @@ export type PostProjectsBody = {
       }>
     | undefined;
   maxCheckpoints?: number | undefined;
+  withoutMemory?: boolean | undefined;
 };
 
 export type PostProjectsResponse = {
@@ -1964,6 +1994,7 @@ export type PatchProjectsByIdBody = {
   rootDirectory?: string | undefined;
   acceptOfficeFiles?: boolean | undefined;
   draftLessons?: boolean | null | undefined;
+  withoutMemory?: boolean | undefined;
   maxCheckpoints?: number | null | undefined;
 };
 
@@ -2174,6 +2205,7 @@ export type PostJobsBody = {
       }
     | undefined;
   acceptOfficeFiles?: boolean | undefined;
+  withoutMemory?: boolean | undefined;
 };
 
 export type PostJobsResponse = Project;
@@ -2730,6 +2762,38 @@ export type DeleteLessonsByIdQuery = {
 
 export type DeleteLessonsByIdResponse = Lesson;
 
+export type GetMemoryResponse = {
+  items: Array<MemoryFact>;
+  max: number;
+};
+
+export type PostMemoryBody = {
+  text: string;
+};
+
+export type PostMemoryResponse = MemoryFact;
+
+export type PatchMemoryByIdBody = {
+  text: string;
+};
+
+export type PatchMemoryByIdResponse = MemoryFact;
+
+export type DeleteMemoryByIdResponse = Success;
+
+export type GetMemoryProposalsResponse = {
+  items: Array<MemoryProposal>;
+  enabled: boolean;
+};
+
+export type PostMemoryProposalsByIdApproveBody = {
+  text?: string | undefined;
+};
+
+export type PostMemoryProposalsByIdApproveResponse = MemoryFact;
+
+export type PostMemoryProposalsByIdRejectResponse = Success;
+
 export type GetBenchmarksQuery = {
   cursor?: string | undefined;
   limit?: number | undefined;
@@ -3117,6 +3181,14 @@ export type PatchSettingsBody = {
         backend?: string | null | undefined;
         model?: string | null | undefined;
         max_per_position?: number | null | undefined;
+      }
+    | null
+    | undefined;
+  memory?:
+    | {
+        propose?: boolean | null | undefined;
+        backend?: string | null | undefined;
+        model?: string | null | undefined;
       }
     | null
     | undefined;
@@ -3591,7 +3663,7 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** Change a project's name, description or folder (not while it is under way: pause it first), or whether lessons are drafted from it */
+  /** Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, or whether it gets what the office remembers of you */
   patchProjectsById(
     id: string,
     body: PatchProjectsByIdBody | undefined = {},
@@ -4816,6 +4888,82 @@ export abstract class ApiClient extends ApiTransport {
       ...options,
       route: '/lessons/{id}',
     });
+  }
+
+  /** The facts the office remembers of you, oldest first */
+  getMemory(options: RequestOptions = {}): Promise<GetMemoryResponse> {
+    return this.request('GET', `/memory`, { ...options, route: '/memory' });
+  }
+
+  /** Have the office remember a fact; agents get it from their next turn on */
+  postMemory(
+    body: PostMemoryBody,
+    options: RequestOptions = {}
+  ): Promise<PostMemoryResponse> {
+    return this.request('POST', `/memory`, {
+      body,
+      ...options,
+      route: '/memory',
+    });
+  }
+
+  /** Change a fact */
+  patchMemoryById(
+    id: string,
+    body: PatchMemoryByIdBody,
+    options: RequestOptions = {}
+  ): Promise<PatchMemoryByIdResponse> {
+    return this.request('PATCH', `/memory/${encodeURIComponent(id)}`, {
+      body,
+      ...options,
+      route: '/memory/{id}',
+    });
+  }
+
+  /** Remove a fact, and erase its text */
+  deleteMemoryById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<DeleteMemoryByIdResponse> {
+    return this.request('DELETE', `/memory/${encodeURIComponent(id)}`, {
+      ...options,
+      route: '/memory/{id}',
+    });
+  }
+
+  /** Facts drafted from what you typed that wait for you, oldest first */
+  getMemoryProposals(
+    options: RequestOptions = {}
+  ): Promise<GetMemoryProposalsResponse> {
+    return this.request('GET', `/memory/proposals`, {
+      ...options,
+      route: '/memory/proposals',
+    });
+  }
+
+  /** Have the office remember a drafted fact, with your own text if you give one */
+  postMemoryProposalsByIdApprove(
+    id: string,
+    body: PostMemoryProposalsByIdApproveBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostMemoryProposalsByIdApproveResponse> {
+    return this.request(
+      'POST',
+      `/memory/proposals/${encodeURIComponent(id)}/approve`,
+      { body, ...options, route: '/memory/proposals/{id}/approve' }
+    );
+  }
+
+  /** Turn a drafted fact down, and erase its text */
+  postMemoryProposalsByIdReject(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostMemoryProposalsByIdRejectResponse> {
+    return this.request(
+      'POST',
+      `/memory/proposals/${encodeURIComponent(id)}/reject`,
+      { ...options, route: '/memory/proposals/{id}/reject' }
+    );
   }
 
   /** Benchmark results: the published and shared ones and the office's own, and the files that are invalid */

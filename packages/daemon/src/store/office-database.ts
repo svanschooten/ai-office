@@ -24,6 +24,7 @@ import { TaskRepository } from './repositories/tasks';
 import { LessonProposalRepository } from './repositories/lesson-proposals';
 import { ApiTokenRepository } from './repositories/api-tokens';
 import { AuthSessionRepository } from './repositories/auth-sessions';
+import { MemoryRepository } from './repositories/memory';
 import { RoutineRepository } from './repositories/routines';
 import { CheckpointRepository } from './repositories/checkpoints';
 import { SavePointRepository } from './repositories/save-points';
@@ -72,6 +73,7 @@ export class OfficeDatabase {
   readonly authSessions: AuthSessionRepository;
   readonly savePoints: SavePointRepository;
   readonly routines: RoutineRepository;
+  readonly memory: MemoryRepository;
   readonly checkpoints: CheckpointRepository;
   private migrated: Promise<void> | null = null;
 
@@ -103,6 +105,7 @@ export class OfficeDatabase {
     this.authSessions = new AuthSessionRepository(this.db);
     this.savePoints = new SavePointRepository(this.db);
     this.routines = new RoutineRepository(this.db);
+    this.memory = new MemoryRepository(this.db);
     this.checkpoints = new CheckpointRepository(this.db);
   }
 

@@ -1582,7 +1582,7 @@ Goal: involved where you want to be, and nowhere else.
 - [x] Both in the web UI and at the reception of the building.
 - [x] The CEO may propose the short road for a new project; you choose it.
 
-## Phase 24: Routines, and release 0.6.0
+## Phase 24: Routines, and release 0.6.0 (done)
 
 [Design](#routines).
 
@@ -1590,7 +1590,7 @@ Goal: involved where you want to be, and nowhere else.
       costs ([ADR-032](../DESIGN.md)).
 - [x] The same in the web UI and on the calendar of the building.
 - [x] A budget per run, one run at a time, and what happens after a missed or failed one.
-- [ ] Release 0.6.0, with all of phases 17 to 24: documentation, tutorial, website, versions,
+- [x] Release 0.6.0 (2026-12-30), with all of phases 17 to 24: documentation, tutorial, website, versions,
       changelog, npm.
 
 ## Phase 25: Connections and memory
@@ -1602,7 +1602,9 @@ Goal: involved where you want to be, and nowhere else.
 - [ ] **Connections that only read,** then those that send, with *ask first*: GitHub, then
       GitLab, with a key.
 - [ ] Signing in with a browser, for Gmail and Google Calendar.
-- [ ] **Memory:** facts to approve, change and delete, in the CLI and the clients.
+- [ ] **Memory:** facts to approve, change and delete, in the CLI and the clients
+      ([ADR-034](../DESIGN.md)). Both those you write yourself and those the
+      office proposes work in the CLI; the clients follow.
 - [ ] **A rule per project** for where its text may go, with Venice tried as a backend.
 - [ ] A test that a benchmark run gets no connections and no memory.
 - [ ] **Tests with orders planted in what a connection brings in:** a worker that follows

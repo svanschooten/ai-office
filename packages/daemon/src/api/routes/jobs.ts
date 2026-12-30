@@ -6,7 +6,7 @@
 import { z } from 'zod';
 import { route, type Route } from '../route';
 import { ProjectResource } from '../schemas/resources';
-import { IdParams, requireProject, safeRoot } from './common';
+import { IdParams, requireProject, safeRoot, hearUser } from './common';
 import type { ApiDeps } from './deps';
 
 const tag = 'Jobs';
@@ -34,6 +34,8 @@ const StartBody = z.strictObject({
    * with `confirmation_required`, and `details` lists them.
    */
   acceptOfficeFiles: z.boolean().optional(),
+  /** Leave out what the office remembers of you. */
+  withoutMemory: z.boolean().optional(),
 });
 
 const ContinueBody = z.strictObject({
@@ -71,9 +73,11 @@ export function jobRoutes(deps: ApiDeps): Route[] {
       params: IdParams,
       body: ContinueBody,
       response: ProjectResource,
-      handler: ({ params, body }) => {
+      handler: async ({ params, body, principal }) => {
         requireProject(deps, params.id);
-        return jobs.goOn(params.id, body);
+        const project = await jobs.goOn(params.id, body);
+        await hearUser(deps, principal, params.id, body.note);
+        return project;
       },
     }),
     route({

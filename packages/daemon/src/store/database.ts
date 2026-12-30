@@ -86,6 +86,22 @@ export class Database implements Executor {
   }
 
   /**
+   * A transaction whose deleted and replaced text is overwritten in the file.
+   * Every change of a table with such text goes through it, as others leave
+   * copies when they move rows.
+   */
+  async erasing<T>(fn: (tx: Executor) => Promise<T>): Promise<T> {
+    const result = await this.transaction(async tx => {
+      // Here, as the client may open another connection for a transaction
+      await tx.execute('PRAGMA secure_delete=ON');
+      return fn(tx);
+    });
+    // The log beside the file has the old text until it is emptied
+    await this.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+    return result;
+  }
+
+  /**
    * One connection, one statement at a time: an in-memory database can't
    * run a statement while a transaction holds its only connection.
    */

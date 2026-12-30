@@ -504,6 +504,42 @@ describe('the CLI against a remote office', () => {
     await cli('project', 'cancel', id);
   });
 
+  it('remembers what the user tells it', async () => {
+    const { id } = await cli('memory', 'add', 'I write British English');
+    await cli('memory', 'edit', id, 'I write American English');
+    expect((await cli('memory', 'list')).items).toMatchObject([
+      { id, text: 'I write American English' },
+    ]);
+    const quiet = path.join(office.work, 'quiet');
+    fs.mkdirSync(quiet);
+    const job = await cli('job', 'start', 'Sum', '--dir', quiet, '--no-memory');
+    expect(job.withoutMemory).toBe(true);
+    const told = await cli('project', 'memory', 'on', job.id);
+    expect(told.withoutMemory).toBeFalsy();
+    await cli('project', 'cancel', job.id);
+    await cli('memory', 'remove', id);
+    expect((await cli('memory', 'list')).items).toEqual([]);
+
+    // As the office drafts them; how it does is in the unit tests
+    expect(await cli('memory', 'suggest', 'on')).toEqual({ propose: true });
+    const database = new OfficeDatabase(path.join(office.home, 'office.db'));
+    await database.memory.propose(job.id, 0, [
+      { text: 'I like capitals', said: 'capitals' },
+      { text: 'I like short texts', said: 'I like it short' },
+    ]);
+    await database.close();
+    const { enabled, items } = await cli('memory', 'proposals');
+    expect(enabled).toBe(true);
+    expect(items).toHaveLength(2);
+    await cli('memory', 'reject', items[0].id);
+    const kept = await cli('memory', 'approve', items[1].id);
+    expect((await cli('memory', 'list')).items).toMatchObject([
+      { id: kept.id, text: 'I like short texts' },
+    ]);
+    await cli('memory', 'remove', kept.id);
+    await cli('memory', 'suggest', 'off');
+  });
+
   it('has a small job done at set times', async () => {
     const folder = path.join(office.work, 'weekly');
     fs.mkdirSync(folder);

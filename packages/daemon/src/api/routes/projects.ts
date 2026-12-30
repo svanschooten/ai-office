@@ -25,7 +25,14 @@ import {
   TeamProposalResource,
   TeamResource,
 } from '../schemas/resources';
-import { BudgetBody, IdParams, done, requireProject, safeRoot } from './common';
+import {
+  BudgetBody,
+  IdParams,
+  done,
+  requireProject,
+  safeRoot,
+  hearUser,
+} from './common';
 import { NewCheckpointBody } from './checkpoints';
 import type { ApiDeps } from './deps';
 
@@ -46,6 +53,8 @@ const SubmitBody = z.strictObject({
   /** Where you want to look; your default, `checkpoints.default`, if unset. */
   checkpoints: z.array(NewCheckpointBody).max(20).optional(),
   maxCheckpoints: MaxCheckpoints.optional(),
+  /** Leave out what the office remembers of you. */
+  withoutMemory: z.boolean().optional(),
 });
 
 const ProjectPatchBody = z.strictObject({
@@ -55,6 +64,8 @@ const ProjectPatchBody = z.strictObject({
   acceptOfficeFiles: AcceptOfficeFiles,
   /** Draft lessons from its reviews; null follows `lessons.enabled`. */
   draftLessons: z.boolean().nullable().optional(),
+  /** Leave out what the office remembers of you, from the next turn on. */
+  withoutMemory: z.boolean().optional(),
   /** For its plan; null follows `checkpoints.max_proposed`. */
   maxCheckpoints: MaxCheckpoints.nullable().optional(),
 });
@@ -197,6 +208,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
           acceptOfficeFiles: body.acceptOfficeFiles,
           checkpoints: body.checkpoints,
           maxCheckpoints: body.maxCheckpoints,
+          withoutMemory: body.withoutMemory,
         }),
     }),
     route({
@@ -215,7 +227,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       method: 'patch',
       path: '/projects/:id',
       summary:
-        "Change a project's name, description or folder (not while it is under way: pause it first), or whether lessons are drafted from it",
+        "Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, or whether it gets what the office remembers of you",
       tag,
       access: 'approve',
       forProjects: ({ params }) => params.id,
@@ -223,7 +235,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       body: ProjectPatchBody,
       response: ProjectResource,
       version: project,
-      handler: ({ params, body, principal }) => {
+      handler: async ({ params, body, principal }) => {
         requireProject(deps, params.id);
         // Another folder could be another project's
         if (
@@ -243,9 +255,12 @@ export function projectRoutes(deps: ApiDeps): Route[] {
         if (body.rootDirectory !== undefined) {
           update.rootDirectory = safeRoot(deps, body.rootDirectory);
         }
-        return ceo.projects.updateProject(params.id, update, {
+        const updated = await ceo.projects.updateProject(params.id, update, {
           acceptOfficeFiles,
         });
+        // Also what was typed before it was left out
+        if (body.withoutMemory === true) await ceo.memory.tidy();
+        return updated;
       },
     }),
     route({
@@ -352,9 +367,12 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       body: ChangeBody,
       response: ChangeAskedResource,
       version: project,
-      handler: ({ params, body }) => {
+      handler: async ({ params, body, principal }) => {
         requireProject(deps, params.id);
-        return ceo.projects.askForChange(params.id, body.change, body.more);
+        const { change, more } = body;
+        const asked = await ceo.projects.askForChange(params.id, change, more);
+        await hearUser(deps, principal, params.id, change);
+        return asked;
       },
     }),
     command('resume', 'Resume a project', id => ceo.projects.resumeProject(id)),
@@ -428,15 +446,15 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       params: IdParams,
       body: AnswerBody,
       response: AnswersResource,
-      handler: async ({ params, body }) => {
+      handler: async ({ params, body, principal }) => {
         requireProject(deps, params.id);
-        return answersOf(
-          await ceo.projects.answerQuestion(
-            params.id,
-            body.question,
-            body.answer
-          )
+        const answered = await ceo.projects.answerQuestion(
+          params.id,
+          body.question,
+          body.answer
         );
+        await hearUser(deps, principal, params.id, body.answer);
+        return answersOf(answered);
       },
     }),
     route({
@@ -470,9 +488,10 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       body: RejectPlanBody,
       response: Success,
       version: project,
-      handler: async ({ params, body }) => {
+      handler: async ({ params, body, principal }) => {
         requireProject(deps, params.id);
         await ceo.projects.rejectProjectPlan(params.id, body.reason, body.plan);
+        await hearUser(deps, principal, params.id, body.reason);
         return done;
       },
     }),
@@ -612,9 +631,10 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       body: RejectBody,
       response: Success,
       version: proposal,
-      handler: async ({ params, body }) => {
+      handler: async ({ params, body, principal }) => {
         if (body.reason !== undefined) {
           await ceo.proposals.rejectTeamProposal(params.id, body.reason);
+          await hearUser(deps, principal, params.id, body.reason);
           return done;
         }
         const teamId = requireProject(deps, params.id).teamId;

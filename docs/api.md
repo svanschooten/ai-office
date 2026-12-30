@@ -60,9 +60,9 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /projects` | List projects | `read` | `?cursor?` `?limit?` |
-| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` `checkpoints?` `maxCheckpoints?` |
+| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` `checkpoints?` `maxCheckpoints?` `withoutMemory?` |
 | `GET /projects/{id}` | A project | `read` |  |
-| `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), or whether lessons are drafted from it | `approve` | `name?` `description?` `rootDirectory?` `acceptOfficeFiles?` `draftLessons?` `maxCheckpoints?` |
+| `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, or whether it gets what the office remembers of you | `approve` | `name?` `description?` `rootDirectory?` `acceptOfficeFiles?` `draftLessons?` `withoutMemory?` `maxCheckpoints?` |
 | `DELETE /projects/{id}` | Delete a project | `approve` |  |
 | `PUT /projects/{id}/budget` | Change what a project may spend | `approve` | `tokens?` `cost?` `workerTokens?` |
 | `POST /projects/{id}/pause` | Pause a project | `approve` |  |
@@ -114,7 +114,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 
 | Route | What | Scope | Takes |
 |---|---|---|---|
-| `POST /jobs` | Start a small job: one worker does it, without a team or plan | `approve` | `description` `name?` `rootDirectory` `position?` `backend?` `model?` `budget?` `acceptOfficeFiles?` |
+| `POST /jobs` | Start a small job: one worker does it, without a team or plan | `approve` | `description` `name?` `rootDirectory` `position?` `backend?` `model?` `budget?` `acceptOfficeFiles?` `withoutMemory?` |
 | `POST /jobs/{id}/continue` | Have a small job that stopped go on, with an answer or budget | `approve` | `note?` `more?` |
 | `POST /jobs/{id}/to-project` | Make a small job that is too large a project with a team | `approve` |  |
 | `POST /projects/{id}/to-job` | Do a project as a small job, instead of with the proposed team | `approve` |  |
@@ -218,6 +218,18 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `PATCH /lessons/{id}` | Change the text of a lesson, which gives it another id | `approve` | `?project?` `text` |
 | `DELETE /lessons/{id}` | Remove a lesson | `approve` | `?project?` |
 
+## Memory
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `GET /memory` | The facts the office remembers of you, oldest first | `read` |  |
+| `POST /memory` | Have the office remember a fact; agents get it from their next turn on | `approve` | `text` |
+| `PATCH /memory/{id}` | Change a fact | `approve` | `text` |
+| `DELETE /memory/{id}` | Remove a fact, and erase its text | `approve` |  |
+| `GET /memory/proposals` | Facts drafted from what you typed that wait for you, oldest first | `read` |  |
+| `POST /memory/proposals/{id}/approve` | Have the office remember a drafted fact, with your own text if you give one | `approve` | `text?` |
+| `POST /memory/proposals/{id}/reject` | Turn a drafted fact down, and erase its text | `approve` |  |
+
 ## benchmarks
 
 | Route | What | Scope | Takes |
@@ -258,7 +270,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /settings` | The office settings in config.yaml, and which wait for a restart | `admin` |  |
-| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `?confirm?` `names_file?` `name_collision_strategy?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `checkpoints?` `lessons?` `notifications?` `desktop?` `benchmarks?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
+| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `?confirm?` `names_file?` `name_collision_strategy?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `checkpoints?` `lessons?` `memory?` `notifications?` `desktop?` `benchmarks?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
 | `POST /settings/server/keep` | Keep the new server settings that are on trial | `admin` |  |
 | `POST /settings/server/undo` | Put the server settings back as they were before the trial, and restart with them now | `admin` |  |
 | `GET /settings/names` | The names new workers get, in this order | `admin` |  |

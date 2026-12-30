@@ -103,6 +103,14 @@ A token limited to projects receives only their events; `project=` with another 
 | `routine.changed` | You added, changed or removed a [routine](operations.md#routines), or it stopped by itself | `routine`, `name`, `what` (`added`, `changed`, `paused`, `resumed`, `removed` or `stopped`) |
 | `routine.run` | A run started, ended or was skipped | `routine`, `run`, `outcome` (`running`, `completed`, `failed`, `cancelled` or `skipped`), `note?` (why) |
 
+### Memory
+
+| Type | When | `data` |
+|---|---|---|
+| `memory.changed` | You changed [what the office remembers of you](operations.md#what-the-office-remembers-of-you); its text is not told | `action` (`added`, `edited` or `removed`), `factId` |
+| `memory.proposed` | The office drafted a fact from what you typed, which waits for you | `proposalId` |
+| `memory.rejected` | You turned that down, and its text is erased | `proposalId` |
+
 ### Tasks
 
 | Type | When | `data` |

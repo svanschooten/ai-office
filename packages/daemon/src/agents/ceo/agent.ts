@@ -66,7 +66,9 @@ import { Oversight } from './oversight';
 import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templates';
 import { builtinMessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
 import type { LessonBook } from '@svanschooten/ai-office-core/config/lessons';
+import { FactDrafter } from './draft-facts';
 import { LessonDrafter } from './draft-lessons';
+import type { DraftingDeps } from './drafting';
 import { SavePoints } from '../../runtime/save-points/service';
 import { TaskBoardService } from '../../runtime/task-board';
 import { TaskChecks } from '../../runtime/task-checks';
@@ -80,6 +82,7 @@ import {
 import { ProjectLifecycle } from './projects';
 import { SmallJobs } from './jobs';
 import { Routines } from './routines';
+import { OfficeMemory } from '../../runtime/memory';
 import { TeamHiring } from './hiring';
 import { TeamProposals } from './team-proposals';
 import { ProjectCheckpoints } from './checkpoints';
@@ -155,12 +158,15 @@ export class CEOWorker extends BaseAgent {
   readonly projects: ProjectLifecycle;
   readonly jobs: SmallJobs;
   readonly routines: Routines;
+  /** What the office remembers of the user. */
+  readonly memory: OfficeMemory;
   readonly hiring: TeamHiring;
   readonly proposals: TeamProposals;
   readonly inbox: OfficeInbox;
   readonly notifications: OfficeNotifications;
   private readonly requests: CeoRequests;
   private readonly lessonDrafter: LessonDrafter;
+  private readonly factDrafter: FactDrafter;
 
   constructor(deps: CEODeps) {
     // The CEO and its workers share one scheduler
@@ -216,23 +222,39 @@ export class CEOWorker extends BaseAgent {
       positions: deps.positions,
       messageBus: deps.messageBus,
       events: deps.events,
-      completed: projectId => this.queueLessons(projectId),
+      completed: projectId => this.learnFrom(projectId),
       accept: projectId => this.projects.acceptProject(projectId),
     });
-    this.lessonDrafter = new LessonDrafter({
-      database: deps.office.getDatabase(),
-      project: id => deps.office.getProject(id),
-      settings: () => deps.globalConfig.lessons,
-      lessons: deps.lessons ?? { list: () => [] },
+    const drafting: DraftingDeps = {
       models: deps.models,
-      embeddings: deps.embeddings,
-      events: deps.events,
       callModel: (call, options) => this.callModel(call, options),
       beforeStep: this.beforeStep,
       maxTokensPerCall: backend =>
         scheduler.backends.for(backend).maxTokensPerCall,
+    };
+    this.lessonDrafter = new LessonDrafter({
+      ...drafting,
+      database: deps.office.getDatabase(),
+      project: id => deps.office.getProject(id),
+      settings: () => deps.globalConfig.lessons,
+      lessons: deps.lessons ?? { list: () => [] },
+      embeddings: deps.embeddings,
+      events: deps.events,
+    });
+    this.factDrafter = new FactDrafter({
+      ...drafting,
+      database: deps.office.getDatabase(),
+      project: id => deps.office.getProject(id),
+      settings: () => deps.globalConfig.memory,
+      ceo: () => this.config,
+      events: deps.events,
+    });
+    this.memory = new OfficeMemory(deps.office.getDatabase(), deps.events, {
+      project: id => deps.office.getProject(id),
+      proposes: () => deps.globalConfig.memory.propose,
     });
     this.spawner = new WorkerSpawner(deps.globalConfig, {
+      memory: id => this.memory.briefFor(deps.office.getProject(id)),
       messageBus: deps.messageBus,
       models: deps.models,
       embeddings: deps.embeddings,
@@ -296,6 +318,7 @@ export class CEOWorker extends BaseAgent {
         (await this.board.checkpoints.brief(projectId)),
       this.beforeStep,
       () => deps.globalConfig.max_workers_per_team,
+      project => this.memory.briefFor(project),
       id => this.jobs.mayPropose(id)
     );
     this.projects = new ProjectLifecycle(this.context, this.projectManager);
@@ -388,6 +411,7 @@ export class CEOWorker extends BaseAgent {
     await this.projects.pauseAroundOffice();
     if (crashed) await this.projects.pauseAfterCrash();
     await this.projects.endOrphans();
+    await this.memory.tidy();
     await this.projects.finishCancelled();
     await this.projects.moveStrayWorkers();
     await this.savePoints?.finishRestoring(this.office.listProjects());
@@ -599,12 +623,29 @@ export class CEOWorker extends BaseAgent {
     });
   }
 
-  /** Have lessons drafted from a completed project that opted in. */
-  private async queueLessons(projectId: ProjectId): Promise<void> {
-    if (!this.lessonDrafter.wanted(projectId)) return;
-    await this.enqueueMessage({
+  /**
+   * Have lessons drafted from a completed project that opted in, and facts to
+   * remember from what the user typed for it, if they want that.
+   */
+  private async learnFrom(projectId: ProjectId): Promise<void> {
+    await this.memory.tidy();
+    if (await this.factDrafter.wanted(projectId)) {
+      await this.queueDraft(AgentMessageType.DRAFT_FACTS, projectId);
+    }
+    // A small job has no manager, whose reviews lessons come from
+    const job = this.office.getProject(projectId)?.kind === 'job';
+    if (!job && this.lessonDrafter.wanted(projectId)) {
+      await this.queueDraft(AgentMessageType.DRAFT_LESSONS, projectId);
+    }
+  }
+
+  private queueDraft(
+    type: AgentMessageType,
+    projectId: ProjectId
+  ): Promise<void> {
+    return this.enqueueMessage({
       id: newId(),
-      type: AgentMessageType.DRAFT_LESSONS,
+      type,
       sender: 'SYSTEM',
       payload: { projectId },
       priority: MessagePriority.LOW,
@@ -635,6 +676,11 @@ export class CEOWorker extends BaseAgent {
       }
       case AgentMessageType.DRAFT_LESSONS:
         await this.lessonDrafter.draft(
+          (message.payload as { projectId: ProjectId }).projectId
+        );
+        return;
+      case AgentMessageType.DRAFT_FACTS:
+        await this.factDrafter.draft(
           (message.payload as { projectId: ProjectId }).projectId
         );
         return;

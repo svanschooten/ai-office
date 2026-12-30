@@ -384,6 +384,24 @@
         }
       }
     },
+    "memory": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "propose": { "default": false, "type": "boolean" },
+        "backend": {
+          "description": "What drafts them; the CEO's backend when unset.",
+          "x-pick": "backend",
+          "type": "string"
+        },
+        "model": {
+          "description": "The model on it; the CEO's when unset.",
+          "x-pick": "model",
+          "x-backend": "backend",
+          "type": "string"
+        }
+      }
+    },
     "notifications": {
       "default": {},
       "type": "object",
