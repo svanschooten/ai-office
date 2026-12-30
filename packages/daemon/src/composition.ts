@@ -38,6 +38,7 @@ import { BackendFaults } from './runtime/backend-faults';
 import { backendUsers } from './runtime/backend-users';
 import { reportBackendFault } from './runtime/backend-notices';
 import { BudgetService, BudgetSettings } from './runtime/budget-service';
+import { TextRules } from './runtime/text-rules';
 import { ConfigReloader } from './runtime/config-reload';
 import { projectTemplatesDir } from '@svanschooten/ai-office-core/config/template-registry';
 import {
@@ -295,6 +296,11 @@ export function createOffice(
   );
   const scheduler = new Scheduler({
     budgets,
+    textRules: new TextRules({
+      project: id => office.getProject(id),
+      backend: id => config.backends.get(id),
+      hold: (id): Promise<void> => ceo.projects.holdForText(id),
+    }),
     ...schedulerSettings(global),
     limiters: new BackendLimiters(id => backends.limits(id)),
     faults: new BackendFaults(fault =>

@@ -12,6 +12,7 @@ import NewProjectCheckpoints from './NewProjectCheckpoints.vue';
 import OfficeFilesNote from './OfficeFilesNote.vue';
 import WithoutMemory from './memory/WithoutMemory.vue';
 import OutsideFields from './outside/OutsideFields.vue';
+import TextRuleField from './outside/TextRuleField.vue';
 
 const emit = defineEmits<{ created: [id: string] }>();
 const { busy, error, run } = useAction();
@@ -52,6 +53,7 @@ async function create() {
     <FolderField v-model="form.rootDirectory" label="Folder" />
     <NewProjectCheckpoints />
     <WithoutMemory v-model="form.withoutMemory" />
+    <TextRuleField v-model="form.textRule" />
     <OutsideFields v-model="form" />
     <OfficeFilesNote v-if="held.length > 0" :files="held" />
     <ErrorNote v-else :error="error" />

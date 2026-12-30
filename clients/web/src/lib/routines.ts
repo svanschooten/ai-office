@@ -1,4 +1,5 @@
 /** Routines as the UI shows and takes them. Days and times are by the clock of the office's computer. Pure. */
+import type { TextRule } from './text-rule';
 import type { Routine, RoutineRun, Schedule } from '@svanschooten/ai-office-contract';
 import { CircleCheck, CircleOff, CircleSlash, CircleX, Loader, Pause, Repeat, TriangleAlert } from '@lucide/vue';
 import { tokens } from './format';
@@ -114,13 +115,15 @@ export interface TypedRoutine {
   limits: TypedLimits;
   connections: Grant[];
   web: boolean;
+  /** Empty for the office's setting. */
+  textRule: TextRule | '';
 }
 
 export const emptyRoutine = (): TypedRoutine => ({
   kind: 'job', name: '', description: '', rootDirectory: '',
   every: 'week', weekdays: ['monday'], monthDays: '1', at: ['08:00'],
   position: '', backend: '', model: '', limits: { cost: '', tokens: '' },
-  connections: [], web: true,
+  connections: [], web: true, textRule: '',
 });
 
 export function typedOf(routine: Routine): TypedRoutine {
@@ -141,6 +144,7 @@ export function typedOf(routine: Routine): TypedRoutine {
     limits: { cost: String(routine.budget?.cost ?? ''), tokens: String(routine.budget?.tokens ?? '') },
     connections: (routine.connections ?? []).map(copyGrant),
     web: routine.web !== false,
+    textRule: routine.textRule ?? '',
   };
 }
 
@@ -172,6 +176,7 @@ export interface Plan {
   model?: string;
   connections?: Grant[];
   web?: false;
+  textRule?: TextRule;
 }
 
 /** Without a name it is called after what it does. */
@@ -225,5 +230,6 @@ export function changesOf(before: Routine, after: Plan): Record<string, unknown>
   }
   if (!sameGrants(before.connections ?? [], after.connections ?? [])) changes['connections'] = after.connections ?? null;
   if ((before.web ?? true) !== (after.web ?? true)) changes['web'] = after.web ?? true;
+  if (before.textRule !== after.textRule) changes['textRule'] = after.textRule ?? null;
   return changes;
 }

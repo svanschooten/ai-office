@@ -3,6 +3,7 @@
  * is a project like any other, at `/projects/:id`.
  */
 import { z } from 'zod';
+import { TEXT_RULES } from '@svanschooten/ai-office-core/text-rule';
 import { ROUTINE_KINDS } from '@svanschooten/ai-office-core/routines';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { route, type Route } from '../route';
@@ -81,6 +82,8 @@ const EditBody = z
     /** In place of those it has; null for none. */
     connections: Grants.nullable().optional(),
     web: z.boolean().optional(),
+    /** Null follows `privacy.text_rule`. */
+    textRule: z.enum(TEXT_RULES).nullable().optional(),
     acceptOfficeFiles,
   })
   .refine(body => Object.keys(body).length > 0, 'names no change');

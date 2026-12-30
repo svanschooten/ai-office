@@ -44,6 +44,7 @@ async function start(
     memory,
     connection,
     web,
+    text,
     ...limits
   }: StartOptions
 ): Promise<Outcome> {
@@ -58,7 +59,7 @@ async function start(
     model,
     ...(memory ? {} : { withoutMemory: true }),
     budget: budgetOf({ ...limits }),
-    ...outsideOf({ connection, web }),
+    ...outsideOf({ connection, web, text }),
   };
   const job = await withOfficeFiles(context, rootDirectory, accepted =>
     context.client.postJobs({ ...body, ...accepted })

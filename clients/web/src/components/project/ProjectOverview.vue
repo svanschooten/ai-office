@@ -5,6 +5,7 @@ import { usePendingStaff, useUsage } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import ProjectOutside from '@/components/outside/ProjectOutside.vue';
+import ProjectTextRule from '@/components/outside/ProjectTextRule.vue';
 import RelTime from '@/components/RelTime.vue';
 import SpendMeters from '@/components/SpendMeters.vue';
 import StaffRequestCard from '@/components/StaffRequestCard.vue';
@@ -66,6 +67,7 @@ const nameOf = (worker: string) => props.team.find(w => w.id === worker)?.name;
           <dt>Workers</dt><dd class="mono">{{ team.length }}</dd>
         </dl>
         <ProjectMemory :project="project" />
+        <ProjectTextRule :key="project.id" :project="project" />
       </section>
       <section v-if="project.status !== 'archived'" class="panel stack">
         <h2>From outside</h2>

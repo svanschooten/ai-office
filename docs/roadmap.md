@@ -1645,7 +1645,8 @@ Goal: involved where you want to be, and nowhere else.
 - [x] **Memory:** facts to approve, change and delete, in the CLI and the clients
       ([ADR-034](../DESIGN.md)). Both those you write yourself and those the
       office proposes, which is off at first.
-- [ ] **A rule per project** for where its text may go, with Venice tried as a backend.
+- [x] **A rule per project** for where its text may go ([ADR-036](../DESIGN.md)), in the CLI,
+      the web UI and the building. Venice was tried as a backend with the benchmarks.
 - [x] A test that a benchmark run gets no connections and no memory.
 - [x] **Tests with orders planted in what a connection brings in:** a worker that follows
       them still can't send, reach another project, or turn a tool on.

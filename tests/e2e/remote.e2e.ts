@@ -154,6 +154,7 @@ describe('the CLI against a remote office', () => {
     await cli('backend', 'update', 'spare', '--url', 'http://127.0.0.1:9');
     await cli('backend', 'limits', 'spare', '--max-concurrent', '2');
     await cli('backend', 'vision', 'spare', 'some-vl');
+    await cli('backend', 'private', 'spare', 'some-vl');
     await cli('backend', 'resume', 'spare');
     await cli('backend', 'remove', 'spare');
     // A pasted key goes to secrets.yaml alone, even when the test fails;
@@ -540,6 +541,11 @@ describe('the CLI against a remote office', () => {
     expect(job.withoutMemory).toBe(true);
     const told = await cli('project', 'memory', 'on', job.id);
     expect(told.withoutMemory).toBeFalsy();
+    const ruled = await cli('project', 'text', 'private', job.id);
+    expect(ruled.textRule).toBe('private');
+    expect(await cli('project', 'text', 'anywhere', '--new')).toEqual({
+      textRule: 'anywhere',
+    });
     await cli('project', 'cancel', job.id);
     await cli('memory', 'remove', id);
     expect((await cli('memory', 'list')).items).toEqual([]);
