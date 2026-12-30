@@ -401,6 +401,20 @@ export type FileChanges = {
     | undefined;
 };
 
+export type FileDownload = {
+  name: string;
+  size: number;
+  content: string;
+};
+
+export type FileText = {
+  path: string;
+  at?: string | undefined;
+  size: number;
+  text?: string | undefined;
+  why?: 'large' | 'binary' | 'link' | undefined;
+};
+
 export type Folder = {
   path: string;
   parent: string | null;
@@ -426,6 +440,21 @@ export type Folder = {
   holds?: string | undefined;
   git: boolean;
   caseInsensitive?: boolean | undefined;
+};
+
+export type FolderListing = {
+  folder: string;
+  at?: string | undefined;
+  entries: Array<{
+    path: string;
+    type: 'folder' | 'file' | 'link';
+    size?: number | undefined;
+  }>;
+  count: number;
+  leftOut: Array<{
+    path: string;
+    why: 'large' | 'secret' | 'repository' | 'unreadable';
+  }>;
 };
 
 export type HistoryEntry = {
@@ -1934,6 +1963,35 @@ export type PostStaffRequestsByIdApproveResponse = Success;
 
 export type PostStaffRequestsByIdRejectResponse = Success;
 
+export type GetProjectsByIdFilesQuery = {
+  folder?: string | undefined;
+  at?: string | undefined;
+};
+
+export type GetProjectsByIdFilesResponse = FolderListing;
+
+export type GetProjectsByIdFilesTextQuery = {
+  path: string;
+  at?: string | undefined;
+};
+
+export type GetProjectsByIdFilesTextResponse = FileText;
+
+export type GetProjectsByIdFilesDownloadQuery = {
+  path: string;
+  at?: string | undefined;
+};
+
+export type GetProjectsByIdFilesDownloadResponse = FileDownload;
+
+export type GetProjectsByIdChangesDownloadQuery = {
+  from?: string | undefined;
+  to?: string | undefined;
+  file?: string | undefined;
+};
+
+export type GetProjectsByIdChangesDownloadResponse = FileDownload;
+
 export type GetProjectsByIdSavePointsQuery = {
   cursor?: string | undefined;
   limit?: number | undefined;
@@ -3397,6 +3455,58 @@ export abstract class ApiClient extends ApiTransport {
       'POST',
       `/staff-requests/${encodeURIComponent(id)}/reject`,
       { ...options, route: '/staff-requests/{id}/reject' }
+    );
+  }
+
+  /** What a folder of a project holds, now or at a save point */
+  getProjectsByIdFiles(
+    id: string,
+    query: GetProjectsByIdFilesQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdFilesResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(id)}/files`, {
+      query,
+      ...options,
+      route: '/projects/{id}/files',
+    });
+  }
+
+  /** A project's file as text, unless it is too long or isn't text */
+  getProjectsByIdFilesText(
+    id: string,
+    query: GetProjectsByIdFilesTextQuery,
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdFilesTextResponse> {
+    return this.request(
+      'GET',
+      `/projects/${encodeURIComponent(id)}/files/text`,
+      { query, ...options, route: '/projects/{id}/files/text' }
+    );
+  }
+
+  /** A project's file, whatever is in it */
+  getProjectsByIdFilesDownload(
+    id: string,
+    query: GetProjectsByIdFilesDownloadQuery,
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdFilesDownloadResponse> {
+    return this.request(
+      'GET',
+      `/projects/${encodeURIComponent(id)}/files/download`,
+      { query, ...options, route: '/projects/{id}/files/download' }
+    );
+  }
+
+  /** What changed in the files, as a patch for `git apply` */
+  getProjectsByIdChangesDownload(
+    id: string,
+    query: GetProjectsByIdChangesDownloadQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdChangesDownloadResponse> {
+    return this.request(
+      'GET',
+      `/projects/${encodeURIComponent(id)}/changes/download`,
+      { query, ...options, route: '/projects/{id}/changes/download' }
     );
   }
 

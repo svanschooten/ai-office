@@ -198,6 +198,24 @@ The new folder has to be one a new project could have ([project folders](../SCHE
 
 In the API it is `PATCH /api/v1/projects/<id>` with `{"rootDirectory": "/new/folder"}`. For a folder with such files it answers `confirmation_required` and lists them; send `"acceptOfficeFiles": true` as well once you have looked. A token limited to projects can't move one.
 
+## A project's files
+
+See what the team made, also when the office is on another machine:
+
+```bash
+ai-office file list
+```
+
+```bash
+ai-office file show src/app.js
+```
+
+```bash
+ai-office file download report.pdf
+```
+
+`list src` shows a folder, `--at S2` the files as they were at a [save point](#save-points), and `--output` says where a download goes. The files are the same as those of a save point: what a `.gitignore` leaves out, `.env` files and files above 10 MB are not among them. A file above 200 kB, or one that isn't text, can be downloaded but not shown. Workers wrote them, so look at a script or program before you run it.
+
 ## Save points
 
 The office saves a project's files when you approve its plan, each time the project manager accepts a task, and when the project is completed. So you can see what changed, and go back:
@@ -210,7 +228,7 @@ ai-office save-point list
 ai-office save-point diff
 ```
 
-Without more, `diff` compares the files as they are now with the first save point. `diff S2 S3` compares two, `--patch` shows the changes themselves, and `--file <path>` only those of one file.
+Without more, `diff` compares the files as they are now with the first save point. `diff S2 S3` compares two, `--patch` shows the changes themselves, and `--file <path>` only those of one file. `--output changes.patch` saves the changes on your computer, to use with `git apply`.
 
 To go back, pause the project first, and look at what it would do:
 

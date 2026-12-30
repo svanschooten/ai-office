@@ -254,6 +254,55 @@ export const FileChangesResource = z
   })
   .meta({ id: 'FileChanges' });
 
+const LeftOutResource = z.object({
+  path: z.string(),
+  why: z.enum(LEFT_OUT_REASONS),
+});
+
+export const FolderListingResource = z
+  .object({
+    /** Empty for the project's own folder. */
+    folder: z.string(),
+    /** The save point; unset for the files as they are now. */
+    at: z.string().optional(),
+    /** Folders first. */
+    entries: z.array(
+      z.object({
+        /** From the project's folder. */
+        path: z.string(),
+        type: z.enum(['folder', 'file', 'link']),
+        /** In bytes; only of a file. */
+        size: z.number().int().optional(),
+      })
+    ),
+    /** `entries` has the first ones only. */
+    count: z.number().int(),
+    /** What is there and not shown, next to what a `.gitignore` names. */
+    leftOut: z.array(LeftOutResource),
+  })
+  .meta({ id: 'FolderListing' });
+
+export const FileTextResource = z
+  .object({
+    path: z.string(),
+    at: z.string().optional(),
+    size: z.number().int(),
+    /** What a worker wrote. Unset for a file that is too long, or isn't text. */
+    text: z.string().optional(),
+    why: z.enum(['large', 'binary', 'link']).optional(),
+  })
+  .meta({ id: 'FileText' });
+
+export const FileDownloadResource = z
+  .object({
+    /** To save it under. */
+    name: z.string(),
+    size: z.number().int(),
+    /** The bytes, in base64. */
+    content: z.string(),
+  })
+  .meta({ id: 'FileDownload' });
+
 const TaskReturnResource = z.object({
   id: z.string(),
   title: z.string(),

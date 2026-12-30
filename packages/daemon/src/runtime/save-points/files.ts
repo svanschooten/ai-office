@@ -18,6 +18,7 @@ import { DEFAULT_MAX_FILE_BYTES } from '@svanschooten/ai-office-core/fs-guard';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import type {
   FileChange,
+  FolderEntry,
   IgnoreChanges,
   LeftOut,
 } from '@svanschooten/ai-office-core/save-points';
@@ -45,6 +46,8 @@ const RESTORE_TIMEOUT_MS = 300_000;
 const MAX_OUTPUT = 64 * MB;
 /** The longest text of changes that is given. */
 export const MAX_PATCH_BYTES = 200 * 1024;
+/** The longest that can be downloaded. */
+const MAX_WHOLE_PATCH_BYTES = 20 * MB;
 
 export interface FileLimits {
   /** A larger file is left out. */
@@ -103,6 +106,12 @@ export interface HeldFiles {
   tree: string;
   /** Where the repository has their permissions, and what was left out. */
   modes: string;
+}
+
+/** What saved files have at a path. */
+export interface SavedEntry extends FolderEntry {
+  /** What git calls its content. */
+  id: string;
 }
 
 /** What the repository keeps next to the files themselves. */
@@ -187,13 +196,18 @@ export class SavedFolder {
     return run;
   }
 
-  /** The files as they are now. */
-  async save(): Promise<SavedFiles> {
+  /**
+   * The files as they are now.
+   * @param first There is no save point yet, so what was only looked at before
+   * decides nothing: what is ignored or a repository now, is
+   */
+  async save(first = false): Promise<SavedFiles> {
     await this.prepare();
     const root = this.root();
     if (at(root)?.isDirectory() !== true) {
       throw new ConflictError(`The project's folder ${root} is not there`);
     }
+    if (first) await this.forgetLooks();
     const saved = names(await this.git(['ls-files', '-z']));
     const { others, ignored } = await this.unsaved(root);
     if (saved.length + others.length > this.limits.files) {
@@ -257,6 +271,23 @@ export class SavedFolder {
       ignored,
       ownRules: ownRules(root, [...ignored, ...leftOut.map(l => l.path)]),
     };
+  }
+
+  /** Of the files that were found before, keep only what is found anew. */
+  private async forgetLooks(): Promise<void> {
+    fs.rmSync(path.join(this.repository, REPOSITORIES), { force: true });
+    const known = names(await this.git(['ls-files', '-z']));
+    if (known.length === 0) return;
+    const found = new Set(
+      names(
+        await this.git(['ls-files', '-z', '-o', '--exclude-standard'], {
+          index: path.join(this.repository, 'no-index'),
+        })
+      )
+    );
+    await this.git(['update-index', '-z', '--force-remove', '--stdin'], {
+      input: listOf(known.filter(file => !found.has(file))),
+    });
   }
 
   /**
@@ -481,6 +512,66 @@ export class SavedFolder {
       }
       throw error;
     }
+  }
+
+  /**
+   * The changes with all there is to apply them, also of files that aren't
+   * text; undefined when that is too long.
+   */
+  async wholePatch(
+    from: string,
+    to: string,
+    file?: string
+  ): Promise<Buffer | undefined> {
+    try {
+      return await this.diff(
+        ['--patch', '--binary', '--full-index'],
+        from,
+        to,
+        file,
+        MAX_WHOLE_PATCH_BYTES
+      );
+    } catch (error) {
+      if (codeOf(error) === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
+  /**
+   * What saved files have at a path: itself, or with a slash at its end what
+   * is in that folder. Empty for the project's folder.
+   */
+  async entries(tree: string, at: string): Promise<SavedEntry[]> {
+    const listed = names(
+      await this.git([
+        '--literal-pathspecs',
+        'ls-tree',
+        '-z',
+        '-l',
+        '--full-tree',
+        tree,
+        ...(at === '' ? [] : ['--', at]),
+      ])
+    );
+    return listed.map(line => {
+      const tab = line.indexOf('\t');
+      const [mode, , id, size] = line.slice(0, tab).split(/ +/);
+      const type =
+        mode === '040000' ? 'folder' : mode === '120000' ? 'link' : 'file';
+      return {
+        path: line.slice(tab + 1),
+        type,
+        id: id!,
+        ...(type === 'file' ? { size: Number(size) } : {}),
+      };
+    });
+  }
+
+  /** What is in a file, by the `id` of its entry. */
+  content(id: string): Promise<Buffer> {
+    return this.git(['cat-file', 'blob', id]);
   }
 
   private diff(
