@@ -11,6 +11,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { findProtectedPaths } from '../../../src/runtime/execution/protected-paths';
+import { assertNotHiddenByLink } from '@svanschooten/ai-office-core/fs-guard';
 import { UnprotectablePathError } from '../../../src/runtime/execution/types';
 import { tempDir } from './helpers';
 
@@ -344,6 +345,38 @@ describe('findProtectedPaths', () => {
       const place = (rel: string) => found.findIndex(p => p.rel === rel);
       expect(place('.git')).toBeLessThan(place('.git/keys'));
       expect(place('config/dev')).toBeLessThan(place('config/dev/settings'));
+    });
+
+    it('keeps hiding what a link led to until the user says otherwise', async () => {
+      const file = '.ai-office/hidden.json';
+      write('config/a');
+      write('config/key');
+      fs.symlinkSync('config/a', at('.env'));
+      fs.symlinkSync('config/key', at('my.pem'));
+      // Hidden by its own name
+      write('.env.example');
+      fs.symlinkSync('.env.example', at('.env.local'));
+      await findProtectedPaths(project, ['*.pem']);
+      expect(JSON.parse(fs.readFileSync(at(file), 'utf8'))).toEqual(
+        expect.arrayContaining([
+          { link: '.env', pattern: '.env', target: 'config/a' },
+          { link: 'my.pem', pattern: '*.pem', target: 'config/key' },
+        ])
+      );
+      for (const link of ['.env', 'my.pem', '.env.local']) fs.rmSync(at(link));
+
+      const hidden = async () =>
+        (await list()).filter(p => p.startsWith('config/'));
+      // The other is what one position doesn't see
+      expect(await hidden()).toEqual(['config/a hidden']);
+      const read = (rel: string) => assertNotHiddenByLink(project, at(rel), {});
+      await expect(read('config/a')).rejects.toThrow('.env');
+      await expect(read('config/key')).resolves.toBeUndefined();
+
+      fs.writeFileSync(at(file), '[');
+      await expect(list()).rejects.toThrow(UnprotectablePathError);
+      fs.writeFileSync(at(file), '[]');
+      expect(await hidden()).toEqual([]);
     });
 
     it('leaves a link with a hidden name that leads to nothing it can hide', async () => {

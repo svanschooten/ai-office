@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { hiddenLinks } from './hidden-links';
 import { setImmediate as nextTurn } from 'timers/promises';
 import { isInFolder as isInside, isInGitFolder } from './git-folders';
 
@@ -16,6 +17,8 @@ const OFFICE_FORBIDDEN_PATHS = [
   '.ai-office/project.md',
   // It tells the CLI which project a folder is: only the office writes it
   '.ai-office/project.json',
+  // Nor may a worker uncover what stays hidden
+  '.ai-office/hidden.json',
   // A template grants tools: only the user writes them
   '.ai-office/positions/',
   // Nor the know-how a worker is told to follow
@@ -261,6 +264,7 @@ const READ_ONLY_PATTERNS = new Set([
   '.git',
   '.ai-office/project.md',
   '.ai-office/project.json',
+  '.ai-office/hidden.json',
   '.ai-office/positions',
   '.ai-office/playbooks',
   '.ai-office/notes',
@@ -292,7 +296,7 @@ const linksFound = new Map<string, Promise<HiddenByLink[]>>();
 /**
  * Throws for a resolved path that a link with a hidden name leads to, such as
  * one named `.env`: the sandbox hides that as well. A new link counts within
- * ten seconds.
+ * ten seconds, and one that was there at a run in the sandbox goes on counting.
  */
 export async function assertNotHiddenByLink(
   root: string,
@@ -326,6 +330,11 @@ async function findHiddenByLink(
   patterns: string[]
 ): Promise<HiddenByLink[]> {
   const found: HiddenByLink[] = [];
+  for (const { link, pattern, target } of hiddenLinks(realRoot)) {
+    const real = realpathOf(path.join(realRoot, target));
+    if (!patterns.includes(pattern) || real === undefined) continue;
+    if (real !== realRoot) found.push({ link, pattern, real });
+  }
   const folders = [''];
   let since = performance.now();
   for (let folder = folders.pop(); folder !== undefined;) {

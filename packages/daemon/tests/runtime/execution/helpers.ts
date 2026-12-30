@@ -192,6 +192,39 @@ export async function useLinkedSecret(
 }
 
 /**
+ * Code gets a link to a secret out of the way, each time in another manner,
+ * and then reads what it led to. Gives what the runs after that said.
+ */
+export async function removeSecretLinks(
+  runner: ExecutionRunner,
+  workspace: string
+): Promise<string[]> {
+  const at = (rel: string) => path.join(workspace, rel);
+  fs.mkdirSync(at('config'));
+  fs.mkdirSync(at('node_modules'));
+  const said: string[] = [];
+  for (const [app, script] of [
+    ['a', 'rm a/.env'],
+    ['b', 'mv b/.env b/env'],
+    ['c', 'mv c node_modules/'],
+    ['d', 'chmod 000 d'],
+  ] as const) {
+    fs.mkdirSync(at(app));
+    fs.writeFileSync(at(`config/${app}`), 'secret');
+    fs.symlinkSync(`../config/${app}`, at(`${app}/.env`));
+    await shell(runner, workspace, script);
+    const next = await shell(
+      runner,
+      workspace,
+      `cat config/${app}; mv config gone 2>/dev/null; echo done`
+    );
+    fs.chmodSync(at('d' === app ? 'd' : 'config'), 0o755);
+    said.push(next.stdout);
+  }
+  return said;
+}
+
+/**
  * Code tries to change and to move the git folder that a `.git` file names,
  * and then the same project has a link in place of that file.
  */
