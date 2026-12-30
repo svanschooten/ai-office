@@ -372,10 +372,13 @@ describe('findProtectedPaths', () => {
       write('copy/.git', `gitdir: ${outside}/worktrees/copy\n`);
       // As a project without .git
       write('stale/.git', 'gitdir: ../gone\n');
+      write('file/.git', 'gitdir: ../stale/.git/gone\n');
       expect(await list()).toEqual([
         '.git readonly',
         'copy locked',
         'copy/.git readonly',
+        'file locked',
+        'file/.git readonly',
         'lib locked',
         'lib/.git readonly',
         'stale locked',
@@ -388,7 +391,7 @@ describe('findProtectedPaths', () => {
       fs.symlinkSync('real', at('through'));
       write('.git', 'gitdir: through\n');
       await expect(findProtectedPaths(project)).rejects.toThrow(
-        /leads through through, which is a link/
+        /\.git leads through through, which is a link/
       );
     });
 
