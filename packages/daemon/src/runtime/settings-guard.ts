@@ -43,10 +43,16 @@ export function risksOf(
   const add = (at: string, message: string) =>
     risks.push({ path: at, message });
   const [was, is] = [before.execution, after.execution];
-  if (is.network === 'egress' && was.network !== 'egress') {
+  if (is.network === 'egress' && was.network === 'none') {
     add(
       'execution.network',
-      'Code that workers run can reach the internet and your local network, and so send project files there.'
+      'Code that workers run can reach the internet, and so send project files there. It can not reach your own network or this machine.'
+    );
+  }
+  if (is.network === 'own_network' && was.network !== 'own_network') {
+    add(
+      'execution.network',
+      'Code that workers run can reach the internet and your own network, such as your router, other computers and, with bwrap, services on this machine. It can send what it finds there, and project files, to the internet.'
     );
   }
   const turnedOn = was.runner === 'disabled' && is.runner !== 'disabled';

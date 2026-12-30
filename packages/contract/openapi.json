@@ -11462,6 +11462,16 @@
             ]
           }
         ],
+        "parameters": [
+          {
+            "name": "confirm",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -11536,6 +11546,14 @@
             "schema": {
               "type": "string",
               "minLength": 1
+            }
+          },
+          {
+            "name": "confirm",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -11658,6 +11676,87 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PositionDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/positions/{id}/own-network": {
+      "post": {
+        "operationId": "postPositionsByIdOwnNetwork",
+        "summary": "Let the workers of a template reach your own network",
+        "tags": [
+          "positions"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Position"
                 }
               }
             }
@@ -15566,8 +15665,14 @@
                                 "type": "string",
                                 "enum": [
                                   "none",
-                                  "egress"
-                                ]
+                                  "egress",
+                                  "own_network"
+                                ],
+                                "x-labels": {
+                                  "none": "No network",
+                                  "egress": "The internet only",
+                                  "own_network": "The internet and your own network"
+                                }
                               },
                               {
                                 "type": "null"
@@ -21266,6 +21371,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "ownNetworkWaits": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -21317,6 +21426,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "ownNetworkWaits": {
+            "type": "boolean",
+            "const": true
           },
           "config": {
             "$ref": "#/components/schemas/PositionTemplate"
@@ -21778,12 +21891,18 @@
             "type": "object",
             "properties": {
               "network": {
-                "description": "egress lets the code its workers run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there. When unset, what config.yaml says: none, unless you set it.",
+                "description": "egress lets the code its workers run reach the internet, and so send project files there, but not your own network or this machine. own_network lets it reach your router, other computers and, with bwrap, services on this machine too, once you allowed that for the position. When unset, what config.yaml says: none, unless you set it.",
                 "type": "string",
                 "enum": [
                   "none",
-                  "egress"
-                ]
+                  "egress",
+                  "own_network"
+                ],
+                "x-labels": {
+                  "none": "No network",
+                  "egress": "The internet only",
+                  "own_network": "The internet and your own network"
+                }
               },
               "image": {
                 "description": "The container image their code and commands run in; the office's when unset",
@@ -23220,12 +23339,18 @@
                   },
                   "network": {
                     "default": "none",
-                    "description": "egress lets that code reach the internet and your local network. A position can say otherwise.",
+                    "description": "egress lets that code reach the internet, but not your own network or this machine. own_network lets it reach those too, such as your router and other computers. A position can say otherwise.",
                     "type": "string",
                     "enum": [
                       "none",
-                      "egress"
-                    ]
+                      "egress",
+                      "own_network"
+                    ],
+                    "x-labels": {
+                      "none": "No network",
+                      "egress": "The internet only",
+                      "own_network": "The internet and your own network"
+                    }
                   },
                   "image": {
                     "default": "node:22-bookworm",
@@ -24821,7 +24946,10 @@
           },
           "network": {
             "type": "string",
-            "const": "egress"
+            "enum": [
+              "egress",
+              "own_network"
+            ]
           }
         },
         "required": [

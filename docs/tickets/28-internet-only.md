@@ -15,3 +15,15 @@ office that has `egress` now. It holds at the edge of the sandbox, not in a chec
 addresses by the office: for IPv4 and IPv6, for a name that points elsewhere after it was
 checked, and with an answer to what can leak through DNS. The office itself calls the
 models, so agents' code needs no way to them.
+
+## What was decided
+
+In [decision 038](../decisions/038-internet-without-your-own-network.md):
+
+- `egress` is the internet only now, also in an office that had it (the owner, 2026-12-30).
+  The inbox says so once after the upgrade.
+- `own_network` is the separate choice, for the office or a position, and asks for your yes.
+- The kernel's rules in the sandbox's own network keep it, with bubblewrap and Docker, on
+  Linux. Podman, rootless Docker and a Mac refuse it: nobody has tried them yet.
+- No IPv6, and names are looked up at Quad9.
+- Not made: a list of addresses that are allowed on top.

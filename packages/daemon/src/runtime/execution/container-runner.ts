@@ -1,4 +1,12 @@
 import { randomUUID } from 'node:crypto';
+import * as fs from 'node:fs';
+import {
+  InternetOnlyError,
+  RESOLVER,
+  hostTool,
+  internetOnlyRules,
+  problemOf,
+} from './internet-only';
 import { failure, hostToolEnv, spawnBounded } from './process';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { findProtectedPaths, type ProtectedPath } from './protected-paths';
@@ -31,6 +39,16 @@ const PULL_TIMEOUT_MS = 15 * 60_000;
 const CLEANUP_ATTEMPTS = 3;
 const CLEANUP_INTERVAL_MS = 1000;
 
+/**
+ * An image with nothing in it, for the container that sets a network's rules
+ * with this computer's own programs. Made here, not downloaded.
+ */
+const EMPTY_IMAGE = 'ai-office-empty:1';
+const EMPTY_TAR = '\0'.repeat(1024);
+
+/** How much longer than the run its network is there at most. */
+const NETWORK_MARGIN_MS = 60_000;
+
 export interface ContainerRunnerOptions {
   /** Path or name of the docker / podman binary. */
   binary?: string;
@@ -54,7 +72,7 @@ export interface ContainerRunnerOptions {
  *   git and office folders read-only and secrets and worker databases hidden
  * - non-root user, all capabilities dropped, no privilege escalation
  * - read-only root filesystem with a small tmpfs at /tmp
- * - no network unless egress is configured
+ * - no network, unless the internet or the user's own network is configured
  * - memory (without swap), CPU and pids limits
  */
 /** Wait for `work`, but no longer once `signal` aborts; the work goes on. */
@@ -101,11 +119,17 @@ export class ContainerRunner implements ExecutionRunner {
   async buildArgs(
     request: RunRequest,
     name: string,
-    found?: ProtectedPath[]
+    found?: ProtectedPath[],
+    /** With `egress`: the container whose network it joins. */
+    holder?: string
   ): Promise<string[]> {
     const workspace = resolveWorkspace(request.workspace);
     const network = request.network ?? this.config.network;
     const env = sandboxEnv(this.config.env, request.env);
+
+    if (network === 'egress' && holder === undefined) {
+      throw new Error('The internet needs a network of its own');
+    }
 
     const args = [
       'run',
@@ -119,7 +143,11 @@ export class ContainerRunner implements ExecutionRunner {
       '--pull',
       'never',
       '--network',
-      network === 'egress' ? 'bridge' : 'none',
+      network === 'own_network'
+        ? 'bridge'
+        : network === 'egress'
+          ? `container:${holder}`
+          : 'none',
       '--read-only',
       '--tmpfs',
       '/tmp:rw,nosuid,nodev,size=64m',
@@ -200,7 +228,9 @@ export class ContainerRunner implements ExecutionRunner {
         request.forbiddenPaths,
         request.signal,
         async paths => {
-          const args = await this.buildArgs(request, name, paths);
+          const safe = (request.network ?? this.config.network) === 'egress';
+          const holder = safe ? `${name}-net` : undefined;
+          const args = await this.buildArgs(request, name, paths, holder);
           // Cancelled while the files were looked through: don't pull for it
           request.signal?.throwIfAborted();
           await unlessAborted(
@@ -208,15 +238,23 @@ export class ContainerRunner implements ExecutionRunner {
             request.signal
           );
           request.signal?.throwIfAborted();
-          return spawnBounded(this.binary, args, {
-            env: hostToolEnv(),
-            stdin: request.stdin,
-            timeoutMs: request.timeoutMs,
-            signal: request.signal,
-            keep: request.keep,
-            maxOutputBytes: this.config.max_output_bytes,
-            onTimeout: () => this.remove(name),
-          });
+          try {
+            if (holder !== undefined) {
+              await this.openInternetOnly(holder, request.timeoutMs);
+              request.signal?.throwIfAborted();
+            }
+            return await spawnBounded(this.binary, args, {
+              env: hostToolEnv(),
+              stdin: request.stdin,
+              timeoutMs: request.timeoutMs,
+              signal: request.signal,
+              keep: request.keep,
+              maxOutputBytes: this.config.max_output_bytes,
+              onTimeout: () => this.remove(name),
+            });
+          } finally {
+            if (holder !== undefined) await this.closeNetwork(holder);
+          }
         },
         this.room
       );
@@ -228,6 +266,70 @@ export class ContainerRunner implements ExecutionRunner {
       result.stderr += `\nKilled (exit ${EXIT_KILLED}); the memory limit of ${this.config.memory_mb} MB may have been exceeded`;
     }
     return result;
+  }
+
+  /** Looks at what it needs; starting a container for it can take long. */
+  internetOnlyProblem(): Promise<string | undefined> {
+    return problemOf(async () => this.rulePrograms());
+  }
+
+  /** The programs of this computer that set the rules, and keep them. */
+  private rulePrograms(): { nft: string; sleep: string } {
+    if (this.kind === 'podman' || this.rootless) {
+      const engine = this.kind === 'podman' ? 'Podman' : 'rootless Docker';
+      throw new InternetOnlyError(`it isn't tried with ${engine} yet`);
+    }
+    // Only /usr is mounted: programs elsewhere aren't in there
+    const dirs = ['/usr/sbin', '/usr/bin'];
+    return { nft: hostTool('nft', dirs), sleep: hostTool('sleep', dirs) };
+  }
+
+  /**
+   * Start the container whose network a sandbox joins, and set the rules in
+   * it. It has this computer's programs, read-only, and nothing of a project.
+   * A sandbox has no rights over the network, nor sees this container.
+   */
+  private async openInternetOnly(
+    holder: string,
+    timeoutMs: number
+  ): Promise<void> {
+    const { nft, sleep } = this.rulePrograms();
+    const must = async (args: string[], stdin?: string) => {
+      const done = await this.engine(args, stdin);
+      if (done.exitCode === 0) return;
+      const why = done.stderr.trim().split('\n').pop() ?? '';
+      throw new InternetOnlyError(`${this.kind} said: ${why}`);
+    };
+    const empty = await this.engine(['image', 'inspect', EMPTY_IMAGE]);
+    if (empty.exitCode !== 0)
+      await must(['import', '-', EMPTY_IMAGE], EMPTY_TAR);
+
+    const libraries = ['/lib', '/lib64'].filter(dir => fs.existsSync(dir));
+    const seconds = Math.ceil((timeoutMs + NETWORK_MARGIN_MS) / 1000);
+    await must([
+      ...['run', '--detach', '--rm', '--name', holder, '--label', this.label],
+      ...['--pull', 'never', '--network', 'bridge', '--read-only'],
+      ...['--cap-drop', 'ALL', '--cap-add', 'NET_ADMIN'],
+      ...['--security-opt', 'no-new-privileges'],
+      ...['--memory', '64m', '--pids-limit', '16'],
+      ...['--dns', RESOLVER, '--dns-search', '.'],
+      ...['/usr', ...libraries].flatMap(dir => [
+        '--mount',
+        `type=bind,source=${fs.realpathSync(dir)},target=${dir},readonly`,
+      ]),
+      ...['--entrypoint', sleep, EMPTY_IMAGE, String(seconds)],
+    ]);
+    await must(['exec', holder, nft, internetOnlyRules()]);
+  }
+
+  private async closeNetwork(holder: string): Promise<void> {
+    const gone = await this.engine(['rm', '--force', holder]);
+    if (gone.exitCode !== 0 && !/no such container/i.test(gone.stderr)) {
+      Logger.warn('Could not remove the container of a network', {
+        container: holder,
+        error: gone.stderr.trim(),
+      });
+    }
   }
 
   /**
@@ -256,9 +358,10 @@ export class ContainerRunner implements ExecutionRunner {
     }
   }
 
-  private engine(args: string[]): Promise<RunResult> {
+  private engine(args: string[], stdin?: string): Promise<RunResult> {
     return spawnBounded(this.binary, args, {
       env: hostToolEnv(),
+      stdin,
       timeoutMs: 30_000,
       maxOutputBytes: 64 * 1024,
     });

@@ -66,6 +66,8 @@ const making = ref(false);
 /** The one last made or looked in. */
 const looked = ref<CheckedBackup>();
 const removed = ref<MadeBackup['removed']>([]);
+// Its name says nothing in another folder, nor does the command to restore it
+watch(() => saved.value?.folder, () => (looked.value = undefined));
 const LONG = { timeoutMs: 5 * 60_000 };
 async function make() {
   making.value = true;

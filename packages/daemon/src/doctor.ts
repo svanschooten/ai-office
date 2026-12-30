@@ -3,8 +3,7 @@
  * each time, so that a change the running daemon refused shows, and a daemon
  * that can't start can still be examined.
  */
-import { opensNetwork } from '@svanschooten/ai-office-core/config/positions';
-import { projectTemplatesDir } from '@svanschooten/ai-office-core/config/template-registry';
+import type { OpenNetwork } from '@svanschooten/ai-office-core/config/positions';
 import {
   findSearchKey,
   SEARCH_SERVICES,
@@ -41,6 +40,7 @@ import {
   CASE_INSENSITIVE_RISK,
   isCaseInsensitive,
 } from './runtime/folder-case';
+import { networkUsers } from './runtime/network-users';
 import { MIGRATIONS } from './store/migrations';
 import { Database } from './store/database';
 import { cannotImport, OfficeDatabase } from './store/office-database';
@@ -309,7 +309,7 @@ async function checkNetwork(
     return [
       fail(
         name,
-        `Listens on ${host} but has no token for other machines: ai-office token create`
+        `Listens on ${host} but has no token for other machines: ai-office token create --name <device> --scopes read,interact,approve`
       ),
       ...checks,
     ];
@@ -530,50 +530,24 @@ async function checkPositionNetwork(
   { global, positions }: OfficeConfig,
   database: OfficeDatabase | undefined
 ): Promise<Check> {
-  const found = positions
-    .templates()
-    .filter(t => opensNetwork(t.config))
-    .map(t => t.config.id);
-  const unreadable: string[] = [];
-  // An office still on an old database has no projects or workers to read
-  const projects = await database?.projects.list().catch(() => []);
-  for (const project of projects ?? []) {
-    const root = project.rootDirectory;
-    if (project.status === 'archived' || root === '') continue;
-    const name = project.name ?? project.id;
-    try {
-      // Read here too: the running daemon remembers a folder it could not
-      // read as empty
-      listIfThere(projectTemplatesDir(root));
-      for (const template of positions.templates(root)) {
-        if (template.level === 'project' && opensNetwork(template.config)) {
-          found.push(`${template.config.id} (project ${name})`);
-        }
-      }
-    } catch (error) {
-      unreadable.push(`${name} (${errorMessage(error)})`);
-    }
-  }
-  const workers = await database?.workers.listActive().catch(() => []);
-  for (const { config } of workers ?? []) {
-    if (config.template_version === undefined) continue;
-    const pinned = await database?.templateVersions
-      .get(config.template_version)
-      .catch(() => undefined);
-    if (pinned !== undefined && opensNetwork(pinned)) {
-      found.push(`worker ${config.name} (${config.position})`);
-    }
-  }
-
+  const { found, unreadable } = await networkUsers(positions, database);
+  const named = (network: OpenNetwork) =>
+    found.filter(f => f.network === network).map(f => f.name);
+  const [internet, own] = [named('egress'), named('own_network')];
   const lines = [
-    ...(global.execution.network === 'egress'
-      ? [
-          'config.yaml opens the network for every position that does not set `network: none`',
-        ]
-      : []),
-    ...(found.length === 0
+    ...(global.execution.network === 'none'
       ? []
-      : [`Code of these can reach the network: ${found.join(', ')}`]),
+      : [
+          `config.yaml opens ${global.execution.network === 'egress' ? 'the internet' : 'the internet and your own network'} for every position that does not set a \`network\` of its own`,
+        ]),
+    ...(internet.length === 0
+      ? []
+      : [`Code of these can reach the internet: ${internet.join(', ')}`]),
+    ...(own.length === 0
+      ? []
+      : [
+          `Code of these asks for the internet and your own network, and gets it once you allowed it: ${own.join(', ')}`,
+        ]),
     ...(unreadable.length === 0
       ? []
       : [`Could not read the positions of ${unreadable.join(', ')}`]),
@@ -582,16 +556,6 @@ async function checkPositionNetwork(
   return unreadable.length === 0
     ? ok('position network', text)
     : warn('position network', text);
-}
-
-/** The names in a folder, if there is one; throws if it can't be read. */
-function listIfThere(folder: string): string[] {
-  try {
-    return fs.readdirSync(folder);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
-    throw error;
-  }
 }
 
 /** The checks of every project that isn't over can be read. */

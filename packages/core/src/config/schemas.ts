@@ -88,7 +88,13 @@ export const BackendsConfigSchema = z.object({
 });
 
 // Code execution (see src/runtime/execution)
-const ExecutionNetworkSchema = z.enum(['none', 'egress']);
+const ExecutionNetworkSchema = z.enum(['none', 'egress', 'own_network']).meta({
+  'x-labels': {
+    none: 'No network',
+    egress: 'The internet only',
+    own_network: 'The internet and your own network',
+  },
+});
 const ExecutionLanguageSchema = z.enum(['javascript', 'python', 'bash']);
 
 /** Not an option of the program it is handed to, such as `--privileged`. */
@@ -107,7 +113,7 @@ export const ExecutionConfigSchema = z.object({
   network: ExecutionNetworkSchema.optional()
     .default('none')
     .describe(
-      'egress lets that code reach the internet and your local network. A position can say otherwise.'
+      'egress lets that code reach the internet, but not your own network or this machine. own_network lets it reach those too, such as your router and other computers. A position can say otherwise.'
     ),
   image: ImageSchema.optional()
     .default('node:22-bookworm')
@@ -591,7 +597,7 @@ export const ServerConfigSchema = z
 const PositionExecutionSchema = z
   .object({
     network: ExecutionNetworkSchema.optional().describe(
-      'egress lets the code its workers run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there. When unset, what config.yaml says: none, unless you set it.'
+      'egress lets the code its workers run reach the internet, and so send project files there, but not your own network or this machine. own_network lets it reach your router, other computers and, with bwrap, services on this machine too, once you allowed that for the position. When unset, what config.yaml says: none, unless you set it.'
     ),
     image: ImageSchema.optional().describe(
       "The container image their code and commands run in; the office's when unset"

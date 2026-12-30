@@ -240,8 +240,19 @@ export function undoRestore(home: string, now = new Date()) {
   if (marker === undefined) {
     throw new NotFoundError('Restore', 'to undo');
   }
-  writeMarker(home, { ...marker, state: 'undoing' });
   const from = path.join(home, marker.aside);
+  // Else what came after the restore goes aside, with nothing to take its place
+  if (
+    marker.state === 'done' &&
+    !['.', ...PLACED.filter(name => marker.had.includes(name))].every(name =>
+      exists(path.join(from, name))
+    )
+  ) {
+    throw new ConflictError(
+      `The office of before the restore can't come back, as ${from} is gone or not whole. Nothing was changed.`
+    );
+  }
+  writeMarker(home, { ...marker, state: 'undoing' });
   const aside = path.join(
     home,
     `undone-restore-${now.toISOString().replaceAll(/[:.]/g, '-')}`
@@ -542,7 +553,7 @@ export function toLookAt(restored: Restored): string[] {
     ...(restored.host === undefined
       ? []
       : [
-          `The office listened on ${restored.host}, and other devices could reach it. Now only this computer can. Make a token with \`ai-office token create\`, then set \`server.host\` again.`,
+          `The office listened on ${restored.host}, and other devices could reach it. Now only this computer can. Make a token with \`ai-office token create --name <device> --scopes read,interact,approve\`, then set \`server.host\` again.`,
           '',
         ]),
     'Every tool of a connection asks you first again, and everyone has to sign in again.',
