@@ -9,9 +9,11 @@ import { runCli } from '../../../tests/helpers/cli';
 let entry = '';
 vi.mock('../src/daemon-entry', () => ({ daemonEntry: () => entry }));
 const start = vi.hoisted(() => vi.fn());
+const stopServices = vi.hoisted(() => vi.fn());
 vi.mock('../src/commands/office', async original => ({
   ...(await original<object>()),
   startThisDaemon: start,
+  stopServices,
 }));
 
 const PLAN = {
@@ -94,9 +96,13 @@ describe('backup restore', () => {
 
   it('brings the office of before back when it does not start', async () => {
     start.mockRejectedValue(new Error('port taken'));
+    let before: string[] = [];
+    stopServices.mockImplementation(() => void (before = asked()));
     const { code, err } = await cli('one.db.gz', '--yes');
 
     expect(code).not.toBe(EXIT.ok);
+    // A service would start it again while its files move
+    expect(before.at(-1)).toBe('--restore');
     expect(asked().at(-1)).toBe('--undo-restore');
     expect(err).toContain('the office of before is back');
     expect(err).toContain('port taken');

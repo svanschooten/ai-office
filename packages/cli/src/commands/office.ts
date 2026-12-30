@@ -107,6 +107,8 @@ export async function stayWith(context: CommandContext): Promise<void> {
 }
 
 const SERVICE_WAIT_MS = 15_000;
+/** As long as the service gives its turns to wind down, and a bit. */
+const SERVICE_STOP_MS = 130_000;
 
 /**
  * Have an installed service start, or wait for it: it may be starting with the
@@ -137,6 +139,20 @@ async function startServices(context: CommandContext): Promise<void> {
   while (!(await up()) && Date.now() < deadline) {
     await new Promise(resolve => setTimeout(resolve, 200));
   }
+}
+
+/**
+ * Stop the services of the user: systemd starts a daemon that fails again and
+ * again, also while its files are being replaced.
+ */
+export async function stopServices(context: CommandContext): Promise<void> {
+  const { env } = context.environment;
+  const found = installedServices(context.home, env);
+  if (found?.own !== true) return;
+  await promisify(execFile)('systemctl', ['--user', 'stop', ...found.names], {
+    env,
+    timeout: SERVICE_STOP_MS,
+  }).catch(() => undefined); // The user's systemd may not run
 }
 
 /** The daemon of this machine, by its service when there is one. */

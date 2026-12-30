@@ -14,7 +14,7 @@ import { CommandContext } from '../context';
 import { daemonEntry } from '../daemon-entry';
 import { UsageError } from '../errors';
 import { printable } from '../format';
-import { startThisDaemon } from './office';
+import { startThisDaemon, stopServices } from './office';
 
 function wholeNumber(value: string): number {
   if (!/^\d{1,4}$/.test(value)) {
@@ -312,6 +312,7 @@ async function restore(
       // It runs, but takes long: what is in place may be fine
       if (error instanceof UnreachableError) throw error;
       const why = (error as Error).message;
+      await stopServices(context);
       await byDaemon<Undone>(context, '--undo-restore');
       throw new Error(
         `The office doesn't start with this backup, so the office of before is back. Start it with: ai-office start\n${why}`,
