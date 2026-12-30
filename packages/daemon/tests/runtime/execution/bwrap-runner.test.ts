@@ -31,6 +31,7 @@ import {
   runTwoBesideEachOther,
   runWhileMountsDiffer,
   tempDir,
+  removeSecretLinks,
   useLinkedDatabase,
   useLinkedSecret,
   writeAfterReplace,
@@ -390,6 +391,17 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
       });
 
       expect(result.stdout).toBe('checked\n0\n');
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  it('hides what a link named .env led to once code removed the link', async () => {
+    const project = tempDir('bwrap-removed-link');
+    try {
+      expect(await removeSecretLinks(runner, project)).toEqual(
+        Array(4).fill('done\n')
+      );
     } finally {
       fs.rmSync(project, { recursive: true, force: true });
     }
