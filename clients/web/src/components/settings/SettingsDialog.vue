@@ -1,6 +1,8 @@
 <script setup lang="ts">
 /** A dialog opened from code: a title, its content and its own buttons. */
+import { X } from '@lucide/vue';
 import {
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogOverlay,
@@ -19,10 +21,16 @@ const open = defineModel<boolean>('open', { required: true });
       <DialogOverlay class="overlay" />
       <DialogContent class="dialog" :class="{ wide }">
         <DialogTitle as="h2">{{ title }}</DialogTitle>
-        <DialogDescription v-if="description" class="muted">
-          {{ description }}
-        </DialogDescription>
-        <slot />
+        <div class="dialog-body">
+          <DialogDescription v-if="description" class="muted">
+            {{ description }}
+          </DialogDescription>
+          <slot />
+        </div>
+        <!-- Last, so that the first field gets the focus -->
+        <DialogClose class="button ghost dialog-close" type="button" title="Close">
+          <X aria-hidden="true" /><span class="sr-only">Close</span>
+        </DialogClose>
       </DialogContent>
     </DialogPortal>
   </DialogRoot>

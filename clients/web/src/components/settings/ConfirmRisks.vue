@@ -22,18 +22,20 @@ const emit = defineEmits<{ agree: []; cancel: [] }>();
       <DialogOverlay class="overlay" />
       <DialogContent class="dialog">
         <DialogTitle as="h2">{{ server ? 'Open the office further?' : 'Give workers more reach?' }}</DialogTitle>
-        <DialogDescription class="muted">
-          Nothing is saved until you agree to all of this.
-        </DialogDescription>
-        <ul class="risks">
-          <li v-for="risk in risks" :key="risk.path">
-            <code>{{ risk.path }}</code>
-            <span>{{ risk.message }}</span>
-          </li>
-        </ul>
-        <div class="actions">
-          <button class="button ghost" type="button" @click="emit('cancel')">Go back</button>
-          <button class="button danger" type="button" @click="emit('agree')">Agree and save</button>
+        <div class="dialog-body">
+          <DialogDescription class="muted">
+            Nothing is saved until you agree to all of this.
+          </DialogDescription>
+          <ul class="risks">
+            <li v-for="risk in risks" :key="risk.path">
+              <code>{{ risk.path }}</code>
+              <span>{{ risk.message }}</span>
+            </li>
+          </ul>
+          <div class="actions">
+            <button class="button ghost" type="button" @click="emit('cancel')">Go back</button>
+            <button class="button danger" type="button" @click="emit('agree')">Agree and save</button>
+          </div>
         </div>
       </DialogContent>
     </DialogPortal>
