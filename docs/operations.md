@@ -60,6 +60,7 @@ ai-office office doctor
 The first start brings the database up to date, and an older version can't open it after that. So the office first makes a copy by itself: `office.db.before-upgrade-from-` and a number, in `~/.ai-office`. The next upgrade replaces it. To go back, stop the office, install the older version, delete `office.db-wal` and `office.db-shm`, and put the copy in the place of `office.db`. The [changelog](../CHANGELOG.md) says what each version asks of you.
 
 - The copy holds your API keys and tokens. Keep it as private as the original, and delete it when you no longer need it.
+- If the install fails on `onnxruntime-node`, or to make it faster, use `ONNXRUNTIME_NODE_INSTALL=skip npm install -g @svanschooten/ai-office@latest`. It leaves out files for NVIDIA cards, 236 MB to download, which the office doesn't use: its search model runs on the processor.
 - The web UI comes along with the CLI, in the same version. From 0.4.0 there is nothing to build; start it with `ai-office start --web`.
 - If you ran the web UI from a clone before 0.4.0, stop that one: it holds port 5310.
 - Installed from the source: `git pull`, `npm ci`, `npm run build`, `npm run build:web`, then `npm install -g ./packages/cli`.
