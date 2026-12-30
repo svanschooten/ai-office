@@ -357,6 +357,7 @@ Commands:
                                   on
   move <folder> [id]              Say where a project's folder is, after you moved or
                                   copied it there yourself; pause the project first
+  workers [id]                    Everyone who worked on a project, also who left
   team [id]                       Show the team proposed for a project, or the one it has
   plan [id]                       Show the plan of a project
   questions [id]                  Show what the CEO asks or finds unclear about a project,
@@ -366,6 +367,7 @@ Commands:
   checkpoints <number> [id]       Say how many checkpoints its plan may propose
   lessons <choice> [id]           Say whether lessons are drafted from its reviews
   memory <choice> [id]            Say whether it gets what the office remembers of you
+  text [options] <where> [id]     Say which models may get its text
   budget [options] [id]           Change what a project may spend
 
 Examples:
@@ -398,6 +400,9 @@ Options:
   --no-connection             Without connections
   --web                       Let its workers use the web (default)
   --no-web                    Keep its workers off the web, also in a sandbox
+  --text <where>              Which models may get its text: anywhere, private (local ones
+                              and those marked private) or local. Default: the office's
+                              setting
   -h, --help                  display help for command
 
 Examples:
@@ -615,6 +620,23 @@ Examples:
   $ ai-office project move . <id>
 ```
 
+## ai-office project workers
+
+```text
+Usage: ai-office project workers [options] [id]
+
+Everyone who worked on a project, also who left
+
+Arguments:
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project workers
+```
+
 ## ai-office project team
 
 ```text
@@ -760,6 +782,27 @@ Examples:
   $ ai-office project memory off <id>
 ```
 
+## ai-office project text
+
+```text
+Usage: ai-office project text [options] <where> [id]
+
+Say which models may get its text
+
+Arguments:
+  where       anywhere, private (local models and those marked private) or local
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  --new       What new projects, small jobs and routines get
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project text local <id>
+  $ ai-office project text anywhere <id>
+  $ ai-office project text private --new
+```
+
 ## ai-office project budget
 
 ```text
@@ -826,6 +869,8 @@ Options:
   --no-connection      Without connections
   --web                Let its workers use the web (default)
   --no-web             Keep its workers off the web, also in a sandbox
+  --text <where>       Which models may get its text: anywhere, private (local ones and
+                       those marked private) or local. Default: the office's setting
   --tokens <number>    Tokens it may use (default: budgets.job of the settings)
   --cost <dollars>     What it may cost (default: budgets.job of the settings)
   -h, --help           display help for command
@@ -955,6 +1000,8 @@ Options:
   --no-connection      Without connections
   --web                Let its workers use the web (default)
   --no-web             Keep its workers off the web, also in a sandbox
+  --text <where>       Which models may get its text: anywhere, private (local ones and
+                       those marked private) or local. Default: the office's setting
   --tokens <number>    Tokens that each run may use (default for a small job: budgets.job
                        of the settings)
   --cost <dollars>     What each run may cost (default for a small job: budgets.job of the
@@ -1024,6 +1071,8 @@ Options:
   --no-connection      Without connections
   --web                Let its workers use the web (default)
   --no-web             Keep its workers off the web, also in a sandbox
+  --text <where>       Which models may get its text: anywhere, private (local ones and
+                       those marked private) or local. Default: the office's setting
   --tokens <number>    Tokens that each run may use
   --cost <dollars>     What each run may cost
   --position <id>      Who does a small job (default: assistant)
@@ -2877,26 +2926,28 @@ Usage: ai-office backend [options] [command]
 Manage backends
 
 Options:
-  -h, --help                         display help for command
+  -h, --help                          display help for command
 
 Commands:
-  connect [options] <provider>       Connect Anthropic or OpenAI with an API key, or a
-                                     local LM Studio, Ollama or OpenAI-compatible server
-                                     by its address: set up the backend, test it and list
-                                     its models
-  list                               List configured backends
-  test <id>                          Check that a backend answers
-  resume <id>                        Resume the agents paused because a backend could not
-                                     be used
-  remove <id>                        Remove a backend; refused while a worker, the CEO, a
-                                     team proposal, a template or a setting uses it
-  limits [options] <id>              Show or change a backend's limits
-  vision [options] <id> [models...]  Show or change which models of a backend can see
-                                     images
-  usage [options]                    Show token usage and estimated cost (--project for
-                                     one)
-  add [options] <id>                 Add a new backend
-  update [options] <id>              Update a backend
+  connect [options] <provider>        Connect Anthropic or OpenAI with an API key, or a
+                                      local LM Studio, Ollama or OpenAI-compatible server
+                                      by its address: set up the backend, test it and list
+                                      its models
+  list                                List configured backends
+  test <id>                           Check that a backend answers
+  resume <id>                         Resume the agents paused because a backend could not
+                                      be used
+  remove <id>                         Remove a backend; refused while a worker, the CEO, a
+                                      team proposal, a template or a setting uses it
+  limits [options] <id>               Show or change a backend's limits
+  vision [options] <id> [models...]   Show or change which models of a backend can see
+                                      images
+  private [options] <id> [models...]  Show or change which models of a backend are marked
+                                      private, for projects whose text may go to no other
+  usage [options]                     Show token usage and estimated cost (--project for
+                                      one)
+  add [options] <id>                  Add a new backend
+  update [options] <id>               Update a backend
 
 Examples:
   $ ai-office backend list
@@ -3033,6 +3084,26 @@ Options:
 Examples:
   $ ai-office backend vision lmstudio
   $ ai-office backend vision lmstudio qwen3-vl-8b
+```
+
+## ai-office backend private
+
+```text
+Usage: ai-office backend private [options] <id> [models...]
+
+Show or change which models of a backend are marked private, for projects whose text may
+go to no other
+
+Options:
+  --all            All of its models
+  --none           None of them
+  --from-provider  Those that the provider itself lists as private, as Venice does
+  -h, --help       display help for command
+
+Examples:
+  $ ai-office backend private venice --from-provider
+  $ ai-office backend private venice
+  $ ai-office backend private venice --none
 ```
 
 ## ai-office backend usage

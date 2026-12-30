@@ -4,6 +4,7 @@ import chalk from 'chalk';
 import { ApiClient, allPages, Project } from '../api/client';
 import type { ProjectAnswers } from '@svanschooten/ai-office-contract';
 import { readManifest } from '@svanschooten/ai-office-core/project-document';
+import { TEXT_RULE_WORDS } from '@svanschooten/ai-office-core/text-rule';
 import { shownQuestions } from '@svanschooten/ai-office-core/project-questions';
 import { ConflictError } from '@svanschooten/ai-office-core/errors';
 import { Outcome, Runner } from '../action';
@@ -14,8 +15,15 @@ import { printable, table } from '../format';
 import { withOfficeFiles } from '../office-files';
 import { compareFolder, moveHint } from '../project-folder';
 import { proposalLines } from './approve-team';
-import { outsideOf, withOutside, type OutsideOptions } from './outside';
+import {
+  describeTextRule,
+  outsideOf,
+  textRuleOf,
+  withOutside,
+  type OutsideOptions,
+} from './outside';
 import { onDaemon } from './folder';
+import { describeWorker } from './worker';
 
 export const listProjects = (client: ApiClient) =>
   allPages(query => client.getProjects(query));
@@ -84,6 +92,7 @@ function details(project: Project): string[] {
     ...(project.withoutMemory === true
       ? ['', 'It is left out of what the office remembers of you.']
       : []),
+    ...describeTextRule(project.textRule).flatMap(line => ['', `${line}.`]),
     ...(project.withoutSignOff === true
       ? ['', 'Commits of its work have no sign-off.']
       : []),
@@ -505,6 +514,26 @@ export function registerProjectCommands(program: Command, run: Runner) {
     .argument('[id]', ID_ARGUMENT)
     .action(run.action(move));
 
+  project
+    .command('workers')
+    .description('Everyone who worked on a project, also who left')
+    .argument('[id]', ID_ARGUMENT)
+    .action(
+      run.action(async (context: CommandContext, id: string | undefined) => {
+        const projectId = await context.requireProject(id);
+        const workers = await allPages(query =>
+          context.client.getProjectsByIdWorkers(projectId, query)
+        );
+        return {
+          data: workers,
+          text:
+            workers.length === 0
+              ? 'Nobody has worked on this project yet.'
+              : workers.map(describeWorker),
+        };
+      })
+    );
+
   // To look only: `approve` shows them too, and then asks
   project
     .command('team')
@@ -714,6 +743,66 @@ export function registerProjectCommands(program: Command, run: Runner) {
                 ? 'From their next turn on, its workers get what the office remembers of you.'
                 : 'From their next turn on, its workers get nothing of what the office remembers of you.'
             ),
+          };
+        }
+      )
+    );
+
+  project
+    .command('text')
+    .description('Say which models may get its text')
+    .argument(
+      '<where>',
+      'anywhere, private (local models and those marked private) or local'
+    )
+    .argument('[id]', ID_ARGUMENT)
+    .option('--new', 'What new projects, small jobs and routines get')
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          where: string,
+          id: string | undefined,
+          options: { new?: boolean }
+        ) => {
+          const textRule = textRuleOf(where);
+          if (options.new === true) {
+            if (id !== undefined) {
+              throw new UsageError('Give either a project or --new');
+            }
+            await context.client.patchSettings({
+              privacy: { text_rule: textRule },
+            });
+            return {
+              data: { textRule },
+              text: chalk.green(
+                `The text of new projects may go to ${TEXT_RULE_WORDS[textRule]}. Those you have stay as they are.`
+              ),
+            };
+          }
+          const projectId = await context.requireProject(id);
+          const data = await context.client.patchProjectsById(projectId, {
+            textRule,
+          });
+          return {
+            data,
+            text: [
+              chalk.green(
+                `From now on, its text may go to ${TEXT_RULE_WORDS[textRule]}.`
+              ),
+              ...(data.status === 'paused' && data.pauseReason === 'text_rule'
+                ? [
+                    chalk.yellow(
+                      'It is paused, as the model of somebody at work on it is another. What to do is in your inbox: ai-office inbox list'
+                    ),
+                  ]
+                : []),
+              ...(textRule === 'anywhere'
+                ? []
+                : [
+                    'This is about models. What its workers get from the web and from connections is apart: ai-office connection project',
+                  ]),
+            ],
           };
         }
       )

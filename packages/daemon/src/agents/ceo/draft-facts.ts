@@ -10,6 +10,7 @@ import type { EventSink } from '@svanschooten/ai-office-core/events';
 import {
   MAX_FACT_CHARS,
   type MemoryFact,
+  type MemoryProposal,
 } from '@svanschooten/ai-office-core/memory';
 import { errorMessage } from '@svanschooten/ai-office-core/errors';
 import { Logger } from '@svanschooten/ai-office-core/logger';
@@ -125,10 +126,24 @@ export class FactDrafter {
   private async ask(
     projectId: ProjectId,
     words: readonly { text: string }[],
-    known: readonly Pick<MemoryFact, 'text'>[]
+    known: readonly (Pick<MemoryFact, 'text'> | MemoryProposal)[]
   ): Promise<Drafted['facts']> {
     const { backend, model } = this.deps.settings();
     const ceo = this.deps.ceo();
+    const chosen = [
+      { backend: backend ?? ceo.backend, model: model ?? ceo.model },
+      ceo,
+    ].find(m => this.deps.mayUse(projectId, m));
+    if (chosen === undefined) {
+      Logger.info('No fact is drafted: no model may read the project', {
+        projectId,
+      });
+      return [];
+    }
+    // A draft that waits is still the text of the project it came from
+    const told = known.filter(
+      f => !('projectId' in f) || this.deps.mayUse(f.projectId, chosen)
+    );
     const list = (lines: readonly { text: string }[]) =>
       lines.length === 0
         ? '- nothing'
@@ -137,10 +152,10 @@ export class FactDrafter {
       id: 'fact-drafter',
       name: 'Fact drafter',
       instructions: INSTRUCTIONS,
-      prompt: `What the office remembers already:\n${list(known)}\n\nWhat the user typed:\n${list(words.slice(-MAX_WORDS))}`,
+      prompt: `What the office remembers already:\n${list(told)}\n\nWhat the user typed:\n${list(words.slice(-MAX_WORDS))}`,
       tool: PROPOSE_FACTS,
-      backend: backend ?? ceo.backend,
-      model: model ?? ceo.model,
+      backend: chosen.backend,
+      model: chosen.model,
       projectId,
       nothing: 'there was no list of facts; an empty one is a good answer',
     });

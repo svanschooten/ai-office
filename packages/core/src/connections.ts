@@ -2,6 +2,7 @@
  * Connections (ADR-033): MCP servers the user added, whose tools workers get
  * in the projects the user gave them to. The office makes each call.
  */
+import type { TextRule } from './text-rule';
 
 /** Where the user makes a Google client of their own, in one page. */
 export const GOOGLE_SETUP_URL =
@@ -134,11 +135,13 @@ export interface ConnectionGrant {
   positions?: string[] | undefined;
 }
 
-/** What the user gives a project from outside when it starts. */
+/** What may come in from outside and go out, chosen when a project starts. */
 export interface OutsideChoice {
   connections?: ConnectionGrant[] | undefined;
   /** On when unset. */
   web?: boolean | undefined;
+  /** Which models may get its text; the office's setting when unset. */
+  textRule?: TextRule | undefined;
 }
 
 export interface ProjectConnections {

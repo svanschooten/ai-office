@@ -38,13 +38,13 @@ import type {
   ConnectionRecord,
   ConnectionRepository,
 } from '../store/repositories/connections';
-import {
-  toTool,
-  type CallResult,
-  type Connections,
-  type ConnectionUser,
-  type OfferedTool,
-  type OfficeAnswer,
+import { toTool } from './connection-tool';
+import type {
+  CallResult,
+  Connections,
+  ConnectionUser,
+  OfferedTool,
+  OfficeAnswer,
 } from './connections';
 import type { UserNotice } from './user-notices';
 

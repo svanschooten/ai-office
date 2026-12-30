@@ -108,6 +108,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   ],
   'project archive': ['ai-office project archive <id>'],
   'project delete': ['ai-office project delete <id> --yes'],
+  'project workers': ['ai-office project workers'],
   'project team': ['ai-office project team'],
   'project plan': [
     'ai-office project plan',
@@ -124,6 +125,11 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office project checkpoints default',
   ],
   'project lessons': ['ai-office project lessons on'],
+  'project text': [
+    'ai-office project text local <id>',
+    'ai-office project text anywhere <id>',
+    'ai-office project text private --new',
+  ],
   'project memory': ['ai-office project memory off <id>'],
   'project budget': ['ai-office project budget --tokens 2000000 --cost 5'],
   approve: ['ai-office approve team', 'ai-office approve plan'],
@@ -377,6 +383,11 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'backend limits': [
     'ai-office backend limits lmstudio',
     'ai-office backend limits lmstudio --max-concurrent 2',
+  ],
+  'backend private': [
+    'ai-office backend private venice --from-provider',
+    'ai-office backend private venice',
+    'ai-office backend private venice --none',
   ],
   'backend vision': [
     'ai-office backend vision lmstudio',

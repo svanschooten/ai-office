@@ -1,6 +1,6 @@
 import { Command, InvalidArgumentError } from 'commander';
 import chalk from 'chalk';
-import { allPages, Backend, PostBackendsBody } from '../api/client';
+import { allPages, ApiClient, Backend, PostBackendsBody } from '../api/client';
 import { Runner } from '../action';
 import { CommandContext } from '../context';
 import { EXIT, UsageError } from '../errors';
@@ -57,6 +57,30 @@ function describeVision(models: readonly string[] | undefined): string {
   return models.length === 0
     ? 'none of its models can see images.'
     : `these models can see images: ${models.join(', ')}`;
+}
+
+function describePrivate(local: boolean, marked: readonly string[]): string {
+  if (local) {
+    return 'on your computer or network, so the text of every project may go there.';
+  }
+  if (marked.length === 0) return 'none of its models are marked private.';
+  const which = marked.includes('*')
+    ? 'all its models are marked private'
+    : `these models are marked private: ${marked.join(', ')}`;
+  return `${which}. The office takes the provider's word for that.`;
+}
+
+/** The models that a provider says keep no text. */
+async function listedPrivate(client: ApiClient, id: string): Promise<string[]> {
+  const models = await allPages(query =>
+    client.getBackendsByIdModels(id, query)
+  );
+  if (models.every(m => m.private === undefined)) {
+    throw new UsageError(
+      `${id} doesn't say which of its models are private. Name them yourself, after a look at what the provider promises.`
+    );
+  }
+  return models.filter(m => m.private === true).map(m => m.id);
 }
 
 export function registerBackendCommands(program: Command, run: Runner) {
@@ -214,6 +238,57 @@ export function registerBackendCommands(program: Command, run: Runner) {
           return {
             data: { vision_models: named ?? null },
             text: `${id}: ${describeVision(named)}`,
+          };
+        }
+      )
+    );
+
+  backend
+    .command('private <id> [models...]')
+    .description(
+      'Show or change which models of a backend are marked private, for projects whose text may go to no other'
+    )
+    .option('--all', 'All of its models')
+    .option('--none', 'None of them')
+    .option(
+      '--from-provider',
+      'Those that the provider itself lists as private, as Venice does'
+    )
+    .action(
+      run.action(
+        async (
+          context: CommandContext,
+          id: string,
+          models: string[],
+          options: { all?: boolean; none?: boolean; fromProvider?: boolean }
+        ) => {
+          const { client } = context;
+          const asked = [
+            models.length > 0,
+            options.all === true,
+            options.none === true,
+            options.fromProvider === true,
+          ].filter(Boolean).length;
+          if (asked > 1) {
+            throw new UsageError(
+              'Give either models, --all, --none or --from-provider'
+            );
+          }
+          const wanted =
+            options.all === true
+              ? ['*']
+              : options.fromProvider === true
+                ? await listedPrivate(client, id)
+                : models;
+          const { local, private_models: marked = [] } =
+            asked === 0
+              ? await client.getBackendsById(id)
+              : await client.patchBackendsById(id, {
+                  private_models: wanted.length === 0 ? null : wanted,
+                });
+          return {
+            data: { local, private_models: marked },
+            text: `${id}: ${describePrivate(local, marked)}`,
           };
         }
       )

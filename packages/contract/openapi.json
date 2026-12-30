@@ -1969,6 +1969,14 @@
                   "web": {
                     "type": "boolean"
                   },
+                  "textRule": {
+                    "type": "string",
+                    "enum": [
+                      "anywhere",
+                      "private",
+                      "local"
+                    ]
+                  },
                   "withoutMemory": {
                     "type": "boolean"
                   }
@@ -2081,7 +2089,7 @@
       },
       "patch": {
         "operationId": "patchProjectsById",
-        "summary": "Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, or whether commits of its work have a sign-off",
+        "summary": "Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, which models may get its text, or whether commits of its work have a sign-off",
         "tags": [
           "projects"
         ],
@@ -2144,6 +2152,14 @@
                   },
                   "withoutMemory": {
                     "type": "boolean"
+                  },
+                  "textRule": {
+                    "type": "string",
+                    "enum": [
+                      "anywhere",
+                      "private",
+                      "local"
+                    ]
                   },
                   "withoutSignOff": {
                     "type": "boolean"
@@ -4794,6 +4810,14 @@
                   "web": {
                     "type": "boolean"
                   },
+                  "textRule": {
+                    "type": "string",
+                    "enum": [
+                      "anywhere",
+                      "private",
+                      "local"
+                    ]
+                  },
                   "acceptOfficeFiles": {
                     "type": "boolean"
                   },
@@ -5218,6 +5242,14 @@
                   "web": {
                     "type": "boolean"
                   },
+                  "textRule": {
+                    "type": "string",
+                    "enum": [
+                      "anywhere",
+                      "private",
+                      "local"
+                    ]
+                  },
                   "acceptOfficeFiles": {
                     "type": "boolean"
                   }
@@ -5471,6 +5503,21 @@
                   },
                   "web": {
                     "type": "boolean"
+                  },
+                  "textRule": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "anywhere",
+                          "private",
+                          "local"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "acceptOfficeFiles": {
                     "type": "boolean"
@@ -9301,6 +9348,96 @@
                       "type": "array",
                       "items": {
                         "$ref": "#/components/schemas/Worker"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/workers": {
+      "get": {
+        "operationId": "getProjectsByIdWorkers",
+        "summary": "Everyone who worked on a project, also who left; who came back is there once",
+        "tags": [
+          "workers"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TeamMember"
                       }
                     },
                     "nextCursor": {
@@ -13696,6 +13833,13 @@
                       "minLength": 1
                     }
                   },
+                  "private_models": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
                   "id": {
                     "type": "string",
                     "minLength": 1,
@@ -14002,6 +14146,20 @@
                     ]
                   },
                   "vision_models": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "private_models": {
                     "anyOf": [
                       {
                         "type": "array",
@@ -15438,6 +15596,34 @@
                       }
                     ]
                   },
+                  "privacy": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text_rule": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "anywhere",
+                                  "private",
+                                  "local"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "git": {
                     "anyOf": [
                       {
@@ -16655,6 +16841,15 @@
               "type": "string"
             }
           },
+          "private_models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "local": {
+            "type": "boolean"
+          },
           "has_api_key": {
             "type": "boolean"
           },
@@ -16674,6 +16869,7 @@
         "required": [
           "id",
           "type",
+          "local",
           "has_api_key",
           "api_key_source",
           "literal_api_key_stored"
@@ -19219,6 +19415,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "private": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -20492,7 +20691,8 @@
               "budget",
               "project_manager",
               "recovered_after_crash",
-              "office_folder"
+              "office_folder",
+              "text_rule"
             ]
           },
           "budget": {
@@ -20503,6 +20703,14 @@
           },
           "withoutMemory": {
             "type": "boolean"
+          },
+          "textRule": {
+            "type": "string",
+            "enum": [
+              "anywhere",
+              "private",
+              "local"
+            ]
           },
           "withoutSignOff": {
             "type": "boolean"
@@ -21153,6 +21361,14 @@
               ],
               "additionalProperties": false
             }
+          },
+          "textRule": {
+            "type": "string",
+            "enum": [
+              "anywhere",
+              "private",
+              "local"
+            ]
           },
           "web": {
             "type": "boolean"
@@ -21993,6 +22209,25 @@
                 ],
                 "additionalProperties": false
               },
+              "privacy": {
+                "type": "object",
+                "properties": {
+                  "text_rule": {
+                    "default": "anywhere",
+                    "description": "Which models may get the text of a new project: any, those on your computer or network and those marked private, or local ones only. Each project can have its own.",
+                    "type": "string",
+                    "enum": [
+                      "anywhere",
+                      "private",
+                      "local"
+                    ]
+                  }
+                },
+                "required": [
+                  "text_rule"
+                ],
+                "additionalProperties": false
+              },
               "git": {
                 "type": "object",
                 "properties": {
@@ -22413,6 +22648,7 @@
               "checkpoints",
               "lessons",
               "memory",
+              "privacy",
               "git",
               "notifications",
               "desktop",
@@ -22860,6 +23096,77 @@
         "required": [
           "projectId",
           "status"
+        ],
+        "additionalProperties": false
+      },
+      "TeamMember": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "worker",
+              "project_manager"
+            ],
+            "description": "Whether it manages its project or works in it"
+          },
+          "projectId": {
+            "description": "The project it works on",
+            "type": "string"
+          },
+          "team": {
+            "description": "Its team in that project",
+            "type": "string"
+          },
+          "workstream": {
+            "description": "The part of the work it takes on in its team",
+            "type": "string"
+          },
+          "lead": {
+            "description": "Whether it leads its team",
+            "type": "boolean"
+          },
+          "backend": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "waitReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "earlierIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What it was called by id before it left and came back"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "position",
+          "role",
+          "backend",
+          "model",
+          "waitReason",
+          "earlierIds"
         ],
         "additionalProperties": false
       },

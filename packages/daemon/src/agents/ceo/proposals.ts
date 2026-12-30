@@ -19,6 +19,7 @@ import type {
 } from '@svanschooten/ai-office-core/team-proposal';
 import type {
   PositionCatalog,
+  PositionConfig,
   Template,
 } from '@svanschooten/ai-office-core/config/positions';
 import { parseTemplate } from '@svanschooten/ai-office-core/config/template-validation';
@@ -32,16 +33,19 @@ const RESERVED_VARIABLES = ['lead', 'workstream'];
 export interface ProposalContext {
   positions: PositionCatalog;
   projectRoot: string;
-  /** Used when a template names none. */
-  defaults: { backend: string; model: string };
-  /** Throws when the backend isn't configured. */
+  /** What somebody works on when the user chose nothing. */
+  modelFor: (template: PositionConfig | undefined) => {
+    backend: string;
+    model: string;
+  };
+  /** Throws when it can't be called, or may not get the project's text. */
   checkModel: (backend: string, model: string) => void;
 }
 
 /** One slot per hire of a team composition, managers first. */
 export function slotsOf(
   composition: readonly TeamCompositionMember[],
-  context: Pick<ProposalContext, 'positions' | 'projectRoot' | 'defaults'>
+  context: Pick<ProposalContext, 'positions' | 'projectRoot' | 'modelFor'>
 ): TeamSlot[] {
   const slots: TeamSlot[] = [];
   for (const member of composition) {
@@ -58,8 +62,7 @@ export function slotsOf(
         template_id: member.position_id,
         template_version: template?.version ?? '',
         variables: {},
-        backend: or(template?.config.default_backend, context.defaults.backend),
-        model: or(template?.config.default_model, context.defaults.model),
+        ...context.modelFor(template?.config),
         reason: member.reason,
       });
     }
@@ -181,8 +184,7 @@ export function applyOperations(
   > => ({
     template_id: template.config.id,
     template_version: template.version,
-    backend: or(template.config.default_backend, context.defaults.backend),
-    model: or(template.config.default_model, context.defaults.model),
+    ...context.modelFor(template.config),
     variables: {},
   });
   const add = (template: Template, reason: string): TeamSlot => {
@@ -329,9 +331,4 @@ function setVariables(
     );
   }
   slot.variables = { ...slot.variables, ...values };
-}
-
-/** A template's setting, or the default when it names none. */
-function or(value: string | undefined, fallback: string): string {
-  return value === undefined || value === '' ? fallback : value;
 }

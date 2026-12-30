@@ -45,6 +45,7 @@ import {
 import { isProjectManager } from '@svanschooten/ai-office-core/roles';
 import type { Restored } from '@svanschooten/ai-office-core/save-points';
 import { nonEmpty, quoted } from '@svanschooten/ai-office-core/text';
+import { TEXT_RULE_WORDS } from '@svanschooten/ai-office-core/text-rule';
 import { CLOSED_TASK_STATUSES } from '@svanschooten/ai-office-core/tasks';
 import {
   PATCHABLE_TEAM_FIELDS,
@@ -104,6 +105,8 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       requireNoOfficeFiles(params.rootDirectory);
     }
     await this.requireOutside(params.rootDirectory, params);
+    const textRule = params.textRule ?? this.ctx.globalConfig.privacy.text_rule;
+    this.ctx.requireCeoMayRead(textRule);
 
     const projectId = newId();
     const now = new Date().toISOString();
@@ -116,6 +119,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       status: 'analyzing',
       maxCheckpoints: params.maxCheckpoints,
       withoutMemory: params.withoutMemory,
+      textRule,
       createdAt: now,
       updatedAt: now,
     };
@@ -199,6 +203,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       );
     }
     this.requireFolderFree(project);
+    this.ctx.requireCeoMayRead(project.textRule ?? 'anywhere');
 
     if (description !== undefined && description !== '') {
       project.description = description;
@@ -328,6 +333,13 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
             return office.updateProject(id, update);
           });
     this.ctx.updateSubscriptions();
+    // Saved first, so that no call starts under the old rule
+    if (
+      update.textRule !== undefined &&
+      (await this.ctx.barred(project)).length > 0
+    ) {
+      await this.holdForText(id);
+    }
     if (project.rootDirectory !== before) {
       if (before !== undefined) {
         this.ctx.positions.release?.(before);
@@ -337,6 +349,38 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       await this.warnOfFolderCase(project);
     }
     return project;
+  }
+
+  /**
+   * Somebody at work on it has a model that may not get its text: pause it,
+   * and tell the user what to do.
+   */
+  async holdForText(id: ProjectId): Promise<void> {
+    const { office } = this.ctx;
+    if (!(await office.pauseBySystem(id, 'text_rule'))) return;
+    const project = office.getProject(id)!;
+    const name = project.name ?? id;
+    await notifyUserUnlessOpen(
+      office.getDatabase().messages,
+      {
+        notify: {
+          kind: 'problems',
+          text: `${name} is paused: a model may not get its text`,
+        },
+        subject: `${name} is paused: a model may not get its text`,
+        markdown: `${this.whyBarred(project, await this.ctx.barred(project))}\n\nThen go on with \`ai-office project resume ${id}\`.`,
+        projectId: id,
+        metadata: { textRuleProject: id },
+      },
+      'textRuleProject'
+    );
+  }
+
+  private whyBarred(
+    { id, textRule = 'anywhere' }: Project,
+    barred: readonly string[]
+  ): string {
+    return `The project's text may go to ${TEXT_RULE_WORDS[textRule]}. That leaves out ${barred.length === 0 ? 'the model of a worker' : barred.join(', ')}. Move them to another model (ai-office worker update <name>, or ai-office ceo update for the CEO), or change the rule: ai-office project text anywhere ${id}`;
   }
 
   /**
@@ -1248,6 +1292,14 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
           `Project ${projectId} is over its budget (${over}). Raise it first: ai-office project budget ${projectId}`
         );
       }
+    }
+    if (!ENDED_PROJECT_STATES.includes(project.status)) {
+      const barred = await this.ctx.barred(project);
+      if (barred.length > 0) {
+        throw new UnprocessableError(this.whyBarred(project, barred));
+      }
+      const { messages } = office.getDatabase();
+      await resolveNotices(messages, 'textRuleProject', projectId);
     }
     await this.ctx.events.emit({
       type: 'project.resumed',

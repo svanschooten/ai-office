@@ -1,5 +1,6 @@
 /** What a project has from outside: its connections and the web. Pure. */
 import type { Outgoing, ProjectConnections } from '@svanschooten/ai-office-contract';
+import type { TextRule } from './text-rule';
 
 export type Grant = ProjectConnections['connections'][number];
 
@@ -23,9 +24,10 @@ export const sameGrants = (a: readonly Grant[], b: readonly Grant[]): boolean =>
 export const sameOutside = (a: Outside, b: Outside): boolean => a.web === b.web && sameGrants(a.connections, b.connections);
 
 /** What a start sends: nothing where it is the usual. */
-export const startOutside = ({ connections, web }: Outside): { connections?: Grant[]; web?: false } => ({
+export const startOutside = ({ connections, web, textRule = '' }: Outside & { textRule?: TextRule | '' }): { connections?: Grant[]; web?: false; textRule?: TextRule } => ({
   ...(connections.length === 0 ? {} : { connections: connections.map(copyGrant) }),
   ...(web ? {} : { web: false }),
+  ...(textRule === '' ? {} : { textRule }),
 });
 
 export const describeGrants = (grants: readonly Grant[]): string =>

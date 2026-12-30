@@ -41,12 +41,19 @@ export interface SummarizerDeps {
     call: (feedback: string | undefined, meter: CallMeter) => Promise<T>,
     options: ModelCallOptions<T>
   ) => Promise<T>;
+  /** Whether a model may get the text of the worker's project. */
+  mayUse: (backend: string, model: string) => boolean;
   beforeStep: (step: { stepNumber: number }) => Promise<undefined>;
   maxTokensPerCall: (backend: string) => number | undefined;
 }
 
 export class Summarizer {
-  private summarizer: { agent: Agent; type: string } | null = null;
+  private summarizer: {
+    agent: Agent;
+    type: string;
+    backend: string;
+    model: string;
+  } | null = null;
 
   constructor(private readonly deps: SummarizerDeps) {}
 
@@ -62,11 +69,18 @@ export class Summarizer {
   ): Promise<string> {
     const { config, settings } = this.deps;
     const own = config();
-    const backend = settings().summaryBackend ?? own.backend;
-    const model = settings().summaryModel ?? own.model;
-    if (this.summarizer === null) {
+    let backend = settings().summaryBackend ?? own.backend;
+    let model = settings().summaryModel ?? own.model;
+    // Its own model has read the conversation already
+    if (!this.deps.mayUse(backend, model)) ({ backend, model } = own);
+    if (
+      this.summarizer?.backend !== backend ||
+      this.summarizer.model !== model
+    ) {
       const { modelConfig, type } = this.deps.models(backend, model);
       this.summarizer = {
+        backend,
+        model,
         type,
         agent: new Agent({
           ...NO_PROVIDER_RETRIES,
