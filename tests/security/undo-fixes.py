@@ -57,13 +57,17 @@ m('012 leftover containers kept', 'packages/daemon/src/runtime/execution/service
 m('012 no limit on protected paths', 'packages/daemon/src/runtime/execution/protected-paths.ts', "if (found.length > MAX_MOUNTS || pathBytes > MAX_MOUNTED_PATH_BYTES) {", "if (false) {")
 # Code can take the right to read a folder away, and open its files by name
 m('010 unreadable folder skipped', 'packages/daemon/src/runtime/execution/protected-paths.ts', "if (error.code === 'ENOENT') return;", "return;")
-m('010 git folder of another name writable', G, "if (isInGitFolder(fs.realpathSync(root), target)) {", "if (false) {")
+m('010 git folder of another name writable', G, "if (isInGitFolder(realRoot, target)) {", "if (false) {")
 m('010 git folder of another name writable in the sandbox', 'packages/daemon/src/runtime/execution/protected-paths.ts', "      protect(place, git, true, mode);\n", "")
 m('010 hooks elsewhere writable in the sandbox', 'packages/daemon/src/runtime/execution/protected-paths.ts', "    for (const use of uses) protect(use, use.from, use.folder);\n", "")
 m('010 linked secrets readable', 'packages/daemon/src/runtime/execution/protected-paths.ts', "  for (const rel of toHide) mountLate(rel, 'hidden');\n", "")
 m('010 link named .git let through', 'packages/daemon/src/runtime/execution/protected-paths.ts', "      refuseLink(rel);\n", "")
-m('010 folder swapped for a link', G, "  if (actual !== undefined && !isInside(fs.realpathSync(root), actual)) {", "  if (false) {")
-m('010 position forbidden paths', G, "      ...(policy.forbiddenPaths ?? []),\n", "")
+m('010 position forbidden paths', G, "    ...(policy.forbiddenPaths ?? []),\n", "")
+m('010 linked secrets open to file tools', G, "      if (pattern === undefined) continue;", "      continue;")
+m('010 swapped folder followed', G, "O_PATH | NOFOLLOW | fs.constants.O_DIRECTORY", "O_PATH | fs.constants.O_DIRECTORY")
+m('010 open file outside', G, "    if (!isInside(realRoot, actual)) {", "    if (false) {")
+m('010 open file not judged by the policy', G, "      assertNotForbidden(rel, policy);\n      if (writes)", "      if (writes)")
+m('010 file of another removed', G, "          if (made) removeOwn(file, fd);", "          removeOwn(file, fd);")
 m('010 extensions', G, "if (!allowed.includes(path.extname(real).toLowerCase())) {", "if (false) {")
 m('010 write size', G, "  if (bytes > maxFile) {", "  if (false) {")
 m('010 read size', G, "    if (stat.size > maxFile) {", "    if (false) {")
@@ -155,10 +159,6 @@ B='packages/daemon/src/runtime/execution/bwrap-runner.ts'
 m('28-office files of this computer in bubblewrap', B, "      '--tmpfs',\n      '/tmp',\n", "      '--ro-bind',\n      '/tmp',\n      '/tmp',\n")
 m('28-office files of this computer in a container', C, "      '--tmpfs',\n      '/tmp:rw,nosuid,nodev,size=64m',\n", "      '--volume',\n      '/tmp:/tmp',\n")
 m('28-office network in bubblewrap', B, "      '--unshare-all',\n", "      '--unshare-all',\n      '--share-net',\n")
-# Either look, at the path or at the open file, stops nearly all of it: both go
-m('28-office folder swapped for a link', G, [
-    "  if (actual !== undefined && !isInside(fs.realpathSync(root), actual)) {",
-    "  if (!isInside(realRoot, real)) {"], "  if (false) {")
 m('28-office plan approved by handing it in', 'packages/daemon/src/agents/ceo/agent.ts', "'plan_submitted', 'ceo');", "'plan_submitted', 'ceo');\n          await this.office.lifecycle.project(project, 'approve_plan', 'user');")
 m('28-office sender by what the text says', 'packages/daemon/src/agents/worker/instance.ts', "      from: this.address,\n", "      from: (/^From: (\\w+)/.exec(fields.markdown)?.[1] ?? this.address) as Address,\n")
 m("28-office a colleague's task", 'packages/daemon/src/runtime/tasks/rules.ts', "  if (task.owner !== actor.workerId) {", "  if (false) {")

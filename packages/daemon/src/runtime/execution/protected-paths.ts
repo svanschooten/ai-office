@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import {
   DEFAULT_FORBIDDEN_PATHS,
+  isReadOnlyPattern,
   matchesForbidden,
 } from '@svanschooten/ai-office-core/fs-guard';
 import {
@@ -57,28 +58,8 @@ const ENTRIES_PER_TURN = 500;
 const MAX_MOUNTS = 2000;
 const MAX_MOUNTED_PATH_BYTES = 500_000;
 
-/** Patterns whose matches stay readable (but not writable) in the sandbox. */
-const READ_ONLY_PATTERNS = new Set([
-  '.git',
-  '.ai-office/project.md',
-  '.ai-office/project.json',
-  '.ai-office/positions',
-  '.ai-office/playbooks',
-  '.ai-office/notes',
-  '.ai-office/checks.yaml',
-]);
-
 function isOfficeFolder(name: string): boolean {
   return name.toLowerCase() === OFFICE_FOLDER;
-}
-
-function isReadOnlyPattern(pattern: string): boolean {
-  return READ_ONLY_PATTERNS.has(
-    pattern
-      .replace(/\\/g, '/')
-      .replace(/^\*\*\/(?=\.ai-office\/)/, '')
-      .replace(/\/+$/, '')
-  );
 }
 
 /**

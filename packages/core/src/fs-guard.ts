@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { setImmediate as nextTurn } from 'timers/promises';
 import { isInFolder as isInside, isInGitFolder } from './git-folders';
 
 /**
@@ -229,14 +230,7 @@ export function resolveInside(
   const rel = path.relative(realRoot, real).split(path.sep).join('/');
   const policy = options.policy;
   if (policy && rel !== '') {
-    const patterns = [
-      ...DEFAULT_FORBIDDEN_PATHS,
-      ...(policy.forbiddenPaths ?? []),
-    ];
-    const hit = patterns.find(p => matchesForbidden(rel, p));
-    if (hit !== undefined) {
-      throw new FsGuardError(`Path is forbidden by workspace policy (${hit})`);
-    }
+    assertNotForbidden(rel, policy);
     if (options.checkExtension === true && policy.allowedExtensions) {
       const allowed = policy.allowedExtensions.map(normalizeExtension);
       if (!allowed.includes(path.extname(real).toLowerCase())) {
@@ -248,6 +242,133 @@ export function resolveInside(
   }
 
   return real;
+}
+
+/** `rel` is relative to the root, with posix separators and no links in it. */
+function assertNotForbidden(rel: string, policy: FsPolicy): void {
+  const patterns = [
+    ...DEFAULT_FORBIDDEN_PATHS,
+    ...(policy.forbiddenPaths ?? []),
+  ];
+  const hit = patterns.find(p => matchesForbidden(rel, p));
+  if (hit !== undefined) {
+    throw new FsGuardError(`Path is forbidden by workspace policy (${hit})`);
+  }
+}
+
+/** Patterns whose matches stay readable (but not writable) in the sandbox. */
+const READ_ONLY_PATTERNS = new Set([
+  '.git',
+  '.ai-office/project.md',
+  '.ai-office/project.json',
+  '.ai-office/positions',
+  '.ai-office/playbooks',
+  '.ai-office/notes',
+  '.ai-office/checks.yaml',
+]);
+
+export function isReadOnlyPattern(pattern: string): boolean {
+  return READ_ONLY_PATTERNS.has(
+    pattern
+      .replace(/\\/g, '/')
+      .replace(/^\*\*\/(?=\.ai-office\/)/, '')
+      .replace(/\/+$/, '')
+  );
+}
+
+/** What a link with a hidden name leads to. */
+interface HiddenByLink {
+  link: string;
+  pattern: string;
+  real: string;
+}
+
+/** How long the links that were found count: a model often reads many files. */
+const LINKS_COUNT_MS = 10_000;
+/** After this long the walk lets the rest of the office go on. */
+const TURN_MS = 10;
+const linksFound = new Map<string, Promise<HiddenByLink[]>>();
+
+/**
+ * Throws for a resolved path that a link with a hidden name leads to, such as
+ * one named `.env`: the sandbox hides that as well. A new link counts within
+ * ten seconds.
+ */
+export async function assertNotHiddenByLink(
+  root: string,
+  target: string,
+  policy: FsPolicy
+): Promise<void> {
+  const realRoot = fs.realpathSync(root);
+  const patterns = [
+    ...DEFAULT_FORBIDDEN_PATHS,
+    ...(policy.forbiddenPaths ?? []),
+  ];
+  const key = JSON.stringify([realRoot, patterns]);
+  let found = linksFound.get(key);
+  if (found === undefined) {
+    found = findHiddenByLink(realRoot, patterns);
+    linksFound.set(key, found);
+    const forget = () => linksFound.delete(key);
+    found.then(() => setTimeout(forget, LINKS_COUNT_MS).unref(), forget);
+  }
+  const hit = (await found).find(({ real }) => isInside(real, target));
+  if (hit !== undefined) {
+    throw new FsGuardError(
+      `Path is forbidden by workspace policy (${hit.pattern}): ${hit.link} leads to it`
+    );
+  }
+}
+
+/** Looks through the project's folders, which can be many, a few at a time. */
+async function findHiddenByLink(
+  realRoot: string,
+  patterns: string[]
+): Promise<HiddenByLink[]> {
+  const found: HiddenByLink[] = [];
+  const folders = [''];
+  let since = performance.now();
+  for (let folder = folders.pop(); folder !== undefined;) {
+    if (performance.now() - since > TURN_MS) {
+      await nextTurn();
+      since = performance.now();
+    }
+    let entries: fs.Dirent[] = [];
+    try {
+      entries = fs.readdirSync(path.join(realRoot, folder), {
+        withFileTypes: true,
+      });
+    } catch {
+      // Gone, or out of reach
+    }
+    for (const entry of entries) {
+      const rel = path.posix.join(folder, entry.name);
+      if (!entry.isSymbolicLink()) {
+        if (!entry.isDirectory() || entry.name === 'node_modules') continue;
+        if (!patterns.some(p => matchesForbidden(rel, p))) folders.push(rel);
+        continue;
+      }
+      const pattern = patterns.find(
+        p => !isReadOnlyPattern(p) && matchesForbidden(rel, p)
+      );
+      if (pattern === undefined) continue;
+      const real = realpathOf(path.join(realRoot, rel));
+      if (real !== undefined && real !== realRoot) {
+        found.push({ link: rel, pattern, real });
+      }
+    }
+    folder = folders.pop();
+  }
+  return found;
+}
+
+/** Undefined for a link that leads nowhere. */
+function realpathOf(link: string): string | undefined {
+  try {
+    return fs.realpathSync(link);
+  } catch {
+    return undefined;
+  }
 }
 
 /** Throws for a resolved path that only the office's own tools write. */
@@ -303,9 +424,7 @@ export function assertWriteAllowed(
   bytes: number,
   policy: FsPolicy | undefined
 ): void {
-  if (isInGitFolder(fs.realpathSync(root), target)) {
-    throw new FsGuardError('Path is in a git folder, which only git changes');
-  }
+  assertNotInGit(fs.realpathSync(root), target);
   const maxFile = policy?.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
   if (bytes > maxFile) {
     throw new FsGuardError(`File exceeds the ${maxFile} byte limit`);
@@ -326,25 +445,146 @@ export function assertWriteAllowed(
   }
 }
 
+function assertNotInGit(realRoot: string, target: string): void {
+  if (isInGitFolder(realRoot, target)) {
+    throw new FsGuardError('Path is in a git folder, which only git changes');
+  }
+}
+
 const NOFOLLOW = fs.constants.O_NOFOLLOW ?? 0;
 // Opening a FIFO or device without O_NONBLOCK blocks the whole process.
 const NONBLOCK = fs.constants.O_NONBLOCK ?? 0;
 
+/** Linux: a handle on a folder to go on from. Node doesn't name it. */
+const O_PATH = 0x200000;
+const DESCRIPTORS = '/proc/self/fd';
 /**
- * Where an open descriptor really points, when the platform can tell us
- * (Linux /proc). Catches a parent folder swapped for a symlink between the
- * check and the open.
+ * Whether files can be opened from an open folder, and an open file says where
+ * it is. Only Linux has this; elsewhere a path is opened as it was checked.
  */
+const HAS_DESCRIPTORS =
+  process.platform === 'linux' && fs.existsSync(DESCRIPTORS);
+
+/** What is called `name` in an open folder, wherever that folder is by now. */
+const inFolder = (folder: number, name: string) =>
+  `${DESCRIPTORS}/${folder}/${name}`;
+
+/** Where an open file or folder really is, when the platform can tell us. */
 function descriptorPath(fd: number): string | undefined {
   try {
-    return fs.readlinkSync(`/proc/self/fd/${fd}`);
+    return fs.readlinkSync(`${DESCRIPTORS}/${fd}`);
   } catch {
     return undefined;
   }
 }
 
-/** Reject anything but a single-link regular file still inside the root. */
-function assertSafeDescriptor(fd: number, root: string): fs.Stats {
+/** What a use of a file asks of the place where it really is. */
+type Judge = (realRoot: string, actual: string) => void;
+
+function judgeFor(policy: FsPolicy | undefined, writes: boolean): Judge {
+  return (realRoot, actual) => {
+    if (!isInside(realRoot, actual)) {
+      throw new FsGuardError('Path resolves outside the sandbox');
+    }
+    // Without a policy the office itself chose the file
+    if (policy !== undefined && actual !== realRoot) {
+      const rel = path.relative(realRoot, actual).split(path.sep).join('/');
+      assertNotForbidden(rel, policy);
+      if (writes) assertNotOfficeWritten(realRoot, actual);
+    }
+    if (writes) assertNotInGit(realRoot, actual);
+  };
+}
+
+const codeOf = (error: unknown) => (error as NodeJS.ErrnoException).code;
+
+/** Opens a folder in an open one; a link isn't followed. */
+function openFolder(parent: number, name: string): number {
+  try {
+    return fs.openSync(
+      inFolder(parent, name),
+      O_PATH | NOFOLLOW | fs.constants.O_DIRECTORY
+    );
+  } catch (error) {
+    if (codeOf(error) !== 'ENOTDIR' && codeOf(error) !== 'ELOOP') throw error;
+    throw new FsGuardError(
+      `Path resolves outside the sandbox, or ${name} is a link now or no folder`
+    );
+  }
+}
+
+/**
+ * Go to the folder that `target` is in, one folder at a time and through no
+ * link, and use it while it is open. `target` has no links in it when it is
+ * checked, so one on the way was put there since. With `make`, folders that are
+ * missing are made, each where the judge allows it.
+ */
+function withParent<T>(
+  root: string,
+  target: string,
+  judge: Judge,
+  make: boolean,
+  use: (
+    parent: number,
+    name: string,
+    /** Throws unless the judge allows an open file, or a name in `parent`. */
+    allow: (what: { fd: number } | { name: string }) => void
+  ) => T
+): T {
+  const realRoot = fs.realpathSync(root);
+  const from = isInside(realRoot, target) ? realRoot : path.resolve(root);
+  if (!isInside(from, target)) {
+    throw new FsGuardError('Path is outside the sandbox');
+  }
+  const parts = path.relative(from, target).split(path.sep);
+  const last = parts.pop();
+  const name = last === undefined || last === '' ? '.' : last;
+  let parent = fs.openSync(realRoot, O_PATH | fs.constants.O_DIRECTORY);
+  const whereIs = (fd: number) => {
+    const actual = descriptorPath(fd);
+    if (actual === undefined) {
+      throw new FsGuardError('Path can not be told from its open file');
+    }
+    return actual;
+  };
+  try {
+    for (const [i, part] of parts.entries()) {
+      let next: number;
+      try {
+        next = openFolder(parent, part);
+      } catch (error) {
+        if (!make || codeOf(error) !== 'ENOENT') throw error;
+        // The whole path: what is to be in it counts as well
+        judge(realRoot, path.join(whereIs(parent), ...parts.slice(i), name));
+        try {
+          fs.mkdirSync(inFolder(parent, part));
+        } catch (made) {
+          if (codeOf(made) !== 'EEXIST') throw made;
+        }
+        next = openFolder(parent, part);
+      }
+      fs.closeSync(parent);
+      parent = next;
+    }
+    return use(parent, name, what =>
+      judge(
+        realRoot,
+        'fd' in what ? whereIs(what.fd) : path.join(whereIs(parent), what.name)
+      )
+    );
+  } catch (error) {
+    // The number of an open folder tells nobody which file it was
+    if (error instanceof Error && codeOf(error) !== undefined) {
+      error.message = error.message.replace(/\/proc\/self\/fd\/[^']*/, target);
+    }
+    throw error;
+  } finally {
+    fs.closeSync(parent);
+  }
+}
+
+/** Reject anything but a single-link regular file. */
+function assertPlainFile(fd: number): fs.Stats {
   const stat = fs.fstatSync(fd);
   if (!stat.isFile()) {
     throw new FsGuardError('Not a regular file');
@@ -352,10 +592,6 @@ function assertSafeDescriptor(fd: number, root: string): fs.Stats {
   if (stat.nlink > 1) {
     // A hard link can point at a file outside the sandbox; realpath can't tell.
     throw new FsGuardError('File is hard-linked');
-  }
-  const actual = descriptorPath(fd);
-  if (actual !== undefined && !isInside(fs.realpathSync(root), actual)) {
-    throw new FsGuardError('Path resolves outside the sandbox');
   }
   return stat;
 }
@@ -375,52 +611,133 @@ export function readBytesGuarded(
   target: string,
   policy: FsPolicy | undefined
 ): Buffer {
-  const fd = fs.openSync(target, fs.constants.O_RDONLY | NOFOLLOW | NONBLOCK);
-  try {
-    const stat = assertSafeDescriptor(fd, root);
+  const flags = fs.constants.O_RDONLY | NOFOLLOW | NONBLOCK;
+  const read = (fd: number) => {
+    const stat = assertPlainFile(fd);
     const maxFile = policy?.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES;
     if (stat.size > maxFile) {
       throw new FsGuardError(`File exceeds the ${maxFile} byte limit`);
     }
     return fs.readFileSync(fd);
-  } finally {
-    fs.closeSync(fd);
-  }
+  };
+  if (!HAS_DESCRIPTORS) return withOpen(fs.openSync(target, flags), read);
+  return withParent(
+    root,
+    target,
+    judgeFor(policy, false),
+    false,
+    (parent, name, allow) =>
+      withOpen(fs.openSync(inFolder(parent, name), flags), fd => {
+        allow({ fd });
+        return read(fd);
+      })
+  );
+}
+
+/** The names in a folder inside `root`, without following a link to it. */
+export function listFolderGuarded(
+  root: string,
+  target: string,
+  policy: FsPolicy | undefined
+): string[] {
+  if (!HAS_DESCRIPTORS) return fs.readdirSync(target);
+  return withParent(
+    root,
+    target,
+    judgeFor(policy, false),
+    false,
+    (parent, name, allow) =>
+      withOpen(openFolder(parent, name), fd => {
+        allow({ fd });
+        return fs.readdirSync(`${DESCRIPTORS}/${fd}`);
+      })
+  );
 }
 
 /**
  * Write a file inside `root`, creating parent folders, without following a
- * final symlink. Checks the opened file before truncating it, or, with
- * `append`, adds to its end.
+ * link. Checks the opened file before truncating it, or, with `append`, adds
+ * to its end. The policy, if any, holds for where the file really is.
  */
 export function writeFileGuarded(
   root: string,
   target: string,
   content: string,
-  options: { append?: boolean } = {}
+  {
+    append = false,
+    policy,
+  }: { append?: boolean; policy?: FsPolicy | undefined } = {}
 ): void {
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  const existed = fs.existsSync(target);
-  const fd = fs.openSync(
-    target,
-    fs.constants.O_WRONLY | fs.constants.O_CREAT | NOFOLLOW | NONBLOCK,
-    0o644
-  );
-  try {
-    try {
-      assertSafeDescriptor(fd, root);
-    } catch (error) {
-      // Undo a file we created somewhere we should not have.
-      const actual = descriptorPath(fd);
-      if (!existed && actual !== undefined) fs.rmSync(actual, { force: true });
-      throw error;
-    }
-    if (options.append === true) {
+  const write = (fd: number) => {
+    assertPlainFile(fd);
+    if (append) {
       fs.writeSync(fd, content, fs.fstatSync(fd).size);
     } else {
       fs.ftruncateSync(fd, 0);
       fs.writeFileSync(fd, content);
     }
+  };
+  if (!HAS_DESCRIPTORS) {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    withOpen(openToWrite(target).fd, write);
+    return;
+  }
+  withParent(
+    root,
+    target,
+    judgeFor(policy, true),
+    true,
+    (parent, name, allow) => {
+      allow({ name });
+      const file = inFolder(parent, name);
+      const { fd, made } = openToWrite(file);
+      withOpen(fd, () => {
+        try {
+          allow({ fd });
+        } catch (error) {
+          if (made) removeOwn(file, fd);
+          throw error;
+        }
+        write(fd);
+      });
+    }
+  );
+}
+
+/** Opens a file to write, and says whether this call made it. */
+function openToWrite(file: string): { fd: number; made: boolean } {
+  const flags = fs.constants.O_WRONLY | NOFOLLOW | NONBLOCK;
+  const { O_CREAT, O_EXCL } = fs.constants;
+  for (let tries = 0; ; tries++) {
+    try {
+      return {
+        fd: fs.openSync(file, flags | O_CREAT | O_EXCL, 0o644),
+        made: true,
+      };
+    } catch (error) {
+      if (codeOf(error) !== 'EEXIST') throw error;
+    }
+    try {
+      return { fd: fs.openSync(file, flags), made: false };
+    } catch (error) {
+      // Removed in between: it can be made now
+      if (codeOf(error) !== 'ENOENT' || tries === 3) throw error;
+    }
+  }
+}
+
+/** Remove a file that this call made, if it is still the one of that name. */
+function removeOwn(file: string, fd: number): void {
+  const own = fs.fstatSync(fd);
+  const there = fs.lstatSync(file, { throwIfNoEntry: false });
+  if (there?.ino === own.ino && there.dev === own.dev) {
+    fs.rmSync(file, { force: true });
+  }
+}
+
+function withOpen<T>(fd: number, use: (fd: number) => T): T {
+  try {
+    return use(fd);
   } finally {
     fs.closeSync(fd);
   }
