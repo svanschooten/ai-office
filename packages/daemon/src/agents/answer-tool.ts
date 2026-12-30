@@ -2,7 +2,7 @@ import type { Agent } from '@mastra/core/agent';
 import { createTool } from '@mastra/core/tools';
 import type { z } from 'zod';
 import { refusesTools } from '../runtime/model-errors';
-import { looseSchemas, type CallMeter } from './base-agent';
+import { looseSchemas, type BeforeStep, type CallMeter } from './base-agent';
 import { withoutLeakedCalls } from './leaked-call';
 
 /** Steps a model gets: its call, and two to correct one that was refused. */
@@ -55,7 +55,7 @@ export async function answerByTool<T>(
     backendType: string | null;
     meter: CallMeter;
     /** Waits for the backend's rate limits before another request. */
-    beforeStep: (step: { stepNumber: number }) => Promise<undefined>;
+    beforeStep: BeforeStep;
     maxOutputTokens?: number | undefined;
   }
 ): Promise<ToolAnswer<T> | undefined> {
