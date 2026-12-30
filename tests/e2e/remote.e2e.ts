@@ -354,6 +354,13 @@ describe('the CLI against a remote office', () => {
     await cli('notifications', 'show');
     await cli('notifications', 'on', 'sound');
     await cli('notifications', 'off', 'sound');
+    // Only a browser turns one on, and nothing here may send to a push service
+    expect(await cli('notifications', 'phone', 'list')).toEqual([]);
+    for (const what of ['test', 'remove']) {
+      const phone = ['notifications', 'phone', what, 'nobody'];
+      note(phone);
+      expect((await office.runCli(phone, laptop, remote)).code).toBe(3);
+    }
     // It says so when there is no terminal to show it
     const title = ['notifications', 'test', 'title'];
     note(title);
