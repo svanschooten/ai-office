@@ -203,15 +203,9 @@ export class Connections implements ConnectionService, ConnectionAccess {
     if (key === undefined) this.deps.secrets.removeConnectionKey(id);
     else this.deps.secrets.setConnectionKey(id, key);
     const at = new Date(this.now()).toISOString();
-    await this.store.save({
-      id,
-      url,
-      local,
-      keyEnv,
-      checkedAt: at,
-      createdAt: at,
-    });
-    await this.store.offer(id, tools);
+    const record = { id, url, local, keyEnv, checkedAt: at, createdAt: at };
+    await this.store.add(record);
+    await this.store.offer(record, tools, at);
     await this.changed(id, 'added');
     return this.get(id);
   }
@@ -227,9 +221,12 @@ export class Connections implements ConnectionService, ConnectionAccess {
       throw new ValidationError('api_key', 'give a key or a variable');
     }
     const tools = await this.deps.client.tools({ url, local, key: found });
+    // No key is left behind of one that was removed meanwhile
+    await this.record(id);
     if (key === undefined) this.deps.secrets.removeConnectionKey(id);
     else this.deps.secrets.setConnectionKey(id, key);
-    await this.took({ ...record, keyEnv }, tools);
+    await this.store.setKeyEnv(id, keyEnv);
+    await this.took(record, tools);
     await this.changed(id, 'key');
     return this.get(id);
   }
@@ -533,12 +530,10 @@ export class Connections implements ConnectionService, ConnectionAccess {
     record: ConnectionRecord,
     tools: readonly ToolDefinition[]
   ): Promise<void> {
-    await this.store.offer(record.id, tools);
-    await this.store.save({
-      ...record,
-      problem: undefined,
-      checkedAt: new Date(this.now()).toISOString(),
-    });
+    const at = new Date(this.now()).toISOString();
+    if (!(await this.store.offer(record, tools, at))) {
+      throw new NotFoundError('Connection', record.id);
+    }
     this.failing.delete(record.id);
     this.settleIfAgreed(await this.get(record.id));
   }

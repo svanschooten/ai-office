@@ -46,16 +46,11 @@ export class ConnectionRepository {
       : toConnection(result.rows[0]);
   }
 
-  /** Insert it, or replace what it was. */
-  async save(connection: ConnectionRecord): Promise<void> {
+  async add(connection: ConnectionRecord): Promise<void> {
     await this.db.execute({
       sql: `INSERT INTO connections
               (id, url, local, key_env, problem, checked_at, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            ON CONFLICT(id) DO UPDATE SET
-              key_env = excluded.key_env,
-              problem = excluded.problem,
-              checked_at = excluded.checked_at`,
+            VALUES (?, ?, ?, ?, ?, ?, ?)`,
       args: [
         connection.id,
         connection.url,
@@ -65,6 +60,14 @@ export class ConnectionRepository {
         connection.checkedAt,
         connection.createdAt,
       ],
+    });
+  }
+
+  /** The variable its key is read from; undefined for one of our own. */
+  async setKeyEnv(id: string, keyEnv: string | undefined): Promise<void> {
+    await this.db.execute({
+      sql: 'UPDATE connections SET key_env = ? WHERE id = ?',
+      args: [keyEnv ?? null, id],
     });
   }
 
@@ -103,9 +106,23 @@ export class ConnectionRepository {
     }));
   }
 
-  /** What the server has now; what the user agreed to stays as it is. */
-  async offer(id: string, tools: readonly ToolDefinition[]): Promise<void> {
-    await this.db.transaction(async tx => {
+  /**
+   * What the server has now; what the user agreed to stays as it is. False,
+   * and nothing is kept, when the user removed the connection meanwhile.
+   */
+  async offer(
+    { id, createdAt }: Pick<ConnectionRecord, 'id' | 'createdAt'>,
+    tools: readonly ToolDefinition[],
+    checkedAt: string
+  ): Promise<boolean> {
+    return this.db.transaction(async tx => {
+      // Only these: the key may have changed while the server was asked
+      const { rowsAffected } = await tx.execute({
+        sql: `UPDATE connections SET checked_at = ?, problem = NULL
+              WHERE id = ? AND created_at = ?`,
+        args: [checkedAt, id, createdAt],
+      });
+      if (rowsAffected === 0) return false;
       await tx.execute({
         sql: 'UPDATE connection_tools SET offered = NULL WHERE connection = ?',
         args: [id],
@@ -124,6 +141,7 @@ export class ConnectionRepository {
               WHERE connection = ? AND offered IS NULL AND agreed IS NULL`,
         args: [id],
       });
+      return true;
     });
   }
 

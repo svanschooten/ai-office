@@ -282,7 +282,7 @@ A connection lets workers read from a service, such as the issues, pull requests
 ai-office connection add github --api-key -
 ```
 
-**3. Look at its tools, and turn on what you want.** They are all off at first. You see the text that a model gets of each. Workers use a tool that is on without asking you:
+**3. Look at its tools, and turn on what you want.** They are all off at first. You see all that a model gets of each, also what it says of its arguments. Workers use a tool that is on without asking you:
 
 ```bash
 ai-office connection show github

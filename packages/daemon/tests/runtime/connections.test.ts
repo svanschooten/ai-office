@@ -10,6 +10,7 @@ import {
   Connections,
   toolIdOf,
   type ConnectionUser,
+  type McpCaller,
 } from '../../src/runtime/connections';
 import type { UserNotice } from '../../src/runtime/user-notices';
 import { fakeMcp, type FakeMcp } from '../../../../tests/helpers/fake-mcp';
@@ -37,6 +38,7 @@ describe('connections', () => {
   let db: OfficeDatabase;
   let secrets: SecretStore;
   let service: Connections;
+  let client: McpCaller;
   let notices: UserNotice[];
   let settled: string[];
   let time: number;
@@ -70,10 +72,11 @@ describe('connections', () => {
     settled = [];
     env = {};
     time = Date.now();
+    client = { ...mcpClient };
     service = new Connections({
       store: db.connections,
       secrets,
-      client: mcpClient,
+      client,
       events: { emit: async () => ({}) as never },
       projectFolder: id => (id === 'p1' || id === 'p2' ? dir : undefined),
       hasPosition: id => id === 'coder' || id === 'writer',
@@ -300,6 +303,60 @@ describe('connections', () => {
     expect([keySource, keyEnv]).toEqual(['env', 'MY_KEY']);
     expect(secrets.connectionKey('github')).toBeUndefined();
     expect(await read()).toBe('Done');
+  });
+
+  describe('while it is being checked', () => {
+    /** The next check has its answer, and gets it once it is released. */
+    const holdCheck = () => {
+      const { tools } = client;
+      let release!: () => void;
+      const held = new Promise<void>(resolve => (release = resolve));
+      let answered!: () => void;
+      const asked = new Promise<void>(resolve => (answered = resolve));
+      client.tools = async server => {
+        client.tools = tools;
+        const found = await tools(server);
+        answered();
+        await held;
+        return found;
+      };
+      return { asked, release };
+    };
+
+    it('stays away when it is removed', async () => {
+      await ready();
+      const { asked, release } = holdCheck();
+      const check = service.check('github');
+      await asked;
+      await service.remove('github');
+      release();
+      await expect(check).rejects.toThrow('github');
+      expect(await service.list()).toEqual([]);
+      expect(await db.connections.tools('github')).toEqual([]);
+    });
+
+    it('keeps the key it gets, and leaves none of one that is gone', async () => {
+      await ready();
+      env['GITHUB_TOKEN'] = KEY;
+      const { asked, release } = holdCheck();
+      const check = service.check('github');
+      await asked;
+      await service.setKey('github', { keyEnv: 'GITHUB_TOKEN' });
+      release();
+      await check;
+      expect(await service.get('github')).toMatchObject({
+        keySource: 'env',
+        keyEnv: 'GITHUB_TOKEN',
+      });
+
+      const late = holdCheck();
+      const change = service.setKey('github', { key: KEY });
+      await late.asked;
+      await service.remove('github');
+      late.release();
+      await expect(change).rejects.toThrow('github');
+      expect(secrets.connectionKey('github')).toBeUndefined();
+    });
   });
 
   it('counts the tools a project has', async () => {

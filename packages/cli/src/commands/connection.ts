@@ -1,4 +1,5 @@
 import { Command, Option } from 'commander';
+import * as yaml from 'yaml';
 import chalk from 'chalk';
 import type {
   McpConnection as Connection,
@@ -64,18 +65,31 @@ const isOn = (tool: ConnectionTool) => tool.state === 'on';
 const readers = ({ tools }: Connection) =>
   tools.filter(t => t.claim === 'reads' && t.state !== 'gone' && !isOn(t));
 
-function argumentsOf({ inputSchema }: Pick<ConnectionTool, 'inputSchema'>) {
-  const names = Object.keys(
-    (inputSchema['properties'] as object | undefined) ?? {}
-  );
-  return names.length === 0 ? 'none' : names.map(printable).join(', ');
+/** All of the schema: a model reads each text in it, and any can steer it. */
+function argumentsOf({
+  inputSchema,
+}: Pick<ConnectionTool, 'inputSchema'>): string[] {
+  const { type, properties, ...rest } = inputSchema;
+  if (
+    type === 'object' &&
+    Object.keys(properties ?? {}).length === 0 &&
+    Object.keys(rest).length === 0
+  ) {
+    return ['    Takes: nothing'];
+  }
+  // As YAML: complete, and still easy to read
+  const text = yaml.stringify(inputSchema, { aliasDuplicateObjects: false });
+  return [
+    '    Takes:',
+    ...printableText(text.trimEnd()).map(line => `      ${line}`),
+  ];
 }
 
 /** The whole text a model gets of a tool. */
-function describeTool(tool: ConnectionTool): string[] {
+export function describeTool(tool: ConnectionTool): string[] {
   const text = (t: Pick<ConnectionTool, 'description' | 'inputSchema'>) => [
     ...printableText(t.description).map(line => `    ${line}`),
-    `    Takes: ${argumentsOf(t)}`,
+    ...argumentsOf(t),
   ];
   return [
     `  ${chalk.bold(printable(tool.name))} (${CLAIMS[tool.claim]}): ${STATES[tool.state]}`,
