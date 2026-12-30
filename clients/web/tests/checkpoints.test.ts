@@ -136,6 +136,12 @@ describe('the list of a project', () => {
     expect(api.deleteProjectsByIdCheckpointsByCheckpoint).toHaveBeenCalledWith('p1', 'C1');
   });
 
+  it('says when the manager puts one behind another', () => {
+    list.value = [checkpoint('C1', { status: 'placed', after: ['T1'] }), checkpoint('C2', { comesAfter: 'C1' })];
+    const { view } = open();
+    expect(view.text().match(/Comes after C1, says the project manager/g)).toHaveLength(1);
+  });
+
   it('takes a new one, of a kind or in your words', async () => {
     const { button } = open();
     const kind = async (name: string) => type(dialog().querySelector('select')!, name, 'change');
