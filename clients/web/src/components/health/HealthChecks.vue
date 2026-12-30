@@ -24,9 +24,17 @@ const all = ref(false);
 const withStatus = (status: Check['status']) => doctor.data.value?.filter(c => c.status === status) ?? [];
 const fails = computed(() => withStatus('fail'));
 const warns = computed(() => withStatus('warn'));
-const fine = computed(() => withStatus('ok'));
+/** One with lines lists things to know, such as the projects that wait for you. */
+const lists = (check: Check) => check.message.includes('\n');
+const telling = computed(() => withStatus('ok').filter(lists));
+const fine = computed(() => withStatus('ok').filter(check => !lists(check)));
 const folds = computed(() => fine.value.length > UNFOLDED);
-const shown = computed(() => [...fails.value, ...warns.value, ...(folds.value && !all.value ? [] : fine.value)]);
+const shown = computed(() => [
+  ...fails.value,
+  ...warns.value,
+  ...telling.value,
+  ...(folds.value && !all.value ? [] : fine.value),
+]);
 
 const summary = computed(() => {
   const broken = fails.value.length;

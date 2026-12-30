@@ -51,8 +51,15 @@ it.each([
   expect(page.get('.summary').text()).toBe(sentence);
 });
 
+it('never folds the projects that stand still, which the office reports as fine', async () => {
+  const standing = check('projects standing still', 'ok', '1 project stands still\n  Shop: it is paused');
+  await checked(check('a'), check('b'), standing, check('c'), check('d'), check('e', 'warn'));
+  expect(names()).toEqual(['e', 'projects standing still']);
+  expect(fold().text()).toBe('Show 4 that are fine');
+});
+
 it('keeps the lines of a message, and shows it as text with nothing hidden', async () => {
-  await checked(check('projects standing still', 'warn', '1 project stands still\n  <img src=x>\u202Eevil: ai-office project resume <id>'));
+  await checked(check('projects standing still', 'ok', '1 project stands still\n  <img src=x>\u202Eevil: ai-office project resume <id>'));
   expect(page.get('.message').element.textContent).toBe('1 project stands still\n  <img src=x>⟨U+202E⟩evil: ai-office project resume <id>');
   expect(page.find('img').exists()).toBe(false);
 });
