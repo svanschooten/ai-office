@@ -9,13 +9,15 @@ import {
 import type { InboxMessage } from '@svanschooten/ai-office-core/message-bus';
 import type { ProjectCheckpoints } from './checkpoints';
 import type { CeoContext } from './context';
+import type { Routines } from './routines';
 
 type NotificationSettings = CeoContext['globalConfig']['notifications'];
 
 export class OfficeNotifications {
   constructor(
     private readonly ctx: CeoContext,
-    private readonly checkpoints: Pick<ProjectCheckpoints, 'waiting'>
+    private readonly checkpoints: Pick<ProjectCheckpoints, 'waiting'>,
+    private readonly routines: Pick<Routines, 'approving'>
   ) {}
 
   async read(): Promise<{
@@ -28,9 +30,12 @@ export class OfficeNotifications {
 
   /** Those of the kinds that are switched on, the oldest first. */
   private async list({ kinds }: NotificationSettings) {
+    // Nothing to ask the user where a routine is about to approve it
+    const approving = await this.routines.approving();
     const all: Notification[] = [
-      ...this.teams(),
-      ...this.plans(),
+      ...[...this.teams(), ...this.plans()].filter(
+        ({ projectId }) => !approving.has(projectId ?? '')
+      ),
       ...(await this.staff()),
       ...(await this.reached()),
       ...(await this.messages()),

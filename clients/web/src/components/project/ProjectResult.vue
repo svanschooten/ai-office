@@ -10,8 +10,9 @@ import RelTime from '@/components/RelTime.vue';
 import SettingsDialog from '@/components/settings/SettingsDialog.vue';
 import { useAction } from '@/lib/action';
 import ChangeForm from './ChangeForm.vue';
+import JobAnswer from './JobAnswer.vue';
 
-const props = defineProps<{ project: Pick<Project, 'id' | 'name' | 'status' | 'acceptedAt'> }>();
+const props = defineProps<{ project: Pick<Project, 'id' | 'name' | 'kind' | 'status' | 'acceptedAt'> }>();
 
 const open = ref(false);
 const text = ref('');
@@ -32,6 +33,7 @@ const accept = () => {
 
 <template>
   <div v-if="project.status === 'completed'" class="result">
+    <JobAnswer v-if="project.kind === 'job'" :project-id="project.id" />
     <p>
       <component :is="project.acceptedAt ? PackageCheck : PackageOpen" aria-hidden="true" />
       <span v-if="project.acceptedAt">You accepted the result <RelTime :at="project.acceptedAt" />.</span>
@@ -45,7 +47,7 @@ const accept = () => {
     <SettingsDialog
       v-model:open="open"
       :title="`Ask for a change in ${project.name ?? project.id}`"
-      description="The project goes on at once, with the same team and without a new plan to approve. It is completed again when the change is made."
+      :description="`${project.kind === 'job' ? 'The job goes on at once' : 'The project goes on at once, with the same team and without a new plan to approve'}. It is completed again when the change is made.`"
     >
       <ChangeForm v-model:text="text" :project="project" @asked="open = false" @cancel="open = false" />
     </SettingsDialog>
@@ -54,6 +56,6 @@ const accept = () => {
 
 <style scoped>
 .result { display: grid; gap: var(--space-2); }
-p { display: flex; align-items: center; gap: 6px; margin: 0; }
-p svg { width: 16px; height: 16px; flex: none; }
+.result > p { display: flex; align-items: center; gap: 6px; margin: 0; }
+.result > p svg { width: 16px; height: 16px; flex: none; }
 </style>

@@ -51,7 +51,7 @@ const team = computed(() => snapshot.data.value?.workers.filter(w => w.projectId
         </TabsContent>
 
         <TabsContent value="messages" class="tab-panel">
-          <ProjectMessages :project-id="id" />
+          <ProjectMessages :project-id="id" :job="project.kind === 'job' ? project : undefined" />
         </TabsContent>
 
         <TabsContent value="team" class="tab-panel">

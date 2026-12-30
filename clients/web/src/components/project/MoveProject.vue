@@ -15,7 +15,7 @@ import { UNDER_WAY } from '@/lib/states';
 import ProjectPause from './ProjectPause.vue';
 
 const props = defineProps<{
-  project: Pick<Project, 'id' | 'name' | 'status' | 'rootDirectory'>;
+  project: Pick<Project, 'id' | 'name' | 'kind' | 'status' | 'rootDirectory'>;
   small?: boolean;
 }>();
 
@@ -44,7 +44,8 @@ async function move() {
   const accepted = accept();
   let moved = false;
   await run(async () => {
-    if (!told) {
+    // A small job keeps nothing in its folder
+    if (!told && props.project.kind !== 'job') {
       // What is wrong with the folder itself, the daemon says when it is sent
       const found = await api.getFolders({ path: rootDirectory }).catch(() => undefined);
       if (found !== undefined && found.refused === undefined && found.holds !== id) {
@@ -72,10 +73,10 @@ async function move() {
   <SettingsDialog
     v-model:open="open"
     :title="`Change the folder of ${project.name ?? project.id}`"
-    description="The office moves no files. First move or copy the folder yourself, with .ai-office in it, then say here where it is. Its workers, tasks and plan stay."
+    :description="`The office moves no files. First move or copy the folder yourself${project.kind === 'job' ? '' : ', with .ai-office in it'}, then say here where it is. ${project.kind === 'job' ? 'Its worker stays' : 'Its workers, tasks and plan stay'}.`"
   >
     <div v-if="underWay" class="stack-3">
-      <p>This project is under way. Pause it first, so that nobody works in the old folder.</p>
+      <p>{{ project.kind === 'job' ? 'This job' : 'This project' }} is under way. Pause it first, so that nobody works in the old folder.</p>
       <ErrorNote :error="pauseError" />
       <div class="actions">
         <button type="button" class="button ghost" @click="open = false">Cancel</button>

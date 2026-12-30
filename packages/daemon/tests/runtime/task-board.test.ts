@@ -1294,6 +1294,7 @@ describe('task board', () => {
       expect(await escalations()).toBe(0);
       expect(await jobs()).toHaveLength(1);
       expect((await jobs())[0]!.markdown).toContain('ai-office job continue');
+      expect((await jobs())[0]!.metadata).toMatchObject({ jobStopped: 'p1' });
 
       await board.giveJob('p1', ada.workerId, 'Sum it up');
       await board.start(ada, 'T1');

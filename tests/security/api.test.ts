@@ -52,6 +52,7 @@ const resourceOf: Record<string, string> = {
   playbooks: 'playbook',
   'message-templates': 'messageTemplate',
   'staff-requests': 'staff',
+  routines: 'routine',
 };
 
 /** A route's path with real ids in it, where the office has them. */
@@ -208,7 +209,14 @@ beforeAll(async () => {
   const notes = path.join(root, notesPath('writer-1'));
   fs.mkdirSync(path.dirname(notes), { recursive: true });
   fs.writeFileSync(notes, 'The port is 8080.');
+  const routine = await json('post', '/routines', {
+    name: 'Weekly',
+    description: 'Sum it up',
+    rootDirectory: root,
+    schedule: { at: ['08:00'] },
+  });
   ids = {
+    routine: routine.id,
     project: projectId,
     notes: path.basename(notes, '.md'),
     worker: await first('/workers'),
@@ -392,6 +400,15 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /tokens': { name: 'x', scopes: ['read'] },
   'post /jobs': { description: 'x', rootDirectory: '/tmp/x' },
   'post /jobs/:id/continue': { note: 'x' },
+  'post /routines': {
+    name: 'x',
+    description: 'x',
+    rootDirectory: '/tmp/x',
+    schedule: { at: ['08:00'] },
+  },
+  'patch /routines/:id': { name: 'x' },
+  'post /routines/:id/resume': {},
+  'post /routines/:id/run': {},
   'post /projects': { description: 'x', rootDirectory: '/tmp/x' },
   'post /folders': { path: '/tmp/x' },
   'patch /projects/:id': { name: 'x' },

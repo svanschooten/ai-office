@@ -179,5 +179,7 @@ export interface InboxItem {
 /**
  * `connect_provider`: no backend answers. `connect_search`: `web_search`
  * doesn't work. `restart`: settings wait for one.
+ * `continue_job`: its small job stopped, and waits for the user.
  */
-export type InboxAction = 'connect_provider' | 'connect_search' | 'restart';
+export type InboxAction =
+  'connect_provider' | 'connect_search' | 'restart' | 'continue_job';

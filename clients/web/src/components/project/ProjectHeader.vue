@@ -6,6 +6,7 @@ import { ref } from 'vue';
 import { api, may } from '@/api/client';
 import ActionDialog from '@/components/ActionDialog.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
+import JobBadge from '@/components/JobBadge.vue';
 import StateBadge from '@/components/StateBadge.vue';
 import CancelProject from '@/components/project/CancelProject.vue';
 import MoveProject from '@/components/project/MoveProject.vue';
@@ -21,7 +22,7 @@ const archive = () => api.postProjectsByIdArchive(props.project.id);
 <template>
   <div class="page-head">
     <div class="grow">
-      <h1>{{ project.name ?? 'Unnamed project' }}</h1>
+      <h1>{{ project.name ?? 'Unnamed project' }} <JobBadge v-if="project.kind === 'job'" /></h1>
       <p class="sub row">
         <span class="mono">{{ project.id }}</span>
         <FolderOpen aria-hidden="true" class="inline-icon" />
@@ -35,7 +36,7 @@ const archive = () => api.postProjectsByIdArchive(props.project.id);
       v-if="may('approve') && ENDED.includes(project.status)"
       label="Archive"
       :title="`Archive ${project.name ?? project.id}?`"
-      description="Its team is let go and it leaves the list. Its files stay where they are."
+      :description="`Its ${project.kind === 'job' ? 'worker' : 'team'} is let go and it leaves the list. Its files stay where they are.`"
       variant="danger"
       :action="archive"
     >

@@ -60,6 +60,20 @@ export interface EventDataMap {
   'project.status_reported': StatusReport;
   'project.manager_lost': { workerId: string; reason: string };
 
+  /** You changed a routine; `stopped` is by the office. */
+  'routine.changed': {
+    routine: string;
+    name: string;
+    what: 'added' | 'changed' | 'paused' | 'resumed' | 'removed' | 'stopped';
+  };
+  /** A run started, ended or was skipped. */
+  'routine.run': {
+    routine: string;
+    run: number;
+    outcome: string;
+    note?: string | undefined;
+  };
+
   'task.created': TaskEventData;
   'task.updated': TaskEventData;
   /** The checks of a task ran, when it was handed in. */
@@ -357,6 +371,8 @@ export const EVENT_TYPES = [
   'project.archived',
   'project.status_reported',
   'project.manager_lost',
+  'routine.changed',
+  'routine.run',
   'task.created',
   'task.updated',
   'task.checks',
