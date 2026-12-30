@@ -1021,6 +1021,26 @@ const FURNITURE: Piece[] = [
       }
     },
   },
+  // With a parcel per completed project that waits for you to look at it
+  ...[0, 1, 2, 3].map(
+    (parcels): Piece => ({
+      name: parcels === 0 ? 'delivery' : `delivery-${parcels}`,
+      footprint: { w: 2.2, d: 0.9 },
+      draw: (img, P) => {
+        for (const [x, y] of [[0.05, 0.05], [2.05, 0.05], [0.05, 0.75], [2.05, 0.75]] as const) box(img, P, x, y, 0, 0.1, 0.1, 13, { top: 'metal' });
+        box(img, P, 0, 0, 13, 2.2, 0.9, 3, { top: 'deskTop', left: 'wood', right: 'wood', edge: true });
+        for (const [x, y, size, high] of ([[0.2, 0.22, 0.5, 12], [0.9, 0.3, 0.4, 9], [1.5, 0.18, 0.52, 14]] as const).slice(0, parcels)) {
+          box(img, P, x, y, 16, size, size, high, { top: 'paper', edge: true });
+          // A ribbon over its middle, and down its sides
+          const [a, b, z] = [size * 0.4, size * 0.6, 16 + high];
+          poly(img, [P(x + a, y, z), P(x + b, y, z), P(x + b, y + size, z), P(x + a, y + size, z)], M('trim', 2));
+          poly(img, [P(x, y + a, z), P(x + size, y + a, z), P(x + size, y + b, z), P(x, y + b, z)], M('trim', 2));
+          poly(img, [P(x + a, y + size, 16), P(x + b, y + size, 16), P(x + b, y + size, z), P(x + a, y + size, z)], M('trim', 1));
+          poly(img, [P(x + size, y + a, 16), P(x + size, y + b, 16), P(x + size, y + b, z), P(x + size, y + a, z)], M('trim', 1));
+        }
+      },
+    })
+  ),
   // For mail that can't be delivered
   ...[false, true].map(
     (full): Piece => ({
@@ -1652,6 +1672,7 @@ const PLANS: Plan[] = [
       point('reception', 'furniture', 4, 3.5, [prop('sprite', 'reception'), prop('opens', 'note')]),
       point('mail room', 'furniture', 0.1, 6.1, [prop('sprite', 'mailroom'), prop('opens', 'mail')]),
       point('undeliverable mail', 'furniture', 0.2, 8.25, [prop('sprite', 'bin'), prop('opens', 'mail')]),
+      point('delivery table', 'furniture', 8.4, 5.2, [prop('sprite', 'delivery'), prop('opens', 'delivery')]),
       point('sofa', 'furniture', 4.6, 5.8, [prop('sprite', 'sofa-sw')]),
       point('low table', 'furniture', 5, 7.3, [prop('sprite', 'low-table')]),
       point('plant', 'furniture', 0.2, 0.3, [prop('sprite', 'plant')]),
