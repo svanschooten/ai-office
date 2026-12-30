@@ -27,6 +27,7 @@ import { migration026 } from './026-ignore-changes';
 import { migration027 } from './027-accepted';
 import { migration028 } from './028-on-computer';
 import { migration029 } from './029-small-jobs';
+import { migration030 } from './030-routines';
 
 /** A numbered schema change. Never edit one that has shipped; add a new one. */
 export interface Migration {
@@ -66,4 +67,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration027,
   migration028,
   migration029,
+  migration030,
 ];

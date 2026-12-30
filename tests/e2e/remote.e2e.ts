@@ -476,6 +476,34 @@ describe('the CLI against a remote office', () => {
     await cli('project', 'cancel', id);
   });
 
+  it('has a small job done at set times', async () => {
+    const folder = path.join(office.work, 'weekly');
+    fs.mkdirSync(folder);
+    const { id } = await cli(
+      'routine',
+      'add',
+      'Sum it up',
+      '--every',
+      'monday',
+      '--at',
+      '8:00',
+      '--dir',
+      folder
+    );
+    expect(await cli('routine', 'list')).toMatchObject([{ id, status: 'on' }]);
+    expect((await cli('routine', 'pause', id)).nextAt).toBeUndefined();
+    const { projectId } = await cli('routine', 'run', id);
+    await cli('project', 'cancel', projectId);
+    await cli('routine', 'resume', id);
+    expect(await cli('routine', 'edit', id, '--at', '9:00')).toMatchObject({
+      schedule: { at: ['09:00'], weekdays: ['monday'] },
+    });
+    expect(await cli('routine', 'show', id)).toMatchObject({
+      runs: [{ number: 1, projectId }],
+    });
+    await cli('routine', 'remove', id);
+  });
+
   it('manages tokens and the audit log', async () => {
     await cli('backend', 'usage');
     const tokens = await cli<{ id: string; name: string }[]>('token', 'list');

@@ -79,6 +79,7 @@ import {
 } from './context';
 import { ProjectLifecycle } from './projects';
 import { SmallJobs } from './jobs';
+import { Routines } from './routines';
 import { TeamHiring } from './hiring';
 import { TeamProposals } from './team-proposals';
 import { OfficeInbox } from './inbox';
@@ -151,6 +152,7 @@ export class CEOWorker extends BaseAgent {
   private readonly context: CeoContext;
   readonly projects: ProjectLifecycle;
   readonly jobs: SmallJobs;
+  readonly routines: Routines;
   readonly hiring: TeamHiring;
   readonly proposals: TeamProposals;
   readonly inbox: OfficeInbox;
@@ -287,6 +289,7 @@ export class CEOWorker extends BaseAgent {
     );
     this.projects = new ProjectLifecycle(this.context, this.projectManager);
     this.jobs = new SmallJobs(this.context, this.projects);
+    this.routines = new Routines(this.context, this.projects, this.jobs);
     this.inbox = new OfficeInbox(this.context);
     this.notifications = new OfficeNotifications(this.context);
     this.requests = new CeoRequests({

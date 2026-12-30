@@ -14,6 +14,7 @@ import type {
   ProjectService,
 } from '@svanschooten/ai-office-core/services';
 import type { Task, TaskBoard } from '@svanschooten/ai-office-core/tasks';
+import type { RoutineService } from '@svanschooten/ai-office-core/routines';
 import type { SavePointService } from '@svanschooten/ai-office-core/save-points';
 import type { ProposalService } from '@svanschooten/ai-office-core/team-proposal';
 import type { AgentMessage } from '@svanschooten/ai-office-core/types';
@@ -46,6 +47,8 @@ export interface CeoApi {
   projects: ProjectService;
   /** Behind `/jobs`. */
   jobs: JobService;
+  /** Behind `/routines`. */
+  routines: RoutineService;
   inbox: InboxService;
   notifications: Pick<OfficeNotifications, 'read'>;
   hiring: HiringService;

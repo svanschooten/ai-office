@@ -363,6 +363,16 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     );
   }
 
+  /** Refuse a folder that isn't there. */
+  requireFolder(folder: string): void {
+    requireDirectory(folder);
+  }
+
+  /** Refuse one with files the office follows, unless the user accepts them. */
+  requireSeen(folder: string, accepted: boolean | undefined): void {
+    if (accepted !== true) requireNoOfficeFiles(folder);
+  }
+
   /** Refuse a folder that a small job can't be done in. */
   requireJobFolder(folder: string, accepted: boolean | undefined): void {
     requireDirectory(folder);

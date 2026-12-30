@@ -2,6 +2,12 @@
  * What the API shows of each resource. A field that isn't named here never
  * leaves the office, whatever the internal object holds.
  */
+import {
+  ROUTINE_KINDS,
+  ROUTINE_STATUSES,
+  RUN_OUTCOMES,
+  WEEKDAYS,
+} from '@svanschooten/ai-office-core/routines';
 import { EDITOR_IDS } from '@svanschooten/ai-office-core/desktop';
 import {
   NOTIFICATION_KIND_IDS,
@@ -90,6 +96,75 @@ export const ProjectResource = z
     updatedAt: z.string(),
   })
   .meta({ id: 'Project' });
+
+/** By the clock of the office's computer; every day when it names none. */
+export const ScheduleResource = z
+  .strictObject({
+    /** `HH:MM`, one or more. */
+    at: z
+      .array(z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'is not a time'))
+      .min(1)
+      .max(24),
+    weekdays: z.array(z.enum(WEEKDAYS)).min(1).max(7).optional(),
+    /** From 1 to 31; the last day of a month that is shorter. */
+    monthDays: z
+      .array(z.number().int().min(1).max(31))
+      .min(1)
+      .max(31)
+      .optional(),
+  })
+  .meta({ id: 'Schedule' });
+
+const RunBudget = z.object({
+  tokens: z.number().optional(),
+  cost: z.number().optional(),
+});
+
+export const RoutineRunResource = z
+  .object({
+    /** From 1, within its routine. */
+    number: z.number().int(),
+    routineId: z.string(),
+    /** The time it was for; unset when you started it. */
+    dueAt: z.string().optional(),
+    startedAt: z.string(),
+    endedAt: z.string().optional(),
+    outcome: z.enum(RUN_OUTCOMES),
+    /** The job or project that it made. */
+    projectId: z.string().optional(),
+    /** Why it went wrong or was skipped. */
+    note: z.string().optional(),
+    /** What its models used, input and output. */
+    tokens: z.number(),
+    /** In US dollars, where the models have a price. */
+    cost: z.number(),
+  })
+  .meta({ id: 'RoutineRun' });
+
+export const RoutineResource = z
+  .object({
+    /** `R1`, `R2`, … */
+    id: z.string(),
+    name: z.string(),
+    kind: z.enum(ROUTINE_KINDS),
+    description: z.string(),
+    rootDirectory: z.string(),
+    schedule: ScheduleResource,
+    /** What one run may use; `budgets.job` for a small job without. */
+    budget: RunBudget.optional(),
+    position: z.string().optional(),
+    backend: z.string().optional(),
+    model: z.string().optional(),
+    /** `stopped` is by the office, after runs that went wrong. */
+    status: z.enum(ROUTINE_STATUSES),
+    /** Runs in a row that went wrong. */
+    failures: z.number().int(),
+    /** Unset when it isn't on. */
+    nextAt: z.string().optional(),
+    lastRun: RoutineRunResource.optional(),
+    createdAt: z.string(),
+  })
+  .meta({ id: 'Routine' });
 
 const TeamSlot = z
   .object({

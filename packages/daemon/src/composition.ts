@@ -414,6 +414,13 @@ export function createOffice(
     });
   }
 
+  // A run of a routine may be done, or have a team or plan to approve
+  events.subscribe(event => {
+    if (event.type.startsWith('project.') || event.type === 'team.proposed') {
+      ceo.routines.projectChanged();
+    }
+  });
+
   const stalls = new StallMonitor({
     database,
     messageBus,
@@ -607,6 +614,7 @@ export function createOffice(
     playbooks.watch();
     reloader.watch();
     stalls.start();
+    ceo.routines.start();
     // A model of the user's own is tried at once, so they hear that it can't
     // be loaded now rather than at the first search
     if (
@@ -634,6 +642,7 @@ export function createOffice(
         },
       ],
       ['stop looking for stalled projects', () => stalls.close()],
+      ['stop starting routines', () => ceo.routines.close()],
       ['stop watching the settings', () => reloader.close()],
       ['stop watching the positions', () => templates.close()],
       ['stop watching the playbooks', () => playbooks.close()],

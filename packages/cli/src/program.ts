@@ -20,6 +20,7 @@ import { registerPlaybookCommands } from './commands/playbook';
 import { registerPositionCommands } from './commands/position';
 import { registerSessionCommands } from './commands/session';
 import { registerJobCommands } from './commands/job';
+import { registerRoutineCommands } from './commands/routine';
 import { registerProjectCommands } from './commands/project';
 import { registerFileCommands } from './commands/file';
 import { registerSavePointCommands } from './commands/save-point';
@@ -90,6 +91,7 @@ export function buildCli(
     registerOfficeCommands,
     registerProjectCommands,
     registerJobCommands,
+    registerRoutineCommands,
     registerFolderCommands,
     registerApprovalCommands,
     registerCeoCommands,

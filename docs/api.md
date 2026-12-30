@@ -111,6 +111,20 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /jobs/{id}/continue` | Have a small job that stopped go on, with an answer or budget | `approve` | `note?` `more?` |
 | `POST /jobs/{id}/to-project` | Make a small job that is too large a project with a team | `approve` |  |
 
+## Routines
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `GET /routines` | The routines, each with its next time and last run | `read` | `?cursor?` `?limit?` |
+| `POST /routines` | Have a small job or a project done at set times | `approve` | `name` `kind?` `description` `rootDirectory` `schedule` `budget?` `position?` `backend?` `model?` `acceptOfficeFiles?` |
+| `GET /routines/{id}` | A routine | `read` |  |
+| `PATCH /routines/{id}` | Change a routine, from its next run on | `approve` | `name?` `description?` `rootDirectory?` `schedule?` `budget?` `position?` `backend?` `model?` `acceptOfficeFiles?` |
+| `DELETE /routines/{id}` | Remove a routine and its history; what its runs made stays | `approve` |  |
+| `GET /routines/{id}/runs` | The runs of a routine with what they used, the newest first | `read` | `?cursor?` `?limit?` |
+| `POST /routines/{id}/pause` | Pause a routine; a run that is at work goes on | `approve` |  |
+| `POST /routines/{id}/resume` | Have a routine go on from its next time | `approve` | `acceptOfficeFiles?` |
+| `POST /routines/{id}/run` | Start a run now, also of a routine that is paused | `approve` | `acceptOfficeFiles?` |
+
 ## desktop
 
 | Route | What | Scope | Takes |
