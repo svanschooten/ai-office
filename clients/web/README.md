@@ -19,7 +19,7 @@ The web UI of [AI.Office](https://github.com/svanschooten/ai-office): the office
 | Audit | The hash-chained event log and its verification |
 | Settings (admin) | Backends (add, change, test, models, remove, connect Anthropic or OpenAI), the CEO's model, position templates as a form or as YAML, message templates with a preview, the search service behind `web_search`, `config.yaml` as a form with a safe restart, the names of workers, the signed-in browsers and access tokens, and the health and log of the office |
 
-The bell in the top bar says what you are told of while you look elsewhere, and how: a popup, a sound and the number in the title of the tab ([more](../../docs/operations.md#be-told-what-waits-for-you)).
+The bell in the top bar says what you are told of while you look elsewhere, and how: a popup, a sound and the number in the title of the tab ([more](../../docs/guides/notifications.md)).
 
 The theme switch in the top bar picks **Cyber** or **Retro**, and light, dark or the system's mode; the browser remembers it.
 
