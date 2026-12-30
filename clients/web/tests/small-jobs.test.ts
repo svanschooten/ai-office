@@ -30,6 +30,7 @@ vi.mock('@/api/queries', () => ({
   usePlan: none,
   useAnswers: none,
   useSnapshot: none,
+  useTeam: () => ref([]),
   useUsage: none,
   useThreads: none,
   useThread: none,
