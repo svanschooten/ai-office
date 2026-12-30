@@ -396,7 +396,10 @@ export function registerProjectCommands(program: Command, run: Runner) {
                   projects.map(p => ({
                     ID: p.id,
                     Name: p.name ?? 'Unnamed',
-                    Status: p.status,
+                    Status:
+                      p.acceptedAt === undefined
+                        ? p.status
+                        : `${p.status} (accepted)`,
                     Updated: p.updatedAt,
                   }))
                 ),

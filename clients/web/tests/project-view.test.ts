@@ -204,6 +204,11 @@ describe('the head of a project page', () => {
 });
 
 describe('the overview of a project', () => {
+  it('has the result once it is completed', () => {
+    expect(open().part('ProjectResult')).toHaveLength(0);
+    expect(open({ status: 'completed' }).view.text()).toContain('Is the result as you want it?');
+  });
+
   it('has the brief, and what waits: the team, or the plan as it was shown', () => {
     staff.value = [{ id: 's1' }, { id: 's2' }] as StaffRequest[];
     const proposed = open({ status: 'proposed', details: 'With _cups_' });
