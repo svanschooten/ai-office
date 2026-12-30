@@ -1096,6 +1096,8 @@ export type RestorePreview = {
       | 'done'
       | 'cancelled';
   }>;
+  stays: Array<string>;
+  staysCount: number;
   blocked: Array<string>;
   version: string;
 };

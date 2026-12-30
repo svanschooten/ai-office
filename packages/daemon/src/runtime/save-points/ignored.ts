@@ -173,6 +173,16 @@ async function withRules<T>(
   }
 }
 
+/** Which of these files the rules of a moment ignore. */
+export function ignoredBy(
+  git: Git,
+  scratch: string,
+  rules: Rules,
+  files: readonly string[]
+): Promise<Set<string>> {
+  return withRules(git, scratch, rules, ignored => ignored(files));
+}
+
 async function newlyHidden(
   root: string,
   was: Ignored,
