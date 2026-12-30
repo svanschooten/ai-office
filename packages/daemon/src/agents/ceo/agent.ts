@@ -49,7 +49,7 @@ import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
 import { ProjectManager } from './project-manager';
 import type { PositionCatalog } from '@svanschooten/ai-office-core/config/positions';
 import { type PlaybookCatalog } from '../worker/playbook-pins';
-import { WorkerInstance } from '../worker/instance';
+import { WorkerInstance, type IdleChoice } from '../worker/instance';
 import { WorkerSpawner } from '../worker/spawner';
 import type {
   ExecutionService,
@@ -229,7 +229,11 @@ export class CEOWorker extends BaseAgent {
       board: this.board,
       messageTemplates,
       onTerminated: id => this.onWorkerTerminated(id),
-      mayRetire: config => this.mayRetireWorker(config),
+      whenIdle: config => this.whenIdle(config),
+      onResting: (id, projectId) => {
+        this.office.removeWorker(id);
+        void this.projects.wakeTeam(projectId);
+      },
     });
     this.context = new CeoContext({
       office: deps.office,
@@ -388,27 +392,29 @@ export class CEOWorker extends BaseAgent {
   /**
    * An idle worker is not retired while its project only waits: for the
    * user, or for a team slot. A project manager stays while its project
-   * lasts.
+   * lasts. The team of a completed project rests: it goes on, with what it
+   * remembers, when the user asks for a change.
    */
-  private mayRetireWorker(config: {
+  private whenIdle(config: {
     position: string;
     role?: 'worker' | 'project_manager' | undefined;
     current_project?: string | undefined;
-  }): boolean {
+  }): IdleChoice {
     const projectId = config.current_project;
-    if (projectId === undefined) return true;
+    if (projectId === undefined) return 'leave';
     const status = this.office.getProject(projectId)?.status;
+    if (status === 'completed') return 'rest';
     if (
       isProjectManager(config) &&
       status !== undefined &&
       !FINAL_PROJECT_STATES.includes(status)
     ) {
-      return false;
+      return 'stay';
     }
     if (status === 'awaiting_plan_approval' || status === 'paused') {
-      return false;
+      return 'stay';
     }
-    return this.office.admission(projectId) !== 'queued';
+    return this.office.admission(projectId) === 'queued' ? 'stay' : 'leave';
   }
 
   isRunning(): boolean {

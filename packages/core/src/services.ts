@@ -36,6 +36,17 @@ export interface ProjectService {
   pauseProject(id: ProjectId): Promise<Project>;
   cancelProject(id: ProjectId): Promise<Project>;
   archiveProject(id: ProjectId): Promise<Project>;
+  /** The user is content with the result of a completed project. */
+  acceptProject(id: ProjectId): Promise<Project>;
+  /**
+   * Have a completed project go on with a change the user asks for. `more` is
+   * what it may use for that, on top of what it used so far.
+   */
+  askForChange(
+    id: ProjectId,
+    change: string,
+    more?: Pick<ProjectBudget, 'tokens' | 'cost'>
+  ): Promise<{ project: Project; taskId: string }>;
   setProjectBudget(id: ProjectId, budget: ProjectBudget): Promise<Project>;
   deleteProject(id: ProjectId): Promise<void>;
   resumeProject(id: ProjectId): Promise<void>;

@@ -9,7 +9,7 @@ import { readManifest } from '@svanschooten/ai-office-core/project-document';
 import { shownQuestions } from '@svanschooten/ai-office-core/project-questions';
 import { ConflictError } from '@svanschooten/ai-office-core/errors';
 import { Outcome, Runner } from '../action';
-import { budgetOf, budgetOptions, spendLines } from '../budget';
+import { budgetOf, budgetOptions, positive, spendLines } from '../budget';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';
 import { printable, table } from '../format';
@@ -24,7 +24,7 @@ function summary(project: Project): string[] {
   return [
     chalk.bold(`Project: ${project.name ?? 'Unnamed'}`),
     `ID: ${project.id}`,
-    `Status: ${chalk.cyan(project.status)}`,
+    `Status: ${chalk.cyan(project.status)}${project.acceptedAt === undefined ? '' : ` (accepted ${project.acceptedAt})`}`,
     `Directory: ${project.rootDirectory}`,
     `Created: ${project.createdAt}`,
     `Updated: ${project.updatedAt}`,
@@ -176,6 +176,68 @@ async function move(
   };
 }
 
+/** Ask for a change, once the user has seen what it may cost. */
+async function change(
+  context: CommandContext,
+  given: string,
+  id: string | undefined,
+  { tokens, cost }: { tokens?: number; cost?: number }
+): Promise<Outcome> {
+  const projectId = await context.requireProject(id);
+  const text = await context.text(given);
+  const found = await context.client.getProjectsById(projectId);
+  if (found.status !== 'completed') {
+    throw new ConflictError(
+      `The project is ${found.status}: you can ask for a change once it is completed. Until then, tell its manager: ai-office message send pm:${projectId} "<your message>"`
+    );
+  }
+  const usage = await context.client.getUsage({ project: projectId });
+  for (const line of spendLines(usage)) context.info(line);
+  const limits = [
+    ...(cost === undefined ? [] : [`$${cost}`]),
+    ...(tokens === undefined ? [] : [`${tokens} tokens`]),
+  ].join(' and ');
+  const { limit } = usage.budget ?? {};
+  const limited = limit?.tokens !== undefined || limit?.cost !== undefined;
+  context.info(
+    limits !== ''
+      ? `The change may use ${limits} more.`
+      : limited
+        ? 'The change may use what is left of the budget. Give it more with --cost or --tokens.'
+        : 'There is no limit to what the change may use. Set one with --cost or --tokens.'
+  );
+  return context.ifConfirmed(
+    `have the team of ${found.name ?? projectId} go on with this change`,
+    async () => {
+      const data = await context.client.postProjectsByIdChange(projectId, {
+        change: text,
+        ...(limits === '' ? {} : { more: { tokens, cost } }),
+      });
+      const office = await context.client
+        .getOfficeStatus()
+        .catch(() => undefined);
+      const waits =
+        office?.scheduler.queuedProjects.includes(projectId) === true;
+      return {
+        data,
+        text:
+          data.project.status === 'paused'
+            ? [
+                chalk.yellow(
+                  `The change is on the board as ${data.taskId}, but the project has no project manager any more. Approve a new one: ai-office inbox list`
+                ),
+              ]
+            : [
+                chalk.green(
+                  `${waits ? 'The team goes on once another team is done: as many as may (max_concurrent_teams) are at work now.' : 'The team goes on.'} The change is on the board as ${data.taskId}.`
+                ),
+                `Follow it with: ai-office task show ${data.taskId}`,
+              ],
+      };
+    }
+  );
+}
+
 /** `project <verb> [id]` that does one thing to the project. */
 const ACTIONS = [
   [
@@ -201,6 +263,12 @@ const ACTIONS = [
     'Call off a project for good: work stops, workers leave, files and history stay',
     'cancelled',
     (c: ApiClient, id: string) => c.postProjectsByIdCancel(id),
+  ],
+  [
+    'accept',
+    'Accept the result of a completed project',
+    'accepted',
+    (c: ApiClient, id: string) => c.postProjectsByIdAccept(id),
   ],
   [
     'archive',
@@ -300,6 +368,14 @@ export function registerProjectCommands(program: Command, run: Runner) {
                   ),
                 ]
               : []),
+            ...(found.status === 'completed' && found.acceptedAt === undefined
+              ? [
+                  '',
+                  chalk.yellow(
+                    `It is completed. Accept the result with: ai-office project accept ${found.id}, or have something changed: ai-office project change "<what to change>" ${found.id}`
+                  ),
+                ]
+              : []),
           ],
         };
       })
@@ -372,6 +448,23 @@ export function registerProjectCommands(program: Command, run: Runner) {
         })
       );
   }
+
+  project
+    .command('change')
+    .description('Ask for a change in a completed project, which then goes on')
+    .argument('<change>', 'What to change, or - to read it from stdin')
+    .argument('[id]', ID_ARGUMENT)
+    .option(
+      '--tokens <number>',
+      'Tokens it may use, on top of what the project used',
+      positive
+    )
+    .option(
+      '--cost <dollars>',
+      'What it may cost, on top of what the project cost',
+      positive
+    )
+    .action(run.action(change));
 
   project
     .command('move')

@@ -156,7 +156,8 @@ export class TaskMessages {
   async tellManager(
     projectId: ProjectId,
     from: string,
-    message: Pick<Message, 'subject' | 'markdown' | 'metadata'>
+    message: Pick<Message, 'subject' | 'markdown' | 'metadata'>,
+    intent: 'inform' | 'delegate' = 'inform'
   ): Promise<string | undefined> {
     const id = newId();
     try {
@@ -164,7 +165,7 @@ export class TaskMessages {
         id,
         from: from === 'system' ? 'ceo' : (from as Address),
         to: `pm:${projectId}`,
-        intent: 'inform',
+        intent,
         ...message,
         projectId,
         metadata: { ...message.metadata, projectId },

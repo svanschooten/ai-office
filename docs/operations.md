@@ -198,6 +198,27 @@ The new folder has to be one a new project could have ([project folders](../SCHE
 
 In the API it is `PATCH /api/v1/projects/<id>` with `{"rootDirectory": "/new/folder"}`. For a folder with such files it answers `confirmation_required` and lists them; send `"acceptOfficeFiles": true` as well once you have looked. A token limited to projects can't move one.
 
+## Accept a result, or ask for a change
+
+A project is complete when its project manager says so and the required checks pass. Look at the result, then accept it, or have something changed:
+
+```bash
+ai-office project accept
+```
+
+```bash
+ai-office project change "Make the header blue, and add a contact page" --cost 1
+```
+
+You don't have to do either: a completed project stays complete, and can be archived. Accepting notes that you are content, and when.
+
+Asking for a change makes the project go on at once, without a new plan to approve:
+
+- It first shows what the project spent, and what the change may use. `--cost` and `--tokens` are on top of what was spent so far. Without them the change may use what is left of the budget, or has no limit when the project has none.
+- Your words become a task on the board, and the project manager gets them. The project isn't complete again before that task is closed. To call the change off, run `ai-office task cancel <id>`, and have the manager complete the project.
+- The team comes back with what it remembers. Until then its workers stay with the project, and use no model. If the project manager has left, the project pauses, and your inbox has the new one to approve.
+- For a large change with a plan of its own, create a new project in the same folder once this one is archived.
+
 ## A project's files
 
 See what the team made, also when the office is on another machine:
@@ -246,7 +267,7 @@ ai-office save-point restore S3
 - Files that a save point left out stay as they are, also when they would be saved now: ignored then and no longer, too large then, or in a git repository of their own. It names them first.
 - Files get the permissions they had. Empty folders don't come back.
 - The tasks go along: one that was finished after the save point, or that someone was working on, is open again. The project manager and the owners of those tasks hear of it when you resume the project.
-- A completed project can be compared, not taken back.
+- A completed project can be compared, not taken back. If you want that, [ask for a change](#accept-a-result-or-ask-for-a-change) first, then pause it.
 - What happened outside the files, such as a changed database, stays as it is.
 
 They are made with git, in `save-points` in the office's home folder. A project needs no git for it, and one that has it keeps its own history, branches and settings as they are. Not in a save point are:

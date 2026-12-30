@@ -225,6 +225,37 @@ describe('the project of a folder', () => {
     expect(again.code).toBe(EXIT.conflict);
   });
 
+  it('accepts a result, or asks for a change once that is confirmed', async () => {
+    const early = await run(at('site'), ['project', 'change', 'Bluer']);
+    expect(early.code).toBe(EXIT.conflict);
+    expect(early.err).toContain(`message send pm:${site}`);
+
+    app.office.getProject(site)!.status = 'completed';
+    const status = await run(at('site'), ['project', 'status']);
+    expect(status.out).toContain(`project accept ${site}`);
+    const accepted = await run(at('site'), ['project', 'accept']);
+    expect(accepted.out).toContain(`Project ${site} accepted.`);
+    expect((await run(at('site'), ['project', 'status'])).out).toContain(
+      '(accepted '
+    );
+
+    const change = ['project', 'change', 'Bluer', '--cost', '0.5'];
+    const unconfirmed = await run(at('site'), change);
+    expect(unconfirmed.code).toBe(EXIT.usage);
+    expect(unconfirmed.out).toContain('The change may use $0.5 more.');
+    expect(app.office.getProject(site)!.status).toBe('completed');
+
+    app.office.setMaxConcurrentTeams(0);
+    const done = await run(at('site'), [...change, '--yes']);
+    expect(done.code, done.err).toBe(EXIT.ok);
+    expect(done.out).toContain('goes on once another team is done');
+    expect(done.out).toContain('on the board as T1');
+    expect(app.office.getProject(site)!).toMatchObject({
+      status: 'executing',
+      budget: { cost: 0.5 },
+    });
+  });
+
   it('believes an archived project, and a folder reached by a link', async () => {
     fs.symlinkSync(at('site'), at('link'));
     await app.ceo.projects.pauseProject(site);
