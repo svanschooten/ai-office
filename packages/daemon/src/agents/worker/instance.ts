@@ -1388,7 +1388,10 @@ export class WorkerInstance extends BaseAgent {
       // Paused meanwhile: that is what it waits for
       if (!standing && state?.status !== 'working') return;
       // Only a new state has an event, so from one wait to another it wakes
-      if (standing && state.waitReason !== reason) await this.setState('wake');
+      if (standing && state.waitReason !== reason) {
+        await this.setState('wake');
+        if ((await this.db.status()) !== 'working') return;
+      }
       // Before the state, whose event has clients look again
       await this.db.updateState(this.config.id, { waitReason: reason });
       await this.setState('wait');

@@ -301,6 +301,10 @@ docker restart office
 
 In the terminal and in the browser: which kinds, a popup or a sound, and a test. [The guide](guides/notifications.md).
 
+## Keep your PC usable
+
+How many sandboxes run at once, and how much memory stays free. [The guide](guides/pc-limits.md).
+
 ## Small jobs
 
 One worker that does something at once, without a team or a plan. [The guide](guides/small-jobs.md).
