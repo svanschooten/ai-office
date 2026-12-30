@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- **Live updates** need at least version 8.23.2 of `ws`, which fixes two ways to stop a program that uses it. An office you installed since that version came out has it already.
+
 ## 0.8.0 (2026-12-31)
 
 An office that looks after the PC it runs on, and that you can reach from your phone.
