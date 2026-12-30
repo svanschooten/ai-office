@@ -23,6 +23,8 @@ import { may, session, signOut } from '@/api/client';
 import { live } from '@/api/live';
 import { useInbox, useLessonProposals, useMemoryProposals, usePendingStaff, useProjects, useStatus } from '@/api/queries';
 import { withoutDecisions } from '@/lib/inbox';
+import { waitsOf } from '@/lib/backends';
+import { clock, dateTime } from '@/lib/format';
 import { AWAITS_USER, roomWait } from '@/lib/states';
 import { room, shell } from '@/office/view-options';
 import NotificationBell from './NotificationBell.vue';
@@ -73,6 +75,7 @@ const office = computed(() => {
     generating: s.isGenerating,
     faults: faults.length,
     room: roomWait(s),
+    waits: waitsOf(s),
   };
 });
 
@@ -154,6 +157,9 @@ async function leave() {
             </span>
             <span v-if="office.room" class="badge tone-info" :title="office.room.why">
               <Hourglass aria-hidden="true" />{{ office.room.count }} waiting for room on this PC
+            </span>
+            <span v-for="w in office.waits" :key="w.backend" class="badge tone-warn" :title="`Can’t be reached since ${dateTime(w.since)}: ${w.error}. Its agents go on by themselves once it answers.`">
+              <Hourglass aria-hidden="true" />Waiting for {{ w.backend }}, away since {{ clock(w.since) }}
             </span>
             <span v-if="office.faults" class="badge tone-danger">
               {{ office.faults }} backend{{ office.faults === 1 ? '' : 's' }} faulted

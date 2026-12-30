@@ -554,6 +554,14 @@ function schedulerLines({ scheduler }: OfficeStatus): string[] {
         `Backend ${fault.backend} can't be used (${fault.failure.reason}). Fix it, then: ai-office backend resume ${fault.backend}`
       )
     ),
+    // A daemon before 0.8.0 doesn't tell
+    ...(
+      (scheduler.unreachable as typeof scheduler.unreachable | undefined) ?? []
+    ).map(({ backend, since, error }) =>
+      chalk.yellow(
+        `Waiting for backend ${backend}, which can't be reached since ${new Date(since).toLocaleString()} (${error}). Its agents go on by themselves once it answers.`
+      )
+    ),
     ...(scheduler.queuedProjects.length === 0
       ? []
       : [

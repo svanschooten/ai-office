@@ -348,7 +348,7 @@ Commands:
                                   models
   show [id]                       Show a project in full, with what it has spent
   pause [id]                      Pause a project
-  resume [id]                     Resume a paused project
+  resume [options] [id]           Resume a paused project
   re-evaluate [id]                Ask the CEO to analyse the project again
   cancel [id]                     Call off a project for good: work stops, workers leave,
                                   files and history stay
@@ -507,6 +507,8 @@ Arguments:
   id          Project ID (default: --project or the current folder)
 
 Options:
+  --all       Every project that a stop or crash of the office paused; not those you
+              paused, or that a budget or a restore did
   -h, --help  display help for command
 
 Examples:

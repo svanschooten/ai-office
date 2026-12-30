@@ -8,6 +8,7 @@ import ErrorNote from '@/components/ErrorNote.vue';
 import JobBadge from '@/components/JobBadge.vue';
 import NewJobForm from '@/components/NewJobForm.vue';
 import NewProjectForm from '@/components/NewProjectForm.vue';
+import ResumeAll from '@/components/project/ResumeAll.vue';
 import RelTime from '@/components/RelTime.vue';
 import SettingsDialog from '@/components/settings/SettingsDialog.vue';
 import StateBadge from '@/components/StateBadge.vue';
@@ -70,6 +71,7 @@ async function created(id: string) {
     </div>
 
     <ErrorNote :error="projects.error.value" />
+    <ResumeAll />
     <p v-if="projects.data.value && shown.length === 0" class="empty">
       No projects yet.<template v-if="may('approve')"> Start one with <b>New project</b><template v-if="projects.data.value.length === 0">,
         or go through the <RouterLink to="/start">first steps</RouterLink></template>.</template>

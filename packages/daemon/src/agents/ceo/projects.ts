@@ -1426,7 +1426,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
           text: `${project.name ?? project.id} was paused after a crash`,
         },
         subject: 'Project paused after a crash',
-        markdown: `The office stopped unexpectedly while project '${project.name ?? project.id}' was ${was}. Check its files, then run \`ai-office project resume ${project.id}\` to carry on.`,
+        markdown: `The office stopped unexpectedly while project '${project.name ?? project.id}' was ${was}. Check its files, then run \`ai-office project resume ${project.id}\` to carry on, or \`ai-office project resume --all\` for all projects that this paused.`,
         projectId: project.id,
         metadata: { projectId: project.id },
       });

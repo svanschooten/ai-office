@@ -11,7 +11,8 @@ import BackendSelect from '@/components/BackendSelect.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
 import ModelSelect from '@/components/ModelSelect.vue';
 import { useAction } from '@/lib/action';
-import { faultOf, keyLabel, limitsText } from '@/lib/backends';
+import { faultOf, keyLabel, limitsText, waitOf } from '@/lib/backends';
+import { dateTime } from '@/lib/format';
 import BackendCredit from './BackendCredit.vue';
 import BackendForm from './BackendForm.vue';
 import ConnectProvider from './ConnectProvider.vue';
@@ -176,6 +177,10 @@ function moveCeo() {
               <span v-if="faultOf(status.data.value, b.id)" class="badge tone-danger" :title="faultOf(status.data.value, b.id)?.failure.message">
                 {{ faultOf(status.data.value, b.id)?.failure.reason }}
               </span>
+              <template v-else-if="waitOf(status.data.value, b.id)">
+                <span class="badge tone-warn">away since {{ dateTime(waitOf(status.data.value, b.id)!.since) }}</span>
+                <div class="muted small error">{{ waitOf(status.data.value, b.id)!.error }}. Its agents go on by themselves once it answers.</div>
+              </template>
               <span v-else-if="testing[b.id]" class="badge tone-muted">testing…</span>
               <span v-else-if="tests[b.id]" class="badge" :class="tests[b.id]!.ok ? 'tone-ok' : 'tone-danger'" :title="tests[b.id]!.error">
                 {{ tests[b.id]!.ok ? `answers, ${tests[b.id]!.latencyMs} ms` : 'does not answer' }}
