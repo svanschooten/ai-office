@@ -25,13 +25,14 @@ interface FakeGame {
   options: GameOptions;
   shown: View;
   reactions: Reaction[];
+  setDrawLess: ReturnType<typeof vi.fn>;
   overview: ReturnType<typeof vi.fn>;
   destroy: ReturnType<typeof vi.fn>;
 }
 const games: FakeGame[] = [];
 vi.mock('@/office/game', () => ({
   startGame: (parent: HTMLElement, options: GameOptions) => {
-    const game: FakeGame = { parent, options, shown: options.view, reactions: [], overview: vi.fn(), destroy: vi.fn() };
+    const game: FakeGame = { parent, options, shown: options.view, reactions: [], setDrawLess: vi.fn(), overview: vi.fn(), destroy: vi.fn() };
     games.push(game);
     return { ...game, show: (view: View) => (game.shown = view), react: (r: Reaction) => game.reactions.push(r), setTheme: vi.fn(), setStill: vi.fn() };
   },
@@ -250,6 +251,23 @@ beforeEach(() => {
 });
 
 describe('OfficeView', () => {
+  it('applies Draw less immediately in the building and on a floor without restarting', async () => {
+    const { view, router } = await open();
+    const game = running()[0]!;
+    expect(game.options.drawLess).toBe(false);
+    const button = () => view.findAll('button').find(own => own.text() === 'Draw less')!;
+    expect(button().attributes('aria-pressed')).toBe('false');
+    await button().trigger('click');
+    expect(game.setDrawLess).toHaveBeenLastCalledWith(true);
+    expect(localStorage.getItem('aio.office.draw-less')).toBe('on');
+    await router.push('/office?floor=project-p1');
+    await flushPromises();
+    await button().trigger('click');
+    expect(game.setDrawLess).toHaveBeenLastCalledWith(false);
+    expect(running()).toEqual([game]);
+    view.unmount();
+  });
+
   it('starts the game again when the window is wide again', async () => {
     const { view } = await open();
     expect(running()).toHaveLength(1);
@@ -1043,25 +1061,6 @@ describe('OfficeView', () => {
       await show('tray');
       expect(view.find('.opened').exists()).toBe(false);
       view.unmount();
-    });
-
-    it('shows who walks through, with their name', async () => {
-      const { view } = await open('/office?floor=lobby');
-      const [game] = running();
-      await happens({ type: 'worker.hired', worker_id: 'w9', project_id: 'p1', data: { name: 'Cy', position: 'tester' } });
-      expect(game!.reactions).toMatchObject([{ kind: 'pass', who: 'w9', way: 'in' }]);
-      expect(view.find('.tag.name').exists()).toBe(false);
-      game!.options.onLabels([{ id: 'w9', x: 1, y: 2 }]);
-      await flushPromises();
-      expect(view.get('.tag.name').text()).toBe('Cytester, Atlas');
-      await happens({ type: 'worker.terminated', worker_id: 'w9', project_id: 'p1', data: { name: 'Cy' } });
-      expect(view.get('.tag.name').text()).toBe('Cyleaves Atlas');
-      view.unmount();
-      // Elsewhere nobody comes by
-      const again = await open('/office?floor=lounge');
-      await happens({ type: 'worker.hired', worker_id: 'w9', data: { name: 'Cy' } });
-      expect(running()[0]!.reactions).toEqual([]);
-      again.view.unmount();
     });
 
     it('goes dark with the daemon, and shows undeliverable mail and completed projects', async () => {

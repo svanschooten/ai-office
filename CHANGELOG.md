@@ -9,6 +9,7 @@
 
 ### Added
 
+- **A building that draws less:** the switch “Draw less” beside its view options lowers it from 60 to 15 frames per second and stops movement that is only for show, which leaves more of your computer for a local model. In a hidden tab the building draws nothing.
 - **Waiting for a model server:** when a server or the network is away, the agents that use it wait, without using up attempts or blocking tasks. You get one notice per backend, and the work goes on by itself.
 - **Resume all at once:** `ai-office project resume --all`, or a button in the web UI and the building, resumes the projects that a stop or crash of the office paused.
 - **The inbox says why a project is paused** and what helps; in the web UI and the building it links to the project.

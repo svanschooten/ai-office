@@ -21,6 +21,14 @@ An isometric pixel-art office building. You watch the workers walk, chat and wor
 
 Not goals: scores, levels, achievements, a map editor in the app.
 
+## Draw less
+
+The switch **Draw less** beside the view options is remembered per browser, defaults to the system's reduced-motion setting, and applies immediately in both views. It limits drawing to 15 fps at the same CSS-pixel sharpness, stops decorative movement and hides lobby passers; the directory still lists arrivals and departures. People, signs, labels and interactions remain. Hidden tabs pause drawing; leaving the office destroys the game.
+
+Code inspection, not a GPU measurement: Phaser redraws the scene each frame and already sizes the canvas in CSS pixels, not device pixels. Fewer frames reduce redraw work; stopping movement reduces update work. Savings depend on the scene and hardware.
+
+On a real GPU, compare it off and on for at least a minute each, repeating in reverse order, in both floor and building views. Keep window size, scaling, office data and local-model workload fixed; record hardware, OS, browser, resolution, CPU/GPU usage or power and model tokens per second. Check hidden-tab drawing and interactions too.
+
 ## The building
 
 One floor is on screen at a time. An elevator panel at the side lists the floors, each with a head count and a mark when something there waits for you. The mouse wheel, `PgUp`/`PgDn` or a click moves between floors; with Ctrl (or a pinch) the wheel zooms. Zoomed all the way out, or after `Esc`, the building is a stack of thin floors with tiny figures, and a click zooms into one.

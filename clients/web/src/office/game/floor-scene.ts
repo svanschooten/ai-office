@@ -334,6 +334,21 @@ export class FloorScene extends Phaser.Scene {
     this.labels();
   }
 
+  /** Settle active motion as well as applying the preference to subsequent changes. */
+  setStill(still: boolean) {
+    if (still) {
+      for (const figure of this.figures.values()) {
+        if (figure.trip?.to === 'visit' && figure.trip.stay === undefined && figure.trip.visit) {
+          this.state.report.onSay(figure.person.id, figure.trip.visit.text, figure.trip.visit.message);
+        }
+      }
+      this.tweens.getTweens().forEach(tween => tween.complete());
+      // Rebuild work at its final positions; complete() does not move tween targets.
+      this.show(undefined);
+    }
+    this.refresh();
+  }
+
   /** What an event looks like here, if anything (behaviour.ts). */
   react(reaction: Reaction) {
     if (reaction.kind === 'visit') this.visit(reaction);
