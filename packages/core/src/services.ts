@@ -50,6 +50,8 @@ export interface JobService {
   ): Promise<Project>;
   /** Make a job that is too large a project: the CEO proposes a team. */
   toProject(id: ProjectId): Promise<Project>;
+  /** Do a project whose team is proposed as a small job, without that team. */
+  fromProject(id: ProjectId): Promise<Project>;
 }
 
 /** The team fields `updateProjectTeam` may change. */

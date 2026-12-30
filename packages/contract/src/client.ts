@@ -1631,6 +1631,7 @@ export type TeamProposal = {
   project_managers: number;
   slots: Array<TeamSlot>;
   budget?: ProjectBudget | undefined;
+  smallJob?: true | undefined;
 };
 
 export type TeamSlot = {
@@ -2190,6 +2191,8 @@ export type PostJobsByIdContinueBody = {
 export type PostJobsByIdContinueResponse = Project;
 
 export type PostJobsByIdToProjectResponse = Project;
+
+export type PostProjectsByIdToJobResponse = Project;
 
 export type GetRoutinesQuery = {
   cursor?: string | undefined;
@@ -3982,6 +3985,17 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('POST', `/jobs/${encodeURIComponent(id)}/to-project`, {
       ...options,
       route: '/jobs/{id}/to-project',
+    });
+  }
+
+  /** Do a project as a small job, instead of with the proposed team */
+  postProjectsByIdToJob(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdToJobResponse> {
+    return this.request('POST', `/projects/${encodeURIComponent(id)}/to-job`, {
+      ...options,
+      route: '/projects/{id}/to-job',
     });
   }
 
