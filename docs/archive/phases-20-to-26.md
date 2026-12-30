@@ -349,7 +349,8 @@ Goal: involved where you want to be, and nowhere else.
 - [x] Given from the start, to a small job, a project or the runs of a routine.
 - [x] The same in the web UI and the building.
 - [x] Tools that send, with *ask first* and an answer that can be remembered.
-- [x] Signing in with a browser, for Gmail and Google Calendar.
+- [x] [Signing in with a browser](tickets/25-browser-sign-in.md), for Gmail and Google Calendar.
+- [x] [Answering a service](tickets/25-service-questions.md) that asks you something first.
 - [x] **Memory:** facts to approve, change and delete, in the CLI and the clients
       ([ADR-034](../../DESIGN.md)). Both those you write yourself and those the
       office proposes, which is off at first.
@@ -359,7 +360,7 @@ Goal: involved where you want to be, and nowhere else.
 - [x] **Tests with orders planted in what a connection brings in:** a worker that follows
       them still can't send, reach another project, or turn a tool on.
 
-## Phase 26: Your own git, and release 0.7.0
+## Phase 26: Your own git, and release 0.7.0 (done)
 
 [Design](#your-own-git).
 
@@ -370,7 +371,7 @@ Goal: involved where you want to be, and nowhere else.
 - [x] **The sign-off:** a template with variables, on by default, with a switch for the
       office and for a project.
 - [x] **Push the branch** once you agreed. A pull request goes through a connection.
-- [ ] Release 0.7.0, with phases 25 and 26: documentation, tutorial, website, versions,
+- [x] [Release 0.7.0](tickets/26-release-0.7.0.md) (2026-12-30), with phases 25 and 26: documentation, tutorial, website, versions,
       changelog, npm.
 
 ## Also done, from "Optional, for later"

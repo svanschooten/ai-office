@@ -41,10 +41,10 @@ interface StartOptions {
   timeout: number;
 }
 
-/** The last lines a daemon that failed left behind. */
+/** The last lines a daemon that failed left behind; its message is among them. */
 function lastWords(file: string, from: number): string {
   const written = fs.readFileSync(file).subarray(from).toString().trim();
-  return written.split('\n').slice(-20).join('\n');
+  return written.split('\n').slice(-100).join('\n');
 }
 
 /** Run the daemon as this command's own process, until it ends. */

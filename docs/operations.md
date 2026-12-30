@@ -170,8 +170,21 @@ What a background daemon prints before it can log, such as a crash while startin
 | disk space | Less than 1 GB (warn) or 200 MB (fail) is free |
 | database | Migrations are pending, or the schema is newer than this build |
 | database integrity | SQLite's quick check finds `office.db` damaged (fail), or it can't be checked, such as when it is locked (warn). The check changes nothing. For damage: `ai-office stop` (or stop the service, if the office runs as one), move `office.db` aside with its `-wal` and `-shm` files, and put back those of a [backup](#upgrading). Without one, the next start makes an empty office |
+| projects standing still | Nothing, when a project stands still. It names the projects that are paused or wait for you, each with the command that gets it going again ([below](#projects-that-stand-still)), and warns only when the office's records can't be read. The check changes nothing |
 
 It exits with 1 if anything fails. With this machine's daemon not running, it checks the installation all the same.
+
+### Projects that stand still
+
+When you come back after a week, `projects standing still` says why nothing happens: which projects are paused or wait for you, since when, and the command that gets each going again. Waiting for you is normal, so it never makes the doctor fail.
+
+```text
+OK   projects standing still: 2 projects stand still
+  Order form (since 2026-12-20): it used up its budget, and is paused. Raise its budget first: ai-office project budget <id> --cost <dollars>. Then resume it: ai-office project resume <id>
+  Website (since 2026-12-22): it waits for your approval of its team. ai-office approve team <id>
+```
+
+It lists the five that wait longest, and counts the rest. `ai-office project resume` is refused until the limit that ran out is raised.
 
 ### A project that reaches the office's folder
 
