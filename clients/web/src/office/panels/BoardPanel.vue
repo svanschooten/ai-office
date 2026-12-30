@@ -6,6 +6,7 @@ import { computed } from 'vue';
 import { useProject } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
+import JobHelp from '@/components/project/JobHelp.vue';
 import PlanPanel from '@/components/project/PlanPanel.vue';
 import ProjectCheckpoints from '@/components/project/ProjectCheckpoints.vue';
 import ProjectQuestions from '@/components/project/ProjectQuestions.vue';
@@ -13,21 +14,21 @@ import TaskBoard from '@/components/project/TaskBoard.vue';
 import TeamProposalPanel from '@/components/project/TeamProposalPanel.vue';
 import { PLANNED } from '@/lib/states';
 
-const props = defineProps<{ projectId: string; first: 'tasks' | 'plan' }>();
+const props = defineProps<{ projectId: string; first: 'tasks' | 'plan'; /** A small job has no plan, only what to do. */ job?: boolean }>();
 
 const query = useProject(() => props.projectId);
 const project = computed(() => query.data.value?.project);
 </script>
 
 <template>
-  <TabsRoot :default-value="first">
+  <TabsRoot :default-value="job && first === 'plan' ? 'brief' : first">
     <TabsList class="tabs-list" aria-label="On the whiteboard">
       <TabsTrigger value="tasks" class="tab"><SquareKanban aria-hidden="true" />Tasks</TabsTrigger>
-      <TabsTrigger value="plan" class="tab"><ScrollText aria-hidden="true" />Plan</TabsTrigger>
-      <TabsTrigger value="brief" class="tab"><FileText aria-hidden="true" />Brief</TabsTrigger>
+      <TabsTrigger v-if="!job" value="plan" class="tab"><ScrollText aria-hidden="true" />Plan</TabsTrigger>
+      <TabsTrigger value="brief" class="tab"><FileText aria-hidden="true" />{{ job ? 'What to do' : 'Brief' }}</TabsTrigger>
     </TabsList>
     <TabsContent value="tasks" class="tab-panel"><TaskBoard :project-id="projectId" /></TabsContent>
-    <TabsContent value="plan" class="tab-panel stack-3">
+    <TabsContent v-if="!job" value="plan" class="tab-panel stack-3">
       <ErrorNote :error="query.error.value" />
       <template v-if="project">
         <ProjectCheckpoints v-if="project.status !== 'awaiting_plan_approval'" :project="project" />
@@ -47,6 +48,7 @@ const project = computed(() => query.data.value?.project);
     <TabsContent value="brief" class="tab-panel stack">
       <ErrorNote :error="query.error.value" />
       <template v-if="project">
+        <JobHelp v-if="job" :project="project" stopped />
         <MarkdownText :source="project.description" />
         <MarkdownText v-if="project.details" :source="project.details" />
       </template>

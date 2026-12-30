@@ -8,7 +8,7 @@ import { keys } from '@/api/keys';
 import ActionDialog from '@/components/ActionDialog.vue';
 import { CANCELLABLE } from '@/lib/states';
 
-const props = defineProps<{ project: Pick<Project, 'id' | 'name' | 'status'>; small?: boolean }>();
+const props = defineProps<{ project: Pick<Project, 'id' | 'name' | 'kind' | 'status'>; small?: boolean }>();
 const client = useQueryClient();
 
 async function cancel() {
@@ -23,9 +23,9 @@ async function cancel() {
 <template>
   <ActionDialog
     v-if="may('approve') && CANCELLABLE.includes(project.status)"
-    label="Cancel project"
+    :label="project.kind === 'job' ? 'Cancel job' : 'Cancel project'"
     :title="`Cancel ${project.name ?? project.id}?`"
-    description="This can't be undone. Work stops, its team is let go, and its open tasks and questions are closed. Its files and history stay."
+    :description="`This can't be undone. Work stops, its ${project.kind === 'job' ? 'worker' : 'team'} is let go, and its open tasks and questions are closed. Its files and history stay.`"
     dismiss="Keep it"
     variant="danger"
     :small="small"

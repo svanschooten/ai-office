@@ -96,6 +96,13 @@ A token limited to projects receives only their events; `project=` with another 
 | `project.status_reported` | A project manager reported | `status`, `done`, `next`, `blockers`, `risks` |
 | `project.manager_lost` | A project lost a manager | `workerId`, `reason` |
 
+### Routines
+
+| Type | When | `data` |
+|---|---|---|
+| `routine.changed` | You added, changed or removed a [routine](operations.md#routines), or it stopped by itself | `routine`, `name`, `what` (`added`, `changed`, `paused`, `resumed`, `removed` or `stopped`) |
+| `routine.run` | A run started, ended or was skipped | `routine`, `run`, `outcome` (`running`, `completed`, `failed`, `cancelled` or `skipped`), `note?` (why) |
+
 ### Tasks
 
 | Type | When | `data` |

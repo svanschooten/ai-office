@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { FolderOpen, Plus } from '@lucide/vue';
+import { FolderOpen, Plus, User } from '@lucide/vue';
 import {
   DialogClose,
   DialogContent,
@@ -15,8 +15,11 @@ import { useRouter } from 'vue-router';
 import { may } from '@/api/client';
 import { useProjects } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
+import JobBadge from '@/components/JobBadge.vue';
+import NewJobForm from '@/components/NewJobForm.vue';
 import NewProjectForm from '@/components/NewProjectForm.vue';
 import RelTime from '@/components/RelTime.vue';
+import SettingsDialog from '@/components/settings/SettingsDialog.vue';
 import StateBadge from '@/components/StateBadge.vue';
 import { projectLook } from '@/lib/states';
 
@@ -35,8 +38,10 @@ const hidden = computed(
 );
 
 const open = ref(false);
+const openJob = ref(false);
 async function created(id: string) {
   open.value = false;
+  openJob.value = false;
   await router.push(`/projects/${id}`);
 }
 </script>
@@ -46,12 +51,22 @@ async function created(id: string) {
     <div class="page-head">
       <div class="grow">
         <h1>Projects</h1>
-        <p class="sub">Each project gets a team, a plan and a board.</p>
+        <p class="sub">Each project gets a team, a plan and a board. A small job gets one worker.</p>
       </div>
       <label v-if="hidden || showClosed" class="row muted">
         <input v-model="showClosed" type="checkbox" /> Show cancelled and archived
         <span v-if="hidden" class="mono">({{ hidden }})</span>
       </label>
+      <button v-if="may('approve')" type="button" class="button" @click="openJob = true"><User aria-hidden="true" />Small job</button>
+      <SettingsDialog
+        v-model:open="openJob"
+        title="A small job"
+        description="One worker does it at once, without a team or a plan to approve. You get the result in your inbox."
+      >
+        <NewJobForm @created="created">
+          <button type="button" class="button ghost" @click="openJob = false">Cancel</button>
+        </NewJobForm>
+      </SettingsDialog>
       <DialogRoot v-if="may('approve')" v-model:open="open">
         <DialogTrigger class="button primary"><Plus aria-hidden="true" />New project</DialogTrigger>
         <DialogPortal>
@@ -85,6 +100,7 @@ async function created(id: string) {
       >
         <header>
           <h2 class="grow name">{{ project.name ?? 'Unnamed' }}</h2>
+          <JobBadge v-if="project.kind === 'job'" />
           <StateBadge :look="projectLook(project.status)" :state="project.status" />
         </header>
         <p class="description">{{ project.description }}</p>

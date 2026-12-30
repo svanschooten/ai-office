@@ -7,6 +7,7 @@ import {
   loadOfficeConfig,
   OfficeConfig,
 } from '@svanschooten/ai-office-core/config';
+import { notifyUser } from '../../../src/runtime/user-notices';
 import { createOffice, OfficeApp } from '../../../src/composition';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { ExecutionService } from '../../../src/runtime/execution/service';
@@ -500,6 +501,34 @@ describe('a small job', { timeout: 30_000 }, () => {
       more: { tokens: 100_000 },
     });
     await became(job.id, 'completed');
+  });
+
+  it('is resumed, which settles the notice unless its worker is stuck', async () => {
+    const { messages } = app.office.getDatabase();
+    const pausedOver = async (id: string) => {
+      await app.office.pauseBySystem(id, 'budget');
+      await notifyUser(messages, {
+        notify: { kind: 'problems', text: 'It is over its budget' },
+        subject: 'Over its budget',
+        markdown: 'It is over its budget',
+        projectId: id,
+        metadata: { projectId: id, jobStopped: id },
+      });
+    };
+    let release!: () => void;
+    held = new Promise(resolve => (release = resolve));
+    script = [START, block('Which year?')];
+    const job = await start();
+    await pausedOver(job.id);
+    await app.ceo.projects.resumeProject(job.id);
+    expect(await notices('Over its budget')).toEqual([]);
+
+    release();
+    await stoppedNotice();
+    await idle();
+    await app.ceo.projects.pauseProject(job.id);
+    await app.ceo.projects.resumeProject(job.id);
+    expect(await notices('Your job needs your help')).toHaveLength(1);
   });
 
   describe('is refused', () => {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Project } from '@svanschooten/ai-office-contract';
 import { Send } from '@lucide/vue';
 import { computed, watch } from 'vue';
 import { api, may } from '@/api/client';
@@ -11,8 +12,9 @@ import { clock } from '@/lib/format';
 import ErrorNote from '../ErrorNote.vue';
 import MarkdownText from '../MarkdownText.vue';
 import RelTime from '../RelTime.vue';
+import JobHelp from './JobHelp.vue';
 
-const props = defineProps<{ projectId: string }>();
+const props = defineProps<{ projectId: string; /** The project, if it is a small job: it has no manager to write to. */ job?: Project | undefined }>();
 
 const threads = useThreads(() => props.projectId);
 const draft = computed(() => draftOf(props.projectId));
@@ -123,7 +125,8 @@ async function send() {
           <MarkdownText :source="message.markdown" />
         </article>
       </div>
-      <form v-if="may('interact')" class="panel stack" @submit.prevent="send">
+      <JobHelp v-if="job" class="panel" :project="job" />
+      <form v-else-if="may('interact')" class="panel stack" @submit.prevent="send">
         <div class="row">
           <span class="label">To</span>
           <div class="segmented" role="group" aria-label="Recipient">

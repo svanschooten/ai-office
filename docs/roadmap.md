@@ -1459,16 +1459,17 @@ Goal: involved where you want to be, and nowhere else.
 - [x] **One worker, no team or plan:** a command in the CLI. The budget is a setting
       ([ADR-031](../DESIGN.md)).
 - [x] A job that is too large offers to become a project.
-- [ ] Both in the web UI and at the front desk of the building.
+- [x] Both in the web UI and at the reception of the building.
 - [ ] The CEO may propose the short road for a new project; you choose it.
 
 ## Phase 24: Routines, and release 0.6.0
 
 [Design](#routines).
 
-- [ ] **At set times,** in the CLI, then in the web UI and on the calendar of the
-      building: add, pause, run now, and the history with results and costs.
-- [ ] A budget per run, one run at a time, and what happens after a missed or failed one.
+- [x] **At set times,** in the CLI: add, pause, run now, and the history with results and
+      costs ([ADR-032](../DESIGN.md)).
+- [ ] The same in the web UI and on the calendar of the building.
+- [x] A budget per run, one run at a time, and what happens after a missed or failed one.
 - [ ] Release 0.6.0, with all of phases 17 to 24: documentation, tutorial, website, versions,
       changelog, npm.
 

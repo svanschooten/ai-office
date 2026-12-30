@@ -78,7 +78,12 @@ const nothing = (): NewProject => ({ name: '', description: '', rootDirectory: '
 export const newProject = reactive<NewProject>(nothing());
 export const forgetNewProject = () => Object.assign(newProject, nothing());
 
-/** Answers being written: to what is in the inbox, by item, on its page or in the tray; and to a project's questions. */
+/** The small job being described, the same way. */
+const NO_JOB = { name: '', description: '', rootDirectory: '', position: '', backend: '', model: '' };
+export const newJob = reactive({ ...NO_JOB, limits: { cost: '', tokens: '' } });
+export const forgetNewJob = () => Object.assign(newJob, NO_JOB, { limits: { cost: '', tokens: '' } });
+
+/** Answers being written: to what is in the inbox, by item, on its page or in the tray; to a project's questions; and to a small job. */
 export const answers = reactive<Record<string, string>>({});
 
 /** A position template being edited: the text, and what it was changed from. */
@@ -115,6 +120,7 @@ export function forgetDrafts(): void {
   templates.clear();
   for (const id of Object.keys(answers)) delete answers[id];
   forgetNewProject();
+  forgetNewJob();
   drafts.clear();
   letters.clear();
 }

@@ -14,7 +14,7 @@ export const waits = (project: Pick<Project, 'status' | 'acceptedAt'>): boolean 
 
 /** What the project cost so far. */
 export const spentSoFar = ({ totals }: Usage): string =>
-  `So far the project cost ${cost(totals.cost)}, for ${tokens(totals.inputTokens + totals.outputTokens)} tokens.`;
+  `So far it cost ${cost(totals.cost)}, for ${tokens(totals.inputTokens + totals.outputTokens)} tokens.`;
 
 /** What the change may use, when it gets nothing of its own. */
 export const withoutMore = (usage: Usage | undefined): string =>
@@ -31,4 +31,25 @@ export function limitOf(text: string, whole: boolean): { value?: number; problem
   if (!(value > 0) || !Number.isFinite(value)) return { problem: `give a number above 0${whole ? '' : ', such as 0.5'}.` };
   if (whole && !Number.isSafeInteger(value)) return { problem: 'give a whole number.' };
   return { value };
+}
+
+/** Limits as they are typed. */
+export interface TypedLimits {
+  cost: string;
+  tokens: string;
+}
+
+/** Those that were given, or what is wrong with one. */
+export function limitsOf(typed: TypedLimits): { limits?: { cost?: number; tokens?: number }; problem?: string } {
+  const cost = limitOf(typed.cost, false);
+  const tokens = limitOf(typed.tokens, true);
+  if (cost.problem !== undefined) return { problem: `Dollars: ${cost.problem}` };
+  if (tokens.problem !== undefined) return { problem: `Tokens: ${tokens.problem}` };
+  if (cost.value === undefined && tokens.value === undefined) return {};
+  return {
+    limits: {
+      ...(cost.value === undefined ? {} : { cost: cost.value }),
+      ...(tokens.value === undefined ? {} : { tokens: tokens.value }),
+    },
+  };
 }

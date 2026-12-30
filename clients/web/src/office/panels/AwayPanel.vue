@@ -25,8 +25,8 @@ async function open(line: Happened) {
   if (line.completed !== undefined) {
     const summary = await api
       .getMessages({ project: line.completed, from: 'ceo', to: 'user', intent: 'notification', last: 50 })
-      // The subject the office gives it (oversight.ts)
-      .then(page => page.items.filter(m => m.subject === 'Project Completed').at(-1), () => undefined);
+      // The subject the office gives it, or a small job (oversight.ts)
+      .then(page => page.items.filter(m => m.subject === 'Project Completed' || m.subject === 'Job done').at(-1), () => undefined);
     if (summary !== undefined) return emit('goto', { floor: 'lobby', message: summary.id });
   }
   if (line.to !== undefined) emit('goto', line.to);

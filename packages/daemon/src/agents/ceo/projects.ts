@@ -374,6 +374,16 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     );
   }
 
+  /** Refuse a folder that isn't there. */
+  requireFolder(folder: string): void {
+    requireDirectory(folder);
+  }
+
+  /** Refuse one with files the office follows, unless the user accepts them. */
+  requireSeen(folder: string, accepted: boolean | undefined): void {
+    if (accepted !== true) requireNoOfficeFiles(folder);
+  }
+
   /** Refuse a folder that a small job can't be done in. */
   requireJobFolder(folder: string, accepted: boolean | undefined): void {
     requireDirectory(folder);
@@ -412,20 +422,30 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     kind: Project['kind'],
     id?: ProjectId
   ): void {
-    const other = this.ctx.office
-      .listProjects()
-      .find(
-        project =>
-          project.id !== id &&
-          (kind === 'job' || project.kind === 'job') &&
-          !FINAL_PROJECT_STATES.includes(project.status) &&
-          !this.ctx.reachesOffice(project) &&
-          overlap(folder, project.rootDirectory)
-      );
+    const other = this.atWorkIn(
+      folder,
+      project => project.id !== id && (kind === 'job' || project.kind === 'job')
+    );
     if (other === undefined) return;
     throw new ConflictError(
       `${other.name ?? other.id} (${other.id}) is ${other.status} in ${other.rootDirectory}. Wait until it is done, or cancel it first.`
     );
+  }
+
+  /** A project or small job that isn't done in this folder, or around it. */
+  atWorkIn(
+    folder: string,
+    counts: (project: Project) => boolean = () => true
+  ): Project | undefined {
+    return this.ctx.office
+      .listProjects()
+      .find(
+        project =>
+          counts(project) &&
+          !FINAL_PROJECT_STATES.includes(project.status) &&
+          !this.ctx.reachesOffice(project) &&
+          overlap(folder, project.rootDirectory)
+      );
   }
 
   /**
@@ -1148,7 +1168,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     }
 
     await this.requireManager(project);
-    if (project.kind === 'job') await this.ctx.jobs.carryOn(project);
+    if (project.kind === 'job') await this.ctx.jobs.resumed(project);
     else if (project.status === 'executing') {
       await this.ctx.board.dispatch(projectId);
       await this.ctx.checkpoints.complete(projectId);
