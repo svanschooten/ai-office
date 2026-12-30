@@ -41,7 +41,7 @@ import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import type { PositionCatalog } from '@svanschooten/ai-office-core/config/positions';
 import { Agent } from '@mastra/core/agent';
 import { EventSink, NO_EVENTS } from '@svanschooten/ai-office-core/events';
-import type { CallMeter } from '../base-agent';
+import type { BeforeStep, CallMeter } from '../base-agent';
 import { TurnInterrupted } from '../../runtime/interrupts';
 import { BackendUnavailableError } from '../../runtime/model-errors';
 import {
@@ -139,9 +139,7 @@ Status: {{status}}
     private startBrief: (projectId: ProjectId) => Promise<string> = async () =>
       '',
     /** Waits for the backend's rate limits before a step after the first. */
-    private beforeStep: (step: {
-      stepNumber: number;
-    }) => Promise<undefined> = async () => undefined,
+    private beforeStep: BeforeStep = async () => undefined,
     /** The most workers a team may have, project managers included. */
     private maxTeamSize: () => number | undefined = () => undefined,
     /** What the office remembers of the user, for a project. */
@@ -371,6 +369,7 @@ ${
           const result = await mastraAgent.generate(request, {
             abortSignal: meter.signal,
             onStepFinish: meter.onStepFinish,
+            prepareStep: this.beforeStep,
             // Nothing to look up
             activeTools: [],
             structuredOutput: {

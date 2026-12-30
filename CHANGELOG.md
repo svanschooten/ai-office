@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A key or token you change or withdraw counts at once:** also for a worker in the middle of its turn, whose next request takes the new key, and for a key you change in `secrets.yaml` by hand. If the old key is refused after that, nobody is paused for it. Revoking a token or signing a browser out ends its live updates at once, and signing in again ends the earlier sign-in of that browser. After signing in with another Google client, the office withdraws the sign-in it replaced.
+- **Where a backend's key comes from:** `ai-office backend update <id> --clear-api-key-env` stops taking it from a variable. The office now says so when a variable is still used after you change or remove the stored key, also when that is `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`, which it takes by itself.
+- **Forget your Google client** under **Settings, Tools** in the web UI and the building, also when no connection is left.
+
 ## 0.7.1 (2026-12-30)
 
 Fixes that keep your projects apart and your git safer, and three small additions. Update if you have 0.7.0.
