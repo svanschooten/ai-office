@@ -217,7 +217,7 @@ beforeAll(async () => {
     schedule: { at: ['08:00'] },
   });
   const at = new Date().toISOString();
-  await app.office.getDatabase().connections.save({
+  await app.office.getDatabase().connections.add({
     id: 'notes',
     // Nobody listens there
     url: 'http://127.0.0.1:9/mcp',
