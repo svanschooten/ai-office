@@ -31,7 +31,13 @@ import {
   names,
   type RunOptions,
 } from './git';
-import { changedRules, ignoreChanges, ownRules, type Rules } from './ignored';
+import {
+  changedRules,
+  ignoreChanges,
+  ignoredBy,
+  ownRules,
+  type Rules,
+} from './ignored';
 
 const MB = 1024 * 1024;
 const SAVE_TIMEOUT_MS = 60_000;
@@ -95,16 +101,10 @@ export interface SavedFiles {
   ownRules: Record<string, string>;
 }
 
-/** A save point, by its name and its files. */
-export interface SavedAs {
-  id: string;
-  tree: string;
-}
-
 /** Files that are held, to go back to. */
 export interface HeldFiles {
   tree: string;
-  /** Where the repository has their permissions. */
+  /** Where the repository has their permissions, and what was left out. */
   modes: string;
 }
 
@@ -112,6 +112,15 @@ export interface HeldFiles {
 export interface SavedEntry extends FolderEntry {
   /** What git calls its content. */
   id: string;
+}
+
+/** What the repository keeps next to the files themselves. */
+interface Beside {
+  modes: Modes;
+  /** Paths; that of a repository ends with a slash. */
+  leftOut: string[];
+  /** The text of each `.gitignore` that ignores itself. */
+  rules: Record<string, string>;
 }
 
 /** What git makes of a file, and what most folders have. */
@@ -165,6 +174,7 @@ export class SavedFolder {
   /** One thing at a time: they share the repository's index. */
   private queue: Promise<unknown> = Promise.resolve();
   private ready = false;
+  private readonly stopping = new AbortController();
   private readonly limits: FileLimits;
 
   /**
@@ -363,35 +373,27 @@ export class SavedFolder {
   /** Keep saved files, under a name. */
   async hold(
     name: string,
-    { tree, modes, ownRules: rules }: SavedFiles
+    { tree, modes, leftOut, ownRules: rules }: SavedFiles
   ): Promise<HeldFiles> {
-    const id = await this.keep(modes);
-    if (Object.keys(rules).length > 0) {
-      const kept = await this.keep(rules);
-      await this.git(['update-ref', `refs/ignore-rules/${name}`, kept]);
-    }
+    const beside: Beside = { modes, leftOut: leftOut.map(l => l.path), rules };
+    const kept = await this.git(['hash-object', '-w', '--stdin'], {
+      input: JSON.stringify(beside),
+    });
+    const id = kept.toString().trim();
     await this.git(['update-ref', `refs/save-points/${name}`, tree]);
     await this.git(['update-ref', `refs/permissions/${name}`, id]);
     return { tree, modes: id };
   }
 
-  /** Write data in the repository; the id of it. */
-  private async keep(data: object): Promise<string> {
-    const written = await this.git(['hash-object', '-w', '--stdin'], {
-      input: JSON.stringify(data),
-    });
-    return written.toString().trim();
-  }
-
   /** Which files a `.gitignore` hides now and didn't at a save point. */
   async ignoreChanges(
-    then: SavedAs,
+    then: HeldFiles,
     now: SavedFiles
   ): Promise<IgnoreChanges | undefined> {
     return ignoreChanges(
       (args, options) => this.git(args, options),
       this.root(),
-      path.join(this.repository, 'ignore-rules'),
+      this.scratch,
       await this.rulesAt(then),
       { tree: now.tree, own: now.ownRules },
       now.ignored
@@ -399,7 +401,7 @@ export class SavedFolder {
   }
 
   /** The `.gitignore` files that changed since a save point. */
-  async changedRules(then: SavedAs, now: SavedFiles): Promise<string[]> {
+  async changedRules(then: HeldFiles, now: SavedFiles): Promise<string[]> {
     return changedRules(
       (args, options) => this.git(args, options),
       await this.rulesAt(then),
@@ -407,25 +409,32 @@ export class SavedFolder {
     );
   }
 
-  private async rulesAt({ id, tree }: SavedAs): Promise<Rules> {
-    const ref = `refs/ignore-rules/${id}`;
-    const found = await this.git(['for-each-ref', '--count=1', ref]);
-    if (found.length === 0) return { tree, own: {} };
-    const text = await this.git(['cat-file', 'blob', ref]);
-    return { tree, own: JSON.parse(text.toString('utf8')) as Rules['own'] };
+  /** For the rules of another moment. */
+  private get scratch(): string {
+    return path.join(this.repository, 'ignore-rules');
+  }
+
+  private async rulesAt(then: HeldFiles): Promise<Rules> {
+    return { tree: then.tree, own: (await this.beside(then)).rules };
   }
 
   /** Pack what was saved, once there is much of it: it can take a while. */
   async tidy(): Promise<void> {
+    if (this.stopping.signal.aborted) return;
     await this.git(['gc', '--auto', '--quiet'], {
       timeout: RESTORE_TIMEOUT_MS,
+      signal: this.stopping.signal,
     });
+  }
+
+  /** Pack no more, also what is at it now: another time will do. */
+  stopTidying(): void {
+    this.stopping.abort();
   }
 
   async release(name: string): Promise<void> {
     await this.git(['update-ref', '-d', `refs/save-points/${name}`]);
     await this.git(['update-ref', '-d', `refs/permissions/${name}`]);
-    await this.git(['update-ref', '-d', `refs/ignore-rules/${name}`]);
   }
 
   /** What changed from one to the other. */
@@ -568,6 +577,96 @@ export class SavedFolder {
   }
 
   /**
+   * The files that going back leaves where they are: they aren't in `then`,
+   * but were left out of it and not made since. A changed `.gitignore` can
+   * have brought them in, or they were too large at the time.
+   */
+  async staying(now: string, then: HeldFiles): Promise<string[]> {
+    const gone = (await this.changes(now, then.tree))
+      .filter(({ change }) => change === 'removed')
+      .map(({ path: file }) => file);
+    if (gone.length === 0) return [];
+    const { leftOut } = await this.beside(then);
+    const files = new Set(leftOut.filter(name => !name.endsWith('/')));
+    const repositories = leftOut.filter(name => name.endsWith('/'));
+    const saved = names(
+      await this.git(['ls-tree', '-r', '-z', '--name-only', then.tree])
+    );
+    const ignored = await ignoredBy(
+      (args, options) => this.git(args, options),
+      this.scratch,
+      await this.rulesAt(then),
+      gone
+    );
+    // It was no file where a folder was, nor in one that was a file
+    const wereFiles = new Set(saved);
+    const wereFolders = new Set(saved.flatMap(foldersOf));
+    return gone.filter(
+      file =>
+        (files.has(file) ||
+          ignored.has(file) ||
+          repositories.some(name => file.startsWith(name))) &&
+        !wereFolders.has(file) &&
+        !foldersOf(file).some(folder => wereFiles.has(folder))
+    );
+  }
+
+  private async beside({ modes }: HeldFiles): Promise<Beside> {
+    const kept = await this.git(['cat-file', 'blob', modes]);
+    return JSON.parse(kept.toString('utf8')) as Beside;
+  }
+
+  /**
+   * Git stops halfway at a folder it can't write in, so look first: those
+   * that hold a file which changes, or that one is made in.
+   */
+  async requireWritable(now: string, then: HeldFiles): Promise<void> {
+    const root = this.root();
+    const stays = new Set(await this.staying(now, then));
+    const files = (await this.changes(now, then.tree))
+      .map(({ path: file }) => file)
+      .filter(file => !stays.has(file));
+    const closed = new Set<string>();
+    for (const file of files) {
+      const above = ['', ...foldersOf(file)].reverse();
+      const holds = above.find(
+        name => at(path.join(root, name))?.isDirectory() === true
+      );
+      if (holds === undefined || closed.has(holds)) continue;
+      try {
+        fs.accessSync(
+          path.join(root, holds),
+          fs.constants.W_OK | fs.constants.X_OK
+        );
+      } catch {
+        closed.add(holds);
+      }
+    }
+    if (closed.size === 0) return;
+    const named = [...closed].sort().map(name => (name === '' ? '.' : name));
+    const more = named.length > 5 ? ` and ${named.length - 5} more` : '';
+    throw new ConflictError(
+      `Files change in folders that the office can't write in: ${named.slice(0, 5).join(', ')}${more}. Make them writable first. Nothing was changed.`
+    );
+  }
+
+  /** The save point without some files, so that git leaves those alone. */
+  private async without(tree: string, files: string[]): Promise<string> {
+    if (files.length === 0) return tree;
+    const index = path.join(this.repository, 'without-index');
+    try {
+      await this.git(['read-tree', tree], { index });
+      await this.git(['update-index', '-z', '--force-remove', '--stdin'], {
+        index,
+        input: listOf(files),
+      });
+      return (await this.git(['write-tree'], { index })).toString().trim();
+    } finally {
+      fs.rmSync(index, { force: true });
+    }
+  }
+
+  /**
    * What isn't saved and is in the way of files that come back. Git itself
    * writes over ignored files, so this looks for them.
    */
@@ -608,25 +707,26 @@ export class SavedFolder {
 
   /**
    * Bring back the files. `now` is what `save` just gave: git refuses to
-   * touch a file that changed since, before it changes any. With `all`, also
+   * touch a file that changed since, before it changes any. Those of
+   * `staying` stay. With `all`, also
    * the permissions of files that are the same: an earlier try may have
    * stopped before it set them.
    */
   async restore(now: string, then: HeldFiles, all = false): Promise<void> {
     const root = this.root();
+    const from = await this.without(now, await this.staying(now, then));
+    const changes = await this.changes(from, then.tree);
     const files = all
       ? names(await this.git(['ls-tree', '-r', '-z', '--name-only', then.tree]))
-      : (await this.changes(now, then.tree))
+      : changes
           .filter(({ change }) => change !== 'removed')
           .map(({ path: file }) => file);
-    const modes = JSON.parse(
-      (await this.git(['cat-file', 'blob', then.modes])).toString('utf8')
-    ) as Modes;
+    const { modes } = await this.beside(then);
     const folders = [...new Set(files.flatMap(foldersOf))].filter(
       folder => all || at(path.join(root, folder))?.isDirectory() !== true
     );
     // Private until they have their permissions
-    await this.git(['read-tree', '-m', '-u', now, then.tree], {
+    await this.git(['read-tree', '-m', '-u', from, then.tree], {
       timeout: RESTORE_TIMEOUT_MS,
       private: true,
     });
@@ -704,6 +804,7 @@ export class SavedFolder {
       exitCodes = [],
       index,
       private: isPrivate = false,
+      signal,
     }: RunOptions = {}
   ): Promise<Buffer> {
     // Node can't give a program a umask of its own
@@ -731,6 +832,7 @@ export class SavedFolder {
           encoding: 'buffer',
           maxBuffer: maxOutput,
           timeout,
+          ...(signal === undefined ? {} : { signal }),
         },
         (error, stdout, stderr) => {
           if (error === null) return resolve(stdout);

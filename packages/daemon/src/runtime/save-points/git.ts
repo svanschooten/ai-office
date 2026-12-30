@@ -15,6 +15,8 @@ export interface RunOptions {
   index?: string | undefined;
   /** A folder other than the project's. */
   workTree?: string | undefined;
+  /** Ends it. */
+  signal?: AbortSignal | undefined;
   /** What it writes is for nobody else to read. */
   private?: boolean | undefined;
 }

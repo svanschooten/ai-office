@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {
+  AIOfficeError,
   ConflictError,
   NotFoundError,
   errorMessage,
@@ -36,6 +37,7 @@ import {
   MAX_PATCH_BYTES,
   SavedFolder,
   type FileLimits,
+  type HeldFiles,
   type SavedEntry,
   type SavedFiles,
 } from './files';
@@ -292,7 +294,7 @@ export class SavePoints implements SavePointService {
         return look(folder, from, { id: to.id, tree: to.tree!, ignored });
       }
       const now = await folder.save();
-      const ignored = () => folder.ignoreChanges(savedAs(from), now);
+      const ignored = () => folder.ignoreChanges(heldBy(from), now);
       return look(folder, from, { tree: now.tree, ignored });
     });
   }
@@ -331,6 +333,7 @@ export class SavePoints implements SavePointService {
         );
       }
       requireClear(seen.blocked);
+      await folder.requireWritable(now.tree, heldBy(point));
       const before = await this.add(
         projectId,
         { reason: 'before_restore', restored: point.id },
@@ -363,9 +366,18 @@ export class SavePoints implements SavePointService {
             { reason: 'before_restore', restored: point.id },
             now
           );
+          const stays = await folder.staying(tree, heldBy(point));
           const files = await folder.changes(tree, point.tree!);
           requireClear(await folder.blocked(tree, point.tree!));
-          await this.goBack(folder, point, tree, before, files.length, true);
+          await folder.requireWritable(tree, heldBy(point));
+          await this.goBack(
+            folder,
+            point,
+            tree,
+            before,
+            files.length - stays.length,
+            true
+          );
         });
         Logger.info(`Project ${projectId} went back to ${id}, as was begun`);
       } catch (error) {
@@ -392,6 +404,7 @@ export class SavePoints implements SavePointService {
   /** Make no more, and wait for what is being saved. */
   async close(): Promise<void> {
     this.closed = true;
+    for (const folder of this.folders.values()) folder.stopTidying();
     await Promise.all(
       [...this.folders.values()].map(folder => folder.alone(async () => {}))
     );
@@ -437,9 +450,12 @@ export class SavePoints implements SavePointService {
     await state.set(restoringKey(projectId), point.id);
     let tasks: TaskReturn[];
     try {
-      const held = { tree: point.tree!, modes: point.modes! };
-      await folder.restore(now, held, again);
+      await folder.restore(now, heldBy(point), again);
       tasks = await this.deps.takeBack(projectId, point);
+    } catch (error) {
+      throw new AIOfficeError(
+        `Going back to ${point.id} did not finish, so files and tasks can be partly back. How the files were is save point ${before.id}. What went wrong: ${errorMessage(error)}`
+      );
     } finally {
       // Only a stop leaves it. After an error the user decides, and may go
       // on with the project: it must not go back by itself later
@@ -464,6 +480,7 @@ export class SavePoints implements SavePointService {
     now: string
   ): Promise<RestorePreview> {
     const { projectId } = point;
+    const stays = await folder.staying(now, heldBy(point));
     const tasks = returning(
       await this.deps.database.tasks.list(projectId),
       point.board
@@ -474,8 +491,11 @@ export class SavePoints implements SavePointService {
         folder,
         { id: point.id, tree: now },
         { id: point.id, tree: point.tree! },
-        {}
+        {},
+        new Set(stays)
       ),
+      stays: stays.slice(0, MAX_LISTED),
+      staysCount: stays.length,
       tasks,
       blocked: await folder.blocked(now, point.tree!),
       version: createHash('sha256')
@@ -489,9 +509,13 @@ export class SavePoints implements SavePointService {
     folder: SavedFolder,
     from: { id: string; tree?: string | undefined },
     to: { id?: string | undefined; tree: string },
-    { file, patch }: { file?: string | undefined; patch?: boolean | undefined }
+    { file, patch }: { file?: string | undefined; patch?: boolean | undefined },
+    /** Not named among them. */
+    stays: ReadonlySet<string> = new Set()
   ): Promise<FileChanges> {
-    const files = await folder.changes(from.tree!, to.tree, file);
+    const files = (await folder.changes(from.tree!, to.tree, file)).filter(
+      ({ path: name }) => !stays.has(name)
+    );
     const text =
       patch === true
         ? await folder.patch(from.tree!, to.tree, file)
@@ -518,7 +542,7 @@ export class SavePoints implements SavePointService {
     files: SavedFiles
   ): Promise<IgnoreChanges | undefined> {
     try {
-      return await folder.ignoreChanges(savedAs(first), files);
+      return await folder.ignoreChanges(heldBy(first), files);
     } catch (error) {
       Logger.warn(`Could not see what .gitignore hides in ${first.projectId}`, {
         error: errorMessage(error),
@@ -539,7 +563,7 @@ export class SavePoints implements SavePointService {
     // Going back changed them for the user, who asked for that
     const since = before.find(p => p.id === last.restored) ?? last;
     try {
-      const changed = await folder.changedRules(savedAs(since), files);
+      const changed = await folder.changedRules(heldBy(since), files);
       if (changed.length > 0) {
         await ignoreChanged(point.projectId, changed, shown(point));
       }
@@ -646,7 +670,12 @@ function textOf(data: Buffer): string | undefined {
     return undefined;
   }
 }
-const savedAs = ({ id, tree }: SavePointRecord) => ({ id, tree: tree! });
+
+/** The files of one that `pick` gave. */
+const heldBy = ({ tree, modes }: SavePointRecord): HeldFiles => ({
+  tree: tree!,
+  modes: modes!,
+});
 
 /** A save point that can be used, by its id. */
 function pick(points: readonly SavePointRecord[], id: string): SavePointRecord {

@@ -243,6 +243,7 @@ ai-office save-point restore S3
 ```
 
 - It takes back **every** change since then, your own included. It makes a save point first, and says which, so you can undo it.
+- Files that a save point left out stay as they are, also when they would be saved now: ignored then and no longer, too large then, or in a git repository of their own. It names them first.
 - Files get the permissions they had. Empty folders don't come back.
 - The tasks go along: one that was finished after the save point, or that someone was working on, is open again. The project manager and the owners of those tasks hear of it when you resume the project.
 - A completed project can be compared, not taken back.
