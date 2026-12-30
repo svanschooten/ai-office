@@ -63,6 +63,12 @@ export function tellOfWait(
   messages: Pick<MessageRepository, 'insert' | 'onNotice'>,
   { backend, since, error }: BackendWait
 ): Promise<void> {
+  // In the time of this PC, as its owner reads it
+  const from = new Date(since).toLocaleString('en-GB', {
+    weekday: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
   return notifyUser(messages, {
     notify: {
       kind: 'problems',
@@ -70,7 +76,7 @@ export function tellOfWait(
     },
     subject: `Waiting for backend ${backend}`,
     markdown:
-      `Backend ${backend} can't be reached since ${since}:` +
+      `Backend ${backend} can't be reached since ${from}:` +
       `\n\n${fenced(error)}\n\nThe agents that use it wait, and go on by ` +
       'themselves once it answers. Check that the server runs and that this ' +
       'PC has a network. If its address is wrong, change it: ' +

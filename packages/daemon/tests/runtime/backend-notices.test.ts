@@ -1,7 +1,10 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { BackendFaults } from '../../src/runtime/backend-faults';
-import { reportBackendFault } from '../../src/runtime/backend-notices';
+import {
+  reportBackendFault,
+  tellOfWait,
+} from '../../src/runtime/backend-notices';
 import { NO_EVENTS } from '@svanschooten/ai-office-core/events';
 
 describe('backend notices', () => {
@@ -62,5 +65,14 @@ describe('backend notices', () => {
     await new Promise(resolve => setTimeout(resolve, 5));
     known.report('fake', 'm1', failure);
     await vi.waitFor(async () => expect(await notices(db)).toHaveLength(2));
+  });
+
+  it('says since when a server is away in the time of this PC', async () => {
+    const db = await setUp();
+    // Without a zone, so it is read as the time of this PC
+    const since = new Date('2026-12-30T22:24:00').toISOString();
+    await tellOfWait(db.messages, { backend: 'fake', since, error: 'off' });
+    const [notice] = await db.messages.mailbox('user');
+    expect(JSON.stringify(notice)).toContain('since Wednesday 22:24:');
   });
 });
