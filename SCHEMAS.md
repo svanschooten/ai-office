@@ -440,6 +440,11 @@ lessons:
   # model: qwen3.5-4b
   max_per_position: 10            # 1 to 50: the most lessons a task brings
 
+memory:                           # what it remembers of you is not here, but in the office's database
+  propose: false                  # draft facts to remember from what you type, for you to approve
+  # backend: lmstudio             # what drafts them; default: the CEO's
+  # model: qwen3.5-4b
+
 notifications:                    # what you are told of while you look elsewhere, and how
   kinds:
     approvals: true
