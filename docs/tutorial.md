@@ -122,11 +122,7 @@ ai-office inbox reply <id> "Make it cheerful."
 
 When the plan is submitted, review it. It is also the Plan section of `.ai-office/project.md`.
 
-The plan may propose one or two [checkpoints](operations.md#checkpoints): moments when the work waits until you have looked. Approving the plan keeps them. You can drop one first, or add your own, such as one before the project is completed:
-
-```bash
-ai-office checkpoint add result
-```
+The plan may propose one or two [checkpoints](operations.md#checkpoints): moments when the work waits until you have looked. Approving the plan keeps them. `ai-office checkpoint drop` takes one away, and `ai-office checkpoint add` adds your own.
 
 ```bash
 ai-office approve plan
@@ -160,15 +156,7 @@ ai-office message send worker:<name> "Keep it under 200 words."
 
 **In the browser:** the project's page has the board, the messages and the team, with pause and resume. **Building** shows everyone at work; click someone to talk to them.
 
-When the work reaches a checkpoint, it arrives in your inbox. See what changed, then approve it or say what should be different:
-
-```bash
-ai-office checkpoint show
-```
-
-```bash
-ai-office checkpoint approve
-```
+When the work reaches a checkpoint, it arrives in your inbox. `ai-office checkpoint show` tells what changed. Then `ai-office checkpoint approve` lets the work go on, and `ai-office checkpoint change "<what to change>"` has it done differently first.
 
 **In the browser:** the same is under **Inbox**, with *See what changed*, *Approve* and *Ask for a change*.
 
