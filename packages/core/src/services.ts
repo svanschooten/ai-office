@@ -18,8 +18,10 @@ export interface SubmitProjectParams {
   rootDirectory: string;
   /** The user has seen which office files the folder already holds. */
   acceptOfficeFiles?: boolean | undefined;
-  /** Where the user wants to look before the work goes on. */
+  /** Where the user wants to look; the office's default when unset. */
   checkpoints?: readonly NewCheckpoint[] | undefined;
+  /** The most its plan may propose; the office's setting when unset. */
+  maxCheckpoints?: number | undefined;
 }
 
 export interface StartJobParams extends SubmitProjectParams {

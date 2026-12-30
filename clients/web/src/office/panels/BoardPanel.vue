@@ -7,6 +7,7 @@ import { useProject } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import PlanPanel from '@/components/project/PlanPanel.vue';
+import ProjectCheckpoints from '@/components/project/ProjectCheckpoints.vue';
 import ProjectQuestions from '@/components/project/ProjectQuestions.vue';
 import TaskBoard from '@/components/project/TaskBoard.vue';
 import TeamProposalPanel from '@/components/project/TeamProposalPanel.vue';
@@ -29,13 +30,16 @@ const project = computed(() => query.data.value?.project);
     <TabsContent value="plan" class="tab-panel stack-3">
       <ErrorNote :error="query.error.value" />
       <template v-if="project">
+        <ProjectCheckpoints v-if="project.status !== 'awaiting_plan_approval'" :project="project" />
         <TeamProposalPanel v-if="project.status === 'proposed'" :project-id="projectId" />
         <PlanPanel
           v-else-if="PLANNED.includes(project.status)"
           :project-id="projectId"
           :awaiting="project.status === 'awaiting_plan_approval'"
           :etag="query.data.value?.etag"
-        />
+        >
+          <ProjectCheckpoints v-if="project.status === 'awaiting_plan_approval'" inside :project="project" />
+        </PlanPanel>
         <p v-else class="empty">There is no plan yet. The project manager makes one once the team is hired.</p>
         <ProjectQuestions :project="project" />
       </template>

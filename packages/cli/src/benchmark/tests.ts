@@ -39,6 +39,8 @@ export const OFFICE = {
   // How a team recovers is part of how well it works
   stall: { minutes: 10 },
   lessons: { enabled: false },
+  // Nobody is there to answer
+  checkpoints: { max_proposed: 0, default: [] },
 };
 
 const ANSWER = 'Decide this yourself, as you think best, and go on.';

@@ -16,6 +16,7 @@ import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-data
 import { ExecutionService } from '@svanschooten/ai-office-daemon/runtime/execution/service';
 import { EXIT } from '../src/errors';
 import { EXAMPLES } from '../src/examples';
+import { ApiClient } from '../src/api/client';
 import { buildCli } from '../src/program';
 import { stubEmbedder } from '../../../tests/helpers/office';
 import { eventually } from '../../../tests/helpers/eventually';
@@ -71,6 +72,7 @@ describe('the command set', () => {
         'questions',
         'answer',
         'dismiss',
+        'checkpoints',
         'lessons',
         'budget',
       ],
@@ -473,6 +475,56 @@ describe('working with a project', () => {
     expect((await create('design', 'design')).code).toBe(EXIT.conflict);
     expect((await create('cost=-1')).code).toBe(EXIT.usage);
     expect(Array.from(app.office.listProjects())).toHaveLength(before);
+  });
+
+  it('shows what the plan proposes, to drop or keep with the approval', async () => {
+    expect(await json('project', 'checkpoints', '1', projectId)).toMatchObject({
+      maxCheckpoints: 1,
+    });
+    expect((await cli('project', 'checkpoints', 'many')).code).toBe(EXIT.usage);
+    await json('approve', 'team');
+    const lead = workers()
+      .map(w => w.getConfig())
+      .find(w => w.role === 'project_manager')!;
+    const propose = (...when: string[]) =>
+      app.ceo.board.checkpoints.propose(
+        { projectId, workerId: lead.id },
+        when.map(w => ({ when: w, reason: 'It decides the rest' }))
+      );
+    await expect(propose('design', 'result')).rejects.toThrow('1 at most');
+    await propose('design');
+    await submitPlan();
+    const shown = await cli('approve', 'plan');
+    expect(shown.out).toContain('C1  The design is ready');
+    expect(shown.out).toContain('It decides the rest');
+    expect(await json('checkpoint', 'list')).toMatchObject([
+      { id: 'C1', status: 'open' },
+    ]);
+    expect(
+      (await json('project', 'checkpoints', 'default')).maxCheckpoints
+    ).toBeUndefined();
+  });
+
+  it('starts a project with your default, or without', async () => {
+    // Its folder holds those of the new ones
+    await json('project', 'delete', projectId);
+    // As a user does: what is only in memory goes with the next reload
+    await new ApiClient({ home }).patchSettings({
+      checkpoints: { default: ['result', 'cost=3'] },
+    });
+    const start = async (name: string, ...more: string[]) => {
+      const dir = path.join(root, name);
+      fs.mkdirSync(dir);
+      const { projectId: id } = await json(
+        ...['project', 'create', name, '--dir', dir],
+        ...more
+      );
+      const found = await json('checkpoint', 'list', '--project', id);
+      return found.map((c: { kind: string }) => c.kind);
+    };
+    expect(await start('one')).toEqual(['result', 'cost']);
+    expect(await start('two', '--checkpoint', 'design')).toEqual(['design']);
+    expect(await start('three', '--no-checkpoint')).toEqual([]);
   });
 
   it('holds the work at a checkpoint until you answer', async () => {

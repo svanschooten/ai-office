@@ -26,8 +26,8 @@ export class CheckpointRepository {
       sql: `INSERT INTO checkpoints (project_id, number, kind, text, amount,
               approval, status, after_tasks, meanwhile, rounds, save_point,
               since, created_at, reached_at, answered_at, early,
-              comes_after)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              comes_after, reason)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(project_id, number) DO UPDATE SET
               text = excluded.text,
               amount = excluded.amount,
@@ -60,6 +60,7 @@ export class CheckpointRepository {
         checkpoint.answeredAt ?? null,
         checkpoint.early === true ? 1 : 0,
         checkpoint.comesAfter ?? null,
+        checkpoint.reason ?? null,
       ],
     });
   }
@@ -123,5 +124,6 @@ function toCheckpoint(row: Row): Checkpoint {
     createdAt: str(row, 'created_at'),
     reachedAt: optStr(row, 'reached_at'),
     answeredAt: optStr(row, 'answered_at'),
+    reason: optStr(row, 'reason'),
   };
 }

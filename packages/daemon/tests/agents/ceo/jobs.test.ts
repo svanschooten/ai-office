@@ -212,6 +212,7 @@ describe('a small job', { timeout: 30_000 }, () => {
   });
 
   it('becomes a project with a team when it is too large', async () => {
+    config.global.checkpoints.default = ['design'];
     script = [START, block('This is work for a team.\n# Status: done')];
     const job = await start({ budget: { tokens: 50_000 } });
     await stoppedNotice();
@@ -225,6 +226,10 @@ describe('a small job', { timeout: 30_000 }, () => {
       { status: 'cancelled' },
     ]);
     expect(await notices('Your job needs your help')).toEqual([]);
+    // The user's usual ones, as for any new project
+    expect(await app.ceo.checkpoints.list(job.id)).toMatchObject([
+      { kind: 'design' },
+    ]);
     const analysis = backend.requests.find(r =>
       r.messages.includes('Available positions you can use')
     )!;
