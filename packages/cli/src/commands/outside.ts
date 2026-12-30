@@ -57,7 +57,7 @@ export const withOutside = (command: Command) =>
   command
     .option(
       '--connection <name>',
-      'Let its workers read from a connection, and send what they read to their models; more than once for more. For some positions only: github=researcher,writer',
+      'Let its workers use a connection, and send what they read to their models; more than once for more. For some positions only: github=researcher,writer',
       (name: string, others: string[] | false | undefined) => [
         ...(others === undefined || others === false ? [] : others),
         name,

@@ -297,9 +297,10 @@ describe('secrets', () => {
       expectClean(target, answer);
     }
     // The sweep means little unless the routes find what is asked for: these
-    // need an upgrade, a staff request or a backend that answers
+    // need an upgrade, a staff request, a waiting call or a backend that answers
     expect(unanswered.sort()).toEqual([
       '/backends/:id/models',
+      '/connection-calls/:id',
       '/staff-requests/:id',
       '/ws',
     ]);
@@ -428,6 +429,8 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /connections': { id: 'x', url: 'https://example.com/mcp' },
   'patch /connections/:id': { api_key: 'x' },
   'put /connections/:id/tools': { tools: [{ name: 'x', on: false }] },
+  'post /connection-calls/:id/allow': {},
+  'post /connection-calls/:id/refuse': {},
   'put /projects/:id/connections': { connections: [], web: true },
   'post /routines/:id/run': {},
   'post /projects': { description: 'x', rootDirectory: '/tmp/x' },

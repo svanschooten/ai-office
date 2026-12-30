@@ -108,6 +108,7 @@ A token limited to projects receives only their events; `project=` with another 
 | Type | When | `data` |
 |---|---|---|
 | `connection.changed` | You added, changed or removed a [connection](operations.md#connections) | `connection`, `what` (`added`, `key`, `tools` or `removed`), `tools?` (those turned on, as `+name`, or off, as `-name`) |
+| `connection.call` | A call of a tool that [asks first](operations.md#connections) | `callId`, `connection`, `tool`, `what` (`waits`, `allowed`, `refused`, `sent`, `failed`, `unknown` or `closed`), `remember?` (your answer was remembered) |
 | `project.connections` | You changed what a project has from outside | `connections`, `web` (whether its workers may use it) |
 
 A call through a connection is a `tool.call`, with the tool as `github__issue_read`. What was sent isn't in the events: see `ai-office connection log`.

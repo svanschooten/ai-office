@@ -1640,7 +1640,7 @@ Goal: involved where you want to be, and nowhere else.
 - [x] **Connections that only read,** in the CLI: GitHub and GitLab, with a key.
 - [x] Given from the start, to a small job, a project or the runs of a routine.
 - [x] The same in the web UI and the building.
-- [ ] Tools that send, with *ask first* and an answer that can be remembered.
+- [x] Tools that send, with *ask first* and an answer that can be remembered.
 - [ ] Signing in with a browser, for Gmail and Google Calendar.
 - [x] **Memory:** facts to approve, change and delete, in the CLI and the clients
       ([ADR-034](../DESIGN.md)). Both those you write yourself and those the

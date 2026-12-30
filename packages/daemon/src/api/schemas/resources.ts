@@ -11,6 +11,7 @@ import {
 import {
   OUTGOING_KINDS,
   CONNECTION_SERVICE_IDS,
+  CONNECTION_CALL_STATES,
   TOOL_STATES,
 } from '@svanschooten/ai-office-core/connections';
 import { EDITOR_IDS } from '@svanschooten/ai-office-core/desktop';
@@ -208,6 +209,8 @@ export const ConnectionToolResource = z
      * to any more.
      */
     state: z.enum(TOOL_STATES),
+    /** Each call waits for you; else it is allowed. */
+    ask: z.boolean(),
     /** What you agreed to, when that is something else. */
     agreed: z.object(ToolText).optional(),
   })
@@ -238,6 +241,10 @@ export const ConnectionServiceResource = z
     url: z.string(),
     /** The environment variable its own tools read the key from. */
     env: z.string(),
+    /** Whether `sending` gives it an address with tools that send too. */
+    can_send: z.boolean(),
+    /** Which kind of key to create for sending. */
+    sending_key_advice: z.string().optional(),
     /** Whether that variable is set where the daemon runs. */
     env_set: z.boolean(),
     /** Where to create a key, and which kind. */
@@ -255,6 +262,28 @@ export const ProjectConnectionsResource = z
     backends: z.array(z.string()),
   })
   .meta({ id: 'ProjectConnections' });
+
+export const ConnectionCallResource = z
+  .object({
+    id: z.string(),
+    projectId: z.string(),
+    projectName: z.string().optional(),
+    workerId: z.string(),
+    workerName: z.string(),
+    connection: z.string(),
+    /** Unset once the connection is gone. */
+    url: z.string().optional(),
+    tool: z.string(),
+    version: z.string(),
+    /** All that is sent. */
+    arguments: z.record(z.string(), z.unknown()),
+    state: z.enum(CONNECTION_CALL_STATES),
+    /** Why it was closed or refused. */
+    note: z.string().optional(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .meta({ id: 'ConnectionCall' });
 
 export const OutgoingResource = z
   .object({

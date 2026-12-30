@@ -11,6 +11,7 @@ const tool = (
   claim: 'reads',
   version: 'v1',
   state: 'new',
+  ask: false,
   inputSchema: {
     type: 'object',
     properties: {

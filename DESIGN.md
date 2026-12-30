@@ -2056,7 +2056,8 @@ tools is untrusted, and that a client should show the user what it sends.
   beforehand. When a tool changed, a remembered answer is gone, and a tool that the service
   adds later starts *off*, also then.
 - Only the task waits, and others go on. It comes in the inbox and as a notification, like
-  any approval. A call that you allow days later is shown again if the tool changed.
+  any approval. A call that you allow days later isn't sent if the tool changed: the worker
+  is told, and can ask again.
 - When the answer to a call is lost, it isn't tried again by itself: it may have been done.
 
 **Which project has it**

@@ -137,14 +137,18 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 
 | Route | What | Scope | Takes |
 |---|---|---|---|
+| `GET /connection-calls` | The calls of tools that wait for you | `read` | `?cursor?` `?limit?` |
+| `GET /connection-calls/{id}` | A call of a tool, with all that it sends | `read` |  |
+| `POST /connection-calls/{id}/allow` | Send a call that waits; remember allows the tool from now on (scope admin) | `approve` | `remember?` |
+| `POST /connection-calls/{id}/refuse` | Refuse a call that waits; remember turns the tool off (scope admin) | `approve` | `why?` `remember?` |
 | `GET /connections` | The connections, with their tools as you agreed to them | `read` | `?cursor?` `?limit?` |
-| `POST /connections` | Add an MCP server and read its tools, which are all off at first | `admin` | `id` `service?` `url?` `local?` `api_key?` `api_key_env?` |
+| `POST /connections` | Add an MCP server and read its tools, which are all off at first | `admin` | `id` `service?` `url?` `local?` `sending?` `api_key?` `api_key_env?` |
 | `GET /connection-services` | The services the office knows the address of | `admin` |  |
 | `GET /connections/{id}` | A connection | `read` |  |
 | `PATCH /connections/{id}` | Give a connection another key, which is tried first | `admin` | `api_key?` `api_key_env?` |
 | `DELETE /connections/{id}` | Remove a connection and its key; projects lose its tools | `admin` |  |
 | `POST /connections/{id}/check` | Read the tools of a connection again; one that changed is off | `admin` |  |
-| `PUT /connections/{id}/tools` | Turn tools that read on or off; the others stay as they are | `admin` | `tools` |
+| `PUT /connections/{id}/tools` | Turn tools on or off, and say whether they ask first; the others stay as they are | `admin` | `tools` |
 | `GET /projects/{id}/connections` | What a project has from outside | `read` |  |
 | `PUT /projects/{id}/connections` | Give a project these connections and no other, from the next turn of its workers on | `approve` | `connections` `web` |
 | `GET /projects/{id}/outgoing` | What workers sent to connections and the web since the project had a connection, the newest first | `read` | `?cursor?` `?limit?` |

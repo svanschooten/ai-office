@@ -80,6 +80,22 @@ export interface EventDataMap {
     what: 'added' | 'key' | 'tools' | 'removed';
     tools?: string[] | undefined;
   };
+  /** A call of a tool that asks; never what is in it. */
+  'connection.call': {
+    callId: string;
+    connection: string;
+    tool: string;
+    what:
+      | 'waits'
+      | 'allowed'
+      | 'refused'
+      | 'sent'
+      | 'failed'
+      | 'unknown'
+      | 'closed';
+    /** The answer was remembered for the tool. */
+    remember?: true | undefined;
+  };
   /** What a project has from outside, after you changed it. */
   'project.connections': { connections: string[]; web: boolean };
 
@@ -393,6 +409,7 @@ export const EVENT_TYPES = [
   'routine.changed',
   'routine.run',
   'connection.changed',
+  'connection.call',
   'project.connections',
   'task.created',
   'task.updated',

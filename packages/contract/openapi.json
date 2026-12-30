@@ -5838,6 +5838,286 @@
         }
       }
     },
+    "/connection-calls": {
+      "get": {
+        "operationId": "getConnectionCalls",
+        "summary": "The calls of tools that wait for you",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ConnectionCall"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connection-calls/{id}": {
+      "get": {
+        "operationId": "getConnectionCallsById",
+        "summary": "A call of a tool, with all that it sends",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionCall"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connection-calls/{id}/allow": {
+      "post": {
+        "operationId": "postConnectionCallsByIdAllow",
+        "summary": "Send a call that waits; remember allows the tool from now on (scope admin)",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "remember": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionCall"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connection-calls/{id}/refuse": {
+      "post": {
+        "operationId": "postConnectionCallsByIdRefuse",
+        "summary": "Refuse a call that waits; remember turns the tool off (scope admin)",
+        "tags": [
+          "connections"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "why": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "remember": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionCall"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/connections": {
       "get": {
         "operationId": "getConnections",
@@ -5960,6 +6240,9 @@
                     "format": "uri"
                   },
                   "local": {
+                    "type": "boolean"
+                  },
+                  "sending": {
                     "type": "boolean"
                   },
                   "api_key": {
@@ -6296,7 +6579,7 @@
     "/connections/{id}/tools": {
       "put": {
         "operationId": "putConnectionsByIdTools",
-        "summary": "Turn tools that read on or off; the others stay as they are",
+        "summary": "Turn tools on or off, and say whether they ask first; the others stay as they are",
         "tags": [
           "connections"
         ],
@@ -6348,6 +6631,9 @@
                         "version": {
                           "type": "string",
                           "maxLength": 100
+                        },
+                        "ask": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -16574,6 +16860,80 @@
         ],
         "additionalProperties": false
       },
+      "ConnectionCall": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "projectName": {
+            "type": "string"
+          },
+          "workerId": {
+            "type": "string"
+          },
+          "workerName": {
+            "type": "string"
+          },
+          "connection": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "tool": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
+          "arguments": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "waiting",
+              "sending",
+              "sent",
+              "failed",
+              "refused",
+              "closed",
+              "unknown"
+            ]
+          },
+          "note": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "workerId",
+          "workerName",
+          "connection",
+          "tool",
+          "version",
+          "arguments",
+          "state",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
       "ConnectionService": {
         "type": "object",
         "properties": {
@@ -16593,6 +16953,12 @@
           "env": {
             "type": "string"
           },
+          "can_send": {
+            "type": "boolean"
+          },
+          "sending_key_advice": {
+            "type": "string"
+          },
           "env_set": {
             "type": "boolean"
           },
@@ -16608,6 +16974,7 @@
           "name",
           "url",
           "env",
+          "can_send",
           "env_set",
           "keys_url",
           "key_advice"
@@ -16796,6 +17163,7 @@
               "routine.changed",
               "routine.run",
               "connection.changed",
+              "connection.call",
               "project.connections",
               "task.created",
               "task.updated",
@@ -17521,6 +17889,7 @@
               "routine.changed",
               "routine.run",
               "connection.changed",
+              "connection.call",
               "project.connections",
               "task.created",
               "task.updated",
@@ -17712,6 +18081,9 @@
               "gone"
             ]
           },
+          "ask": {
+            "type": "boolean"
+          },
           "agreed": {
             "type": "object",
             "properties": {
@@ -17752,7 +18124,8 @@
           "inputSchema",
           "claim",
           "version",
-          "state"
+          "state",
+          "ask"
         ],
         "additionalProperties": false
       },
