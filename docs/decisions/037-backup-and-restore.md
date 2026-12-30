@@ -52,6 +52,8 @@ index over the documents of projects. Without it, a compressed copy was 14 MB. S
   plain copy is exact, and the older version can use it as it is, its search included.
 - It is named after the version of the database it came from. A start that failed halfway and
   is tried again keeps the copy that is there. The next upgrade replaces it.
+- What is still in the log beside the database, as after a crash, is put in it first. The
+  copy has another name until it is whole and checked, so one that was cut off never counts.
 - If the copy can't be made, the office doesn't start and nothing is changed. It says why, how
   much space it needs, and that the version you had still works.
 
