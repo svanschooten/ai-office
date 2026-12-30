@@ -467,13 +467,12 @@ export function useCommits(id: () => string) {
   });
 }
 
-/** Where they can be pushed to; asked for once there is one. */
-export function usePush(id: () => string, enabled: MaybeRefOrGetter<boolean>) {
+/** Where one can be pushed to, and what goes along. */
+export function usePush(id: () => string, commit: () => string) {
   return useQuery({
-    queryKey: computed(() => [...keys.files(id()), 'push']),
-    queryFn: ({ signal }) => api.getProjectsByIdCommitsPush(id(), {}, { signal }),
+    queryKey: computed(() => [...keys.files(id()), 'push', commit()]),
+    queryFn: ({ signal }) => api.getProjectsByIdCommitsPush(id(), { commit: commit() }, { signal }),
     staleTime: 0,
-    enabled: () => toValue(enabled),
   });
 }
 

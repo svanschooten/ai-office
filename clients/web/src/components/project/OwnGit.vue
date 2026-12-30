@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /** A project's work on a branch of the user's own git: seen first, then committed, and pushed once they agree again. */
 import { ApiRequestError, type ProjectCommit } from '@svanschooten/ai-office-contract';
-import { GitCommitHorizontal, RefreshCw, Upload } from '@lucide/vue';
+import { GitCommitHorizontal, RefreshCw } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
-import { useCommitPreview, useCommits, useProject, usePush } from '@/api/queries';
-import ActionDialog from '@/components/ActionDialog.vue';
+import { useCommitPreview, useCommits, useProject } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
+import PushCommit from '@/components/project/PushCommit.vue';
 import RelTime from '@/components/RelTime.vue';
 import { useAction } from '@/lib/action';
 import { count, LEFT_OUT, visible } from '@/lib/files';
@@ -72,21 +72,8 @@ const signOff = async (event: Event) => {
 };
 
 const made = computed(() => [...(commits.data.value ?? [])].reverse());
-const push = usePush(() => props.projectId, () => made.value.length > 0);
-const remotes = computed(() => push.data.value?.remotes ?? []);
-const chosen = ref<string>();
-const remote = computed({
-  get: () => (remotes.value.find(r => r.name === chosen.value) ?? remotes.value.find(r => r.name === 'origin') ?? remotes.value[0])?.name,
-  set: name => (chosen.value = name),
-});
-const url = computed(() => remotes.value.find(r => r.name === remote.value)?.url);
-/** The last of its branch, that isn't there yet: it takes those before it along. */
-const canPush = (one: ProjectCommit) =>
-  may('approve') && url.value !== undefined && one.pushedTo !== url.value && made.value.find(c => c.branch === one.branch)?.id === one.id;
-const send = async (one: ProjectCommit) => {
-  await api.postProjectsByIdCommitsByCommitPush(props.projectId, one.id, { remote: remote.value!, url: url.value! });
-  await commits.refetch();
-};
+/** The last of its branch: a push takes those before it along. */
+const isLast = (one: ProjectCommit) => made.value.find(c => c.branch === one.branch)?.id === one.id;
 
 const SIGN = { added: 'tone-ok', changed: 'tone-info', removed: 'tone-danger' } as const;
 </script>
@@ -152,29 +139,16 @@ const SIGN = { added: 'tone-ok', changed: 'tone-info', removed: 'tone-danger' } 
     <ErrorNote :error="commits.error.value" />
     <section v-if="made.length" class="stack" aria-label="Commits">
       <h3>Commits</h3>
-      <ErrorNote :error="push.error.value" />
-      <label v-if="remotes.length > 1" class="field">
-        <span>Push to</span>
-        <select v-model="remote" class="select">
-          <option v-for="one in remotes" :key="one.name" :value="one.name">{{ one.name }}: {{ one.url }}</option>
-        </select>
-      </label>
       <ul class="list">
         <li v-for="one in made" :key="one.id" class="line">
           <div class="path">
             <b>{{ visible(one.title) }}</b>
             <div class="muted">
               <span class="mono">{{ one.commit.slice(0, 10) }}</span> on <span class="mono">{{ visible(one.branch) }}</span>, <RelTime :at="one.createdAt" />
-              <template v-if="one.pushedTo">, pushed to <span class="mono">{{ one.pushedTo }}</span></template>
+              <template v-if="one.pushedTo">, pushed to <span class="mono">{{ visible(one.pushedTo) }}</span></template>
             </div>
           </div>
-          <ActionDialog v-if="canPush(one)" label="Push" title="Push this branch" confirm="Push it" variant="primary" small :action="() => send(one)">
-            <template #icon><Upload aria-hidden="true" /></template>
-            <p class="wrap">
-              “{{ visible(one.title) }}” (<span class="mono">{{ one.commit.slice(0, 10) }}</span>), and what it goes on, to the branch <span class="mono">{{ visible(one.branch) }}</span> at <span class="mono">{{ url }}</span>.
-            </p>
-            <p>Your own login is used. What is pushed can’t be taken back.</p>
-          </ActionDialog>
+          <PushCommit v-if="may('approve') && isLast(one)" :commit="one" />
         </li>
       </ul>
     </section>
@@ -186,7 +160,7 @@ const SIGN = { added: 'tone-ok', changed: 'tone-info', removed: 'tone-danger' } 
 p, h3 { margin: 0; }
 .end { align-items: end; }
 .grow { flex: 1; min-width: 0; }
-.input, .select { width: 100%; min-width: 0; }
+.input { width: 100%; min-width: 0; }
 .wrap { overflow-wrap: anywhere; }
 .start { justify-self: start; }
 .list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }

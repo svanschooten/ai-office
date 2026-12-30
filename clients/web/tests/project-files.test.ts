@@ -149,7 +149,7 @@ describe("putting it in the user's own git", () => {
 
   it('pushes the last commit of a branch, once the address was agreed to', async () => {
     api.getProjectsByIdCommits.mockResolvedValue({ items: [COMMIT, { ...COMMIT, id: 'C2', title: 'More' }] });
-    api.getProjectsByIdCommitsPush.mockResolvedValue({ commit: COMMIT, remotes: [{ name: 'fork', url: 'fork-url' }, { name: 'origin', url: 'origin-url' }] });
+    api.getProjectsByIdCommitsPush.mockResolvedValue({ commit: COMMIT, remotes: [{ name: 'fork', url: 'fork-url', along: { count: 0, commits: [] } }, { name: 'origin', url: 'origin-url', along: { count: 3, commits: [{ commit: '99', title: 'My secret plan' }] } }] });
     const { view, press } = await open();
     await press('Your own git');
     expect(view.findAll('button').filter(b => b.text() === 'Push')).toHaveLength(1);
@@ -157,6 +157,16 @@ describe("putting it in the user's own git", () => {
     const dialog = document.querySelector('[role=dialog]')!;
     expect(dialog.textContent).toContain('origin-url');
     expect(dialog.textContent).toContain('can’t be taken back');
+    for (const says of ['3 commits of your own go along', 'My secret plan', 'and 2 more']) expect(dialog.textContent).toContain(says);
+    const where = dialog.querySelector('select')!;
+    where.value = 'fork';
+    where.dispatchEvent(new Event('change'));
+    await flushPromises();
+    expect(dialog.textContent).toContain('fork-url');
+    expect(dialog.textContent).not.toContain('go along');
+    where.value = 'origin';
+    where.dispatchEvent(new Event('change'));
+    await flushPromises();
     expect(api.postProjectsByIdCommitsByCommitPush).not.toHaveBeenCalled();
     dialog.querySelector('form')!.dispatchEvent(new Event('submit'));
     await flushPromises();
