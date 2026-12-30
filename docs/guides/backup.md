@@ -101,4 +101,4 @@ This also finishes a restore that was cut off, such as by a power cut. The set-a
 
 ## Before an upgrade
 
-When a new version has to change the database, the office first makes a copy of it by itself, also with backups off. It is no backup, as it is on the same disk. [How to go back to the older version](../operations.md#upgrading).
+When a new version has to change the database, the office first makes a copy of it by itself, also with backups off. It is no backup, as it is on the same disk. The copy stays there until the next upgrade, in the size the database had. With 0.8.0 most databases become much smaller, so for a while the copy can be far larger than the database itself. [How to go back to the older version](../operations.md#upgrading).
