@@ -63,6 +63,7 @@ import { officeId } from './runtime/execution/office-id';
 import { HttpServer } from './api/http-server';
 import { checkServer, serverRisks } from './api/server-settings';
 import { Authenticator } from './api/auth/authenticator';
+import { DesktopProofs } from './api/auth/desktop-proof';
 import { Sessions } from './api/auth/sessions';
 import { TokenService } from './api/auth/tokens';
 import { credentialsFile } from '@svanschooten/ai-office-core/credentials';
@@ -76,6 +77,8 @@ import { loadTls } from './api/tls';
 import { EventBus, emitSafely } from './runtime/event-bus';
 import type { DaemonInterface } from './api/types';
 import { ModelCallLimits, ModelCallTimeout } from './runtime/model-http';
+import { Desktop } from './runtime/desktop/service';
+import type { System } from './runtime/desktop/system';
 
 /** The test only lists the models, so it costs nothing. */
 const RECHECK_BACKENDS_MS = 30_000;
@@ -88,6 +91,8 @@ export interface CreateOfficeOptions {
   /** Overrides, mainly for tests. */
   database?: OfficeDatabase;
   embeddings?: Embedder;
+  /** The computer files are opened on. */
+  desktop?: System;
   execution?: ExecutionService;
   messageBus?: MessageBus;
   models?: ModelResolver;
@@ -686,6 +691,12 @@ export function createOffice(
         enabled: () => global.benchmarks.shared,
       }),
       benchmarkRunner: new BenchmarkRunner({ home: paths.home }),
+      desktop: new Desktop({
+        editor: () => global.desktop.editor,
+        folder: path.join(paths.home, 'opened'),
+        system: options.desktop,
+      }),
+      desktopProofs: new DesktopProofs(paths.home),
       lessons,
       lessonProposals: database.lessonProposals,
       messageTemplates,

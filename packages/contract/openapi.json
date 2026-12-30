@@ -5174,6 +5174,407 @@
         }
       }
     },
+    "/desktop": {
+      "get": {
+        "operationId": "getDesktop",
+        "summary": "Whether files can be opened on the office's own computer, and the editors found there",
+        "tags": [
+          "desktop"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Desktop"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/desktop/proof": {
+      "post": {
+        "operationId": "postDesktopProof",
+        "summary": "Write a value in `desktop-proof` in the office's home, to show once that you are on its computer",
+        "tags": [
+          "desktop"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "expiresIn": {
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "expiresIn"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/files/show": {
+      "post": {
+        "operationId": "postProjectsByIdFilesShow",
+        "summary": "Show a file, or the project's folder, in the file browser of the office's own computer",
+        "tags": [
+          "desktop"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "proof": {
+                    "description": "What `POST /desktop/proof` wrote in the office's home. Without it the request is refused.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "program": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "program"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/files/edit": {
+      "post": {
+        "operationId": "postProjectsByIdFilesEdit",
+        "summary": "Open a file in an editor on the office's own computer",
+        "tags": [
+          "desktop"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "editor": {
+                    "description": "Another editor than the one in the settings.",
+                    "type": "string",
+                    "enum": [
+                      "vscode",
+                      "cursor",
+                      "vscodium",
+                      "zed",
+                      "sublime",
+                      "notepadplusplus",
+                      "kate",
+                      "gnome_text_editor",
+                      "gedit",
+                      "textedit",
+                      "notepad"
+                    ]
+                  },
+                  "proof": {
+                    "description": "What `POST /desktop/proof` wrote in the office's home. Without it the request is refused.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "path"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "program": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "program"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/changes/edit": {
+      "post": {
+        "operationId": "postProjectsByIdChangesEdit",
+        "summary": "Open what changed in the files, as a patch, in an editor on the office's own computer",
+        "tags": [
+          "desktop"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "pattern": "^S\\d+$"
+                  },
+                  "to": {
+                    "type": "string",
+                    "pattern": "^S\\d+$"
+                  },
+                  "file": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  },
+                  "editor": {
+                    "description": "Another editor than the one in the settings.",
+                    "type": "string",
+                    "enum": [
+                      "vscode",
+                      "cursor",
+                      "vscodium",
+                      "zed",
+                      "sublime",
+                      "notepadplusplus",
+                      "kate",
+                      "gnome_text_editor",
+                      "gedit",
+                      "textedit",
+                      "notepad"
+                    ]
+                  },
+                  "proof": {
+                    "description": "What `POST /desktop/proof` wrote in the office's home. Without it the request is refused.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "program": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "program"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/folders": {
       "get": {
         "operationId": "getFolders",
@@ -10984,6 +11385,42 @@
                       }
                     ]
                   },
+                  "desktop": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "editor": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "vscode",
+                                  "cursor",
+                                  "vscodium",
+                                  "zed",
+                                  "sublime",
+                                  "notepadplusplus",
+                                  "kate",
+                                  "gnome_text_editor",
+                                  "gedit",
+                                  "textedit",
+                                  "notepad"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "benchmarks": {
                     "anyOf": [
                       {
@@ -12773,6 +13210,70 @@
           "command",
           "required",
           "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "Desktop": {
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "why": {
+            "type": "string"
+          },
+          "editors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "enum": [
+                    "vscode",
+                    "cursor",
+                    "vscodium",
+                    "zed",
+                    "sublime",
+                    "notepadplusplus",
+                    "kate",
+                    "gnome_text_editor",
+                    "gedit",
+                    "textedit",
+                    "notepad"
+                  ]
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "editor": {
+            "type": "string",
+            "enum": [
+              "vscode",
+              "cursor",
+              "vscodium",
+              "zed",
+              "sublime",
+              "notepadplusplus",
+              "kate",
+              "gnome_text_editor",
+              "gedit",
+              "textedit",
+              "notepad"
+            ]
+          }
+        },
+        "required": [
+          "available",
+          "editors"
         ],
         "additionalProperties": false
       },
@@ -16301,6 +16802,29 @@
                 ],
                 "additionalProperties": false
               },
+              "desktop": {
+                "type": "object",
+                "properties": {
+                  "editor": {
+                    "description": "The editor that files are opened in, on the office's own computer. The first one found there when unset; `ai-office file editors` lists them.",
+                    "type": "string",
+                    "enum": [
+                      "vscode",
+                      "cursor",
+                      "vscodium",
+                      "zed",
+                      "sublime",
+                      "notepadplusplus",
+                      "kate",
+                      "gnome_text_editor",
+                      "gedit",
+                      "textedit",
+                      "notepad"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              },
               "benchmarks": {
                 "type": "object",
                 "properties": {
@@ -16541,6 +17065,7 @@
               "stall",
               "lessons",
               "notifications",
+              "desktop",
               "benchmarks",
               "model_calls",
               "budgets",

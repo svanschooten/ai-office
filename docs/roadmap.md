@@ -1366,8 +1366,12 @@ Goal: see what was made, and go on from there.
       and the building.
 - [x] **Files and changes** in the API, the web UI and the building: a small diff there,
       a large one as numbers, and downloads.
-- [ ] **Open on the desktop:** the file browser and the editor of this computer, WSL
-      included. Off for a browser elsewhere, tested through an SSH tunnel too.
+- [x] **Open on the desktop, in the CLI:** the file browser and the editor of this
+      computer, WSL included. Refused elsewhere, also through a tunnel.
+- [ ] **Open on the desktop, in the web UI and the building,** for a browser that
+      `ai-office open` opened on this computer, or that you said is. Off for a browser
+      elsewhere, tested through an SSH tunnel too.
+- [ ] Try opening on a Linux desktop and on a Mac.
 - [x] **Accept, or ask for a change, in the CLI:** a completed project goes on at once,
       with its own team and a budget for the change. No new plan to approve.
 - [x] **The same in the web UI and the building,** with the delivery table in the lobby.

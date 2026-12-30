@@ -1535,6 +1535,9 @@ Commands:
   list [options] [folder]    List what is in a folder of the project
   show [options] <path>      Show a text file
   download [options] <path>  Save a file on this computer
+  open [options] <path>      Open a file in an editor, on the office's own computer
+  reveal [path]              Show a file in the file browser, on the office's own computer
+  editors [options]          List the editors the office found, or choose one
 
 Examples:
   $ ai-office file list
@@ -1598,6 +1601,63 @@ Examples:
   $ ai-office --context home file download report.pdf --output ~/Downloads
 ```
 
+## ai-office file open
+
+```text
+Usage: ai-office file open [options] <path>
+
+Open a file in an editor, on the office's own computer
+
+Arguments:
+  path           By its path in the project
+
+Options:
+  --editor <id>  Another editor than the one in use (choices: "vscode", "cursor",
+                 "vscodium", "zed", "sublime", "notepadplusplus", "kate",
+                 "gnome_text_editor", "gedit", "textedit", "notepad")
+  -h, --help     display help for command
+
+Examples:
+  $ ai-office file open README.md
+  $ ai-office file open src/app.js --editor vscode
+```
+
+## ai-office file reveal
+
+```text
+Usage: ai-office file reveal [options] [path]
+
+Show a file in the file browser, on the office's own computer
+
+Arguments:
+  path        By its path in the project (default: the project's)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office file reveal
+  $ ai-office file reveal src/app.js --project <id>
+```
+
+## ai-office file editors
+
+```text
+Usage: ai-office file editors [options]
+
+List the editors the office found, or choose one
+
+Options:
+  --use <id>  The editor to open files in (choices: "vscode", "cursor", "vscodium", "zed",
+              "sublime", "notepadplusplus", "kate", "gnome_text_editor", "gedit",
+              "textedit", "notepad")
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office file editors
+  $ ai-office file editors --use vscode
+```
+
 ## ai-office save-point
 
 ```text
@@ -1649,6 +1709,7 @@ Options:
   --patch          Show the changes themselves, not only their numbers
   --file <path>    Only this file, by its path in the project
   --output <path>  Save the changes on this computer, as a patch for git apply
+  --open           Open the changes in an editor, on the office's own computer
   -h, --help       display help for command
 
 Examples:
@@ -1656,6 +1717,7 @@ Examples:
   $ ai-office save-point diff S2 S3
   $ ai-office save-point diff S2 --file src/app.js --patch
   $ ai-office save-point diff --output changes.patch
+  $ ai-office save-point diff --open
 ```
 
 ## ai-office save-point restore

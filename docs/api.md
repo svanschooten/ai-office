@@ -102,6 +102,16 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /projects/{id}/notes` | The notes the project's workers keep for later, one file each | `read` | `?cursor?` `?limit?` |
 | `GET /projects/{id}/notes/{notes}` | The notes of one worker, with their text | `read` |  |
 
+## desktop
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `GET /desktop` | Whether files can be opened on the office's own computer, and the editors found there | `admin` |  |
+| `POST /desktop/proof` | Write a value in `desktop-proof` in the office's home, to show once that you are on its computer | `admin` |  |
+| `POST /projects/{id}/files/show` | Show a file, or the project's folder, in the file browser of the office's own computer | `admin` | `path?` `proof?` |
+| `POST /projects/{id}/files/edit` | Open a file in an editor on the office's own computer | `admin` | `path` `editor?` `proof?` |
+| `POST /projects/{id}/changes/edit` | Open what changed in the files, as a patch, in an editor on the office's own computer | `admin` | `from?` `to?` `file?` `editor?` `proof?` |
+
 ## folders
 
 | Route | What | Scope | Takes |
@@ -217,7 +227,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /settings` | The office settings in config.yaml, and which wait for a restart | `admin` |  |
-| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `?confirm?` `names_file?` `name_collision_strategy?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `lessons?` `notifications?` `benchmarks?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
+| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `?confirm?` `names_file?` `name_collision_strategy?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `lessons?` `notifications?` `desktop?` `benchmarks?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
 | `POST /settings/server/keep` | Keep the new server settings that are on trial | `admin` |  |
 | `POST /settings/server/undo` | Put the server settings back as they were before the trial, and restart with them now | `admin` |  |
 | `GET /settings/names` | The names new workers get, in this order | `admin` |  |
