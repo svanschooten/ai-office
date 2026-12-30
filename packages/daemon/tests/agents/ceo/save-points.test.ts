@@ -1,5 +1,6 @@
 /** Save points of a project, and taking it back to one (ADR-029). */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { execFileSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -344,6 +345,36 @@ describe('save points of a project', { timeout: 30_000 }, () => {
     put('index.html', 'ignored\n');
     await expect(back(app, id, 'S1')).rejects.toThrow('index.html');
     expect(read('index.html')).toBe('ignored\n');
+  });
+
+  it('hold the same when the files were looked at before the first', async () => {
+    const app = await boot();
+    root = folder('site');
+    folder('site/data');
+    folder('site/lib');
+    put('index.html', 'first\n');
+    put('data/mine.csv', 'mine\n');
+    put('lib/l.js', 'x\n');
+    const { projectId: id } = await app.ceo.projects.submitProject({
+      description: 'Build a site',
+      rootDirectory: root,
+    });
+    const look = async () => {
+      const { entries } = await app.ceo.savePoints!.folder(id, {});
+      return entries.map(e => e.path).filter(file => file !== '.ai-office');
+    };
+    expect(await look()).toEqual(['data', 'lib', 'index.html']);
+
+    put('.gitignore', 'data/\n');
+    execFileSync('git', ['init', '-q'], { cwd: path.join(root, 'lib') });
+    expect(await look()).toEqual(['.gitignore', 'index.html']);
+    await app.ceo.savePoints!.save(id, { reason: 'start' });
+    const [first] = await savePoints(app, id);
+    expect(first!.leftOut).toEqual([{ path: 'lib/', why: 'repository' }]);
+
+    // Later ones go on from it: what it has stays in them
+    put('.gitignore', 'data/\nindex.html\n');
+    expect(await look()).toEqual(['.gitignore', 'index.html']);
   });
 
   it('name what stays, and the way back when it fails halfway', async () => {
