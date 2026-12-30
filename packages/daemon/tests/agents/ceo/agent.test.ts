@@ -72,6 +72,7 @@ describe('CEOWorker', () => {
     names_file: './config/names.txt',
     name_collision_strategy: 'numerical_suffix' as const,
     max_concurrent_teams: 3,
+    checkpoints: { max_proposed: 2, default: [] },
     max_workers_per_team: 5,
     max_total_workers: 15,
     features: {
