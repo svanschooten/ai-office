@@ -80,6 +80,8 @@ async function setFolder(context: CommandContext, given: string) {
   };
 }
 
+const PERIODS = ['days', 'weeks', 'months', 'years'] as const;
+
 interface KeepOptions {
   days?: number;
   weeks?: number;
@@ -99,8 +101,12 @@ function kept(settings: {
   if (settings.keep === 'spread') {
     return 'Kept are one for each of the last 7 days and the last 12 months, and one for each year.';
   }
-  const { days, weeks, months, years } = settings;
-  return `Kept is one for each of the last ${days} days, ${weeks} weeks, ${months} months and ${years} years.`;
+  const periods = PERIODS.filter(name => settings[name] > 0).map(
+    name => `${settings[name]} ${name}`
+  );
+  return periods.length === 0
+    ? 'Only the newest is kept.'
+    : `One is kept for each of the last ${periods.join(', ')}.`;
 }
 
 async function keep(
@@ -109,7 +115,13 @@ async function keep(
   count: number | undefined,
   options: KeepOptions
 ) {
-  const given = Object.keys(options).length > 0;
+  // The flags every command takes are among them
+  const numbers = Object.fromEntries(
+    PERIODS.flatMap(name =>
+      options[name] === undefined ? [] : [[name, options[name]]]
+    )
+  );
+  const given = Object.keys(numbers).length > 0;
   if (given && rule !== 'custom') {
     throw new UsageError(
       '--days, --weeks, --months and --years go with custom'
@@ -129,7 +141,7 @@ async function keep(
             ...(count === undefined ? {} : { last: count }),
             // What isn't named is not kept, whatever it was before
             ...(rule === 'custom' && given
-              ? { days: 0, weeks: 0, months: 0, years: 0, ...options }
+              ? { days: 0, weeks: 0, months: 0, years: 0, ...numbers }
               : {}),
           },
         });
