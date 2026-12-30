@@ -19,6 +19,7 @@ let config: OfficeConfig;
 let database: OfficeDatabase;
 let backups: Backups;
 let now: Date;
+let projects: string[];
 
 beforeEach(async () => {
   work = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-backups-test-'));
@@ -27,10 +28,12 @@ beforeEach(async () => {
   config = loadOfficeConfig({ home: path.join(work, 'home'), env: {} });
   database = new OfficeDatabase(config.paths.officeDb);
   await database.initializeSchema();
+  projects = [];
   now = new Date('2026-12-30T21:45:00Z');
   backups = new Backups({
     paths: config.paths,
     folder: () => folder,
+    projects: () => projects,
     keys: () => config.secrets.held(),
     now: () => now,
   });
@@ -104,7 +107,7 @@ describe('Backups', () => {
     const { paths, secrets } = config;
     fs.writeFileSync(
       paths.backendsFile,
-      `# api_key: ${KEY}-comment\nbackends:\n  mine:\n    type: openai-compatible\n    url: http://me:${KEY}-url@localhost:1\n    api_key: ${KEY}-literal\n`
+      `# api_key: ${KEY}-comment\nbackends:\n  mine:\n    type: openai-compatible\n    url: http://me:${KEY}-url@localhost:1/v1?key=${KEY}-query\n    api_key: ${KEY}-literal\n`
     );
     fs.appendFileSync(
       paths.configFile,
@@ -130,18 +133,28 @@ describe('Backups', () => {
        VALUES ('t1', 'phone', '${KEY}-hash', '[]', '2026-12-30')`
     );
 
+    await database.connections.add({
+      id: 'maps',
+      url: `https://maps.example/mcp?key=${KEY}-address`,
+      local: false,
+      checkedAt: 'x',
+      createdAt: 'x',
+    });
+
     const backup = await backups.make();
 
     const text = gunzipSync(fs.readFileSync(path.join(folder!, backup.name)));
     expect(text.includes(KEY)).toBe(false);
     // It does have what is around them
-    expect(text.includes('http://localhost:1')).toBe(true);
+    expect(text.includes('http://localhost:1/v1')).toBe(true);
+    expect(text.includes('https://maps.example/mcp')).toBe(true);
     expect(backup.keys).toEqual([
       'backend openai',
       'Google sign-in of gmail',
       'execution.env.TOKEN',
       'backends.mine.url',
       'backends.mine.api_key',
+      'connection maps, the part of its address after ?',
     ]);
   });
 
@@ -207,5 +220,13 @@ describe('Backups', () => {
     folder = undefined;
     expect(backups.list()).toEqual({ folder: undefined, items: [] });
     await expect(backups.make()).rejects.toThrow('No folder is set');
+  });
+
+  it("makes none in or around a project's folder", async () => {
+    for (const project of [folder!, work, path.join(folder!, 'shop')]) {
+      projects = [project];
+      await expect(backups.make()).rejects.toThrow('the folder of a project');
+    }
+    expect(fs.readdirSync(folder!)).toEqual([]);
   });
 });

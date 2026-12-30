@@ -1636,7 +1636,7 @@ export type Settings = {
       text_rule: 'anywhere' | 'private' | 'local';
     };
     backups: {
-      /** Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in the office's own folder or a project's. Unset, no backups are made. */
+      /** Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in or around the office's own folder or a project's. Unset, no backups are made. */
       folder?: string | undefined;
     };
     git: {

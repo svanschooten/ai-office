@@ -419,7 +419,7 @@
       "type": "object",
       "properties": {
         "folder": {
-          "description": "Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in the office's own folder or a project's. Unset, no backups are made.",
+          "description": "Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in or around the office's own folder or a project's. Unset, no backups are made.",
           "type": "string",
           "minLength": 1
         }

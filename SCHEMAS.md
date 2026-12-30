@@ -450,7 +450,7 @@ privacy:
   text_rule: anywhere             # which models may get the text of a new project: anywhere, private or local
 
 backups: {}                       # made only once there is a folder for them
-  # folder: /mnt/backup/ai-office # there already, such as on another disk; not in the office's folder or a project's
+  # folder: /mnt/backup/ai-office # there already, such as on another disk; not in or around the office's folder or a project's
 
 git:                              # commits of a project's work in your own git
   sign_off: true                  # say below the message how the office made it

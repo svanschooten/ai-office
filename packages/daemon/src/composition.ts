@@ -874,6 +874,7 @@ export function createOffice(
       backups: new Backups({
         paths,
         folder: () => global.backups.folder,
+        projects: () => office.listProjects().map(p => p.rootDirectory),
         keys: () => config.secrets.held(),
       }),
       logsDir: paths.logsDir,
@@ -890,6 +891,10 @@ export function createOffice(
         ...deniedRoots,
         paths.logsDir,
         resolvePath(reloader.settings().settings.log_directory, paths.home),
+        // Its workers would read every conversation, or change a backup
+        ...(global.backups.folder === undefined
+          ? []
+          : [resolvePath(global.backups.folder, paths.home)]),
       ],
       socketPath: server.socketPath,
       trustedProxy: server.trustedProxy,

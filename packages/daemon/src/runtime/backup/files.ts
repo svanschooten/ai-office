@@ -83,7 +83,7 @@ function withoutKeysIn(file: string, text: string, found: string[]): string {
 
 function strip(value: unknown, at: string[], found: string[]): unknown {
   if (typeof value === 'string') {
-    const url = withoutPassword(value);
+    const url = withoutSecrets(value);
     if (url !== value) found.push(at.join('.'));
     return url;
   }
@@ -105,13 +105,15 @@ function strip(value: unknown, at: string[], found: string[]): unknown {
   );
 }
 
-/** `https://name:password@server` without the name and the password. */
-function withoutPassword(text: string): string {
-  if (!/^[a-z][a-z0-9+.-]*:\/\/[^/]*@/i.test(text) || !URL.canParse(text)) {
+/** An address without a name and password, and without what follows `?`. */
+function withoutSecrets(text: string): string {
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text) || !URL.canParse(text)) {
     return text;
   }
   const url = new URL(text);
+  if (url.username + url.password + url.search === '') return text;
   url.username = '';
   url.password = '';
+  url.search = '';
   return url.href;
 }

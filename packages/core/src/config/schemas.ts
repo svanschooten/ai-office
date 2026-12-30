@@ -341,7 +341,7 @@ export const BackupsConfigSchema = z.object({
     .min(1)
     .optional()
     .describe(
-      "Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in the office's own folder or a project's. Unset, no backups are made."
+      "Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in or around the office's own folder or a project's. Unset, no backups are made."
     ),
 });
 

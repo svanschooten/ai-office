@@ -21,7 +21,7 @@ index over the documents of projects. Without it, a compressed copy was 14 MB. S
 **Backups are off until you turn them on**
 
 - Turning them on takes a folder to put them in, and how long to keep them. The folder can be
-  on another disk or a cloud drive. It can't be inside the office's folder or a project's.
+  on another disk or a cloud drive. It can't be in or around the office's folder or a project's.
   Before you confirm it, the office says that the text of every project goes there, and names
   those whose text may only go to local or private models (ADR-036).
 - What to keep is one of three:
@@ -41,7 +41,8 @@ index over the documents of projects. Without it, a compressed copy was 14 MB. S
   is a list of what goes in, so a file that somebody left in the folder doesn't.
 - **Never a key.** Not `secrets.yaml`, the CLI's token, a TLS key or the tokens and sign-ins
   of the office. A key typed into `backends.yaml` is taken out, as are the values of
-  `execution.env` and the comments in both settings files. The backup has the names of the
+  `execution.env`, the comments in both settings files, and what follows the `?` in an
+  address. The backup has the names of the
   keys that are missing, and the guide says to keep the keys themselves in a password manager,
   such as KeePass.
 - Not the search index, which is built again; not the log files, downloaded models or save
