@@ -25,6 +25,10 @@ describe('when a checkpoint comes', () => {
     });
     expect(parse({ default: ['design', 'cost=5'] }).success).toBe(true);
     expect(parse({ default: ['design', 'Design'] }).success).toBe(false);
+    // The same to a project, which would then refuse to start
+    expect(parse({ default: ['the texts', 'the  texts '] }).success).toBe(
+      false
+    );
     expect(parse({ default: ['cost=x'] }).success).toBe(false);
     expect(parse({ max_proposed: -1 }).success).toBe(false);
   });

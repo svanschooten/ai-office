@@ -131,7 +131,7 @@ export interface ProposedCheckpoint {
  * `cost=5`, or else it is in their own words.
  */
 export function checkpointOf(when: string): NewCheckpoint {
-  const said = when.trim();
+  const said = when.replace(/\s+/g, ' ').trim();
   const word = said.toLowerCase();
   if (word === 'design' || word === 'milestones' || word === 'result') {
     return { kind: word };
