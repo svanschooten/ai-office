@@ -60,6 +60,10 @@ export interface ToolWrapperContext {
   succeeded?(toolId: string, args: unknown, result: unknown): Promise<void>;
   /** Calls written inside this one's arguments: they did not run. */
   lost?(toolIds: readonly string[]): void;
+  /** The connection a tool is of (ADR-033), if it is of one. */
+  connectionOf?(toolId: string): string | undefined;
+  /** Before a tool goes to the web; throws where the user turned it off. */
+  goesOut?(toolId: string, args: unknown): Promise<void>;
   /** Record the call as a `tool.call` event. */
   recordCall(data: {
     tool: string;
@@ -181,7 +185,9 @@ export function wrapTools<T extends Record<string, unknown>>(
   const marks = ctx.marks ?? new Set<string>();
   for (const [toolId, tool] of Object.entries(rawTools)) {
     const originalExecute = (tool as ExecutableTool).execute;
-    const source = externalSource(toolId);
+    const connection = ctx.connectionOf?.(toolId);
+    const source =
+      connection === undefined ? externalSource(toolId) : 'connection';
     wrappedTools[toolId] = {
       ...(tool as object),
       execute: async (given: unknown, context?: ToolCallContext) => {
@@ -210,6 +216,7 @@ export function wrapTools<T extends Record<string, unknown>>(
           if (toolId === 'write_file' && typeof file === 'string') {
             ctx.checkWrite(file, rewrite);
           }
+          await ctx.goesOut?.(toolId, args);
           ctx.started();
           const result = await ctx.track(
             Promise.resolve(
@@ -229,7 +236,7 @@ export function wrapTools<T extends Record<string, unknown>>(
           if (source === undefined) return result;
           const id = newMarkId();
           rememberMark(marks, id);
-          return markExternal(result, source, refOf(args), id);
+          return markExternal(result, source, connection ?? refOf(args), id);
         } catch (error) {
           ctx.recordCall({
             tool: toolId,

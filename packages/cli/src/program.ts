@@ -15,6 +15,7 @@ import { registerModelCommands } from './commands/models';
 import { registerOfficeCommands, registerShortcuts } from './commands/office';
 import { registerLessonCommands } from './commands/lesson';
 import { registerWebSearchCommands } from './commands/web-search';
+import { registerConnectionCommands } from './commands/connection';
 import { registerOpenCommand } from './commands/open';
 import { registerPlaybookCommands } from './commands/playbook';
 import { registerPositionCommands } from './commands/position';
@@ -112,6 +113,7 @@ export function buildCli(
     registerModelCommands,
     registerBenchmarkCommands,
     registerWebSearchCommands,
+    registerConnectionCommands,
     registerTokenCommands,
     registerSessionCommands,
     registerContextCommands,

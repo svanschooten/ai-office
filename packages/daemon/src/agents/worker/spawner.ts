@@ -92,6 +92,7 @@ export class WorkerSpawner {
       events: deps.events,
       execution: this.execution,
       search: deps.search,
+      connections: deps.connections,
       scheduler: deps.scheduler,
       onTerminated: deps.onTerminated,
       oversight: deps.oversight,

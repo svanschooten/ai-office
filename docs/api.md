@@ -132,6 +132,21 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /routines/{id}/resume` | Have a routine go on from its next time | `approve` | `acceptOfficeFiles?` |
 | `POST /routines/{id}/run` | Start a run now, also of a routine that is paused | `approve` | `acceptOfficeFiles?` |
 
+## connections
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `GET /connections` | The connections, with their tools as you agreed to them | `read` | `?cursor?` `?limit?` |
+| `POST /connections` | Add an MCP server and read its tools, which are all off at first | `admin` | `id` `service?` `url?` `local?` `api_key?` `api_key_env?` |
+| `GET /connections/{id}` | A connection | `read` |  |
+| `PATCH /connections/{id}` | Give a connection another key, which is tried first | `admin` | `api_key?` `api_key_env?` |
+| `DELETE /connections/{id}` | Remove a connection and its key; projects lose its tools | `admin` |  |
+| `POST /connections/{id}/check` | Read the tools of a connection again; one that changed is off | `admin` |  |
+| `PUT /connections/{id}/tools` | Turn tools that read on or off; the others stay as they are | `admin` | `tools` |
+| `GET /projects/{id}/connections` | What a project has from outside | `read` |  |
+| `PUT /projects/{id}/connections` | Give a project these connections and no other, from the next turn of its workers on | `approve` | `connections` `web` |
+| `GET /projects/{id}/outgoing` | What workers sent to connections and the web since the project had a connection, the newest first | `read` | `?cursor?` `?limit?` |
+
 ## desktop
 
 | Route | What | Scope | Takes |

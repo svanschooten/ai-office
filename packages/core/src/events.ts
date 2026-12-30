@@ -74,6 +74,15 @@ export interface EventDataMap {
     note?: string | undefined;
   };
 
+  /** You changed a connection; `tools` are those turned on (+) or off (-). */
+  'connection.changed': {
+    connection: string;
+    what: 'added' | 'key' | 'tools' | 'removed';
+    tools?: string[] | undefined;
+  };
+  /** What a project has from outside, after you changed it. */
+  'project.connections': { connections: string[]; web: boolean };
+
   'task.created': TaskEventData;
   'task.updated': TaskEventData;
   /** The checks of a task ran, when it was handed in. */
@@ -373,6 +382,8 @@ export const EVENT_TYPES = [
   'project.manager_lost',
   'routine.changed',
   'routine.run',
+  'connection.changed',
+  'project.connections',
   'task.created',
   'task.updated',
   'task.checks',

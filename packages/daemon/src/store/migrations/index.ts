@@ -30,6 +30,7 @@ import { migration029 } from './029-checkpoints';
 import { migration030 } from './030-proposed-checkpoints';
 import { migration031 } from './031-small-jobs';
 import { migration032 } from './032-routines';
+import { migration033 } from './033-connections';
 
 /** A numbered schema change. Never edit one that has shipped; add a new one. */
 export interface Migration {
@@ -72,4 +73,5 @@ export const MIGRATIONS: readonly Migration[] = [
   migration030,
   migration031,
   migration032,
+  migration033,
 ];

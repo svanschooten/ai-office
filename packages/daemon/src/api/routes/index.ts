@@ -12,6 +12,7 @@ import { eventRoutes } from './events';
 import { folderRoutes } from './folders';
 import { jobRoutes } from './jobs';
 import { routineRoutes } from './routines';
+import { connectionRoutes } from './connections';
 import { lessonRoutes } from './lessons';
 import { messageRoutes } from './messages';
 import { messageTemplateRoutes } from './message-templates';
@@ -40,6 +41,7 @@ export function apiRoutes(
     ...projectRoutes(deps),
     ...jobRoutes(deps),
     ...routineRoutes(deps),
+    ...connectionRoutes(deps),
     ...savePointRoutes(deps),
     ...checkpointRoutes(deps),
     ...desktopRoutes(deps),

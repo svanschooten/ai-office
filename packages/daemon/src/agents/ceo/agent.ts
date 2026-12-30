@@ -80,6 +80,7 @@ import {
 import { ProjectLifecycle } from './projects';
 import { SmallJobs } from './jobs';
 import { Routines } from './routines';
+import type { ConnectionAccess } from '../../runtime/connections';
 import { TeamHiring } from './hiring';
 import { TeamProposals } from './team-proposals';
 import { ProjectCheckpoints } from './checkpoints';
@@ -111,6 +112,8 @@ export interface CEODeps {
   execution?: ExecutionService | undefined;
   /** What the workers' `web_search` asks. */
   search?: WebSearcher | undefined;
+  /** What workers have from outside (ADR-033). */
+  connections?: ConnectionAccess | undefined;
   /** Gives the CEO and its workers their turns; its own when omitted. */
   scheduler?: Scheduler | undefined;
   /** Where the save points of projects are kept; none are made without. */
@@ -238,6 +241,7 @@ export class CEOWorker extends BaseAgent {
       embeddings: deps.embeddings,
       execution: deps.execution,
       search: deps.search,
+      connections: deps.connections,
       store: deps.office.getDatabase(),
       playbooks: deps.playbooks,
       events: deps.events,

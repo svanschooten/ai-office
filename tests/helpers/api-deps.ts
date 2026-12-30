@@ -51,6 +51,7 @@ export function testApiDeps(
     lessonProposals: unused('lessonProposals'),
     messageTemplates: unused('messageTemplates'),
     settings: unused('settings'),
+    connections: unused('connections'),
     webSearch: unused('webSearch'),
     secrets: unused('secrets'),
     keyVariablesFile: '/nonexistent/api-key-variables.txt',

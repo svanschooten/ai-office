@@ -56,6 +56,8 @@ import {
 } from './runtime/user-notices';
 import { findSearchKey } from '@svanschooten/ai-office-core/config/web-search';
 import { WebSearch } from './tools/web-search';
+import { mcpClient } from './tools/mcp-client';
+import { Connections, type McpCaller } from './runtime/connections';
 import { CEOWorker } from './agents/ceo/agent';
 import { liveSettingsOf } from './agents/worker/spawner';
 import type { ExecutionService } from './runtime/execution/service';
@@ -94,6 +96,8 @@ export interface CreateOfficeOptions {
   /** The computer files are opened on. */
   desktop?: System;
   execution?: ExecutionService;
+  /** Talks to the servers of connections. */
+  mcpClient?: McpCaller;
   messageBus?: MessageBus;
   models?: ModelResolver;
   /**
@@ -172,8 +176,8 @@ export function createOffice(
       data: { messageId: id, subject },
     });
   /** Close the notices whose trouble is over, and have the clients show it. */
-  const closeNotices = async (key: string) => {
-    for (const notice of await resolveNotices(database.messages, key)) {
+  const closeNotices = async (key: string, value?: string) => {
+    for (const notice of await resolveNotices(database.messages, key, value)) {
       emitSafely(events, closedMessage(notice, 'completed', 'system'));
     }
   };
@@ -318,6 +322,30 @@ export function createOffice(
       ),
     onWorking: () => closeNotices('webSearch'),
   });
+  const connections = new Connections({
+    store: database.connections,
+    secrets: config.secrets,
+    client: options.mcpClient ?? mcpClient,
+    events,
+    projectFolder: id => office.getProject(id)?.rootDirectory,
+    hasPosition: (id, folder) => templates.find(id, folder) !== undefined,
+    backends: async projectId => {
+      const team = (await database.workers.list()).filter(
+        w => w.currentProject === projectId && w.status !== 'terminated'
+      );
+      // Its text goes to who makes the summaries as well
+      const { summary_backend: summaries } = global.context;
+      return [
+        ...new Set([
+          ...team.map(w => w.config.backend),
+          ...(summaries === undefined ? [] : [summaries]),
+        ]),
+      ].sort();
+    },
+    notify: notice =>
+      void notifyUserUnlessOpen(database.messages, notice, 'connection'),
+    settled: id => void closeNotices('connection', id),
+  });
   const ceo = new CEOWorker({
     office,
     config: config.ceo,
@@ -333,6 +361,7 @@ export function createOffice(
     namesFile: paths.namesFile,
     execution: options.execution,
     search: webSearch,
+    connections,
     scheduler,
     deniedRoots,
     savePointsDir: path.join(paths.home, 'save-points'),
@@ -722,6 +751,7 @@ export function createOffice(
       lessonProposals: database.lessonProposals,
       messageTemplates,
       settings: reloader,
+      connections,
       webSearch,
       secrets: config.secrets,
       keyVariablesFile: paths.keyVariablesFile,

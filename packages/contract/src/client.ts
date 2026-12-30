@@ -384,6 +384,8 @@ export type ApiEvent = {
     | 'project.manager_lost'
     | 'routine.changed'
     | 'routine.run'
+    | 'connection.changed'
+    | 'project.connections'
     | 'task.created'
     | 'task.updated'
     | 'task.checks'
@@ -621,6 +623,8 @@ export type LogEntry = {
     | 'project.manager_lost'
     | 'routine.changed'
     | 'routine.run'
+    | 'connection.changed'
+    | 'project.connections'
     | 'task.created'
     | 'task.updated'
     | 'task.checks'
@@ -676,6 +680,36 @@ export type LogEntry = {
 export type Logs = {
   lines: Array<string>;
   cursor: string;
+};
+
+export type McpConnection = {
+  id: string;
+  url: string;
+  local: boolean;
+  keySource: 'env' | 'secret' | 'none';
+  keyEnv?: string | undefined;
+  problem?: string | undefined;
+  checkedAt: string;
+  createdAt: string;
+  tools: Array<McpTool>;
+  projects: Array<string>;
+};
+
+export type McpTool = {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  claim: 'reads' | 'changes' | 'none';
+  version: string;
+  state: 'new' | 'on' | 'off' | 'changed' | 'gone';
+  agreed?:
+    | {
+        name: string;
+        description: string;
+        inputSchema: Record<string, unknown>;
+        claim: 'reads' | 'changes' | 'none';
+      }
+    | undefined;
 };
 
 export type Message = {
@@ -825,6 +859,15 @@ export type OfficeStatus = {
     queuedProjects: Array<string>;
   };
   ceo: CeoState;
+};
+
+export type Outgoing = {
+  number: number;
+  at: string;
+  workerId: string;
+  kind: 'call' | 'browse' | 'search';
+  target: string;
+  sent?: Record<string, unknown> | undefined;
 };
 
 export type Plan = {
@@ -1116,6 +1159,15 @@ export type ProjectBudget = {
   cost?: number | undefined;
   workerTokens?: number | undefined;
   warned?: boolean | undefined;
+};
+
+export type ProjectConnections = {
+  connections: Array<{
+    connection: string;
+    positions?: Array<string> | undefined;
+  }>;
+  web: boolean;
+  backends: Array<string>;
 };
 
 export type Provider = {
@@ -2268,6 +2320,72 @@ export type PostRoutinesByIdRunBody = {
 };
 
 export type PostRoutinesByIdRunResponse = RoutineRun;
+
+export type GetConnectionsQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetConnectionsResponse = {
+  items: Array<McpConnection>;
+  nextCursor?: string | undefined;
+};
+
+export type PostConnectionsBody = {
+  id: string;
+  service?: 'github' | 'gitlab' | undefined;
+  url?: string | undefined;
+  local?: boolean | undefined;
+  api_key?: string | undefined;
+  api_key_env?: string | undefined;
+};
+
+export type PostConnectionsResponse = McpConnection;
+
+export type GetConnectionsByIdResponse = McpConnection;
+
+export type PatchConnectionsByIdBody = {
+  api_key?: string | undefined;
+  api_key_env?: string | undefined;
+};
+
+export type PatchConnectionsByIdResponse = McpConnection;
+
+export type DeleteConnectionsByIdResponse = Success;
+
+export type PostConnectionsByIdCheckResponse = McpConnection;
+
+export type PutConnectionsByIdToolsBody = {
+  tools: Array<{
+    name: string;
+    on: boolean;
+    version?: string | undefined;
+  }>;
+};
+
+export type PutConnectionsByIdToolsResponse = McpConnection;
+
+export type GetProjectsByIdConnectionsResponse = ProjectConnections;
+
+export type PutProjectsByIdConnectionsBody = {
+  connections: Array<{
+    connection: string;
+    positions?: Array<string> | undefined;
+  }>;
+  web: boolean;
+};
+
+export type PutProjectsByIdConnectionsResponse = ProjectConnections;
+
+export type GetProjectsByIdOutgoingQuery = {
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
+
+export type GetProjectsByIdOutgoingResponse = {
+  items: Array<Outgoing>;
+  nextCursor?: string | undefined;
+};
 
 export type GetProjectsByIdFilesQuery = {
   folder?: string | undefined;
@@ -4091,6 +4209,128 @@ export abstract class ApiClient extends ApiTransport {
       body,
       ...options,
       route: '/routines/{id}/run',
+    });
+  }
+
+  /** The connections, with their tools as you agreed to them */
+  getConnections(
+    query: GetConnectionsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetConnectionsResponse> {
+    return this.request('GET', `/connections`, {
+      query,
+      ...options,
+      route: '/connections',
+    });
+  }
+
+  /** Add an MCP server and read its tools, which are all off at first */
+  postConnections(
+    body: PostConnectionsBody,
+    options: RequestOptions = {}
+  ): Promise<PostConnectionsResponse> {
+    return this.request('POST', `/connections`, {
+      body,
+      ...options,
+      route: '/connections',
+    });
+  }
+
+  /** A connection */
+  getConnectionsById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetConnectionsByIdResponse> {
+    return this.request('GET', `/connections/${encodeURIComponent(id)}`, {
+      ...options,
+      route: '/connections/{id}',
+    });
+  }
+
+  /** Give a connection another key, which is tried first */
+  patchConnectionsById(
+    id: string,
+    body: PatchConnectionsByIdBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PatchConnectionsByIdResponse> {
+    return this.request('PATCH', `/connections/${encodeURIComponent(id)}`, {
+      body,
+      ...options,
+      route: '/connections/{id}',
+    });
+  }
+
+  /** Remove a connection and its key; projects lose its tools */
+  deleteConnectionsById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<DeleteConnectionsByIdResponse> {
+    return this.request('DELETE', `/connections/${encodeURIComponent(id)}`, {
+      ...options,
+      route: '/connections/{id}',
+    });
+  }
+
+  /** Read the tools of a connection again; one that changed is off */
+  postConnectionsByIdCheck(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostConnectionsByIdCheckResponse> {
+    return this.request(
+      'POST',
+      `/connections/${encodeURIComponent(id)}/check`,
+      { ...options, route: '/connections/{id}/check' }
+    );
+  }
+
+  /** Turn tools that read on or off; the others stay as they are */
+  putConnectionsByIdTools(
+    id: string,
+    body: PutConnectionsByIdToolsBody,
+    options: RequestOptions = {}
+  ): Promise<PutConnectionsByIdToolsResponse> {
+    return this.request('PUT', `/connections/${encodeURIComponent(id)}/tools`, {
+      body,
+      ...options,
+      route: '/connections/{id}/tools',
+    });
+  }
+
+  /** What a project has from outside */
+  getProjectsByIdConnections(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdConnectionsResponse> {
+    return this.request(
+      'GET',
+      `/projects/${encodeURIComponent(id)}/connections`,
+      { ...options, route: '/projects/{id}/connections' }
+    );
+  }
+
+  /** Give a project these connections and no other, from the next turn of its workers on */
+  putProjectsByIdConnections(
+    id: string,
+    body: PutProjectsByIdConnectionsBody,
+    options: RequestOptions = {}
+  ): Promise<PutProjectsByIdConnectionsResponse> {
+    return this.request(
+      'PUT',
+      `/projects/${encodeURIComponent(id)}/connections`,
+      { body, ...options, route: '/projects/{id}/connections' }
+    );
+  }
+
+  /** What workers sent to connections and the web since the project had a connection, the newest first */
+  getProjectsByIdOutgoing(
+    id: string,
+    query: GetProjectsByIdOutgoingQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdOutgoingResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(id)}/outgoing`, {
+      query,
+      ...options,
+      route: '/projects/{id}/outgoing',
     });
   }
 

@@ -14,6 +14,7 @@ import type {
   ProjectService,
 } from '@svanschooten/ai-office-core/services';
 import type { Task, TaskBoard } from '@svanschooten/ai-office-core/tasks';
+import type { ConnectionService } from '@svanschooten/ai-office-core/connections';
 import type { RoutineService } from '@svanschooten/ai-office-core/routines';
 import type { CheckpointService } from '@svanschooten/ai-office-core/checkpoints';
 import type { SavePointService } from '@svanschooten/ai-office-core/save-points';
@@ -101,6 +102,8 @@ export interface ApiDeps {
   desktop: Pick<Desktop, 'state' | 'show' | 'edit' | 'editText'>;
   /** Shows that a caller is on that computer. */
   desktopProofs: Pick<DesktopProofs, 'issue' | 'require'>;
+  /** Behind `/connections`. */
+  connections: ConnectionService;
   /** Behind `/web-search`: tests a key. */
   webSearch: WebSearcher;
   /** Keeps the keys given to `/web-search`. */

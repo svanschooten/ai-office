@@ -1,0 +1,263 @@
+/**
+ * Talks to an MCP server for the office (ADR-033): reads its list of tools
+ * and calls one. Nothing the server can ask of a client is offered, and what
+ * it says goes to a model only as a marked result.
+ */
+import { isIP } from 'node:net';
+import { lookup } from 'node:dns/promises';
+import {
+  Client,
+  ProtocolError,
+  SdkHttpError,
+  StreamableHTTPClientTransport,
+  UnauthorizedError,
+  type ContentBlock,
+  type Tool,
+} from '@modelcontextprotocol/client';
+import { isPrivateAddress } from '@svanschooten/ai-office-core/addresses';
+import type { ToolClaim } from '@svanschooten/ai-office-core/connections';
+import type { McpCaller, McpServer } from '../runtime/connections';
+import { UpstreamError } from '@svanschooten/ai-office-core/errors';
+import {
+  DEFAULT_WEB_POLICY,
+  WebGuardError,
+  guardedFetch,
+  type Resolver,
+} from './web-guard';
+
+const CONNECT_MS = 20_000;
+const CALL_MS = 60_000;
+/** Most that one answer of a server may hold. */
+const MAX_BYTES = 5_000_000;
+/** Most of a result that a model gets. */
+export const MAX_RESULT_CHARS = 40_000;
+/** A tool's text goes in every prompt, and the user has to read it. */
+const MAX_TOOLS = 500;
+
+const resolve: Resolver = async host =>
+  (await lookup(host, { all: true })).map(({ address, family }) => ({
+    address,
+    family: family === 6 ? 6 : 4,
+  }));
+
+/** Its answer, refused once it is too large. */
+function limited(response: Response): Response {
+  if (response.body === null) return response;
+  let seen = 0;
+  const body = response.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        seen += chunk.byteLength;
+        if (seen > MAX_BYTES) {
+          controller.error(new WebGuardError('its answer is too large'));
+        } else controller.enqueue(chunk);
+      },
+    })
+  );
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers as unknown as Headers,
+  });
+}
+
+/** Only to the address the user gave, and never on to another. */
+function fetchOf(
+  server: McpServer,
+  failed: (error: unknown) => void
+): typeof fetch {
+  const own = new URL(server.url);
+  const send: typeof fetch = async (input, init = {}) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (url.origin !== own.origin) {
+      throw new WebGuardError('it asked for another address');
+    }
+    // A stream on which the server would speak by itself
+    if ((init.method ?? 'GET') === 'GET') {
+      return new Response(null, { status: 405 });
+    }
+    // Without TLS a key can be read on the way: at home only
+    const plain = url.protocol !== 'https:';
+    if (plain && !server.local) throw new WebGuardError('it needs https');
+    const check = (address: string) => {
+      if (plain && !isPrivateAddress(address)) {
+        throw new WebGuardError('an address on the internet needs https');
+      }
+    };
+    const host = url.hostname.replace(/^\[|\]$/g, '');
+    if (isIP(host) !== 0) check(host);
+    return limited(
+      await guardedFetch(
+        url.toString(),
+        init,
+        {
+          ...DEFAULT_WEB_POLICY,
+          allow_private: server.local,
+          max_redirects: 0,
+        },
+        {
+          resolver: async name => {
+            const found = await resolve(name);
+            for (const { address } of found) check(address);
+            return found;
+          },
+        }
+      )
+    );
+  };
+  return (input, init) =>
+    send(input, init).catch((error: unknown) => {
+      failed(error);
+      throw error;
+    });
+}
+
+/** What went wrong in our own words: a server's could steer a model. */
+function problemOf(error: unknown, server: McpServer): string {
+  const refused =
+    server.key === undefined ? 'it needs a key' : 'it refuses the key';
+  if (error instanceof UnauthorizedError) return refused;
+  if (SdkHttpError.isInstance(error)) {
+    return error.status === 401 || error.status === 403
+      ? `${refused} (HTTP ${error.status})`
+      : `it answered with HTTP ${error.status}`;
+  }
+  for (let e = error; e instanceof Error; e = e.cause) {
+    if (e instanceof WebGuardError) return e.message;
+    const { code } = e as NodeJS.ErrnoException;
+    if (typeof code === 'string' && /^E[A-Z]+$/.test(code)) {
+      return `it could not be reached (${code})`;
+    }
+    if (e.name === 'TimeoutError' || code === 'REQUEST_TIMEOUT') {
+      return 'it did not answer in time';
+    }
+  }
+  return ProtocolError.isInstance(error)
+    ? `it answered with error ${error.code}`
+    : 'its answer could not be read';
+}
+
+async function connected<T>(
+  server: McpServer,
+  act: (client: Client) => Promise<T>,
+  signal?: AbortSignal
+): Promise<T> {
+  const client = new Client(
+    { name: 'ai-office', version: '1' },
+    { capabilities: {}, versionNegotiation: { mode: 'auto' } }
+  );
+  // The client can answer with an error of its own instead of this one
+  let unsent: unknown;
+  const transport = new StreamableHTTPClientTransport(new URL(server.url), {
+    fetch: fetchOf(server, error => {
+      unsent = error;
+    }),
+    requestInit:
+      server.key === undefined
+        ? {}
+        : { headers: { Authorization: `Bearer ${server.key}` } },
+  });
+  try {
+    await client.connect(transport, {
+      timeout: CONNECT_MS,
+      ...(signal === undefined ? {} : { signal }),
+    });
+    return await act(client);
+  } catch (error) {
+    signal?.throwIfAborted();
+    throw new UpstreamError(problemOf(unsent ?? error, server));
+  } finally {
+    // The session too, where the server keeps one; it is no matter if not
+    void transport
+      .terminateSession()
+      .catch(() => undefined)
+      .finally(() => client.close().catch(() => undefined));
+  }
+}
+
+function claimOf({ annotations }: Tool): ToolClaim {
+  if (annotations?.readOnlyHint === true) return 'reads';
+  return annotations?.readOnlyHint === false ||
+    annotations?.destructiveHint === true
+    ? 'changes'
+    : 'none';
+}
+
+/** One part of a result as text; a link is named and never followed. */
+function textOf(block: ContentBlock): string {
+  switch (block.type) {
+    case 'text':
+      return block.text;
+    case 'resource':
+      return 'text' in block.resource
+        ? block.resource.text
+        : `[a file, not shown: ${block.resource.uri}]`;
+    case 'resource_link':
+      return `[a link: ${block.name} ${block.uri}]`;
+    default:
+      return `[${block.type}, not shown]`;
+  }
+}
+
+export const mcpClient: McpCaller = {
+  tools: server =>
+    connected(server, async client => {
+      const { tools } = await client.listTools(undefined, {
+        timeout: CONNECT_MS,
+      });
+      if (tools.length > MAX_TOOLS) {
+        throw new WebGuardError(`it has more than ${MAX_TOOLS} tools`);
+      }
+      return tools.map(tool => ({
+        name: tool.name,
+        description: tool.description ?? tool.title ?? '',
+        inputSchema: tool.inputSchema,
+        claim: claimOf(tool),
+      }));
+    }),
+
+  call: (server, { name, inputSchema }, args, signal) =>
+    connected(
+      server,
+      async client => {
+        const redacted = (text: string) =>
+          server.key === undefined
+            ? text
+            : text.replaceAll(server.key, '[key]');
+        try {
+          const result = await client.callTool(
+            { name, arguments: args },
+            {
+              timeout: CALL_MS,
+              ...(signal === undefined ? {} : { signal }),
+              // Else it would ask for the whole list first
+              toolDefinition: {
+                name,
+                inputSchema: inputSchema as Tool['inputSchema'],
+              },
+            }
+          );
+          const text = redacted(
+            result.content.map(textOf).join('\n\n') ||
+              (result.structuredContent === undefined
+                ? ''
+                : JSON.stringify(result.structuredContent))
+          );
+          return {
+            ok: result.isError !== true,
+            text:
+              text.length <= MAX_RESULT_CHARS
+                ? text
+                : `${text.slice(0, MAX_RESULT_CHARS)}\n\n[Cut off: ${text.length} characters in all. Ask for less at a time.]`,
+          };
+        } catch (error) {
+          // The server's own answer, such as an argument that is wrong
+          if (ProtocolError.isInstance(error)) {
+            return { ok: false, text: redacted(error.message).slice(0, 2000) };
+          }
+          throw error;
+        }
+      },
+      signal
+    ),
+};

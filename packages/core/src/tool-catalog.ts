@@ -22,7 +22,7 @@ export type ToolRisk = 'low' | 'medium' | 'high';
  * program's output, is external, and is marked as such before a model
  * reads it.
  */
-export type ExternalSource = 'file' | 'wiki' | 'web' | 'sandbox';
+export type ExternalSource = 'file' | 'wiki' | 'web' | 'sandbox' | 'connection';
 export type ToolSource = 'office' | ExternalSource;
 
 export interface ToolMeta {

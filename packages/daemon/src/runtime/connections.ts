@@ -1,0 +1,603 @@
+/**
+ * The connections of the office (ADR-033): what the user added and agreed
+ * to, which project has it, and each call a worker makes through one.
+ */
+import { createHash } from 'node:crypto';
+import type {
+  Connection,
+  ConnectionService,
+  ConnectionTool,
+  NewConnection,
+  Outgoing,
+  ProjectConnections,
+  ToolChoice,
+  ToolDefinition,
+} from '@svanschooten/ai-office-core/connections';
+import { MAX_CONNECTION_TOOLS } from '@svanschooten/ai-office-core/connections';
+import type { SecretStore } from '@svanschooten/ai-office-core/config/secret-store';
+import {
+  ConflictError,
+  LimitExceededError,
+  NotFoundError,
+  UpstreamError,
+  ValidationError,
+  errorMessage,
+} from '@svanschooten/ai-office-core/errors';
+import {
+  canonicalJson,
+  type EventSink,
+} from '@svanschooten/ai-office-core/events';
+import type {
+  ConnectionRecord,
+  ConnectionRepository,
+  ToolRecord,
+} from '../store/repositories/connections';
+import type { UserNotice } from './user-notices';
+
+/** A server, and the key for it. */
+export interface McpServer {
+  url: string;
+  /** Its address may be of this computer or the local network. */
+  local: boolean;
+  key?: string | undefined;
+}
+
+export interface CallResult {
+  /** False when the tool itself said that it failed. */
+  ok: boolean;
+  text: string;
+}
+
+export interface McpCaller {
+  tools(server: McpServer): Promise<ToolDefinition[]>;
+  call(
+    server: McpServer,
+    tool: ToolDefinition,
+    args: Record<string, unknown>,
+    signal?: AbortSignal
+  ): Promise<CallResult>;
+}
+
+/** How long a list of tools is trusted before a call looks again. */
+const FRESH_MS = 60 * 60_000;
+/** Calls in a row that may fail before the connection is put aside. */
+const MAX_FAILURES = 3;
+/** How long it is then left alone. */
+const ASIDE_MS = 5 * 60_000;
+
+/** Most of a tool's name that every provider takes. */
+const MAX_TOOL_ID = 64;
+
+/** The worker that asks. */
+export interface ConnectionUser {
+  workerId: string;
+  projectId: string | undefined;
+  position: string;
+  /** A project manager plans, and gets none. */
+  manager: boolean;
+}
+
+/** A tool as a worker gets it, in the words the user agreed to. */
+export interface OfferedTool {
+  id: string;
+  connection: string;
+  definition: ToolDefinition;
+}
+
+/** What a worker has beside its position's tools. */
+export interface OutsideAccess {
+  tools: OfferedTool[];
+  /** Whether it may use the web, also from a sandbox. */
+  web: boolean;
+}
+
+/** What a worker asks of the connections. */
+export interface ConnectionAccess {
+  access(user: ConnectionUser): Promise<OutsideAccess>;
+  call(
+    user: ConnectionUser,
+    toolId: string,
+    args: Record<string, unknown>,
+    signal?: AbortSignal
+  ): Promise<string>;
+  /** Before it uses the web: kept, or refused where that is off. */
+  web(
+    user: ConnectionUser,
+    kind: 'browse' | 'search',
+    target: string
+  ): Promise<void>;
+}
+
+const hash = (text: string) => createHash('sha256').update(text).digest('hex');
+
+export const versionOf = (tool: ToolDefinition): string =>
+  hash(canonicalJson(tool)).slice(0, 16);
+
+/** A name every provider takes; one that had to change gets a mark of its own. */
+export function toolIdOf(connection: string, tool: string): string {
+  const id = `${connection}__${tool}`;
+  if (id.length <= MAX_TOOL_ID && /^[A-Za-z0-9_-]+$/.test(id)) return id;
+  const plain = id.replace(/[^A-Za-z0-9_-]/g, '_');
+  return `${plain.slice(0, MAX_TOOL_ID - 9)}_${hash(id).slice(0, 8)}`;
+}
+
+function toTool({ offered, agreed, enabled }: ToolRecord): ConnectionTool {
+  const now = offered ?? agreed!;
+  const version = versionOf(now);
+  const same = agreed !== undefined && versionOf(agreed) === version;
+  return {
+    ...now,
+    version,
+    state:
+      offered === undefined
+        ? 'gone'
+        : agreed === undefined
+          ? 'new'
+          : !same
+            ? 'changed'
+            : enabled
+              ? 'on'
+              : 'off',
+    ...(agreed === undefined || same ? {} : { agreed }),
+  };
+}
+
+export interface ConnectionDeps {
+  store: ConnectionRepository;
+  secrets: Pick<
+    SecretStore,
+    'connectionKey' | 'setConnectionKey' | 'removeConnectionKey'
+  >;
+  client: McpCaller;
+  events: EventSink;
+  /** The folder of a project; undefined when there is none with that id. */
+  projectFolder: (id: string) => string | undefined;
+  hasPosition: (id: string, folder: string) => boolean;
+  /** The backends that a project's text goes to. */
+  backends: (projectId: string) => Promise<string[]>;
+  notify: (notice: UserNotice & { metadata: { connection: string } }) => void;
+  /** Settle the notices about a connection. */
+  settled: (connection: string) => void;
+  env?: NodeJS.ProcessEnv;
+  clock?: () => number;
+}
+
+export class Connections implements ConnectionService, ConnectionAccess {
+  private readonly checking = new Map<string, Promise<void>>();
+  /** Calls that failed in a row, and until when it is left alone. */
+  private readonly failing = new Map<
+    string,
+    { failures: number; until: number }
+  >();
+
+  constructor(private readonly deps: ConnectionDeps) {}
+
+  private get store() {
+    return this.deps.store;
+  }
+
+  private now(): number {
+    return (this.deps.clock ?? Date.now)();
+  }
+
+  async list(): Promise<Connection[]> {
+    const records = await this.store.list();
+    return Promise.all(records.map(record => this.describe(record)));
+  }
+
+  async get(id: string): Promise<Connection> {
+    return this.describe(await this.record(id));
+  }
+
+  async add(given: NewConnection): Promise<Connection> {
+    const { id, url, local = false, key, keyEnv } = given;
+    const taken = () =>
+      new ConflictError(`There is already a connection "${id}"`);
+    if ((await this.store.get(id)) !== undefined) throw taken();
+    const tools = await this.deps.client.tools({
+      url,
+      local,
+      key: this.keyFrom(key, keyEnv),
+    });
+    if ((await this.store.get(id)) !== undefined) throw taken();
+    if (key === undefined) this.deps.secrets.removeConnectionKey(id);
+    else this.deps.secrets.setConnectionKey(id, key);
+    const at = new Date(this.now()).toISOString();
+    await this.store.save({
+      id,
+      url,
+      local,
+      keyEnv,
+      checkedAt: at,
+      createdAt: at,
+    });
+    await this.store.offer(id, tools);
+    await this.changed(id, 'added');
+    return this.get(id);
+  }
+
+  async setKey(
+    id: string,
+    { key, keyEnv }: { key?: string | undefined; keyEnv?: string | undefined }
+  ): Promise<Connection> {
+    const record = await this.record(id);
+    const { url, local } = record;
+    const found = this.keyFrom(key, keyEnv);
+    if (found === undefined) {
+      throw new ValidationError('api_key', 'give a key or a variable');
+    }
+    const tools = await this.deps.client.tools({ url, local, key: found });
+    if (key === undefined) this.deps.secrets.removeConnectionKey(id);
+    else this.deps.secrets.setConnectionKey(id, key);
+    await this.took({ ...record, keyEnv }, tools);
+    await this.changed(id, 'key');
+    return this.get(id);
+  }
+
+  async check(id: string): Promise<Connection> {
+    await this.refresh(await this.record(id));
+    return this.get(id);
+  }
+
+  async setTools(
+    id: string,
+    choices: readonly ToolChoice[]
+  ): Promise<Connection> {
+    await this.record(id);
+    const tools = new Map((await this.store.tools(id)).map(t => [t.name, t]));
+    const chosen = choices.map(({ name, on, version }) => {
+      const tool = tools.get(name);
+      if (tool === undefined) {
+        throw new ValidationError('tools', `${id} has no tool "${name}"`);
+      }
+      if (!on) return { name, enabled: false };
+      const { offered } = tool;
+      if (offered === undefined) {
+        throw new ValidationError('tools', `${id} no longer has "${name}"`);
+      }
+      // What is agreed to is what was seen, not what it has become
+      if (version !== versionOf(offered)) {
+        throw new ConflictError(
+          `"${name}" changed since you looked at it: look again`
+        );
+      }
+      return { name, enabled: true, agreed: offered };
+    });
+    const on = new Set(
+      [...tools.values()].filter(t => toTool(t).state === 'on').map(t => t.name)
+    );
+    for (const { name, enabled } of chosen) {
+      if (enabled) on.add(name);
+      else on.delete(name);
+    }
+    for (const projectId of await this.store.projectsWith(id)) {
+      await this.checkCount(
+        (await this.store.grants(projectId)).map(g => g.connection),
+        { [id]: on.size }
+      );
+    }
+    await this.store.choose(id, chosen);
+    await this.changed(
+      id,
+      'tools',
+      chosen.map(({ name, enabled }) => `${enabled ? '+' : '-'}${name}`)
+    );
+    this.settleIfAgreed(await this.get(id));
+    return this.get(id);
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.record(id);
+    await this.store.remove(id);
+    this.deps.secrets.removeConnectionKey(id);
+    this.failing.delete(id);
+    this.deps.settled(id);
+    await this.changed(id, 'removed');
+  }
+
+  async ofProject(projectId: string): Promise<ProjectConnections> {
+    this.folderOf(projectId);
+    return {
+      connections: await this.store.grants(projectId),
+      web: (await this.store.web(projectId)) ?? true,
+      backends: await this.deps.backends(projectId),
+    };
+  }
+
+  async give(
+    projectId: string,
+    { connections, web }: Pick<ProjectConnections, 'connections' | 'web'>
+  ): Promise<ProjectConnections> {
+    const folder = this.folderOf(projectId);
+    const ids = connections.map(c => c.connection);
+    if (new Set(ids).size !== ids.length) {
+      throw new ValidationError('connections', 'names one twice');
+    }
+    for (const { connection, positions } of connections) {
+      await this.record(connection);
+      const unknown = positions?.find(p => !this.deps.hasPosition(p, folder));
+      if (unknown !== undefined) {
+        throw new ValidationError(
+          'connections',
+          `there is no position "${unknown}"`
+        );
+      }
+    }
+    await this.checkCount(ids);
+    await this.store.give(projectId, connections, web);
+    await this.deps.events.emit({
+      type: 'project.connections',
+      actor: 'user',
+      projectId,
+      data: { connections: ids, web },
+    });
+    return this.ofProject(projectId);
+  }
+
+  async outgoing(projectId: string): Promise<Outgoing[]> {
+    this.folderOf(projectId);
+    return this.store.outgoing(projectId);
+  }
+
+  async access(user: ConnectionUser): Promise<OutsideAccess> {
+    const { projectId, position, manager } = user;
+    if (projectId === undefined) return { tools: [], web: true };
+    const web = (await this.store.web(projectId)) ?? true;
+    if (manager) return { tools: [], web };
+    const tools: OfferedTool[] = [];
+    for (const grant of await this.store.grants(projectId)) {
+      const { connection, positions } = grant;
+      if (positions !== undefined && !positions.includes(position)) continue;
+      for (const tool of await this.store.tools(connection)) {
+        if (tool.agreed === undefined || toTool(tool).state !== 'on') continue;
+        tools.push({
+          id: toolIdOf(connection, tool.name),
+          connection,
+          definition: tool.agreed,
+        });
+      }
+    }
+    return { tools, web };
+  }
+
+  async call(
+    user: ConnectionUser,
+    toolId: string,
+    args: Record<string, unknown>,
+    signal?: AbortSignal
+  ): Promise<string> {
+    // As it is now: the user may have turned it off during the turn
+    let tool = await this.usable(user, toolId);
+    const { connection, definition } = tool;
+    const aside = this.failing.get(connection);
+    if (aside !== undefined && aside.until > this.now()) {
+      throw new UpstreamError(
+        `The connection ${connection} does not work now. The user knows; go on without it, or say what you miss.`
+      );
+    }
+    const record = await this.record(connection);
+    try {
+      if (this.now() - Date.parse(record.checkedAt) > FRESH_MS) {
+        await this.refresh(record);
+        tool = await this.usable(user, toolId);
+      }
+      const server = this.serverOf(record);
+      // Kept first: what was sent stays known when the office stops here
+      await this.store.noteOutgoing(user.projectId!, {
+        workerId: user.workerId,
+        kind: 'call',
+        target: `${connection}/${definition.name}`,
+        sent: args,
+      });
+      const result = await this.deps.client.call(
+        server,
+        tool.definition,
+        args,
+        signal
+      );
+      await this.works(record);
+      return result.ok
+        ? result.text || '(no result)'
+        : `The tool says it failed: ${result.text}`;
+    } catch (error) {
+      if (!(error instanceof UpstreamError)) throw error;
+      await this.failed(record, error);
+      throw new UpstreamError(
+        `The connection ${connection} failed: ${error.message}`
+      );
+    }
+  }
+
+  async web(
+    { projectId, workerId }: ConnectionUser,
+    kind: 'browse' | 'search',
+    target: string
+  ): Promise<void> {
+    if (projectId === undefined) return;
+    const web = await this.store.web(projectId);
+    if (web === undefined) return;
+    if (!web) throw new Error('The user turned the web off for this project');
+    await this.store.noteOutgoing(projectId, { workerId, kind, target });
+  }
+
+  private async usable(
+    user: ConnectionUser,
+    toolId: string
+  ): Promise<OfferedTool> {
+    const tool = (await this.access(user)).tools.find(t => t.id === toolId);
+    if (tool === undefined) {
+      throw new Error(`${toolId} is off now: go on without it`);
+    }
+    return tool;
+  }
+
+  private async record(id: string): Promise<ConnectionRecord> {
+    const record = await this.store.get(id);
+    if (record === undefined) throw new NotFoundError('Connection', id);
+    return record;
+  }
+
+  private folderOf(projectId: string): string {
+    const folder = this.deps.projectFolder(projectId);
+    if (folder === undefined) throw new NotFoundError('Project', projectId);
+    return folder;
+  }
+
+  /** The key to try; a variable that is named has to be there. */
+  private keyFrom(
+    key: string | undefined,
+    keyEnv: string | undefined
+  ): string | undefined {
+    if (keyEnv === undefined) return key;
+    const value = (this.deps.env ?? process.env)[keyEnv];
+    if (value === undefined || value === '') {
+      throw new ValidationError(
+        'api_key_env',
+        `${keyEnv} is not set where the daemon runs`
+      );
+    }
+    return value;
+  }
+
+  private serverOf({ id, url, local, keyEnv }: ConnectionRecord): McpServer {
+    if (keyEnv === undefined) {
+      return { url, local, key: this.deps.secrets.connectionKey(id) };
+    }
+    const key = (this.deps.env ?? process.env)[keyEnv];
+    if (key === undefined || key === '') {
+      throw new UpstreamError(`${keyEnv} is not set where the daemon runs`);
+    }
+    return { url, local, key };
+  }
+
+  private async describe(record: ConnectionRecord): Promise<Connection> {
+    const { keyEnv, ...rest } = record;
+    return {
+      ...rest,
+      keySource:
+        keyEnv !== undefined
+          ? 'env'
+          : this.deps.secrets.connectionKey(record.id) === undefined
+            ? 'none'
+            : 'secret',
+      ...(keyEnv === undefined ? {} : { keyEnv }),
+      tools: (await this.store.tools(record.id)).map(toTool),
+      projects: await this.store.projectsWith(record.id),
+    };
+  }
+
+  /** Each tool costs tokens in every call, and small models lose their way. */
+  private async checkCount(
+    connections: readonly string[],
+    known: Readonly<Record<string, number>> = {}
+  ): Promise<void> {
+    let count = 0;
+    for (const id of connections) {
+      count +=
+        known[id] ??
+        (await this.store.tools(id)).filter(t => toTool(t).state === 'on')
+          .length;
+    }
+    if (count > MAX_CONNECTION_TOOLS) {
+      throw new LimitExceededError(
+        `A project can have ${MAX_CONNECTION_TOOLS} tools of connections, and this makes ${count}. Turn off what it doesn't need.`
+      );
+    }
+  }
+
+  /** Read the list of tools again; once for all who ask meanwhile. */
+  private refresh(record: ConnectionRecord): Promise<void> {
+    const { id } = record;
+    const running = this.checking.get(id);
+    if (running !== undefined) return running;
+    const check = (async () => {
+      const before = await this.get(id);
+      try {
+        const tools = await this.deps.client.tools(this.serverOf(record));
+        await this.took(record, tools);
+      } catch (error) {
+        await this.store.setProblem(id, errorMessage(error));
+        throw error;
+      }
+      const after = new Map((await this.get(id)).tools.map(t => [t.name, t]));
+      const lost = before.tools
+        .filter(t => t.state === 'on' && after.get(t.name)?.state !== 'on')
+        .map(t => t.name);
+      if (lost.length > 0) this.toldChanged(id, lost);
+    })().finally(() => this.checking.delete(id));
+    this.checking.set(id, check);
+    return check;
+  }
+
+  private async took(
+    record: ConnectionRecord,
+    tools: readonly ToolDefinition[]
+  ): Promise<void> {
+    await this.store.offer(record.id, tools);
+    await this.store.save({
+      ...record,
+      problem: undefined,
+      checkedAt: new Date(this.now()).toISOString(),
+    });
+    this.failing.delete(record.id);
+    this.settleIfAgreed(await this.get(record.id));
+  }
+
+  /** The notices are over once it works and nothing of it changed. */
+  private settleIfAgreed({ id, problem, tools }: Connection): void {
+    if (
+      problem === undefined &&
+      !tools.some(t => t.state === 'changed' || t.state === 'gone')
+    ) {
+      this.deps.settled(id);
+    }
+  }
+
+  private toldChanged(id: string, tools: readonly string[]): void {
+    this.deps.notify({
+      notify: { kind: 'problems', text: `Tools of ${id} changed` },
+      subject: `Tools of ${id} changed`,
+      markdown: `The connection \`${id}\` now says something else of these tools, or has them no more: ${tools.map(t => `\`${t}\``).join(', ')}. They are off, and workers go on without them.\n\nSee what changed with \`ai-office connection show ${id}\`, and turn on what you still agree to with \`ai-office connection allow ${id} <tool>\`.`,
+      metadata: { connection: id },
+    });
+  }
+
+  private async works(record: ConnectionRecord): Promise<void> {
+    const failed = this.failing.delete(record.id);
+    if (!failed && record.problem === undefined) return;
+    await this.store.setProblem(record.id, undefined);
+    this.settleIfAgreed(await this.get(record.id));
+  }
+
+  private async failed(
+    { id }: ConnectionRecord,
+    error: UpstreamError
+  ): Promise<void> {
+    await this.store.setProblem(id, error.message);
+    const failures = (this.failing.get(id)?.failures ?? 0) + 1;
+    const aside = failures >= MAX_FAILURES;
+    this.failing.set(id, {
+      failures,
+      until: aside ? this.now() + ASIDE_MS : 0,
+    });
+    if (!aside) return;
+    this.deps.notify({
+      notify: { kind: 'problems', text: `The connection ${id} does not work` },
+      subject: `The connection ${id} does not work`,
+      markdown: `Calls to \`${id}\` fail: ${error.message}. Workers go on without it, and the office tries again after a few minutes.\n\nTry it with \`ai-office connection check ${id}\`, or give another key with \`ai-office connection key ${id} --api-key -\`.`,
+      metadata: { connection: id },
+    });
+  }
+
+  private async changed(
+    connection: string,
+    what: 'added' | 'key' | 'tools' | 'removed',
+    tools?: string[]
+  ): Promise<void> {
+    await this.deps.events.emit({
+      type: 'connection.changed',
+      actor: 'user',
+      data: { connection, what, ...(tools === undefined ? {} : { tools }) },
+    });
+  }
+}

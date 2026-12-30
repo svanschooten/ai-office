@@ -49,6 +49,8 @@ export interface WorkerSetup {
 /** What the changes ask of their worker. */
 export interface ChangesHost {
   terminated: () => boolean;
+  /** Changes with the tools it has through connections, or the web. */
+  outside: () => Promise<string>;
   /** Set up its tools and prompt from the setup as it is now. */
   buildAgent: (toolIds: readonly ToolId[]) => Promise<void>;
   /** A new prompt context, once the old one is done. */
@@ -81,7 +83,11 @@ export class WorkerChanges {
   private settingsRebuild = false;
   /** What the model agent was last built with. */
   private built:
-    | { toolIds: readonly ToolId[]; messageRevision: number | undefined }
+    | {
+        toolIds: readonly ToolId[];
+        messageRevision: number | undefined;
+        outside: string;
+      }
     | undefined;
   /** Moved to another model: the context is set up again at the next turn. */
   private contextStale = false;
@@ -98,6 +104,7 @@ export class WorkerChanges {
     await this.applyNextTemplate();
     await this.applyNextSettings();
     await this.applyMessageTemplates();
+    await this.applyOutside();
   }
 
   /** Build the model agent with these tools, and remember with what. */
@@ -105,6 +112,7 @@ export class WorkerChanges {
     this.built = {
       toolIds,
       messageRevision: this.host.messageTemplates().revision,
+      outside: await this.host.outside(),
     };
     await this.host.buildAgent(toolIds);
   }
@@ -305,6 +313,18 @@ export class WorkerChanges {
         error: errorMessage(error),
       });
     }
+  }
+
+  /**
+   * The user gave the project a connection or took one, turned a tool on or
+   * off, or the web. The office refuses a call to what is off all the same.
+   */
+  private async applyOutside(): Promise<void> {
+    const built = this.built;
+    if (built === undefined || built.outside === (await this.host.outside())) {
+      return;
+    }
+    await this.build(built.toolIds);
   }
 
   /**
