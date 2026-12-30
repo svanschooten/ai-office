@@ -309,7 +309,7 @@ async function checkNetwork(
     return [
       fail(
         name,
-        `Listens on ${host} but has no token for other machines: ai-office token create`
+        `Listens on ${host} but has no token for other machines: ai-office token create --name <device> --scopes read,interact,approve`
       ),
       ...checks,
     ];
