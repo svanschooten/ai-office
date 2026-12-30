@@ -76,6 +76,7 @@ export function createTestCEO(
     ...deps,
     globalConfig: {
       checkpoints: { max_proposed: 2, default: [] },
+      memory: { propose: false },
       ...deps.globalConfig,
     } as CEODeps['globalConfig'],
   });

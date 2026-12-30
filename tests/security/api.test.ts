@@ -423,6 +423,7 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'patch /routines/:id': { name: 'x' },
   'post /memory': { text: 'I like short tests' },
   'patch /memory/:id': { text: 'x' },
+  'post /memory/proposals/:id/approve': {},
   'post /routines/:id/resume': {},
   'post /connections': { id: 'x', url: 'https://example.com/mcp' },
   'patch /connections/:id': { api_key: 'x' },

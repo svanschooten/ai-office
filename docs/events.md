@@ -117,6 +117,8 @@ A call through a connection is a `tool.call`, with the tool as `github__issue_re
 | Type | When | `data` |
 |---|---|---|
 | `memory.changed` | You changed [what the office remembers of you](operations.md#what-the-office-remembers-of-you); its text is not told | `action` (`added`, `edited` or `removed`), `factId` |
+| `memory.proposed` | The office drafted a fact from what you typed, which waits for you | `proposalId` |
+| `memory.rejected` | You turned that down, and its text is erased | `proposalId` |
 
 ### Tasks
 

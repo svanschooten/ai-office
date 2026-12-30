@@ -3,7 +3,7 @@ import { CHECKPOINT_KINDS } from '@svanschooten/ai-office-core/checkpoints';
 import { PageQuery, pageOf, paginate } from '../pagination';
 import { Route, route } from '../route';
 import { CheckpointResource, Success } from '../schemas/resources';
-import { done, IdParams, requireProject } from './common';
+import { done, IdParams, requireProject, hearUser } from './common';
 import type { ApiDeps } from './deps';
 
 const Text = z.string().min(1).max(1000);
@@ -150,14 +150,16 @@ export function checkpointRoutes(deps: ApiDeps): Route[] {
         /** The change on the board. */
         taskId: z.string(),
       }),
-      handler: ({ params, body }) => {
+      handler: async ({ params, body, principal }) => {
         requireProject(deps, params.id);
-        return checkpoints.askForChange(
+        const asked = await checkpoints.askForChange(
           params.id,
           params.checkpoint,
           body.change,
           body.reachedAt
         );
+        await hearUser(deps, principal, params.id, body.change);
+        return asked;
       },
     }),
     route({

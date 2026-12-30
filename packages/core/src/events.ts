@@ -93,6 +93,10 @@ export interface EventDataMap {
     action: 'added' | 'edited' | 'removed';
     factId: string;
   };
+  /** The office drafted a fact from what the user typed: it waits for them. */
+  'memory.proposed': { proposalId: string };
+  /** The user turned it down, and it is erased. */
+  'memory.rejected': { proposalId: string };
 
   /** A lesson was drafted from a project's reviews: it waits for the user. */
   'lesson.proposed': {
@@ -394,6 +398,8 @@ export const EVENT_TYPES = [
   'task.updated',
   'task.checks',
   'memory.changed',
+  'memory.proposed',
+  'memory.rejected',
   'lesson.proposed',
   'lesson.dropped',
   'lesson.approved',

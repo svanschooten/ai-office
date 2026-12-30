@@ -121,7 +121,16 @@ describe('the command set', () => {
       ],
       open: [],
       playbook: ['list', 'show', 'validate'],
-      memory: ['list', 'add', 'edit', 'remove'],
+      memory: [
+        'list',
+        'add',
+        'edit',
+        'remove',
+        'suggest',
+        'proposals',
+        'approve',
+        'reject',
+      ],
       lesson: [
         'list',
         'proposals',

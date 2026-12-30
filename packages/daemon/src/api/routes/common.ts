@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Principal } from '@svanschooten/ai-office-core/auth';
 import type { Project } from '@svanschooten/ai-office-core/types';
 import {
   NotFoundError,
@@ -33,6 +34,22 @@ export function safeRoot(deps: ApiDeps, rootDirectory: string): string {
   } catch (error) {
     throw new ValidationError('rootDirectory', errorMessage(error));
   }
+}
+
+/**
+ * What the user typed themself, to draft facts to remember from (ADR-034).
+ * Here, as every other text passes an agent first. A token limited to some
+ * projects has no part in what the office remembers.
+ */
+export async function hearUser(
+  deps: ApiDeps,
+  principal: Principal,
+  projectId: string | undefined,
+  text: string | undefined
+): Promise<void> {
+  if (principal.projects !== undefined) return;
+  if (projectId === undefined || text === undefined) return;
+  await deps.ceo.memory.hear(projectId, text);
 }
 
 export const done = { success: true } as const;

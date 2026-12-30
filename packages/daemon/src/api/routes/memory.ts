@@ -5,8 +5,12 @@
 import { z } from 'zod';
 import { MAX_FACTS } from '@svanschooten/ai-office-core/memory';
 import { route, type Route } from '../route';
-import { MemoryFactResource, Success } from '../schemas/resources';
-import { done } from './common';
+import {
+  MemoryFactResource,
+  MemoryProposalResource,
+  Success,
+} from '../schemas/resources';
+import { done, IdParams } from './common';
 import type { ApiDeps } from './deps';
 
 const tag = 'Memory';
@@ -67,6 +71,50 @@ export function memoryRoutes(deps: ApiDeps): Route[] {
       response: Success,
       handler: async ({ params }) => {
         await memory.remove(params.id.toUpperCase());
+        return done;
+      },
+    }),
+    route({
+      method: 'get',
+      path: '/memory/proposals',
+      summary:
+        'Facts drafted from what you typed that wait for you, oldest first',
+      tag,
+      access: 'read',
+      response: z.object({
+        items: z.array(MemoryProposalResource),
+        /** Whether the office drafts them, `memory.propose`. */
+        enabled: z.boolean(),
+      }),
+      handler: async () => ({
+        items: await memory.proposals(),
+        enabled: memory.proposes,
+      }),
+    }),
+    route({
+      method: 'post',
+      path: '/memory/proposals/:id/approve',
+      summary:
+        'Have the office remember a drafted fact, with your own text if you give one',
+      tag,
+      access: 'approve',
+      params: IdParams,
+      body: z.strictObject({ text: Body.shape.text.optional() }),
+      status: 201,
+      response: MemoryFactResource,
+      handler: ({ params, body }) =>
+        memory.approve(params.id.toUpperCase(), body.text),
+    }),
+    route({
+      method: 'post',
+      path: '/memory/proposals/:id/reject',
+      summary: 'Turn a drafted fact down, and erase its text',
+      tag,
+      access: 'approve',
+      params: IdParams,
+      response: Success,
+      handler: async ({ params }) => {
+        await memory.reject(params.id.toUpperCase());
         return done;
       },
     }),
