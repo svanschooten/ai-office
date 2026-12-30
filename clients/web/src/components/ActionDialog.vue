@@ -83,34 +83,36 @@ async function run() {
       <DialogOverlay class="overlay" />
       <DialogContent class="dialog">
         <DialogTitle as="h2">{{ title }}</DialogTitle>
-        <DialogDescription v-if="description" class="muted">
-          {{ description }}
-        </DialogDescription>
-        <slot />
-        <form class="stack-3" @submit.prevent="run">
-          <label v-if="reason !== 'none'" class="field">
-            <span class="label">
-              Reason{{ reason === 'optional' ? ' (optional)' : '' }}
-            </span>
-            <textarea
-              v-model="text"
-              class="textarea"
-              :required="reason === 'required'"
-            />
-          </label>
-          <ErrorNote :error="error" />
-          <div class="actions">
-            <DialogClose class="button ghost" type="button">{{ dismiss }}</DialogClose>
-            <button
-              class="button"
-              :class="variant === 'plain' ? 'primary' : variant"
-              type="submit"
-              :disabled="busy || (reason === 'required' && text.trim() === '')"
-            >
-              {{ confirm ?? label }}
-            </button>
-          </div>
-        </form>
+        <div class="dialog-body">
+          <DialogDescription v-if="description" class="muted">
+            {{ description }}
+          </DialogDescription>
+          <slot />
+          <form class="stack-3" @submit.prevent="run">
+            <label v-if="reason !== 'none'" class="field">
+              <span class="label">
+                Reason{{ reason === 'optional' ? ' (optional)' : '' }}
+              </span>
+              <textarea
+                v-model="text"
+                class="textarea"
+                :required="reason === 'required'"
+              />
+            </label>
+            <ErrorNote :error="error" />
+            <div class="actions">
+              <DialogClose class="button ghost" type="button">{{ dismiss }}</DialogClose>
+              <button
+                class="button"
+                :class="variant === 'plain' ? 'primary' : variant"
+                type="submit"
+                :disabled="busy || (reason === 'required' && text.trim() === '')"
+              >
+                {{ confirm ?? label }}
+              </button>
+            </div>
+          </form>
+        </div>
       </DialogContent>
     </DialogPortal>
   </DialogRoot>
