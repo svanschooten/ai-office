@@ -38,8 +38,8 @@ Goal: you and the agents find what you need without reading everything.
 Goal: a broken disk or a bad upgrade costs you a day at most.
 
 - [x] [Backup: decide what is in it](tickets/27-backup-decisions.md)
-- [ ] [Make, list and check a backup](tickets/27-backup-make.md)
-- [ ] [Backups by themselves](tickets/27-backup-by-itself.md)
+- [x] [Make, list and check a backup](tickets/27-backup-make.md)
+- [x] [Backups by themselves](tickets/27-backup-by-itself.md)
 - [ ] [Restore a backup](tickets/27-restore.md)
 - [ ] [Backups in the web UI and the building](tickets/27-backup-web-and-building.md)
 - [ ] [A guide for backups](tickets/27-backup-guide.md)
@@ -52,14 +52,14 @@ Goal: whatever a model tries, it stays in its project.
 - [ ] [Internet without your own network, for agents' code](tickets/28-internet-only.md)
 - [ ] [A hostile worker](tickets/28-hostile-worker.md)
 - [ ] [The audit](tickets/28-audit.md)
-- [ ] [Change or withdraw a key or token](tickets/28-withdraw-keys.md)
+- [x] [Change or withdraw a key or token](tickets/28-withdraw-keys.md)
 
 ## Phase 29: The PC it runs on, and release 0.8.0
 
 Goal: it doesn't get in the way of your PC, and you see what is wrong, also on your phone.
 
-- [ ] [Limits for the PC](tickets/29-pc-limits.md)
-- [ ] [More in the doctor](tickets/29-doctor.md)
+- [x] [Limits for the PC](tickets/29-pc-limits.md)
+- [x] [More in the doctor](tickets/29-doctor.md)
 - [x] [Health in the web UI and the building](tickets/29-health.md)
 - [ ] [What credit is left, per backend](tickets/29-credit-left.md)
 - [ ] [What happens when the PC, WSL or a model stops](tickets/29-when-things-stop.md)

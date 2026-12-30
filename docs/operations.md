@@ -57,7 +57,7 @@ ai-office start
 ai-office office doctor
 ```
 
-The first start brings the database up to date. An older version can't open it after that: to go back, install that version and put the copy back in place. The [changelog](../CHANGELOG.md) says what each version asks of you.
+The first start brings the database up to date, and an older version can't open it after that. So the office first makes a copy by itself: `office.db.before-upgrade-from-` and a number, in `~/.ai-office`. The next upgrade replaces it. To go back, stop the office, install the older version, delete `office.db-wal` and `office.db-shm`, and put the copy in the place of `office.db`. The [changelog](../CHANGELOG.md) says what each version asks of you.
 
 - The copy holds your API keys and tokens. Keep it as private as the original, and delete it when you no longer need it.
 - The web UI comes along with the CLI, in the same version. From 0.4.0 there is nothing to build; start it with `ai-office start --web`.

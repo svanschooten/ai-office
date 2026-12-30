@@ -427,6 +427,7 @@ const BODIES: Record<string, Record<string, unknown>> = {
     schedule: { at: ['08:00'] },
   },
   'patch /routines/:id': { name: 'x' },
+  'post /backups/check': { name: 'x' },
   'post /memory': { text: 'I like short tests' },
   'patch /memory/:id': { text: 'x' },
   'post /memory/proposals/:id/approve': {},

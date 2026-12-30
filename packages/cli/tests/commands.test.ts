@@ -136,6 +136,7 @@ describe('the command set', () => {
         'approve',
         'reject',
       ],
+      backup: ['folder', 'keep', 'make', 'list', 'check'],
       lesson: [
         'list',
         'proposals',
@@ -1050,10 +1051,14 @@ describe('working with a project', () => {
     answer = false;
     await cli('worker', 'terminate', coder.name);
     await cli('token', 'revoke', token.id);
+    const [own] = await json('token', 'list');
+    const warned = await cli('token', 'revoke', own.id);
+    expect(warned.out + warned.err).toContain('.ai-office/credentials');
     await cli('project', 'delete');
     expect(asked).toEqual([
       `Terminate ${coder.name} (coder) for good?`,
       'Revoke token x?',
+      'Revoke token bootstrap?',
       expect.stringContaining('Delete project'),
     ]);
     expect(workers()).toHaveLength(2);

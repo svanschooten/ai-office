@@ -325,6 +325,19 @@
           "type": "integer",
           "exclusiveMinimum": 0,
           "maximum": 9007199254740991
+        },
+        "max_sandboxes": {
+          "description": "Most sandboxes running at once on this PC, over all projects. Another command waits until one ends. As many as `max_parallel_turns` when unset.",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        },
+        "min_free_memory_mb": {
+          "default": 512,
+          "description": "Memory of this PC, in MB, that stays free: another sandbox waits as long as it could take more than that leaves (`execution.memory_mb`). One can always run. 0 turns it off.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
         }
       }
     },
@@ -411,6 +424,58 @@
           "description": "Which models may get the text of a new project: any, those on your computer or network and those marked private, or local ones only. Each project can have its own.",
           "type": "string",
           "enum": ["anywhere", "private", "local"]
+        }
+      }
+    },
+    "backups": {
+      "default": {},
+      "type": "object",
+      "properties": {
+        "folder": {
+          "description": "Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in or around the office's own folder or a project's. Unset, no backups are made.",
+          "type": "string",
+          "minLength": 1
+        },
+        "keep": {
+          "default": "spread",
+          "description": "Which to keep. spread: one for each of the last 7 days and the last 12 months, and one for each year. last: the newest ones. custom: your own numbers of days, weeks, months and years.",
+          "type": "string",
+          "enum": ["spread", "last", "custom"]
+        },
+        "last": {
+          "default": 7,
+          "description": "How many to keep, with last",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "days": {
+          "default": 7,
+          "description": "For how many days to keep one each, with custom",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "weeks": {
+          "default": 0,
+          "description": "For how many weeks to keep one each, with custom",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "months": {
+          "default": 12,
+          "description": "For how many months to keep one each, with custom",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "years": {
+          "default": 10,
+          "description": "For how many years to keep one each, with custom",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
         }
       }
     },

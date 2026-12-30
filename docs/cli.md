@@ -85,6 +85,7 @@ Commands:
   playbook            Work with playbooks, the know-how workers read when needed
   lesson              Work with lessons, what earlier reviews taught a position
   memory              What the office remembers of you, for all your projects
+  backup              Copies of the office, to restore it from
   git                 Put a project's work in your own git, on a branch of its own
                       (--project, or this folder's)
   backend             Manage backends
@@ -2847,6 +2848,117 @@ Examples:
   $ ai-office memory reject P1
 ```
 
+## ai-office backup
+
+```text
+Usage: ai-office backup [options] [command]
+
+Copies of the office, to restore it from
+
+Options:
+  -h, --help                     display help for command
+
+Commands:
+  folder [options] [folder]      Show or choose the folder for backups
+  keep [options] [rule] [count]  Show or choose which backups are kept
+  make                           Make a backup now, while the office runs, and check it
+  list                           List the backups, newest first
+  check <backup>                 Read a backup whole, and say what is in it
+
+Examples:
+  $ ai-office backup make
+```
+
+## ai-office backup folder
+
+```text
+Usage: ai-office backup folder [options] [folder]
+
+Show or choose the folder for backups
+
+Arguments:
+  folder      A folder on the office's computer that is there already, such as one on
+              another disk
+
+Options:
+  --off       Use none; the backups you have stay where they are
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office backup folder /mnt/backup/ai-office
+  $ ai-office backup folder --off
+```
+
+## ai-office backup keep
+
+```text
+Usage: ai-office backup keep [options] [rule] [count]
+
+Show or choose which backups are kept
+
+Arguments:
+  rule          spread: days, then months, then years; last: the newest ones; custom: your
+                own numbers (choices: "spread", "last", "custom")
+  count         With last: how many
+
+Options:
+  --days <n>    With custom: for how many days one each
+  --weeks <n>   The same for weeks
+  --months <n>  The same for months
+  --years <n>   The same for years
+  -h, --help    display help for command
+
+Examples:
+  $ ai-office backup keep spread
+  $ ai-office backup keep last 7
+  $ ai-office backup keep custom --days 14 --months 6
+```
+
+## ai-office backup make
+
+```text
+Usage: ai-office backup make [options]
+
+Make a backup now, while the office runs, and check it
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office backup make
+```
+
+## ai-office backup list
+
+```text
+Usage: ai-office backup list [options]
+
+List the backups, newest first
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office backup list
+```
+
+## ai-office backup check
+
+```text
+Usage: ai-office backup check [options] <backup>
+
+Read a backup whole, and say what is in it
+
+Arguments:
+  backup      Its name: see ai-office backup list
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office backup check ai-office-3f9a00aa-2026-12-30T214500Z.db.gz
+```
+
 ## ai-office git
 
 ```text
@@ -3181,6 +3293,7 @@ Options:
   --api-key <apiKey>    API key, kept in secrets.yaml for your user alone; - reads it from
                         stdin
   --clear-api-key       Remove the stored API key
+  --clear-api-key-env   Take the key from no variable any more, but from secrets.yaml
   -h, --help            display help for command
 
 Examples:

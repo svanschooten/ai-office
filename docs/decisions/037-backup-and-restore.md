@@ -14,14 +14,15 @@ database, and an older one can't open it after that. Phase 27 of
 
 Measured on an office of 13 projects: the database was 570 MB, of which 535 MB was the search
 index over the documents of projects. Without it, a compressed copy was 14 MB. SQLite's
-`VACUUM INTO` took 32 seconds for the whole, and left that index damaged in the copy.
+`VACUUM INTO` took 32 seconds for the whole, and left that index damaged in the copy. No
+project was large enough for the index to be used, so the office no longer has one.
 
 ## Decision
 
 **Backups are off until you turn them on**
 
 - Turning them on takes a folder to put them in, and how long to keep them. The folder can be
-  on another disk or a cloud drive. It can't be inside the office's folder or a project's.
+  on another disk or a cloud drive. It can't be in or around the office's folder or a project's.
   Before you confirm it, the office says that the text of every project goes there, and names
   those whose text may only go to local or private models (ADR-036).
 - What to keep is one of three:
@@ -39,17 +40,19 @@ index over the documents of projects. Without it, a compressed copy was 14 MB. S
 - One compressed file, made while the office runs, and checked right after: the database, the
   settings, backends, positions, playbooks, message templates and your benchmark results. It
   is a list of what goes in, so a file that somebody left in the folder doesn't.
-- **Never a key.** Not `secrets.yaml`, the CLI's token or a TLS key, and a key typed into
-  `backends.yaml` is taken out. The backup has the names of the keys that are missing, and
-  the guide says to keep the keys themselves in a password manager, such as KeePass.
-- Not the search index, which is built again; not the log files, downloaded models or save
-  points; and not the project folders, which are yours. It lists where those are.
+- **Never a key.** Not `secrets.yaml`, the CLI's token, a TLS key or the tokens and sign-ins
+  of the office. A key typed into `backends.yaml` is taken out, as are the values of
+  `execution.env`, the comments in both settings files, and what follows the `?` in an
+  address. The backup has the names of the keys that are missing, and the guide says to keep
+  the keys themselves in a password manager, such as KeePass.
+- Not the log files, downloaded models or save points, and not the project folders, which are
+  yours. It lists where those are.
 
 **Before an upgrade**
 
 - When a new version is about to change the database, the office first copies the whole
   database file in its own folder, also with backups off. Nothing else has it open then, so a
-  plain copy is exact, and the older version can use it as it is, its search included.
+  plain copy is exact, and the older version can use it as it is.
 - It is named after the version of the database it came from. A start that failed halfway and
   is tried again keeps the copy that is there. The next upgrade replaces it.
 - What is still in the log beside the database, as after a crash, is put in it first. The
@@ -86,6 +89,4 @@ index over the documents of projects. Without it, a compressed copy was 14 MB. S
   folders. The doctor says that backups are off, without a warning.
 - A backup holds your conversations and the text of projects, so it is readable by you alone.
   It isn't encrypted: use an encrypted disk or drive when it leaves the house.
-- After a restore, searching documents works again once the index is built, which took under a
-  minute for the office above.
 - Save points are no backup: they are on the same disk, and of project folders only.

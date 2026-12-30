@@ -13,7 +13,7 @@ ai-office memory remove M1
 - **What you say about a project goes first,** when the two don't agree.
 - **They go to the models that work for you,** also those of a provider such as Anthropic or OpenAI. So don't have the office remember a password, or anything that may not leave your computer.
 - **Leave a project out** with `--no-memory` when you create it or start a small job, or later with `ai-office project memory off <id>`.
-- A change counts from each worker's next turn. The text of what you remove or change is erased from the office's database, and the event log never had it. What was already made with it stays, and so does a backup you made before.
+- A change counts from each worker's next turn. The text of what you remove or change is erased from the office's database, and the event log never had it. What was already made with it stays, and so does a backup made before. The office's own copy from before an upgrade has it until the next upgrade.
 - Benchmarks never get them.
 
 The office can also suggest facts. This is off at first:

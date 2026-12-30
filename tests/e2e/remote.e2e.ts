@@ -532,6 +532,16 @@ describe('the CLI against a remote office', () => {
     await cli('project', 'cancel', id);
   });
 
+  it('makes a backup, lists it and checks it', async () => {
+    const folder = path.join(office.work, 'backups');
+    fs.mkdirSync(folder);
+    expect(await cli('backup', 'folder', folder, '--yes')).toEqual({ folder });
+    expect(await cli('backup', 'keep', 'last', '3')).toMatchObject({ last: 3 });
+    const { name } = await cli('backup', 'make');
+    expect((await cli('backup', 'list')).items).toMatchObject([{ name }]);
+    expect(await cli('backup', 'check', name)).toMatchObject({ usable: true });
+  });
+
   it('remembers what the user tells it', async () => {
     const { id } = await cli('memory', 'add', 'I write British English');
     await cli('memory', 'edit', id, 'I write American English');

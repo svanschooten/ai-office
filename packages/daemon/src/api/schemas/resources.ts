@@ -1284,6 +1284,42 @@ export const BenchmarkPreviewResource = z
   })
   .meta({ id: 'BenchmarkPreview' });
 
+const BackupFields = {
+  /** The name of its file. */
+  name: z.string(),
+  madeAt: z.string(),
+  bytes: z.number(),
+  /** Whether this office made it. */
+  own: z.boolean(),
+};
+
+/** A backup in the folder for them (ADR-037). */
+export const BackupResource = z.object(BackupFields).meta({ id: 'Backup' });
+
+/** A backup that was read whole and is fine, and what is in it. */
+export const CheckedBackupResource = z
+  .object({
+    ...BackupFields,
+    /** The version of the office that made it. */
+    office: z.string(),
+    /** Whether this version of the office can open it. */
+    usable: z.boolean(),
+    /** How many files are in it beside the database. */
+    files: z.number(),
+    /** The keys that aren't in it, to enter again after restoring it. */
+    keys: z.array(z.string()),
+    /** Where the projects were: their folders aren't in it. */
+    projects: z.array(
+      z.object({ name: z.string().optional(), folder: z.string() })
+    ),
+  })
+  .meta({ id: 'CheckedBackup' });
+
+export const MadeBackupResource = CheckedBackupResource.extend({
+  /** The older ones that were not to be kept any more. */
+  removed: z.array(z.string()),
+}).meta({ id: 'MadeBackup' });
+
 export const MemoryFactResource = z
   .object({
     id: z.string(),
@@ -1669,6 +1705,18 @@ export const OfficeStatusResource = z
         })
       ),
       queuedProjects: z.array(z.string()),
+    }),
+    /** The sandboxes on this PC, and what waits for room. */
+    sandboxes: z.object({
+      running: z.number(),
+      waiting: z.number(),
+      maxSandboxes: z.number().nullable(),
+      /** In MB, less what those that just started may take; null if unknown. */
+      freeMemoryMb: z.number().nullable(),
+      /** What has to be free for another one to start; 0 if that is off. */
+      neededMemoryMb: z.number(),
+      /** What those that wait are short of. */
+      lacks: z.enum(['number', 'memory']).nullable(),
     }),
     ceo: CeoStateResource,
   })

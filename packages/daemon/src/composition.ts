@@ -12,6 +12,8 @@ import {
   sandboxOf,
 } from '@svanschooten/ai-office-core/config/positions';
 import type { TemplateChange } from '@svanschooten/ai-office-core/config/template-registry';
+import { Backups } from './runtime/backup/backups';
+import { DailyBackups } from './runtime/backup/daily';
 import { diagnose } from './doctor';
 import { fenced } from '@svanschooten/ai-office-core/checks';
 import { resolvePath } from '@svanschooten/ai-office-core/paths';
@@ -70,6 +72,7 @@ import { CEOWorker } from './agents/ceo/agent';
 import { liveSettingsOf } from './agents/worker/spawner';
 import type { ExecutionService } from './runtime/execution/service';
 import { officeId } from './runtime/execution/office-id';
+import type { RoomLimits } from './runtime/execution/sandbox-room';
 import { HttpServer } from './api/http-server';
 import { checkServer, serverRisks } from './api/server-settings';
 import { Authenticator } from './api/auth/authenticator';
@@ -556,6 +559,8 @@ export function createOffice(
     }
   });
 
+  ceo.limitSandboxes(roomLimits(global));
+
   const stalls = new StallMonitor({
     database,
     messageBus,
@@ -590,6 +595,11 @@ export function createOffice(
     keyVariablesFile: config.paths.keyVariablesFile,
     home: paths.home,
     projectRoots: () => office.listProjects().map(p => p.rootDirectory),
+    restricted: () =>
+      office
+        .listProjects()
+        .filter(p => (p.textRule ?? 'anywhere') !== 'anywhere')
+        .map(p => ({ name: p.name ?? p.id, rule: p.textRule! })),
     namesFile: paths.namesFile,
     useNames: names => ceo.useNames(names),
     global,
@@ -598,6 +608,7 @@ export function createOffice(
     checkServer: (was, is) => checkServer(was, is, paths.home),
     serverRisks,
     backends: config.backends,
+    secrets: config.secrets,
     events,
     notify: notifyOnce,
     apply: next => {
@@ -606,6 +617,7 @@ export function createOffice(
       office.setMaxConcurrentTeams(next.max_concurrent_teams);
       budgets.configure(budgetSettings(next));
       scheduler.configure(schedulerSettings(next));
+      ceo.limitSandboxes(roomLimits(next));
       modelCalls.set(next.model_calls.timeout_seconds * 1000);
       stalls.configure(next.stall.minutes);
       // Hired workers and the CEO follow too, not only new hires
@@ -763,6 +775,28 @@ export function createOffice(
     }
   };
 
+  const officeBackups = new Backups({
+    paths,
+    settings: () => global.backups,
+    office: () => officeId(database.state, paths.home),
+    projects: () => office.listProjects().map(p => p.rootDirectory),
+    keys: () => config.secrets.held(),
+  });
+  const dailyBackups = new DailyBackups({
+    backups: officeBackups,
+    works: () => closeNotices('backup'),
+    failed: why =>
+      notifyUserUnlessOpen(
+        database.messages,
+        {
+          notify: { kind: 'problems', text: "Today's backup was not made" },
+          subject: "Today's backup was not made",
+          markdown: `The office tries again every hour, and this message goes when it works.\n\n${fenced(why)}\n\nTo use another folder: \`ai-office backup folder <folder>\`, or in the web UI under Settings, Office.`,
+          metadata: { backup: true },
+        },
+        'backup'
+      ),
+  });
   let started = false;
   let stopping: Promise<void> | undefined;
   /** The next look for a backend, while none answers. */
@@ -779,6 +813,7 @@ export function createOffice(
         },
       ],
       ['stop looking for stalled projects', () => stalls.close()],
+      ['stop making backups', () => dailyBackups.close()],
       ['stop starting routines', () => ceo.routines.close()],
       ['stop watching the settings', () => reloader.close()],
       ['stop watching the positions', () => templates.close()],
@@ -865,6 +900,7 @@ export function createOffice(
       usage: budgets,
       events,
       shutdownSeconds: () => global.shutdown.timeout_seconds,
+      backups: officeBackups,
       logsDir: paths.logsDir,
       diagnose: () => diagnose({ home: paths.home, execution: ceo, database }),
     },
@@ -879,6 +915,10 @@ export function createOffice(
         ...deniedRoots,
         paths.logsDir,
         resolvePath(reloader.settings().settings.log_directory, paths.home),
+        // Its workers would read every conversation, or change a backup
+        ...(global.backups.folder === undefined
+          ? []
+          : [resolvePath(global.backups.folder, paths.home)]),
       ],
       socketPath: server.socketPath,
       trustedProxy: server.trustedProxy,
@@ -916,6 +956,7 @@ export function createOffice(
       await auth.tokens.bootstrap(credentialsFile(paths.home));
       watchFiles();
       await serve();
+      dailyBackups.start();
       options.running?.(global);
       if (options.serverUndone === true) {
         await notifyUser(database.messages, {
@@ -1027,6 +1068,17 @@ function budgetSettings(global: OfficeConfig['global']): BudgetSettings {
       maxSteps: global.budgets.turn.max_steps,
       maxTokens: global.budgets.turn.max_tokens,
     },
+  };
+}
+
+function roomLimits({
+  execution,
+  scheduler,
+}: OfficeConfig['global']): RoomLimits {
+  return {
+    maxSandboxes: scheduler.max_sandboxes ?? scheduler.max_parallel_turns,
+    minFreeMemoryMb: scheduler.min_free_memory_mb,
+    sandboxMemoryMb: execution.memory_mb,
   };
 }
 
