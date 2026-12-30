@@ -38,7 +38,7 @@ Most of it is [done](archive/phases-20-to-26.md#phase-25-connections-and-memory)
 Goal: you and the agents find what you need without reading everything.
 
 - [ ] [Clean up the documents](tickets/docs-cleanup.md)
-- [ ] [A size limit for each document](tickets/docs-size-check.md)
+- [ ] [A warning when a document gets long](tickets/docs-size-check.md)
 
 ## Phase 27: Backup and restore
 
