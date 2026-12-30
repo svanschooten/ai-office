@@ -10,6 +10,7 @@ import { limitsOf } from '@/lib/result';
 import ErrorNote from './ErrorNote.vue';
 import FolderField from './FolderField.vue';
 import OfficeFilesNote from './OfficeFilesNote.vue';
+import WithoutMemory from './memory/WithoutMemory.vue';
 import LimitFields from './project/LimitFields.vue';
 import WorkerFields from './WorkerFields.vue';
 
@@ -36,6 +37,7 @@ async function start() {
       rootDirectory: form.rootDirectory.trim(),
       ...chosen,
       ...(limits.value.limits === undefined ? {} : { budget: limits.value.limits }),
+      ...(form.withoutMemory ? { withoutMemory: true } : {}),
       ...accepted,
     });
     id = job.id;
@@ -63,6 +65,7 @@ async function start() {
         <WorkerFields v-model="form" />
         <LimitFields v-model="form.limits" label="What it may use (optional)" />
         <p class="muted hint">Without one, the office's limit for small jobs applies.</p>
+        <WithoutMemory v-model="form.withoutMemory" />
       </div>
     </details>
     <p v-if="limits.problem" class="problem" role="alert">{{ limits.problem }}</p>

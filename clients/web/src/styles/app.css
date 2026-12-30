@@ -212,10 +212,22 @@ a.panel:hover { border-color: var(--border-strong); }
 .overlay { position: fixed; inset: 0; background: rgb(0 0 0 / 0.45); z-index: 50; }
 .dialog {
   position: fixed; z-index: 51; top: 50%; left: 50%; transform: translate(-50%, -50%);
-  width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: auto;
+  width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px);
   background: var(--surface); color: var(--text); border: 1px solid var(--border-strong);
-  border-radius: var(--radius); box-shadow: 0 12px 40px rgb(0 0 0 / 0.35); padding: var(--space-4);
-  display: grid; gap: var(--space-3);
+  border-radius: var(--radius); box-shadow: 0 12px 40px rgb(0 0 0 / 0.35); display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto; align-items: center;
+}
+.dialog > h2 { grid-area: 1 / 1; padding: var(--space-3) 0 var(--space-3) var(--space-4); overflow-wrap: anywhere; }
+.dialog-body {
+  grid-area: 2 / 1 / auto / -1; align-self: stretch; overflow: auto; overscroll-behavior: contain;
+  display: grid; gap: var(--space-3); align-content: start; padding: var(--space-1) var(--space-4) var(--space-4);
+}
+.dialog-body > * { min-width: 0; }
+.dialog-close { grid-area: 1 / 2; align-self: start; margin: var(--space-2); padding-inline: 6px; }
+/* Room beside it to touch, and a close button for a finger */
+@media (max-width: 760px) {
+  .dialog { max-height: calc(100dvh - 112px); }
+  .dialog-close { min-width: 40px; min-height: 40px; justify-content: center; }
 }
 .dialog .actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
 

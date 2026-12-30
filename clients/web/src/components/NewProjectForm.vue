@@ -9,6 +9,7 @@ import ErrorNote from './ErrorNote.vue';
 import FolderField from './FolderField.vue';
 import NewProjectCheckpoints from './NewProjectCheckpoints.vue';
 import OfficeFilesNote from './OfficeFilesNote.vue';
+import WithoutMemory from './memory/WithoutMemory.vue';
 
 const emit = defineEmits<{ created: [id: string] }>();
 const { busy, error, run } = useAction();
@@ -24,6 +25,7 @@ async function create() {
       rootDirectory: form.rootDirectory.trim(),
       ...(form.name.trim() === '' ? {} : { name: form.name.trim() }),
       ...(form.checkpoints === undefined ? {} : { checkpoints: form.checkpoints }),
+      ...(form.withoutMemory ? { withoutMemory: true } : {}),
       ...accepted,
     });
     id = created.projectId;
@@ -46,6 +48,7 @@ async function create() {
     </label>
     <FolderField v-model="form.rootDirectory" label="Folder" />
     <NewProjectCheckpoints />
+    <WithoutMemory v-model="form.withoutMemory" />
     <OfficeFilesNote v-if="held.length > 0" :files="held" />
     <ErrorNote v-else :error="error" />
     <div class="actions">

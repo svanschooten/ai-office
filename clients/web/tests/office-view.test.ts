@@ -1,4 +1,4 @@
-import type { ApiEvent, Backend, Checkpoint, InboxItem, LessonProposal, Message, Notes, OfficeStatus, Position, Routine, Snapshot, StaffRequest, Task, Thread, Usage, WebSearch } from '@svanschooten/ai-office-contract';
+import type { ApiEvent, Backend, Checkpoint, InboxItem, LessonProposal, MemoryProposal, Message, Notes, OfficeStatus, Position, Routine, Snapshot, StaffRequest, Task, Thread, Usage, WebSearch } from '@svanschooten/ai-office-contract';
 import { ApiRequestError } from '@svanschooten/ai-office-contract';
 import { VueQueryPlugin } from '@tanstack/vue-query';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -88,6 +88,7 @@ const usages = ref(new Map<string, Usage>());
 const backends = ref<Backend[]>([]);
 const notes = ref<Notes[]>([]);
 const drafts = ref<LessonProposal[]>([]);
+const suggested = ref<MemoryProposal[]>([]);
 const webSearch = ref<WebSearch | undefined>();
 const settings = ref<{ view: unknown; etag: string } | undefined>();
 const settingsSchema = ref<unknown>();
@@ -146,6 +147,8 @@ vi.mock('@/api/queries', () => ({
     error: ref(null),
     isLoading: ref(false),
   }),
+  useMemory: () => ({ data: ref({ items: [{ id: 'M1', text: 'I write British English', createdAt: '2026-01-01', updatedAt: '2026-01-01' }], max: 20 }), error: ref(null) }),
+  useMemoryProposals: (enabled: { value: boolean } = { value: true }) => ({ data: computed(() => (enabled.value ? { items: suggested.value, enabled: true } : undefined)), error: ref(null) }),
   useLessonProposals: (enabled: { value: boolean } = { value: true }) => ({ data: computed(() => (enabled.value ? drafts.value : undefined)), error: ref(null) }),
   useLessons: () => ({ data: ref({ lessons: [{ id: 'l1', position: 'coder', text: 'Sort a copy.', level: 'user', file: 'lessons.md', used: true }], maxPerPosition: 5 }), error: ref(null) }),
   useThreads: () => ({ data: threads, error: ref(null) }),
@@ -1089,6 +1092,24 @@ describe('OfficeView', () => {
       routines.value = [];
       await flushPromises();
       expect(game!.shown).toMatchObject({ signs: { routines: 'none' } });
+      view.unmount();
+    });
+
+    it('has the memory in the notebook, with a slip while a suggestion waits', async () => {
+      office.value = snapshot();
+      const { view } = await open('/office?floor=penthouse');
+      const [game] = running();
+      expect(game!.shown).toMatchObject({ signs: { facts: 0 } });
+      expect(things(view)).toContain('Notebook');
+      await show('memory');
+      expect(view.get('.opened').text()).toContain('I write British English');
+      suggested.value = [{ id: 'P1', text: 'Prefers short answers.', said: 'Keep it short', projectId: 'p1', createdAt: '2026-01-02' }];
+      await flushPromises();
+      expect(game!.shown).toMatchObject({ signs: { facts: 1 } });
+      expect(things(view).find(t => t.startsWith('Notebook'))).toMatch(/^Notebook\s*1 for you$/);
+      expect(view.get('.opened').text()).toContain('Keep it short');
+      suggested.value = [];
+      await flushPromises();
       view.unmount();
     });
 

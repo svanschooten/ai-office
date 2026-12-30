@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   Activity,
+  BookUser,
   Bot,
   Building2,
   CalendarClock,
@@ -19,7 +20,7 @@ import { computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { may, session, signOut } from '@/api/client';
 import { live } from '@/api/live';
-import { useInbox, useLessonProposals, usePendingStaff, useProjects, useStatus } from '@/api/queries';
+import { useInbox, useLessonProposals, useMemoryProposals, usePendingStaff, useProjects, useStatus } from '@/api/queries';
 import { withoutDecisions } from '@/lib/inbox';
 import { AWAITS_USER } from '@/lib/states';
 import { room, shell } from '@/office/view-options';
@@ -33,6 +34,7 @@ const inbox = useInbox();
 const projects = useProjects();
 const staff = usePendingStaff();
 const proposals = useLessonProposals();
+const facts = useMemoryProposals();
 const router = useRouter();
 const route = useRoute();
 
@@ -50,6 +52,7 @@ const nav = computed(() => [
   { to: '/routines', label: 'Routines', icon: CalendarClock },
   { to: '/workers', label: 'Workers', icon: Bot },
   { to: '/lessons', label: 'Lessons', icon: Lightbulb, count: proposals.data.value?.length ?? 0 },
+  { to: '/memory', label: 'Memory', icon: BookUser, count: facts.data.value?.items.length ?? 0 },
   { to: '/office', label: 'Building', icon: Building2, preview: true },
   { to: '/activity', label: 'Activity', icon: Activity },
   { to: '/usage', label: 'Usage', icon: ChartColumn },

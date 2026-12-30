@@ -359,7 +359,9 @@ ai-office memory reject P1
 - One you turn down is erased. The office doesn't keep that you did, so it can come up again.
 - It takes nothing from projects you left out. Leave one out later, and what it had kept of your words there is erased at once. `ai-office memory suggest off` stops it; what it still kept of your words is then erased when the next project is done, or when the office starts.
 
-You need a token with the scope `approve` to change them, and one that isn't limited to some projects. Turning suggestions on or off needs `admin`. The web UI and the building don't show the facts yet.
+You need a token with the scope `approve` to change them, and one that isn't limited to some projects. Turning suggestions on or off needs `admin`.
+
+**In the browser:** the **Memory** page has the facts, the suggestions and the switch for them. In the building it is the notebook in the penthouse, with a slip in it while a suggestion waits. A project's page and its floor sign have *Use what the office remembers of me*, and so do the forms for a new project or small job, to leave it out from the start.
 
 ## Checkpoints
 

@@ -44,6 +44,12 @@ describe('staleAfter', () => {
     expect(turn('turn.finished')).toEqual(expect.arrayContaining([chat, { queryKey: keys.history('w1') }]));
   });
 
+  it('refreshes the memory and the inbox on a memory event, and the memory with the settings', () => {
+    const memory = { key: keys.memory, exact: false };
+    expect(keysOf('memory.proposed')).toEqual([memory, { key: keys.inbox, exact: false }]);
+    expect(keysOf('config.reloaded')).toContainEqual(memory);
+  });
+
   it('refreshes the lessons, and the inbox that names drafts, on a lesson event', () => {
     expect(keysOf('lesson.approved', 'p1')).toEqual([
       { key: keys.lessons, exact: false },

@@ -55,6 +55,7 @@ A floor your token may not use shows a locked elevator button.
 | **Roof terrace** | Plants, benches, a parasol, the city | Worker | The same worker panel: one in three takes their break here, others each day | |
 | **Penthouse** | CEO at the desk, its lamp on while it thinks | CEO | Chat; its queue | `interact` |
 | | Your tray, filling with paper | Tray | Inbox: team, plan and staff decisions | `approve` |
+| | A notebook open on a stand, with a slip in it while a suggestion waits | Notebook | What the office remembers of you: read, approve, add, edit, remove | `read`, `approve` to change |
 | | Blank blueprint on a drafting table | Blueprint | New project | `approve` |
 | **Accounting** | A meter per project on the wall, a calculator, the ledger | Meter | That project's usage and budget | `read`, `approve` to change |
 | | | Ledger | All usage and cost | `read` |
@@ -68,7 +69,7 @@ A floor your token may not use shows a locked elevator button.
 | | Workers at desks, in a cluster per workstream; the manager by the board | Worker | Chat, state, history, pause, resume, terminate, reload | `approve` |
 | | Meeting room: the team gathers there while the plan is made or waits for you | Table | The plan | `read` |
 | | Stack of boxes, one per finished task | Boxes | Done tasks | `read` |
-| | Floor sign by the elevator | Sign | Pause, resume, budget | `read`, `approve` to change |
+| | Floor sign by the elevator | Sign | Pause, resume, budget, whether it uses the memory | `read`, `approve` to change |
 | **Test lab** | Benches where handed-in work is checked | Bench | Check results | `read` |
 | | A board with how models compare | Benchmark board | The benchmarks page | `read` |
 | **Lounge** | Coffee machine, arcade cabinet, sofas | Worker | The same worker panel | |

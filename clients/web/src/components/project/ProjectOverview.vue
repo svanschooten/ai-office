@@ -7,6 +7,7 @@ import MarkdownText from '@/components/MarkdownText.vue';
 import RelTime from '@/components/RelTime.vue';
 import SpendMeters from '@/components/SpendMeters.vue';
 import StaffRequestCard from '@/components/StaffRequestCard.vue';
+import ProjectMemory from '@/components/memory/ProjectMemory.vue';
 import BudgetForm from '@/components/project/BudgetForm.vue';
 import JobHelp from '@/components/project/JobHelp.vue';
 import PlanPanel from '@/components/project/PlanPanel.vue';
@@ -63,6 +64,7 @@ const nameOf = (worker: string) => props.team.find(w => w.id === worker)?.name;
           <dt>Updated</dt><dd><RelTime :at="project.updatedAt" /></dd>
           <dt>Workers</dt><dd class="mono">{{ team.length }}</dd>
         </dl>
+        <ProjectMemory :project="project" />
       </section>
       <section class="panel stack">
         <h2>Spend</h2>

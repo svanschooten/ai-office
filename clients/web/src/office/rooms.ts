@@ -47,7 +47,7 @@ export const ROOMS: readonly Room[] = [
     kind: 'penthouse',
     part: 'top',
     name: 'Penthouse',
-    about: 'The CEO works here. What waits for you lands in your tray.',
+    about: 'The CEO works here. What waits for you lands in your tray. The notebook has what the office remembers of you: a slip in it is a suggestion that waits.',
     nobody: "Your token doesn't show the CEO.",
     shows: true,
   },
