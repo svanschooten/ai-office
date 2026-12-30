@@ -1774,6 +1774,14 @@ export const OfficeStatusResource = z
           resumedAt: z.string().optional(),
         })
       ),
+      /** Can't be reached: their agents wait, and go on by themselves. */
+      unreachable: z.array(
+        z.object({
+          backend: z.string(),
+          since: z.string(),
+          error: z.string(),
+        })
+      ),
       queuedProjects: z.array(z.string()),
     }),
     /** The sandboxes on this PC, and what waits for room. */

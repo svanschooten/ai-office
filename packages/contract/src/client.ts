@@ -1014,6 +1014,11 @@ export type OfficeStatus = {
       since: string;
       resumedAt?: string | undefined;
     }>;
+    unreachable: Array<{
+      backend: string;
+      since: string;
+      error: string;
+    }>;
     queuedProjects: Array<string>;
   };
   sandboxes: {

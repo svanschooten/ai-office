@@ -20932,6 +20932,29 @@
                   "additionalProperties": false
                 }
               },
+              "unreachable": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "backend": {
+                      "type": "string"
+                    },
+                    "since": {
+                      "type": "string"
+                    },
+                    "error": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "backend",
+                    "since",
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              },
               "queuedProjects": {
                 "type": "array",
                 "items": {
@@ -20946,6 +20969,7 @@
               "waiting",
               "backends",
               "faults",
+              "unreachable",
               "queuedProjects"
             ],
             "additionalProperties": false

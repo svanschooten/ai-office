@@ -4,6 +4,7 @@
  */
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import {
+  BackendAwayError,
   BackendUnavailableError,
   classifyModelError,
   isBackendFault,
@@ -53,6 +54,8 @@ export interface ModelCall<T> {
   mayRetry?: (() => boolean) | undefined;
   /** Told about a backend that can't be used. */
   onBackendFault?: ((failure: ModelFailure) => void) | undefined;
+  /** Whether a call failed because its server can't be reached. */
+  isAway?: ((failure: ModelFailure) => Promise<boolean>) | undefined;
   policy?: Partial<RetryPolicy> | undefined;
   signal?: AbortSignal | undefined;
   random?: (() => number) | undefined;
@@ -108,7 +111,12 @@ export async function runModelCall<T>(call: ModelCall<T>): Promise<T> {
           asked > policy.maxRetryAfterMs ||
           call.mayRetry?.() === false
         ) {
-          throw new ModelCallError(failure, call.backend, call.model, {
+          const away =
+            failure.kind === 'transient' &&
+            (await call.isAway?.(failure)) === true;
+          call.signal?.throwIfAborted();
+          const Failed = away ? BackendAwayError : ModelCallError;
+          throw new Failed(failure, call.backend, call.model, {
             cause: error,
           });
         }

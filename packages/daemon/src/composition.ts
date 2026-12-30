@@ -39,8 +39,9 @@ import { runStopSteps } from './runtime/stop-steps';
 import { Scheduler } from './runtime/scheduler';
 import { BackendLimiters } from './runtime/backend-limiter';
 import { BackendFaults } from './runtime/backend-faults';
+import { BackendWaits, type BackendWaitsDeps } from './runtime/backend-waits';
 import { backendUsers } from './runtime/backend-users';
-import { reportBackendFault } from './runtime/backend-notices';
+import { reportBackendFault, tellOfWait } from './runtime/backend-notices';
 import { BudgetService, BudgetSettings } from './runtime/budget-service';
 import { TextRules } from './runtime/text-rules';
 import { ConfigReloader } from './runtime/config-reload';
@@ -97,10 +98,14 @@ import type { System } from './runtime/desktop/system';
 
 /** The test only lists the models, so it costs nothing. */
 const RECHECK_BACKENDS_MS = 30_000;
+/** Which backends are waited for, in the office's state. */
+const WAITS_KEY = 'backend_waits';
 
 export interface CreateOfficeOptions {
   /** How long until backends are tested again while none answers. */
   recheckBackendsMs?: number | undefined;
+  /** How often a backend that is away is looked at, and when that is told. */
+  backendWaits?: Pick<BackendWaitsDeps, 'looksMs' | 'tellAfterMs'> | undefined;
   /** Called by `POST /office/stop`; defaults to the returned `stop`. */
   daemon?: DaemonInterface;
   /** Overrides, mainly for tests. */
@@ -309,7 +314,29 @@ export function createOffice(
   const modelCalls = (options.modelCalls ?? (ms => new ModelCallTimeout(ms)))(
     global.model_calls.timeout_seconds * 1000
   );
+  const waits = new BackendWaits({
+    answers: (id, signal) => backends.answers(id, signal),
+    load: () => database.state.get(WAITS_KEY),
+    save: kept => database.state.set(WAITS_KEY, kept),
+    onWait: ({ backend, error }) =>
+      emitSafely(events, {
+        type: 'backend.unavailable',
+        actor: 'system',
+        data: { backend, reason: 'network', error },
+      }),
+    onBack: backend => {
+      emitSafely(events, {
+        type: 'backend.resumed',
+        actor: 'system',
+        data: { backend },
+      });
+      void closeNotices('waitsForBackend', backend);
+    },
+    tell: wait => tellOfWait(database.messages, wait),
+    ...options.backendWaits,
+  });
   const scheduler = new Scheduler({
+    waits,
     budgets,
     textRules: new TextRules({
       project: id => office.getProject(id),
@@ -587,6 +614,7 @@ export function createOffice(
       Array.from(office.getActiveWorkers().values()).some(
         w => w.getConfig().current_project === id && w.isGenerating
       ),
+    waitsForBackend: id => scheduler.waitsForBackend(id),
     waitsAtCheckpoint: id => ceo.board.checkpoints.onlyWaits(id),
     unplaced: id => ceo.board.checkpoints.overdue(id),
     minutes: global.stall.minutes,
@@ -829,6 +857,7 @@ export function createOffice(
           looking.abort();
         },
       ],
+      ['stop waiting for backends', () => waits.close()],
       ['stop looking for stalled projects', () => stalls.close()],
       ['stop making backups', () => dailyBackups.close()],
       ['stop starting routines', () => ceo.routines.close()],
@@ -964,6 +993,8 @@ export function createOffice(
       await closeNotices('embeddingModel');
       // Before anything can allow a call: one on its way is not tried again
       await connections.calls.recover();
+      // Before anybody makes a call to one of them
+      await waits.restore();
       await ceo.start();
       started = true;
       await connections.calls.tidy();
@@ -1014,21 +1045,23 @@ export function createOffice(
         await closeNotices('connectProvider');
         return;
       }
-      await askForProvider({
-        notify: {
-          kind: 'problems',
-          text: 'No backend answers, so nobody can work',
-        },
-        subject: 'Connect a provider',
-        markdown: [
-          config.backends.ids().length === 0
-            ? 'No backend is set up, so no agent can work yet.'
-            : `None of the backends answers (${config.backends.ids().join(', ')}), so no agent can work yet.`,
-          '',
-          'Connect Anthropic or OpenAI with an API key: in the web UI under **Settings → Backends → Connect a provider**, or with `ai-office backend connect anthropic` (or `openai`). Or start the local server a backend points at, or connect one: `ai-office backend connect lmstudio` (or `ollama`, or `openai-compatible --url …`).',
-        ].join('\n'),
-        metadata: { connectProvider: true },
-      });
+      // Work that waits for one has a notice of its own
+      if (waits.list().length === 0)
+        await askForProvider({
+          notify: {
+            kind: 'problems',
+            text: 'No backend answers, so nobody can work',
+          },
+          subject: 'Connect a provider',
+          markdown: [
+            config.backends.ids().length === 0
+              ? 'No backend is set up, so no agent can work yet.'
+              : `None of the backends answers (${config.backends.ids().join(', ')}), so no agent can work yet.`,
+            '',
+            'Connect Anthropic or OpenAI with an API key: in the web UI under **Settings → Backends → Connect a provider**, or with `ai-office backend connect anthropic` (or `openai`). Or start the local server a backend points at, or connect one: `ai-office backend connect lmstudio` (or `ollama`, or `openai-compatible --url …`).',
+          ].join('\n'),
+          metadata: { connectProvider: true },
+        });
       recheck = setTimeout(
         () => void app.checkBackends(),
         options.recheckBackendsMs ?? RECHECK_BACKENDS_MS
