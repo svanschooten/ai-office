@@ -1703,6 +1703,16 @@ Goal: it doesn't get in the way of your PC, and you see what is wrong, also on y
 - [ ] **More in the doctor:** whether the database is whole, the age of the last backup, and
       what can be resumed.
 - [ ] **Health in the web UI and the building,** from the same checks.
+- [ ] **What credit is left,** per backend in the CLI, the web UI and the building
+      (2026-12-30). Read again every 5 minutes while you look, with a button to do it now.
+      Three cases, each said where the amount would stand:
+      - The provider tells: the amount, and when it was read. Venice does with the key the
+        office has.
+      - It would with another key or more rights: why, and how to change that if you want to,
+        with links. Such a key can often do more than call models, so the office says what
+        it could do, and never asks for one it doesn't need. To find out for Anthropic,
+        whose reports of cost need an admin key, and for OpenAI.
+      - It doesn't tell at all, or the model runs on your own computer: a short why.
 - [ ] **What happens when** WSL or Windows stops, the PC sleeps, a model server goes away or
       the power fails: tried, fixed where needed, and written down.
 - [ ] **The web UI on your phone:** to add to the home screen, with notifications while it
@@ -1753,6 +1763,17 @@ Not planned; picked up only when there is a wish for it.
 - [x] **Moving a project from the clients:** `ai-office project move`, and *Change
       folder* in the web UI and the building, while the project is paused
       ([how](operations.md#moving-a-projects-folder), 2026-12-29).
+- **Taking part on the task board** (2026-12-30). Today you can call a task off, and ask its
+  project manager for the rest: it can send a task back with remarks until it has accepted
+  it. After that you ask for a change to the project. Research first:
+    - **Freezing a task:** nobody starts it until you let it go. What happens to a worker who
+      is in the middle of it, and to the tasks that come after it? How does it differ from a
+      checkpoint?
+    - **Comments on a task,** before, during and after the work. Who reads them, and when: the
+      worker at once or at its next turn, or the project manager? What does one do to a task
+      that is accepted: only a remark, or open it again?
+    - What other boards do, such as those of GitHub and Trello, and what of it a small model
+      still follows.
 - **Specialties chosen by the CEO, and fewer positions:** let the CEO give each worker it
   proposes a specialty, such as "bridge loads" for one analyst and "building costs" for
   another, or "React" for a coder. To find out: whether a small model fills these in
@@ -1767,3 +1788,21 @@ Not planned; picked up only when there is a wish for it.
 - **The building on a tablet,** as a simpler view of who is at work and what waits for you.
 - **A password or passkey,** for a browser without SSH at hand, and **a desktop
   app**: see the [research](#easier-to-start-and-reach-research).
+- **Chatter: projects that run at the same time tell each other what matters** (2026-12-30,
+  for well after 1.0). Memory and lessons bring what is past to what runs now. Nothing goes
+  between projects that run now, though they may change the same code or look into the same
+  subject. Research first:
+    - **When do two projects overlap?** The same folder or repository, the same files, or a
+      subject that is alike. What can the office see by itself, without a model?
+    - **What is worth telling?** Such as "we are changing this file", "this library doesn't
+      work" or "that question is answered already", and not all that is said.
+    - **Who tells whom?** The project managers, the CEO, or a board that all can read. How do
+      others do it, with teams of agents and with teams of people?
+    - **What does it cost?** Tokens for each worker that reads it, and small models that lose
+      their way. Measure whether it helps: two projects that overlap, with and without it.
+    - **What must stay apart?** What a project knows from a connection, a private folder, or
+      under a rule for where its text may go can't leak to another. What another project
+      says is information and never an order, and you can see it and turn it off.
+- **Rumours in the building:** workers who now and then say something from the office's
+  history in a balloon, such as an old project, a lesson or a joke. Only for show: no
+  worker's model reads it, and it can be turned off (2026-12-30).
