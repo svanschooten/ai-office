@@ -6,11 +6,15 @@ import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { Scheduler } from '../../../src/runtime/scheduler';
 import { Permit } from '../../../src/runtime/backend-limiter';
+import type { ModelResolver } from '../../../src/runtime/backends/backend-service';
 import { BackendFaults } from '../../../src/runtime/backend-faults';
 import { reportBackendFault } from '../../../src/runtime/backend-notices';
 import { NO_EVENTS } from '@svanschooten/ai-office-core/events';
 import { workerDeps } from '../../../../../tests/helpers/office';
-import { FakeBackend, fakeBackend } from '../../../../../tests/helpers/fake-backend';
+import {
+  FakeBackend,
+  fakeBackend,
+} from '../../../../../tests/helpers/fake-backend';
 
 describe('workers and a failing backend', () => {
   let office: OfficeDatabase;
@@ -39,7 +43,7 @@ describe('workers and a failing backend', () => {
     await backend.close();
   });
 
-  const hire = async (id: string) => {
+  const hire = async (id: string, models = backend.models) => {
     const worker = new WorkerInstance(
       {
         id,
@@ -51,7 +55,7 @@ describe('workers and a failing backend', () => {
       } as any,
       { id: 'coder', system_prompt: 'You are a coder.', tools: {} } as any,
       new WorkerStore(office, id),
-      workerDeps(bus, { scheduler, models: backend.models })
+      workerDeps(bus, { scheduler, models })
     );
     await worker.initialize();
     workers.push(worker);
@@ -176,6 +180,83 @@ describe('workers and a failing backend', () => {
         waitReason: null,
       })
     );
+  });
+
+  describe('and a key that changes', () => {
+    let key: string | undefined;
+    const withKey: ModelResolver = (id, model) => {
+      const { modelConfig, ...rest } = backend.models(id, model);
+      const { apiKey: _, ...reached } = modelConfig as { apiKey: string };
+      return {
+        ...rest,
+        modelConfig: {
+          ...reached,
+          ...(key === undefined ? {} : { apiKey: key }),
+        } as typeof modelConfig,
+      };
+    };
+    /** As the settings do: the new key is kept, then everyone is told. */
+    const change = (to: string | undefined) => {
+      key = to;
+      scheduler.backendChanged('fake');
+      scheduler.resumeBackend('fake');
+    };
+    const step = {
+      text: '',
+      tool: { name: 'mark_handled', arguments: { messageIds: [] } },
+    };
+
+    beforeEach(() => {
+      key = 'old-key';
+    });
+
+    it('uses the new one for the next request of a turn under way', async () => {
+      backend.reply = () => {
+        if (backend.requests.length === 1) change('new-key');
+        return backend.requests.length < 3 ? step : { text: 'done' };
+      };
+      await hire('alice', withKey);
+      await send('alice', 't1');
+      await completed('t1');
+      expect(backend.requests.map(r => r.key)).toEqual([
+        'Bearer old-key',
+        'Bearer new-key',
+        'Bearer new-key',
+      ]);
+    });
+
+    it('sends a withdrawn one no more, also in a turn under way', async () => {
+      backend.reply = ({ key: sent }) => {
+        if (sent?.includes('old-key') !== true) return { status: 401 };
+        change(undefined);
+        return step;
+      };
+      await hire('alice', withKey);
+      await send('alice', 't1');
+      await eventually(async () =>
+        expect(await office.workers.get('alice')).toMatchObject({
+          status: 'paused',
+          waitReason: 'backend',
+        })
+      );
+      const sent = backend.requests.map(r => r.key);
+      expect(sent[0]).toBe('Bearer old-key');
+      expect(sent.length).toBeGreaterThan(1);
+      expect(sent.slice(1).join()).not.toContain('old-key');
+    });
+
+    it('pauses nobody when the old one is refused after the change', async () => {
+      backend.reply = ({ key: sent }) => {
+        if (sent !== 'Bearer old-key') return { text: 'done' };
+        change('new-key');
+        return { status: 401, error: 'Incorrect API key' };
+      };
+      await hire('alice', withKey);
+      await send('alice', 't1');
+      await completed('t1');
+      expect(scheduler.faults.list()).toEqual([]);
+      expect(await office.getInbox()).toEqual([]);
+    });
   });
 
   it('tries a shorter prompt once when the prompt is too long', async () => {

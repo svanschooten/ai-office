@@ -1,9 +1,14 @@
 import { z } from 'zod';
 import { BackendSchema, BackendsConfigSchema } from './schemas';
 import { saveBackendsConfig } from './loader';
-import { DEFAULT_URLS, PROVIDERS, isLocalServer } from './providers';
+import {
+  DEFAULT_URLS,
+  PROVIDERS,
+  findProvider,
+  isLocalServer,
+} from './providers';
 import { checkKeyVariable } from './key-variables';
-import { redactBackend } from './secrets';
+import { redactBackend, resolveApiKey } from './secrets';
 import type { SecretStore } from './secret-store';
 import { ConflictError, NotFoundError, ValidationError } from '../errors';
 import { canonicalJson } from '../events';
@@ -40,6 +45,19 @@ function serverOf(backend: Pick<BackendConfig, 'type' | 'url'>): string {
 }
 
 /**
+ * Without any key, the model client takes the one in the provider's own
+ * variable for the provider's own server. Named here, so that it is shown.
+ */
+function withProviderVariable(backend: BackendConfig): BackendConfig {
+  if (nonEmpty(backend.url) !== undefined) return backend;
+  if (resolveApiKey(backend) !== undefined) return backend;
+  const env = findProvider(backend.type)?.env;
+  return env === undefined || nonEmpty(process.env[env]) === undefined
+    ? backend
+    : { ...backend, api_key_env: env };
+}
+
+/**
  * The configured backends. Changes are validated, kept
  * in memory and written through to `backends.yaml` (when a file is given).
  * With a secret store, a key given through `add` or `update` is kept there
@@ -50,6 +68,8 @@ function serverOf(backend: Pick<BackendConfig, 'type' | 'url'>): string {
  */
 export class BackendsStore {
   private config: BackendsConfig;
+  /** The stored key of each backend when it last changed. */
+  private readonly keys = new Map<string, string | undefined>();
   private readonly listeners = new Set<(id: string) => void>();
 
   constructor(
@@ -59,6 +79,7 @@ export class BackendsStore {
     private readonly keyVariablesFile?: string
   ) {
     this.config = { ...config, backends: { ...config.backends } };
+    for (const id of this.ids()) this.keys.set(id, secrets?.backendKey(id));
   }
 
   /**
@@ -68,9 +89,11 @@ export class BackendsStore {
   get(id: string): BackendConfig | undefined {
     const backend = this.config.backends[id];
     const stored = this.secrets?.backendKey(id);
-    return backend === undefined || stored === undefined
-      ? backend
-      : { ...backend, api_key: stored };
+    return backend === undefined
+      ? undefined
+      : withProviderVariable(
+          stored === undefined ? backend : { ...backend, api_key: stored }
+        );
   }
 
   ids(): string[] {
@@ -96,14 +119,16 @@ export class BackendsStore {
 
   /**
    * Take on the config as it is in the file now; returns the ids of the
-   * backends that were added, changed or removed.
+   * backends that were added, changed or removed, or whose stored key was.
    */
   replace(config: BackendsConfig): string[] {
     const before = this.config.backends;
     const changed = Array.from(
       new Set([...Object.keys(before), ...Object.keys(config.backends)])
     ).filter(
-      id => canonicalJson(before[id]) !== canonicalJson(config.backends[id])
+      id =>
+        canonicalJson(before[id]) !== canonicalJson(config.backends[id]) ||
+        this.keys.get(id) !== this.secrets?.backendKey(id)
     );
     this.config = { ...config, backends: { ...config.backends } };
     for (const id of changed) this.notify(id);
@@ -251,8 +276,10 @@ export class BackendsStore {
   }
 
   private redact(id: string, backend: BackendConfig) {
+    const stored = this.secrets?.backendKey(id);
+    const used = stored === undefined ? withProviderVariable(backend) : backend;
     return {
-      ...redactBackend(id, backend, process.env, this.secrets?.backendKey(id)),
+      ...redactBackend(id, used, process.env, stored),
       local: isLocalServer({ type: backend.type, url: nonEmpty(backend.url) }),
     };
   }
@@ -267,6 +294,7 @@ export class BackendsStore {
   }
 
   private notify(id: string): void {
+    this.keys.set(id, this.secrets?.backendKey(id));
     for (const listener of this.listeners) listener(id);
   }
 }

@@ -6,7 +6,10 @@ import { clearedByAnthropic, LookupFilter } from './lookup-filter';
 
 type JSONValue =
   null | string | number | boolean | JSONValue[] | { [key: string]: JSONValue };
-import type { ModelResolver } from '../runtime/backends/backend-service';
+import type {
+  ModelResolver,
+  ResolvedModel,
+} from '../runtime/backends/backend-service';
 import type { RequestTokens } from '../store/repositories/usage';
 import { emitSafely } from '../runtime/event-bus';
 import { EventSink, NO_EVENTS } from '@svanschooten/ai-office-core/events';
@@ -90,6 +93,22 @@ interface CallContext {
   enforceBudget: boolean | undefined;
 }
 
+/** The model for a step, where it isn't the one the call began with. */
+export type StepModel = { model: ResolvedModel['modelConfig'] } | undefined;
+
+/** Before each request of a model call. */
+export type BeforeStep = (step: { stepNumber: number }) => Promise<StepModel>;
+
+/** The attempt at a model call that is running. */
+interface RunningCall {
+  /** Asked again before each request. */
+  check: () => Promise<void>;
+  model: { backend: string; id: string };
+  /** `changesOf` its backend when its model was last set up. */
+  changes: number;
+  changed: StepModel;
+}
+
 export interface ModelCallOptions<T> {
   model?: { backend: string; id: string } | undefined;
   background?: boolean | undefined;
@@ -142,8 +161,7 @@ export abstract class BaseAgent implements ScheduledAgent {
   private readonly turnPermit = new AsyncLocalStorage<Permit | undefined>();
   /** The slot of the model call in progress, for its later steps. */
   private readonly callPermit = new AsyncLocalStorage<Permit>();
-  /** Asked again before each request of the running call. */
-  private readonly callCheck = new AsyncLocalStorage<() => Promise<void>>();
+  private readonly runningCall = new AsyncLocalStorage<RunningCall>();
   private setup: AgentSetup | null = null;
   /** The turn being run, for usage records. */
   protected turnId: string | undefined;
@@ -252,19 +270,23 @@ export abstract class BaseAgent implements ScheduledAgent {
 
   /**
    * Pass to an agent loop as `prepareStep`: every step after the first is
-   * another request, so it waits for the backend's rate limits too.
+   * another request, so it waits for the backend's rate limits too. It goes
+   * out with the backend's key as it is then, not as the call began.
    */
-  protected readonly beforeStep = async ({
-    stepNumber,
-  }: {
-    stepNumber: number;
-  }): Promise<undefined> => {
-    if (stepNumber > 0) {
-      await this.callPermit.getStore()?.nextRequest();
-      // Last: the rule or the backend may have changed, also in that wait
-      await this.callCheck.getStore()?.();
+  protected readonly beforeStep: BeforeStep = async ({ stepNumber }) => {
+    if (stepNumber === 0) return undefined;
+    await this.callPermit.getStore()?.nextRequest();
+    const call = this.runningCall.getStore();
+    if (call === undefined) return undefined;
+    // Last: the rule or the backend may have changed, also in that wait
+    await call.check();
+    const { backend, id } = call.model;
+    const changes = this.scheduler.changesOf(backend);
+    if (changes !== call.changes) {
+      call.changed = { model: this.models(backend, id).modelConfig };
+      call.changes = changes;
     }
-    return undefined;
+    return call.changed;
   };
 
   abstract readonly address: Address;
@@ -349,6 +371,7 @@ export abstract class BaseAgent implements ScheduledAgent {
     };
     const signal = options.background === true ? undefined : this.turnSignal;
     const check = () => this.checkTextRule(context);
+    let running: RunningCall | undefined;
     const attempt = async (feedback: string | undefined): Promise<T> => {
       await check();
       const turnPermit = this.turnPermit.getStore();
@@ -376,9 +399,16 @@ export abstract class BaseAgent implements ScheduledAgent {
               async () => {
                 // Again: it may have waited long for its turn
                 await check();
+                const own: RunningCall = {
+                  check,
+                  model,
+                  changes: this.scheduler.changesOf(model.backend),
+                  changed: undefined,
+                };
+                running = own;
                 return this.recordedCall(
                   () =>
-                    this.callCheck.run(check, () =>
+                    this.runningCall.run(own, () =>
                       withDeadline(() => call(feedback, meter), deadline)
                     ),
                   meter,
@@ -405,8 +435,17 @@ export abstract class BaseAgent implements ScheduledAgent {
       mayRetry: options.mayRetry,
       policy: this.scheduler.retryPolicy,
       signal,
-      onBackendFault: failure =>
-        this.scheduler.faults.report(model.backend, model.id, failure),
+      onBackendFault: failure => {
+        // Refused with a key that was replaced meanwhile: the next try has
+        // the new one, and nobody needs to be paused
+        if (
+          running !== undefined &&
+          running.changes !== this.scheduler.changesOf(model.backend)
+        ) {
+          return;
+        }
+        this.scheduler.faults.report(model.backend, model.id, failure);
+      },
     });
   }
 
