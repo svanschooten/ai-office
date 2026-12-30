@@ -262,6 +262,19 @@ export class Daemon implements DaemonInterface {
     this.lock = await this.takeLock();
     fs.writeFileSync(this.pidFile, process.pid.toString());
 
+    // Heard from here on: ending halfway a start would look like a crash to
+    // the next one. Who asks twice doesn't want to wait for it
+    let starting = true;
+    let asked = false;
+    for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+      process.on(signal, () => {
+        Logger.info(`Daemon: Received ${signal}`);
+        if (!starting) void this.stop();
+        else if (asked) process.exit(1);
+        asked = true;
+      });
+    }
+
     try {
       await this.startApp();
       await this.app.events.emit({
@@ -281,14 +294,8 @@ export class Daemon implements DaemonInterface {
       process.exit(1);
     }
 
-    process.on('SIGTERM', () => {
-      Logger.info('Daemon: Received SIGTERM');
-      void this.stop();
-    });
-    process.on('SIGINT', () => {
-      Logger.info('Daemon: Received SIGINT');
-      void this.stop();
-    });
+    starting = false;
+    if (asked) await this.stop();
   }
 
   /**
