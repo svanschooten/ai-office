@@ -12,6 +12,7 @@ import {
   OUTGOING_KINDS,
   CONNECTION_SERVICE_IDS,
   CONNECTION_CALL_STATES,
+  QUESTION_FIELD_KINDS,
   TOOL_STATES,
 } from '@svanschooten/ai-office-core/connections';
 import { EDITOR_IDS } from '@svanschooten/ai-office-core/desktop';
@@ -288,6 +289,43 @@ export const ProjectConnectionsResource = z
   })
   .meta({ id: 'ProjectConnections' });
 
+const QuestionValueSchema = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.array(z.string()),
+]);
+
+const ServiceQuestionResource = z
+  .object({
+    /** Written by the service, as are the fields. */
+    text: z.string(),
+    /** None when a yes is enough. */
+    fields: z.array(
+      z.object({
+        name: z.string(),
+        label: z.string(),
+        hint: z.string().optional(),
+        kind: z.enum(QUESTION_FIELD_KINDS),
+        options: z
+          .array(z.object({ value: z.string(), label: z.string() }))
+          .optional(),
+        required: z.boolean(),
+        /** What the service suggests. */
+        usual: QuestionValueSchema.optional(),
+      })
+    ),
+    /** After this the office says no. */
+    until: z.string(),
+  })
+  .meta({ id: 'ServiceQuestion' });
+
+export const AnswerBody = z.strictObject({
+  yes: z.boolean(),
+  /** By the name of the field. */
+  values: z.record(z.string(), QuestionValueSchema).optional(),
+});
+
 export const ConnectionCallResource = z
   .object({
     id: z.string(),
@@ -303,6 +341,8 @@ export const ConnectionCallResource = z
     /** All that is sent. */
     arguments: z.record(z.string(), z.unknown()),
     state: z.enum(CONNECTION_CALL_STATES),
+    /** Of the service, while the call is in `asks`. */
+    question: ServiceQuestionResource.optional(),
     /** Why it was closed or refused. */
     note: z.string().optional(),
     createdAt: z.string(),

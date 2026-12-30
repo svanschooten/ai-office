@@ -10,6 +10,7 @@ import {
   type ConnectionCall,
   type ConnectionCallService,
   type ConnectionCallState,
+  type QuestionValue,
 } from '@svanschooten/ai-office-core/connections';
 import {
   ConflictError,
@@ -253,6 +254,13 @@ export class ConnectionCalls implements ConnectionCallService {
       ].join('\n\n')
     );
     return this.get(id);
+  }
+
+  async answer(
+    _id: string,
+    _answer: { yes: boolean; values?: Record<string, QuestionValue> | undefined }
+  ): Promise<ConnectionCall> {
+    throw new ConflictError('The service asks nothing now');
   }
 
   /** Close the waiting calls that can't be sent any more. */

@@ -326,11 +326,13 @@ export type ConnectionCall = {
   state:
     | 'waiting'
     | 'sending'
+    | 'asks'
     | 'sent'
     | 'failed'
     | 'refused'
     | 'closed'
     | 'unknown';
+  question?: ServiceQuestion | undefined;
   note?: string | undefined;
   createdAt: string;
   updatedAt: string;
@@ -1478,6 +1480,25 @@ export type Schedule = {
   monthDays?: Array<number> | undefined;
 };
 
+export type ServiceQuestion = {
+  text: string;
+  fields: Array<{
+    name: string;
+    label: string;
+    hint?: string | undefined;
+    kind: 'text' | 'number' | 'yes-no' | 'choice' | 'choices';
+    options?:
+      | Array<{
+          value: string;
+          label: string;
+        }>
+      | undefined;
+    required: boolean;
+    usual?: string | number | boolean | Array<string> | undefined;
+  }>;
+  until: string;
+};
+
 export type Settings = {
   settings: {
     /** The file with the names of workers, one per line. */
@@ -2564,6 +2585,14 @@ export type PostConnectionCallsByIdRefuseBody = {
 };
 
 export type PostConnectionCallsByIdRefuseResponse = ConnectionCall;
+
+export type PostConnectionCallsByIdAnswerBody = {
+  yes: boolean;
+  values?:
+    Record<string, string | number | boolean | Array<string>> | undefined;
+};
+
+export type PostConnectionCallsByIdAnswerResponse = ConnectionCall;
 
 export type GetConnectionsQuery = {
   cursor?: string | undefined;
@@ -4641,6 +4670,19 @@ export abstract class ApiClient extends ApiTransport {
       'POST',
       `/connection-calls/${encodeURIComponent(id)}/refuse`,
       { body, ...options, route: '/connection-calls/{id}/refuse' }
+    );
+  }
+
+  /** Answer what the service asks before it does a call */
+  postConnectionCallsByIdAnswer(
+    id: string,
+    body: PostConnectionCallsByIdAnswerBody,
+    options: RequestOptions = {}
+  ): Promise<PostConnectionCallsByIdAnswerResponse> {
+    return this.request(
+      'POST',
+      `/connection-calls/${encodeURIComponent(id)}/answer`,
+      { body, ...options, route: '/connection-calls/{id}/answer' }
     );
   }
 
