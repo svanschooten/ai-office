@@ -256,6 +256,47 @@ describe('the saved files of a project', () => {
     );
   });
 
+  it.each([
+    ['200 KB', 200 * 1024, '*\n', 'evil/'],
+    ['2 MB', 2 * 1024 * 1024, '*\n', 'evil/'],
+    ['11 MB, not saved for its size', 11 * 1024 * 1024, 'e.js\n', 'evil/e.js'],
+  ])(
+    'names a .gitignore that hides files, however large: %s',
+    async (_, bytes, rules, hidden) => {
+      write('a', 'x');
+      const then = await held();
+      const large = `#${'x'.repeat(bytes)}\n${rules}`;
+      write('evil/.gitignore', large);
+      write('evil/e.js', 'x');
+      const now = await folder.save();
+      const found = await folder.ignoreChanges(then, now);
+      expect(found?.changed).toEqual(['evil/.gitignore']);
+      expect(found?.hidden.map(h => h.path)).toEqual([hidden]);
+
+      const later = await folder.hold('S2', now);
+      expect(await folder.changedRules(later, await folder.save())).toEqual([]);
+      write('evil/.gitignore', `${large}# more\n`);
+      expect(await folder.changedRules(later, await folder.save())).toEqual([
+        'evil/.gitignore',
+      ]);
+    }
+  );
+
+  it('compares with a save point made before it kept rules', async () => {
+    write('a', 'x');
+    const files = await folder.save();
+    const then = await folder.hold('S1', {
+      ...files,
+      ownRules: undefined as never,
+    });
+    write('.gitignore', 'b\n');
+    write('b', 'x');
+    write('c', 'x');
+    const now = await folder.save();
+    expect((await folder.ignoreChanges(then, now))?.count).toBe(1);
+    expect(await folder.staying(now.tree, then)).toEqual([]);
+  });
+
   it('leaves a folder that ignored itself, also when it no longer does', async () => {
     write('a', 'x');
     write('venv/.gitignore', '*\n');
