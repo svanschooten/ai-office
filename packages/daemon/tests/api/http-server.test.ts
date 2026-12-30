@@ -59,6 +59,7 @@ describe('HttpServer', () => {
       waiting: [],
       backends: {},
       faults: [],
+      unreachable: [],
       queuedProjects: [],
     },
     sandboxes: {
