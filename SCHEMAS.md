@@ -163,7 +163,7 @@ messages:                         # this position's own message templates
 
 `limits.max_task_steps` (default 20) and `limits.max_message_steps` (default 8) end a worker's turn after that many model steps: the first for a turn on a task, the second for a turn that only answers messages. Each takes 1 to 100, and the office's `budgets.turn.max_steps` caps both.
 
-The forbidden paths always include `.git/`, `.env`, `.env.*`, `.ai-office/project.md`, `.ai-office/project.json`, `.ai-office/positions/`, `.ai-office/playbooks/`, `.ai-office/checks.yaml` and office databases, also in the `.ai-office` of a subfolder. Workers' notes in `.ai-office/notes/` can be read, but only grow through `write_note`.
+The forbidden paths always include `.git/`, `.env`, `.env.*`, `.ai-office/project.md`, `.ai-office/project.json`, `.ai-office/positions/`, `.ai-office/playbooks/`, `.ai-office/checks.yaml` and office databases, also in the `.ai-office` of a subfolder. Workers' notes in `.ai-office/notes/` can be read, but only grow through `write_note`. The file tools also change nothing in a git folder of another name: one that `.git` leads to, as a link or a file, or one in the project by the files in it (`HEAD`, `objects` and `refs`). The work of a worktree that lies in such a folder can be changed.
 
 <a id="positions-of-a-new-project"></a>A folder can hold positions, playbooks or checks before it is a project's: they came with a repository, or code in the sandbox made a missing `sub/.ai-office`, which can't be prevented. So creating a project there, or moving one to it, is refused with `confirmation_required` and the list of files. The web UI and `ai-office project create` show them and ask; through the API, send `acceptOfficeFiles: true`.
 
