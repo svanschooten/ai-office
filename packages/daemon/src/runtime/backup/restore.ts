@@ -94,13 +94,17 @@ function readMarker(home: string): Marker | undefined {
   return Marker.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
 }
 
-/** On the disk before anything moves, or a power cut leaves no trace of it. */
-function writeMarker(home: string, marker: Marker): void {
-  // What moved until now first: `done` may not be there before it
+function flushFolders(home: string, marker: Marker): void {
   for (const folder of ['.', 'config', 'templates', marker.aside]) {
     const at = path.join(home, folder);
     if (fs.existsSync(at)) flushFolder(at);
   }
+}
+
+/** On the disk before anything moves, or a power cut leaves no trace of it. */
+function writeMarker(home: string, marker: Marker): void {
+  // What moved until now first: `done` may not be there before it
+  flushFolders(home, marker);
   writeFileAtomic(markerFile(home), JSON.stringify(marker), 0o600);
   flush(markerFile(home));
   flushFolder(home);
@@ -249,6 +253,8 @@ export function undoRestore(home: string, now = new Date()) {
     move(path.join(home, name), path.join(aside, name));
     if (had) move(path.join(from, name), path.join(home, name));
   }
+  // What moved first, as in `writeMarker`: or a power cut leaves half of it
+  flushFolders(home, marker);
   fs.rmSync(markerFile(home));
   // Only empty folders are left of it
   if (exists(from) && filesIn(from) === 0) {
@@ -504,7 +510,8 @@ async function missingFolders(database: string): Promise<Restored['missing']> {
 export function toLookAt(restored: Restored): string[] {
   const list = (title: string, items: string[]) =>
     items.length === 0 ? [] : [title, ...items.map(item => `- ${item}`), ''];
-  const { keys, projects, routines, missing, calls, ignored } = restored;
+  const { keys, projects, routines, missing, calls, forCeo, ignored } =
+    restored;
   return [
     ...list('Keys and sign-ins to enter again:', keys),
     ...list('Projects that were at work, and are paused:', projects),
@@ -517,6 +524,12 @@ export function toLookAt(restored: Restored): string[] {
       ? []
       : [
           `Requests of workers to connections that waited and are closed now, as they may have been sent since: ${calls}`,
+          '',
+        ]),
+    ...(forCeo === 0
+      ? []
+      : [
+          `Messages that waited for the CEO, which answers them now, also if it did so before: ${forCeo}`,
           '',
         ]),
     ...list('Not files of the office, and left out:', ignored),
@@ -544,7 +557,7 @@ async function tell(database: string, restored: Restored): Promise<void> {
       notify: { kind: 'problems', text: 'A backup was restored' },
       subject: 'A backup was restored',
       markdown: [
-        `The office is as it was on ${restored.madeAt.slice(0, 16).replace('T', ' at ')} UTC. Nothing goes on by itself: look at what is below first.`,
+        `The office is as it was on ${restored.madeAt.slice(0, 16).replace('T', ' at ')} UTC. No project or routine goes on by itself: look at what is below first.`,
         '',
         ...toLookAt(restored),
         '',

@@ -177,6 +177,7 @@ interface Restored extends RestorePlan {
   projects: string[];
   routines: string[];
   calls: number;
+  forCeo: number;
   keys: string[];
   missing: { name: string; folder: string }[];
   ignored: string[];
@@ -227,6 +228,11 @@ const toLookAt = (restored: Restored): string[] => [
     ? []
     : [
         `Closed, as they may have been sent since: ${restored.calls} requests of workers to connections`,
+      ]),
+  ...(restored.forCeo === 0
+    ? []
+    : [
+        `Messages that waited for the CEO, which answers them now, also if it did so before: ${restored.forCeo}`,
       ]),
   ...listed('Not files of the office, and left out:', restored.ignored),
   ...(restored.otherVariables

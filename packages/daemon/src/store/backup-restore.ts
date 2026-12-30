@@ -154,6 +154,8 @@ export interface Settled {
   routines: string[];
   /** How many calls of connections waited, and are closed now. */
   calls: number;
+  /** How many messages waited for the CEO, which answers them now. */
+  forCeo: number;
   /** Connections whose key goes to the same address as it did. */
   sameConnections: string[];
   /** Connections that named a variable for their key, and no longer do. */
@@ -193,6 +195,10 @@ export async function settleRestored(
             WHERE state IN ('waiting', 'sending', 'asks')`,
       args: [at],
     });
+    const forCeo = await tx.execute(
+      `SELECT count(*) AS n FROM messages WHERE to_addr = 'ceo'
+       AND status IN ('pending', 'reserved', 'processing')`
+    );
     await tx.execute('UPDATE connection_tools SET ask = 1 WHERE enabled = 1');
     const connections = await tx.execute(
       'SELECT id, url, key_env FROM connections ORDER BY id'
@@ -225,6 +231,7 @@ export async function settleRestored(
       projects: projects.rows.map(r => optStr(r, 'name') ?? str(r, 'id')),
       routines: routines.rows.map(row => str(row, 'name')),
       calls: calls.rowsAffected,
+      forCeo: Number(forCeo.rows[0]!['n']),
       sameConnections: same,
       withoutVariable,
     };
