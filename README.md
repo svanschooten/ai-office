@@ -326,7 +326,7 @@ tools:
 
 ## Project Status
 
-Version 0.5.0 has the daemon, the CLI, the API and the [web UI](clients/web/README.md) on npm. See the [changelog](CHANGELOG.md) for what is new, and the [roadmap](docs/roadmap.md) for what comes next.
+Version 0.6.0 has the daemon, the CLI, the API and the [web UI](clients/web/README.md) on npm. See the [changelog](CHANGELOG.md) for what is new, and the [roadmap](docs/roadmap.md) for what comes next.
 
 ## License
 

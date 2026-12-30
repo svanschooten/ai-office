@@ -16,7 +16,7 @@
     "benchmark/",
     "dist/"
   ],
-  "version": "0.5.0",
+  "version": "0.6.0",
   "license": "MIT",
   "author": "AI.Office Team",
   "engines": {
@@ -28,10 +28,10 @@
     "commander": "^15.1.0",
     "undici": "^8.14.1",
     "yaml": "^2.5.0",
-    "@svanschooten/ai-office-core": "0.5.0",
-    "@svanschooten/ai-office-contract": "0.5.0",
-    "@svanschooten/ai-office-daemon": "0.5.0",
-    "@svanschooten/ai-office-web": "0.5.0"
+    "@svanschooten/ai-office-core": "0.6.0",
+    "@svanschooten/ai-office-contract": "0.6.0",
+    "@svanschooten/ai-office-daemon": "0.6.0",
+    "@svanschooten/ai-office-web": "0.6.0"
   },
   "repository": {
     "type": "git",
