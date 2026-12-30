@@ -65,7 +65,7 @@
         <a class="btn primary" href="#start">Get started</a>
         <a class="btn" href="#building">Look inside the building</a>
       </p>
-      <p class="support">Runs on your own computer, with a local AI model or a hosted one.</p>
+      <p class="support">Runs on your own computer, with a local AI model or a hosted one. Follow it and decide from your phone.</p>
     </div>
     <div class="hero-scene">
       <picture>
@@ -426,6 +426,24 @@
 
       <article class="stop flip">
         <div class="stop-text">
+          <h3>The office in your pocket</h3>
+          <p>Put the office on your phone's home screen and it opens like an app, without an app store. When it needs you, your phone gets a notification, also while the app is closed. Then <a class="t" href="#pin-p-look">see what <span class="n">changed<b aria-hidden="true">1</b></span></a> and <a class="t" href="#pin-p-yes">approve <span class="n">it<b aria-hidden="true">2</b></span></a>, or answer a question, wherever you are.</p>
+          <p>Your phone reaches the computer at home over a private network such as Tailscale, so nothing is open to the internet. Notifications come through the push service of your phone's browser, which can't read them. <a href="#on-your-phone">How to set it up</a></p>
+        </div>
+        <div class="stop-pic">
+          <div class="shot ui-shot phone-shot">
+            <div class="clip"><picture>
+              <source media="(prefers-color-scheme: dark)" srcset="img/ui-phone-cyber-dark.webp">
+              <img data-pic="ui-phone" src="img/ui-phone-cyber-light.webp" width="780" height="1440" loading="lazy" alt="The inbox on a phone. A design of the project Corner Bakery is ready to look at, with buttons to see what changed, approve it or ask for a change. Below it, a message says that another project is completed.">
+            </picture></div>
+            <span class="pin" id="pin-p-look" aria-hidden="true">1</span>
+            <span class="pin" id="pin-p-yes" aria-hidden="true">2</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="stop">
+        <div class="stop-text">
           <h3>Know your team by name</h3>
           <p>Every worker has <a class="t" href="#pin-w-name">a <span class="n">name<b aria-hidden="true">1</b></span></a>, <a class="t" href="#pin-w-position">a <span class="n">position<b aria-hidden="true">2</b></span></a> and <a class="t" href="#pin-w-state">a current <span class="n">state<b aria-hidden="true">3</b></span></a>. You can <a class="t" href="#pin-w-pause">pause a <span class="n">worker<b aria-hidden="true">4</b></span></a> or <a class="t" href="#pin-w-end">end their <span class="n">job<b aria-hidden="true">5</b></span></a> at any time, or <a class="t" href="#pin-w-model">change the <span class="n">model<b aria-hidden="true">6</b></span></a> a worker runs on.</p>
         </div>
@@ -445,7 +463,7 @@
         </div>
       </article>
 
-      <article class="stop">
+      <article class="stop flip">
         <div class="stop-text">
           <h3>Have it done every week</h3>
           <p>A routine is a small job or a whole project at <a class="t" href="#pin-r-when">set <span class="n">times<b aria-hidden="true">1</b></span></a>. You approve it once, with <a class="t" href="#pin-r-limit">a <span class="n">limit<b aria-hidden="true">2</b></span></a> for what each run may use, and see <a class="t" href="#pin-r-days">what comes <span class="n">up<b aria-hidden="true">3</b></span></a> in the next two weeks. The results arrive in your inbox. If the computer was off, what was missed is done once. After three failed runs in a row a routine stops, and you hear about it.</p>
@@ -466,7 +484,7 @@
       <article class="stop wide scrolls">
         <div class="stop-text">
           <h3>See what it costs</h3>
-          <p>Usage shows <a class="t" href="#pin-u-cost">the <span class="n">cost<b aria-hidden="true">1</b></span></a> and <a class="t" href="#pin-u-tokens">the <span class="n">tokens<b aria-hidden="true">2</b></span></a> (the pieces of text an AI model reads and writes) for <a class="t" href="#pin-u-project">each <span class="n">project<b aria-hidden="true">3</b></span></a>. Set a budget, and a project that reaches it pauses until you raise it.</p>
+          <p>Usage shows <a class="t" href="#pin-u-cost">the <span class="n">cost<b aria-hidden="true">1</b></span></a> and <a class="t" href="#pin-u-tokens">the <span class="n">tokens<b aria-hidden="true">2</b></span></a> (the pieces of text an AI model reads and writes) for <a class="t" href="#pin-u-project">each <span class="n">project<b aria-hidden="true">3</b></span></a>. Set a budget, and a project that reaches it pauses until you raise it. For Venice and OpenRouter you also see how much credit is left.</p>
           <p class="swipe">Scroll the picture sideways to see all of it.</p>
         </div>
         <div class="stop-pic" data-scroll="Picture: See what it costs">
@@ -572,12 +590,15 @@ tools:
       </div>
       <ul class="guards">
         <li><h3>Approvals</h3><p>Teams, plans and extra staff need your yes.</p></li>
-        <li><h3>Sandbox</h3><p>Code and commands run in a sealed, throwaway space (a container) that sees only the project folder, without network access unless you allow it. No sandbox, no running code.</p></li>
+        <li><h3>Sandbox</h3><p>Code and commands run in a sealed, throwaway space (a container) that sees only the project folder, without a network. You can give it the internet without your home network (not yet with Podman, rootless Docker or on a Mac). No sandbox, no running code.</p></li>
         <li><h3>Limited tools</h3><p>A worker gets the tools its position lists, plus those for messaging and for its role.</p></li>
         <li><h3>Budgets</h3><p>A project that spends too much pauses.</p></li>
         <li><h3>Checks</h3><p>Your own commands, such as tests, run before a task is reviewed. If they fail, the task goes straight back to the worker.</p></li>
         <li><h3>Checkpoints</h3><p>The work waits where you want to look first.</p></li>
         <li><h3>Save points</h3><p>The office keeps the project's files as they were when you approved the plan and after each accepted task. You can go back to any of them.</p></li>
+        <li><h3>Backups</h3><p>Choose a folder, and the office makes a checked backup of itself each day, without your keys. One command puts it back, also on a new computer.</p></li>
+        <li><h3>When something stops</h3><p>After sleep, a crash or a power cut the office picks up where it was. When a model server is away, the work waits for it.</p></li>
+        <li><h3>Your computer stays yours</h3><p>Set how many sandboxes run at once and how much memory stays free for you.</p></li>
         <li><h3>Connections</h3><p>Workers reach GitHub, GitLab, Gmail or Google Calendar only in the projects you choose, with the tools you turned on. What sends or changes something asks you first and shows you all of it, unless you let that tool go ahead.</p></li>
         <li><h3>Where the text goes</h3><p>Choose for each project which AI models may get its text: any model, local and private ones, or only those on your own computer or network.</p></li>
         <li><h3>Your own git</h3><p>The office commits and pushes only after you saw the files, the message and the address. It stays off your own branch, and never pushes with force.</p></li>
@@ -682,6 +703,15 @@ ai-office open</code></pre>
           <p>Nothing is opened to the internet. <a href="https://github.com/svanschooten/ai-office/blob/HEAD/docs/deployment.md">The guide</a> also shows how to give the office an address of its own with Tailscale.</p>
           </div>
           <div>
+          <h3 id="on-your-phone">On your phone</h3>
+          <p>Install <a href="https://tailscale.com/download">Tailscale</a> on the computer and on your phone, and turn on HTTPS for your network there. Then give the office an address that only your own devices can reach:</p>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-16">On the computer of the office</span></div>
+            <pre role="group" aria-label="Code: On the computer of the office"><code>tailscale serve --bg 5310</code></pre>
+          </div>
+          <p>Open that address on your phone and sign in. Choose <strong>Add to home screen</strong>, on an iPhone under <strong>Share</strong>. Then press the bell and turn on <strong>Tell me on this phone</strong>. On an iPhone the app asks you to sign in once more, with a token. We tried this on Android, not yet on an iPhone. <a href="https://github.com/svanschooten/ai-office/blob/HEAD/docs/deployment.md#on-your-phone">The guide</a> has every step.</p>
+          </div>
+          <div>
           <h3>Rather use the terminal?</h3>
           <p>Everything also works with commands. <code>watch</code> shows what is happening; press Ctrl+C to stop watching.</p>
           <div class="code">
@@ -742,6 +772,15 @@ ai-office git push</code></pre>
           </div>
           </div>
           <div>
+          <h3>Make backups</h3>
+          <p>Choose a folder, best on another disk or in a cloud drive. In the browser this is under <strong>Settings</strong>, <strong>Health</strong>.</p>
+          <div class="code">
+            <div class="code-head"><span class="code-label" id="code-17">A backup each day</span></div>
+            <pre role="group" aria-label="Code: A backup each day"><code>ai-office backup folder /mnt/backup/ai-office</code></pre>
+          </div>
+          <p>Your keys are never in it: keep those in a password manager. <a href="https://github.com/svanschooten/ai-office/blob/HEAD/docs/guides/backup.md">How to restore one</a></p>
+          </div>
+          <div>
           <h3>Which model is good enough?</h3>
           <p>The benchmark gives your office twelve small projects and checks the results. This does the four short ones that tell the most:</p>
           <div class="code">
@@ -750,6 +789,7 @@ ai-office git push</code></pre>
 ai-office benchmark list</code></pre>
           </div>
           <p>Or start it on the Benchmarks page. It says first how long it takes and what it costs at most, and asks before it uses a model that charges you. Some checks run code, so it needs Docker or Podman. <a href="benchmarks/">See the results of others</a></p>
+          <p>The checks can't tell whether a text reads well or a page looks good. That you say yourself: the office shows what two models made, and names them only after you chose.</p>
           </div>
           <div>
           <h3>Optional: use your coding assistant</h3>
