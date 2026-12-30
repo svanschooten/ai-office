@@ -134,6 +134,7 @@ const PAUSE_REASONS: Record<string, string> = {
   budget: 'its budget ran out',
   project_manager: 'its project manager was lost',
   recovered_after_crash: 'the daemon restarted while it ran',
+  restored: 'the office was restored from a backup',
   office_folder: "its folder reached the office's own",
   text_rule: 'the model of somebody at work on it may not get its text',
 };

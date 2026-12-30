@@ -32,7 +32,7 @@ import { toKeep, type BackupSettings } from './rotation';
 const NAME =
   /^ai-office-([0-9a-f]{8})-(\d{4}-\d\d-\d\d)T(\d\d)(\d\d)(\d\d)Z\.db\.gz$/;
 
-const About = z.object({
+export const About = z.object({
   madeAt: z.string(),
   office: z.string(),
   /** Whose keys were left out. */

@@ -10,15 +10,38 @@ import type { OfficePaths } from '@svanschooten/ai-office-core/config';
 import { ConflictError } from '@svanschooten/ai-office-core/errors';
 import { yamlProblem } from '@svanschooten/ai-office-core/config/yaml-edit';
 
-/** The folders of which these files go in, by the folder's name in the backup. */
-const foldersOf = (paths: OfficePaths) =>
-  [
-    ['positions', paths.positionsDir, /\.ya?ml$/],
-    ['playbooks', paths.playbooksDir, /\.md$/],
-    ['templates/messages', path.join(paths.home, 'templates/messages'), /./],
-    // Only the results: what the workers made is in folders beside them
-    ['benchmarks', path.join(paths.home, 'benchmarks'), /\.json$/],
-  ] as const;
+/** The folders in the office's own of which these files go in. */
+const FOLDERS = [
+  ['positions', /\.ya?ml$/],
+  ['playbooks', /\.md$/],
+  ['templates/messages', /./],
+  // Only the results: what the workers made is in folders beside them
+  ['benchmarks', /\.json$/],
+] as const;
+
+const SINGLE = [
+  'config/config.yaml',
+  'config/backends.yaml',
+  'config/names.txt',
+  'config/api-key-variables.txt',
+];
+
+/**
+ * Whether the office itself would put a file of this name in a backup. Only
+ * those are taken out of one, as another name may lead anywhere.
+ */
+export function isOfficeFile(name: string): boolean {
+  if (SINGLE.includes(name)) return true;
+  const cut = name.lastIndexOf('/');
+  const file = name.slice(cut + 1);
+  return FOLDERS.some(
+    ([folder, wanted]) =>
+      folder === name.slice(0, cut) &&
+      wanted.test(file) &&
+      // No drive or stream of Windows, and nothing hidden
+      !/^\.|[\\:\0]/.test(file)
+  );
+}
 
 export interface OfficeFiles {
   /** Their text, by their name in the backup. */
@@ -42,7 +65,8 @@ export function officeFiles(paths: OfficePaths): OfficeFiles {
   if (variables !== undefined) {
     files.set('config/api-key-variables.txt', variables);
   }
-  for (const [name, folder, wanted] of foldersOf(paths)) {
+  for (const [name, wanted] of FOLDERS) {
+    const folder = path.join(paths.home, name);
     for (const file of filesIn(folder, wanted)) {
       files.set(
         `${name}/${file}`,

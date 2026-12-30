@@ -2864,6 +2864,7 @@ Commands:
   make                           Make a backup now, while the office runs, and check it
   list                           List the backups, newest first
   check <backup>                 Read a backup whole, and say what is in it
+  restore [options] [backup]     Put the office back from a backup, while it is stopped
 
 Examples:
   $ ai-office backup make
@@ -2957,6 +2958,26 @@ Options:
 
 Examples:
   $ ai-office backup check ai-office-3f9a00aa-2026-12-30T214500Z.db.gz
+```
+
+## ai-office backup restore
+
+```text
+Usage: ai-office backup restore [options] [backup]
+
+Put the office back from a backup, while it is stopped
+
+Arguments:
+  backup      Its name, or its file
+
+Options:
+  --undo      Go back to the office of before the last restore
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office backup restore ai-office-3f9a00aa-2026-12-30T214500Z.db.gz
+  $ ai-office backup restore /mnt/backup/ai-office-3f9a00aa-2026-12-30T214500Z.db.gz
+  $ ai-office backup restore --undo
 ```
 
 ## ai-office git

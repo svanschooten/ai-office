@@ -136,7 +136,7 @@ describe('the command set', () => {
         'approve',
         'reject',
       ],
-      backup: ['folder', 'keep', 'make', 'list', 'check'],
+      backup: ['folder', 'keep', 'make', 'list', 'check', 'restore'],
       lesson: [
         'list',
         'proposals',

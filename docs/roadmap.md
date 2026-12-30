@@ -40,7 +40,7 @@ Goal: a broken disk or a bad upgrade costs you a day at most.
 - [x] [Backup: decide what is in it](tickets/27-backup-decisions.md)
 - [x] [Make, list and check a backup](tickets/27-backup-make.md)
 - [x] [Backups by themselves](tickets/27-backup-by-itself.md)
-- [ ] [Restore a backup](tickets/27-restore.md)
+- [x] [Restore a backup](tickets/27-restore.md)
 - [ ] [Backups in the web UI and the building](tickets/27-backup-web-and-building.md)
 - [ ] [A guide for backups](tickets/27-backup-guide.md)
 

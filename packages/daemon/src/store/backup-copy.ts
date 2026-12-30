@@ -11,7 +11,7 @@ import { str } from './repositories/rows';
 import type { Executor } from './database';
 
 /** Who may sign in: after a restore nobody but the user, with a new token. */
-const SIGN_INS = ['api_tokens', 'auth_sessions'];
+export const SIGN_INS = ['api_tokens', 'auth_sessions'];
 
 export interface BackupContent {
   /** The office's files by their name in the backup. */
@@ -20,7 +20,7 @@ export interface BackupContent {
   about: (withoutKeys: string[]) => Record<string, unknown>;
 }
 
-const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
+export const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
 
 /** Let the office do something else: a statement keeps its thread busy. */
 const breathe = () => new Promise(resolve => setImmediate(resolve));

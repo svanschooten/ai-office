@@ -320,6 +320,11 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   ],
   'backup make': ['ai-office backup make'],
   'backup list': ['ai-office backup list'],
+  'backup restore': [
+    'ai-office backup restore ai-office-3f9a00aa-2026-12-30T214500Z.db.gz',
+    'ai-office backup restore /mnt/backup/ai-office-3f9a00aa-2026-12-30T214500Z.db.gz',
+    'ai-office backup restore --undo',
+  ],
   'backup check': [
     'ai-office backup check ai-office-3f9a00aa-2026-12-30T214500Z.db.gz',
   ],

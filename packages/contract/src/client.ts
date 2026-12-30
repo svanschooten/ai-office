@@ -1251,6 +1251,7 @@ export type Project = {
     | 'budget'
     | 'project_manager'
     | 'recovered_after_crash'
+    | 'restored'
     | 'office_folder'
     | 'text_rule'
     | undefined;

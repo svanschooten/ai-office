@@ -68,7 +68,8 @@ project was large enough for the index to be used, so the office no longer has o
   doesn't start after it, what was set aside comes back.
 - The backup is not trusted, as others may reach the folder it was in. Only files on the
   office's own list are taken out, to the places the office knows, never to a path that the
-  backup names.
+  backup names. Of its database only the rows are used, in a new one that the office makes
+  itself. The list of variables that may be used as keys stays yours.
 - A key that is still there goes only to the server it was given for. When the backup has
   another address for a backend or a connection, its key or Google sign-in is not used until
   you give it again.
@@ -77,7 +78,11 @@ project was large enough for the index to be used, so the office no longer has o
   Calls of connections that waited are closed, as they may have been sent since.
 - **What you withdrew stays withdrawn where that matters.** Every token and sign-in of the
   office ends, and you get a new token for the CLI. Every tool of a connection that was
-  allowed asks first again.
+  allowed asks first again. An office that other devices could reach listens on its own
+  computer only, until you make a token and open it again.
+- Documents of projects are read again, as their folders may be newer than the backup.
+- A restore can be undone, also one that was cut off halfway: the office doesn't start until
+  then.
 - At the end it says what to look at: keys to enter, Google sign-ins to do again, project
   folders that aren't there, the routines it paused, and that text rules, the connections of
   projects and facts about you are those of the day of the backup, also what you changed or

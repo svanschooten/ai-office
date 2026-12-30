@@ -96,6 +96,7 @@ export const ProjectResource = z
         'budget',
         'project_manager',
         'recovered_after_crash',
+        'restored',
         'office_folder',
         'text_rule',
       ])

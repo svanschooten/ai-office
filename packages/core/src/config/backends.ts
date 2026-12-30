@@ -12,6 +12,15 @@ import { nonEmpty } from '../text';
 export type BackendConfig = z.infer<typeof BackendSchema>;
 export type BackendsConfig = z.infer<typeof BackendsConfigSchema>;
 
+/** Whether it names the provider's own variable, for the provider's own server. */
+export function usesOwnVariable(backend: BackendConfig): boolean {
+  return PROVIDERS.some(
+    p =>
+      p.env === backend.api_key_env &&
+      serverOf({ type: p.type }) === serverOf(backend)
+  );
+}
+
 function parseBackend(value: unknown): BackendConfig {
   const result = BackendSchema.safeParse(value);
   if (!result.success) {
@@ -29,7 +38,7 @@ function parseBackend(value: unknown): BackendConfig {
  * is the same server; http instead of https is not, as others can then read
  * the key on its way.
  */
-function serverOf(backend: Pick<BackendConfig, 'type' | 'url'>): string {
+export function serverOf(backend: Pick<BackendConfig, 'type' | 'url'>): string {
   const own = backend.url === undefined || backend.url === '';
   if (own && backend.type === 'fake') return 'fake';
   const url = own
@@ -175,10 +184,12 @@ export class BackendsStore {
     const name = backend.api_key_env;
     if (name === undefined) return;
     const server = serverOf(backend);
-    const own = PROVIDERS.some(
-      p => p.env === name && serverOf({ type: p.type }) === server
+    checkKeyVariable(
+      name,
+      server,
+      usesOwnVariable(backend),
+      this.keyVariablesFile
     );
-    checkKeyVariable(name, server, own, this.keyVariablesFile);
   }
 
   /** Whether the office keeps a key for it, used or not. */

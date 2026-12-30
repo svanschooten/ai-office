@@ -176,6 +176,48 @@ export class SecretStore {
     ];
   }
 
+  /**
+   * Take out the keys of backends and connections that `stays` refuses, and
+   * say whose they were. A file that can't be read is not passed over.
+   */
+  keepOnly(
+    stays: (what: 'backend' | 'connection', id: string) => boolean
+  ): string[] {
+    const parsed = SecretsSchema.safeParse(
+      parseYamlDocument(this.source(), path.basename(this.filePath)).toJS() ??
+        {}
+    );
+    if (!parsed.success) {
+      throw new ConfigurationError(
+        `${path.basename(this.filePath)} is not as the office writes it`
+      );
+    }
+    const { backends, connections, sign_ins: signIns } = parsed.data;
+    const out: [place: string[], whose: string][] = [
+      ...Object.keys(backends)
+        .filter(id => !stays('backend', id))
+        .map((id): [string[], string] => [['backends', id], `backend ${id}`]),
+      ...Object.keys(connections)
+        .filter(id => !stays('connection', id))
+        .map((id): [string[], string] => [
+          ['connections', id],
+          `connection ${id}`,
+        ]),
+      ...Object.keys(signIns)
+        .filter(id => !stays('connection', id))
+        .map((id): [string[], string] => [
+          ['sign_ins', id],
+          `Google sign-in of ${id}`,
+        ]),
+    ];
+    if (out.length > 0) {
+      this.write(doc => {
+        for (const [place] of out) doc.deleteIn(place);
+      });
+    }
+    return out.map(([, whose]) => whose);
+  }
+
   private key(section: Section, id: string): string | undefined {
     this.refresh();
     const keys = this.keys[section];

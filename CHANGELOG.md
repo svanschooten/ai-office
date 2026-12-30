@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Backups:** once you choose a folder with `ai-office backup folder`, the office makes a backup each day while it runs, checks it, and keeps the ones you want. Your keys are never in it. Before a new version changes the database, the office makes one copy by itself.
+- **Restore a backup:** `ai-office backup restore` puts the office back, also on a new computer. Nothing goes on by itself after it: routines and projects at work are paused, and everyone signs in again. The office of before is set aside, and `--undo` brings it back.
 - **A smaller database:** the first start removes a search index that was hardly ever used. In an office with 13 projects the database went from 570 to 35 MB. The copy from before the upgrade has the old size, until the next upgrade.
 - **Results of finished projects:** `ai-office project results` compares them by time, time at work, cost, tokens and models.
 - **What stands still:** `ai-office office doctor` names the projects that are paused or wait for you, since when, why, and the command that gets each going again.

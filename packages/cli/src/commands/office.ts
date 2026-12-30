@@ -139,15 +139,23 @@ async function startServices(context: CommandContext): Promise<void> {
   }
 }
 
+/** The daemon of this machine, by its service when there is one. */
+export async function startThisDaemon(
+  context: CommandContext,
+  timeout = START_WAIT_SECONDS
+): Promise<Outcome | void> {
+  if (!(await daemonRuns(context))) await startServices(context);
+  return (await daemonRuns(context))
+    ? { data: { state: 'running' }, text: 'The daemon runs already.' }
+    : startDaemon(context, { timeout });
+}
+
 /** The daemon and the web UI of this machine, started where they don't run. */
 export async function startOffice(
   context: CommandContext,
   timeout = START_WAIT_SECONDS
 ): Promise<{ data: object; text: string[] }> {
-  if (!(await daemonRuns(context))) await startServices(context);
-  const daemon = (await daemonRuns(context))
-    ? { data: { state: 'running' }, text: 'The daemon runs already.' }
-    : await startDaemon(context, { timeout });
+  const daemon = await startThisDaemon(context, timeout);
   const { url, already } = await startWeb(
     context.home,
     context.environment.env,

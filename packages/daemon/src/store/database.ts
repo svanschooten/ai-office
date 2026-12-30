@@ -198,7 +198,7 @@ export class Database implements Executor {
   }
 
   /** Put all of the log beside the file into it. */
-  private async foldLog(): Promise<void> {
+  async foldLog(): Promise<void> {
     const result = await this.execute('PRAGMA wal_checkpoint(TRUNCATE)');
     if (Number(result.rows[0]?.['busy'] ?? 0) !== 0) {
       throw new Error('another program is using the database');
