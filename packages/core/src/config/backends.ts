@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { BackendSchema, BackendsConfigSchema } from './schemas';
 import { saveBackendsConfig } from './loader';
-import { DEFAULT_URLS, PROVIDERS } from './providers';
+import { DEFAULT_URLS, PROVIDERS, isLocalServer } from './providers';
 import { checkKeyVariable } from './key-variables';
 import { redactBackend } from './secrets';
 import type { SecretStore } from './secret-store';
@@ -149,6 +149,10 @@ export class BackendsStore {
     const parsed = parseBackend(merged);
     const from = serverOf(current);
     const to = serverOf(parsed);
+    // What one provider says of its models is not true of another's
+    if (from !== to && update['private_models'] === undefined) {
+      delete parsed.private_models;
+    }
     // Also one that api_key_env outranks now: the variable can go away
     if (
       from !== to &&
@@ -247,12 +251,10 @@ export class BackendsStore {
   }
 
   private redact(id: string, backend: BackendConfig) {
-    return redactBackend(
-      id,
-      backend,
-      process.env,
-      this.secrets?.backendKey(id)
-    );
+    return {
+      ...redactBackend(id, backend, process.env, this.secrets?.backendKey(id)),
+      local: isLocalServer({ type: backend.type, url: nonEmpty(backend.url) }),
+    };
   }
 
   private put(id: string, backend: BackendConfig) {

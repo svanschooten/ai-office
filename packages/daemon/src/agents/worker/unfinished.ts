@@ -28,6 +28,8 @@ export interface UnfinishedDeps {
   board: () => TaskBoard | undefined;
   oversight: () => ProjectOversight | undefined;
   db: Pick<WorkerStore, 'waits' | 'openQuestions'>;
+  /** The task of each of its calls that waits for the user. */
+  waitingCalls?: () => Promise<(string | undefined)[]>;
 }
 
 export class UnfinishedWork {
@@ -204,9 +206,19 @@ export class UnfinishedWork {
     }
   }
 
+  /** The task it is on, if any. */
+  async currentTask(): Promise<string | undefined> {
+    return this.deps.turn()?.boardTask ?? (await this.openTasks())[0];
+  }
+
+  private async held(): Promise<Set<string | undefined>> {
+    return new Set(await this.deps.waitingCalls?.());
+  }
+
   /**
    * The tasks this worker has begun and not handed in; with `own`, that one
-   * too when it was handed out and never marked as begun.
+   * too when it was handed out and never marked as begun. Not one that waits
+   * for the user's answer on a call.
    */
   private async openTasks(own?: string): Promise<string[]> {
     const projectId = this.deps.config().current_project;
@@ -216,10 +228,12 @@ export class UnfinishedWork {
       workerId: this.deps.config().id,
       projectId,
     });
+    const held = await this.held();
     return mine
       .filter(
         t =>
-          t.status === 'in_progress' || (t.status === 'ready' && t.id === own)
+          !held.has(t.id) &&
+          (t.status === 'in_progress' || (t.status === 'ready' && t.id === own))
       )
       .map(t => t.id);
   }
@@ -259,6 +273,9 @@ export class UnfinishedWork {
       started = [];
     }
     const ids = new Set([...(own === undefined ? [] : [own]), ...started]);
+    for (const waits of await this.held()) {
+      if (waits !== undefined) ids.delete(waits);
+    }
     // One task that can't carry on doesn't keep the others from it
     for (const taskId of ids) {
       await board

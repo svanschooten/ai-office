@@ -2,6 +2,7 @@ import { Command, Option } from 'commander';
 import * as yaml from 'yaml';
 import chalk from 'chalk';
 import type {
+  ConnectionCall,
   McpConnection as Connection,
   McpTool as ConnectionTool,
   Outgoing,
@@ -10,6 +11,7 @@ import type {
 import {
   CONNECTION_SERVICES,
   CONNECTION_SERVICE_IDS,
+  visibleJson,
 } from '@svanschooten/ai-office-core/connections';
 import type { Outcome, Runner } from '../action';
 import { allPages } from '../api/client';
@@ -31,6 +33,8 @@ const CLAIMS = {
 
 const STATES = {
   on: chalk.green('on'),
+  asks: chalk.green('on, asks first'),
+  allowed: chalk.green('on, allowed'),
   off: 'off',
   new: 'off (new)',
   changed: chalk.yellow('off: changed since you agreed'),
@@ -93,7 +97,7 @@ export function describeTool(tool: ConnectionTool): string[] {
     ...argumentsOf(t),
   ];
   return [
-    `  ${chalk.bold(printable(tool.name))} (${CLAIMS[tool.claim]}): ${STATES[tool.state]}`,
+    `  ${chalk.bold(printable(tool.name))} (${CLAIMS[tool.claim]}): ${STATES[tool.state === 'on' ? (tool.ask ? 'asks' : 'allowed') : tool.state]}`,
     ...text(tool),
     ...(tool.agreed === undefined
       ? []
@@ -111,12 +115,17 @@ const keyText = ({ keySource, keyEnv }: Connection) =>
 async function add(
   context: CommandContext,
   id: string,
-  options: KeyOptions & { url?: string; local?: boolean }
+  options: KeyOptions & { url?: string; local?: boolean; sending?: boolean }
 ): Promise<Outcome> {
   const service = CONNECTION_SERVICE_IDS.find(s => s === id);
   if (options.url === undefined && service === undefined) {
     throw new UsageError(
       `Give the address of "${id}" with --url; without it the office knows ${CONNECTION_SERVICE_IDS.join(' and ')}`
+    );
+  }
+  if (options.sending === true && options.url !== undefined) {
+    throw new UsageError(
+      '--sending goes with a service the office knows; an address has the tools it has'
     );
   }
   const known =
@@ -129,12 +138,13 @@ async function add(
     options.apiKeyEnv === undefined
   ) {
     throw new UsageError(
-      `${known.name} needs a key. ${known.keyAdvice} Here: ${known.keysUrl} Then: ai-office connection add ${id} --api-key -`
+      `${known.name} needs a key. ${options.sending === true && 'sendingKeyAdvice' in known ? known.sendingKeyAdvice : known.keyAdvice} Here: ${known.keysUrl} Then: ai-office connection add ${id}${options.sending === true ? ' --sending' : ''} --api-key -`
     );
   }
   const data = await context.client.postConnections({
     id,
     ...(options.url === undefined ? { service } : { url: options.url }),
+    sending: options.sending,
     local: options.local,
     ...(await keyOf(context, options)),
   });
@@ -198,11 +208,17 @@ async function show(
   };
 }
 
+interface AllowOptions {
+  reading?: boolean;
+  ask?: boolean;
+  withoutAsking?: boolean;
+}
+
 async function allow(
   context: CommandContext,
   id: string,
   names: string[],
-  { reading }: { reading?: boolean }
+  { reading, ask, withoutAsking }: AllowOptions
 ): Promise<Outcome> {
   const connection = await context.client.getConnectionsById(id);
   const chosen = names.map(name => {
@@ -222,18 +238,37 @@ async function allow(
   if (chosen.length === 0) {
     return { data: connection, text: 'Every tool that reads is on already.' };
   }
+  const said = ask === true ? true : withoutAsking === true ? false : undefined;
+  const asks = (t: ConnectionTool) => said ?? t.claim !== 'reads';
   for (const line of chosen.flatMap(describeTool)) context.info(line);
   const unsure = chosen.filter(t => t.claim !== 'reads');
   if (unsure.length > 0) {
+    const list = unsure.map(t => printable(t.name)).join(', ');
     context.info(
-      `${unsure.map(t => printable(t.name)).join(', ')}: the service doesn't say that it only reads. Workers use a tool that is on without asking you, so turn it on only if you know that it changes and sends nothing.`
+      said === false
+        ? chalk.yellow(
+            `${list}: the service doesn't say that it only reads. Without asking, what workers send with it goes out unseen, in every project with this connection.`
+          )
+        : `${list}: the service doesn't say that it only reads, so each call waits until you allow it.`
     );
   }
+  const asking = chosen.filter(asks).length;
+  const how =
+    asking === 0
+      ? 'without asking'
+      : asking === chosen.length
+        ? 'after asking you each time'
+        : `asking you first for ${asking} of them`;
   return context.ifConfirmed(
-    `let workers use ${chosen.length === 1 ? 'this tool' : `these ${chosen.length} tools`} of ${id} without asking`,
+    `let workers use ${chosen.length === 1 ? 'this tool' : `these ${chosen.length} tools`} of ${id} ${how}`,
     async () => {
       const data = await context.client.putConnectionsByIdTools(id, {
-        tools: chosen.map(({ name, version }) => ({ name, version, on: true })),
+        tools: chosen.map(({ name, version }) => ({
+          name,
+          version,
+          on: true,
+          ask: said,
+        })),
       });
       return {
         data,
@@ -350,6 +385,106 @@ async function log(context: CommandContext, project: string): Promise<Outcome> {
   };
 }
 
+/** All that a call sends, with nothing hidden in it. */
+function describeCall(call: ConnectionCall): string[] {
+  return [
+    `${chalk.bold(printable(`${call.connection}/${call.tool}`))}: ${call.state}${call.note === undefined ? '' : ` (${printable(call.note)})`}`,
+    ...(call.url === undefined ? [] : [`Service: ${printable(call.url)}`]),
+    `Worker: ${printable(call.workerName)} (${call.workerId})`,
+    `Project: ${printable(call.projectName ?? call.projectId)} (${call.projectId})`,
+    `Asked: ${new Date(call.createdAt).toLocaleString()}`,
+    call.state === 'waiting' ? 'It will send:' : 'Its arguments:',
+    ...visibleJson(call.arguments).split('\n'),
+  ];
+}
+
+async function calls(context: CommandContext): Promise<Outcome> {
+  const all = await allPages(query => context.client.getConnectionCalls(query));
+  const { project } = context.options;
+  const data =
+    project === undefined ? all : all.filter(c => c.projectId === project);
+  if (data.length === 0) {
+    return { data, text: 'No call waits for you.' };
+  }
+  context.info('See all of one with: ai-office connection call <id>');
+  return {
+    data,
+    text: table(
+      data.map(c => ({
+        ID: c.id,
+        Tool: printable(`${c.connection}/${c.tool}`),
+        Worker: printable(c.workerName),
+        Project: printable(c.projectName ?? c.projectId),
+        State: c.state,
+        Asked: new Date(c.createdAt).toLocaleString(),
+      }))
+    ),
+  };
+}
+
+async function call(context: CommandContext, id: string): Promise<Outcome> {
+  const data = await context.client.getConnectionCallsById(id);
+  return { data, text: describeCall(data) };
+}
+
+const OUTCOMES: Partial<Record<ConnectionCall['state'], string>> = {
+  sent: chalk.green('Sent. The worker has the answer.'),
+  failed: chalk.yellow(
+    'Sent, and the service says that it failed. The worker has its answer.'
+  ),
+  unknown: chalk.yellow(
+    'No answer came. It may or may not have been done, and it is not tried again: look at the service.'
+  ),
+};
+
+async function approve(
+  context: CommandContext,
+  id: string,
+  { remember }: { remember?: boolean }
+): Promise<Outcome> {
+  const waiting = await context.client.getConnectionCallsById(id);
+  if (waiting.state !== 'waiting') {
+    throw new UsageError(`This call is ${waiting.state}: nothing to approve`);
+  }
+  for (const line of describeCall(waiting)) context.info(line);
+  if (remember === true) {
+    context.info(
+      chalk.yellow(
+        'With --remember, later calls of this tool go out without asking, unseen, in every project with this connection.'
+      )
+    );
+  }
+  return context.ifConfirmed(
+    remember === true
+      ? 'send this, and ask no more for this tool'
+      : 'send this',
+    async () => {
+      const data = await context.client.postConnectionCallsByIdAllow(id, {
+        remember,
+      });
+      return { data, text: OUTCOMES[data.state] ?? data.state };
+    }
+  );
+}
+
+async function refuse(
+  context: CommandContext,
+  id: string,
+  why: string | undefined,
+  { remember }: { remember?: boolean }
+): Promise<Outcome> {
+  const data = await context.client.postConnectionCallsByIdRefuse(id, {
+    why,
+    remember,
+  });
+  return {
+    data,
+    text: `Refused: nothing was sent.${remember === true ? ` ${printable(data.tool)} is off now, for every project.` : ''}`,
+  };
+}
+
+const CALL = 'The call: see ai-office connection calls';
+
 const ID = 'The connection: see ai-office connection list';
 const PROJECT = 'The project or small job';
 
@@ -357,7 +492,7 @@ export function registerConnectionCommands(program: Command, run: Runner) {
   const connection = program
     .command('connection')
     .description(
-      'Let workers read from a service such as GitHub, through MCP: tools you turn on, in projects you choose'
+      'Let workers use a service such as GitHub, through MCP: tools you turn on, in projects you choose'
     );
 
   withKey(
@@ -373,6 +508,7 @@ export function registerConnectionCommands(program: Command, run: Runner) {
         '--local',
         "Allow an address of the office's computer or your own network"
       )
+      .option('--sending', 'For github: with the tools that send too')
   ).action(run.action(add));
 
   connection
@@ -389,11 +525,43 @@ export function registerConnectionCommands(program: Command, run: Runner) {
 
   connection
     .command('allow')
-    .description('Turn on tools that only read; workers use them unasked')
+    .description(
+      'Turn tools on: one that says it only reads is used unasked, another asks you first'
+    )
     .argument('<name>', ID)
     .argument('[tools...]', 'The tools')
     .option('--reading', 'All that the service says only read')
+    .addOption(
+      new Option('--ask', 'Ask you before each call').conflicts('withoutAsking')
+    )
+    .option('--without-asking', 'Let workers use them without asking you')
     .action(run.action(allow));
+
+  connection
+    .command('calls')
+    .description('List the calls that wait for you')
+    .action(run.action(calls));
+
+  connection
+    .command('call')
+    .description('Show a call of a tool, with all that it sends')
+    .argument('<id>', CALL)
+    .action(run.action(call));
+
+  connection
+    .command('approve')
+    .description('Send a call that waits, exactly as shown')
+    .argument('<id>', CALL)
+    .option('--remember', 'Ask no more for this tool, in any project')
+    .action(run.action(approve));
+
+  connection
+    .command('refuse')
+    .description('Refuse a call that waits; nothing is sent')
+    .argument('<id>', CALL)
+    .argument('[why]', 'A word for the worker on why')
+    .option('--remember', 'Also turn the tool off, for every project')
+    .action(run.action(refuse));
 
   connection
     .command('off')

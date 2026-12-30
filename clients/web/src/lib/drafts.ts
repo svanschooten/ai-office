@@ -3,6 +3,7 @@
  * the form they are written in, which goes when a panel closes or the floor
  * changes, until the page is left or the user signs out.
  */
+import type { TextRule } from './text-rule';
 import { reactive, ref } from 'vue';
 import type { NewCheckpoint } from './checkpoints';
 import type { Grant } from './outside';
@@ -80,14 +81,16 @@ interface NewProject {
   /** What its workers get from outside. */
   connections: Grant[];
   web: boolean;
+  /** Which models may get its text; empty for the office's setting. */
+  textRule: TextRule | '';
 }
-const nothing = (): NewProject => ({ name: '', description: '', rootDirectory: '', checkpoints: undefined, withoutMemory: false, connections: [], web: true });
+const nothing = (): NewProject => ({ name: '', description: '', rootDirectory: '', checkpoints: undefined, withoutMemory: false, connections: [], web: true, textRule: '' });
 export const newProject = reactive<NewProject>(nothing());
 export const forgetNewProject = () => Object.assign(newProject, nothing());
 
 /** The small job being described, the same way. */
 const NO_JOB = { name: '', description: '', rootDirectory: '', position: '', backend: '', model: '', withoutMemory: false, web: true };
-const emptyJob = () => ({ ...NO_JOB, connections: [] as Grant[], limits: { cost: '', tokens: '' } });
+const emptyJob = () => ({ ...NO_JOB, connections: [] as Grant[], textRule: '' as TextRule | '', limits: { cost: '', tokens: '' } });
 export const newJob = reactive(emptyJob());
 export const forgetNewJob = () => Object.assign(newJob, emptyJob());
 

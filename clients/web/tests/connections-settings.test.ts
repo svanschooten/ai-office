@@ -31,6 +31,7 @@ const tool = (name: string, change: Partial<McpTool> = {}): McpTool => ({
   claim: 'reads',
   version: `${name}-1`,
   state: 'new',
+  ask: false,
   ...change,
 });
 const connection = (tools: McpTool[], change: Partial<McpConnection> = {}): McpConnection => ({
@@ -75,6 +76,7 @@ describe('ConnectionsSettings', () => {
         url: 'https://github.example/mcp',
         env: 'GITHUB_PERSONAL_ACCESS_TOKEN',
         env_set: false,
+        can_send: true,
         keys_url: 'https://github.example/keys',
         key_advice: 'Make a fine-grained token.',
       },

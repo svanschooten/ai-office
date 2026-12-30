@@ -27,10 +27,10 @@ export class RoutineRepository {
   async add(routine: Omit<RoutineRecord, 'id'>): Promise<RoutineRecord> {
     const result = await this.db.execute({
       sql: `INSERT INTO routines (name, kind, description, root_directory,
-              schedule, budget, position, backend, model, connections, web,
+              schedule, budget, position, backend, model, connections, web, text_rule,
               status, failures,
               next_at, office_files, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             RETURNING number`,
       args: [
         routine.name,
@@ -47,7 +47,8 @@ export class RoutineRepository {
     await this.db.execute({
       sql: `UPDATE routines SET name = ?, description = ?, root_directory = ?,
               schedule = ?, budget = ?, position = ?, backend = ?, model = ?,
-              connections = ?, web = ?, status = ?, failures = ?, next_at = ?, office_files = ?
+              connections = ?, web = ?, text_rule = ?,
+              status = ?, failures = ?, next_at = ?, office_files = ?
             WHERE number = ?`,
       args: [
         routine.name,
@@ -133,6 +134,7 @@ const plan = (r: Omit<RoutineRecord, 'id'>) => [
   r.model ?? null,
   toJson(r.connections),
   r.web === false ? 0 : null,
+  r.textRule ?? null,
 ];
 const state = (r: Omit<RoutineRecord, 'id'>) => [
   r.status,
@@ -155,6 +157,7 @@ function toRoutine(row: Row): RoutineRecord {
     model: optStr(row, 'model'),
     connections: json<ConnectionGrant[]>(row, 'connections'),
     web: row['web'] === 0 ? false : undefined,
+    textRule: optStr(row, 'text_rule') as RoutineRecord['textRule'],
     status: str(row, 'status') as RoutineStatus,
     failures: Number(row['failures']),
     nextAt: optStr(row, 'next_at'),

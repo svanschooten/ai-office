@@ -30,6 +30,7 @@ import {
   ModelResolver,
 } from './runtime/backends/backend-service';
 import { Logger } from '@svanschooten/ai-office-core/logger';
+import { ENDED_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
 import { Office } from './agents/office';
 import { runStopSteps } from './runtime/stop-steps';
 import { Scheduler } from './runtime/scheduler';
@@ -38,6 +39,7 @@ import { BackendFaults } from './runtime/backend-faults';
 import { backendUsers } from './runtime/backend-users';
 import { reportBackendFault } from './runtime/backend-notices';
 import { BudgetService, BudgetSettings } from './runtime/budget-service';
+import { TextRules } from './runtime/text-rules';
 import { ConfigReloader } from './runtime/config-reload';
 import { projectTemplatesDir } from '@svanschooten/ai-office-core/config/template-registry';
 import {
@@ -295,6 +297,11 @@ export function createOffice(
   );
   const scheduler = new Scheduler({
     budgets,
+    textRules: new TextRules({
+      project: id => office.getProject(id),
+      backend: id => config.backends.get(id),
+      hold: (id): Promise<void> => ceo.projects.holdForText(id),
+    }),
     ...schedulerSettings(global),
     limiters: new BackendLimiters(id => backends.limits(id)),
     faults: new BackendFaults(fault =>
@@ -346,6 +353,64 @@ export function createOffice(
     notify: notice =>
       void notifyUserUnlessOpen(database.messages, notice, 'connection'),
     settled: id => void closeNotices('connection', id),
+    calls: {
+      store: database.connectionCalls,
+      worker: async id => {
+        const worker = await database.workers.get(id);
+        return (
+          worker && {
+            name: worker.config.name,
+            position: worker.config.position,
+            projectId: worker.config.current_project,
+            terminated: worker.status === 'terminated',
+          }
+        );
+      },
+      project: id => office.getProject(id),
+      tell: message => messageBus.publish(message),
+      asked: message => database.messages.onNotice?.(message),
+      questions: async () =>
+        (await database.getInbox()).filter(
+          m =>
+            m.status === 'awaiting_user' &&
+            m.metadata?.['connectionCall'] !== undefined
+        ),
+      answered: async id => {
+        const question = await database.messages.get(id);
+        if (
+          question !== undefined &&
+          (await database.messages.setStatus(id, 'completed', [
+            'awaiting_user',
+          ]))
+        ) {
+          emitSafely(events, closedMessage(question, 'completed', 'system'));
+        }
+      },
+      notify: notice => notifyUser(database.messages, notice),
+    },
+  });
+  // What can't be sent any more leaves the inbox at once
+  events.subscribe(async event => {
+    if (event.type === 'worker.terminated') {
+      const { workerId } = event;
+      await connections.calls.close(
+        call => call.workerId === workerId,
+        'its worker is gone',
+        false
+      );
+    } else if (
+      event.type === 'project.status_changed' &&
+      (ENDED_PROJECT_STATES as readonly string[]).includes(event.data.to)
+    ) {
+      const { projectId } = event;
+      await connections.calls.close(
+        call => call.projectId === projectId,
+        'the project has ended',
+        false
+      );
+    } else if (event.type === 'project.deleted') {
+      await connections.calls.sweep();
+    }
   });
   const ceo = new CEOWorker({
     office,
@@ -811,8 +876,11 @@ export function createOffice(
       ceo.claimSandboxes(await officeId(database.state, paths.home));
       // Before anything embeds: what still fails is told again
       await closeNotices('embeddingModel');
+      // Before anything can allow a call: one on its way is not tried again
+      await connections.calls.recover();
       await ceo.start();
       started = true;
+      await connections.calls.tidy();
       // What runs now is what is saved: a pending restart is done
       await closeNotices('restartSettings');
       await closeNotices('refusedSettings');

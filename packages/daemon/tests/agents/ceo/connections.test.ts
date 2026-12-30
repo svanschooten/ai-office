@@ -76,6 +76,7 @@ describe('a worker with a connection', { timeout: 30_000 }, () => {
       {
         name: 'issue_read',
         description: 'Read an issue',
+        annotations: { readOnlyHint: true },
         inputSchema: {
           type: 'object',
           properties: { number: { type: 'number' }, path: { type: 'string' } },

@@ -142,6 +142,8 @@ export abstract class BaseAgent implements ScheduledAgent {
   private readonly turnPermit = new AsyncLocalStorage<Permit | undefined>();
   /** The slot of the model call in progress, for its later steps. */
   private readonly callPermit = new AsyncLocalStorage<Permit>();
+  /** Asked again before each request of the running call. */
+  private readonly callCheck = new AsyncLocalStorage<() => Promise<void>>();
   private setup: AgentSetup | null = null;
   /** The turn being run, for usage records. */
   protected turnId: string | undefined;
@@ -257,7 +259,11 @@ export abstract class BaseAgent implements ScheduledAgent {
   }: {
     stepNumber: number;
   }): Promise<undefined> => {
-    if (stepNumber > 0) await this.callPermit.getStore()?.nextRequest();
+    if (stepNumber > 0) {
+      await this.callPermit.getStore()?.nextRequest();
+      // Last: the rule or the backend may have changed, also in that wait
+      await this.callCheck.getStore()?.();
+    }
     return undefined;
   };
 
@@ -342,7 +348,9 @@ export abstract class BaseAgent implements ScheduledAgent {
       enforceBudget: options.enforceBudget,
     };
     const signal = options.background === true ? undefined : this.turnSignal;
+    const check = () => this.checkTextRule(context);
     const attempt = async (feedback: string | undefined): Promise<T> => {
+      await check();
       const turnPermit = this.turnPermit.getStore();
       const held =
         options.background !== true && turnPermit?.backendId === model.backend
@@ -365,12 +373,18 @@ export abstract class BaseAgent implements ScheduledAgent {
         return await this.callPermit
           .run(permit, () =>
             permit.run(
-              () =>
-                this.recordedCall(
-                  () => withDeadline(() => call(feedback, meter), deadline),
+              async () => {
+                // Again: it may have waited long for its turn
+                await check();
+                return this.recordedCall(
+                  () =>
+                    this.callCheck.run(check, () =>
+                      withDeadline(() => call(feedback, meter), deadline)
+                    ),
                   meter,
                   context
-                ),
+                );
+              },
               callReport,
               signal
             )
@@ -395,6 +409,25 @@ export abstract class BaseAgent implements ScheduledAgent {
         this.scheduler.faults.report(model.backend, model.id, failure),
     });
   }
+
+  /** Throws when this model may not get the text of the call's project. */
+  private async checkTextRule({ model, projectId }: CallContext) {
+    const { textRules } = this.scheduler;
+    try {
+      textRules.check(
+        textRules.ruleOf(projectId),
+        model.backend,
+        model.id,
+        `the model of ${this.label}`
+      );
+    } catch (error) {
+      if (projectId !== undefined) await this.textRefused(projectId);
+      throw error;
+    }
+  }
+
+  /** Told that a call was not made because of its project's rule. */
+  protected async textRefused(_projectId: string): Promise<void> {}
 
   /**
    * A tool of the running call: the time it takes is not the model's, so the

@@ -24,6 +24,8 @@ export interface ToolRecord {
   offered?: ToolDefinition | undefined;
   agreed?: ToolDefinition | undefined;
   enabled: boolean;
+  /** Unset: as its claim says. */
+  ask?: boolean | undefined;
 }
 
 export class ConnectionRepository {
@@ -103,6 +105,7 @@ export class ConnectionRepository {
       offered: json<ToolDefinition>(row, 'offered'),
       agreed: json<ToolDefinition>(row, 'agreed'),
       enabled: Number(row['enabled']) === 1,
+      ask: row['ask'] === null ? undefined : Number(row['ask']) === 1,
     }));
   }
 
@@ -151,18 +154,36 @@ export class ConnectionRepository {
       name: string;
       enabled: boolean;
       agreed?: ToolDefinition | undefined;
+      ask?: boolean | undefined;
     }[]
   ): Promise<void> {
     await this.db.transaction(async tx => {
-      for (const { name, enabled, agreed } of choices) {
+      for (const { name, enabled, agreed, ask } of choices) {
         await tx.execute({
           sql: `UPDATE connection_tools
-                SET enabled = ?, agreed = COALESCE(?, agreed)
+                SET enabled = ?, agreed = COALESCE(?, agreed), ask = ?
                 WHERE connection = ? AND name = ?`,
-          args: [enabled ? 1 : 0, toJson(agreed), id, name],
+          args: [
+            enabled ? 1 : 0,
+            toJson(agreed),
+            ask === undefined ? null : ask ? 1 : 0,
+            id,
+            name,
+          ],
         });
       }
     });
+  }
+
+  /** A tool that is no longer what was agreed to asks again. */
+  async forgetAllowed(id: string, names: readonly string[]): Promise<void> {
+    for (const name of names) {
+      await this.db.execute({
+        sql: `UPDATE connection_tools SET ask = NULL
+              WHERE connection = ? AND name = ? AND ask = 0`,
+        args: [id, name],
+      });
+    }
   }
 
   async projectsWith(id: string): Promise<string[]> {

@@ -8,6 +8,9 @@ export interface FakeTool {
   annotations?: Record<string, unknown>;
 }
 
+/** An answer that never comes. */
+export const DROP = Symbol('drop');
+
 /** An MCP server on this computer, with the tools and answers you give it. */
 export async function fakeMcp() {
   const state = {
@@ -74,6 +77,8 @@ export async function fakeMcp() {
         const call = body.params!;
         state.calls.push({ name: call.name, arguments: call.arguments });
         const given = state.answer(call.name, call.arguments);
+        // The connection breaks after the call arrived
+        if (given === DROP) return void req.socket.destroy();
         return void answer(
           typeof given === 'string'
             ? { result: { content: [{ type: 'text', text: given }] } }

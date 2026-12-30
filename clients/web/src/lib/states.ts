@@ -135,6 +135,7 @@ const PAUSE_REASONS: Record<string, string> = {
   project_manager: 'its project manager was lost',
   recovered_after_crash: 'the daemon restarted while it ran',
   office_folder: "its folder reached the office's own",
+  text_rule: 'the model of somebody at work on it may not get its text',
 };
 /** Why a project is paused, after "because"; nothing for one that isn't, or that someone paused. */
 export const pausedBecause = ({ status, pauseReason: why }: Pick<Project, 'status' | 'pauseReason'>): string | undefined =>

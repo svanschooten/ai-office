@@ -284,9 +284,9 @@ In the API these are at `/api/v1/routines`; changing one takes the scope `approv
 
 ## Connections
 
-A connection lets workers read from a service, such as the issues, pull requests and code of a private repository on GitHub. It goes through MCP, the common way to give a model tools. Workers can only read through one for now. How it is made safe is in [ADR-033](../DESIGN.md).
+A connection lets workers use a service, such as the issues, pull requests and code of a private repository on GitHub. It goes through MCP, the common way to give a model tools. They read through it, and can send too, such as a comment on an issue, after asking you. How it is made safe is in [ADR-033](../DESIGN.md).
 
-**1. Make a key** that can do no more than it needs. On GitHub that is a [fine-grained token](https://github.com/settings/personal-access-tokens/new), for only the repositories it is about, with only rights to read. It is the one limit that holds whatever a model does.
+**1. Make a key** that can do no more than it needs. On GitHub that is a [fine-grained token](https://github.com/settings/personal-access-tokens/new), for only the repositories it is about, with only rights to read. If workers should send too, give it the rights to write for that and no others. It is the one limit that holds whatever a model does.
 
 **2. Add the connection.** This asks for the key, without showing it in your shell history:
 
@@ -294,7 +294,9 @@ A connection lets workers read from a service, such as the issues, pull requests
 ai-office connection add github --api-key -
 ```
 
-**3. Look at its tools, and turn on what you want.** They are all off at first. You see all that a model gets of each, also what it says of its arguments. Workers use a tool that is on without asking you:
+For GitHub this gives only its tools that read. Add `--sending` to get those that change and send too. GitLab has both at its one address.
+
+**3. Look at its tools, and turn on what you want.** They are all off at first. You see all that a model gets of each, also what it says of its arguments. A tool that is on is either *allowed* or *asks first*. One that the service says only reads is allowed, so workers use it without asking you. Any other asks first:
 
 ```bash
 ai-office connection show github
@@ -303,6 +305,8 @@ ai-office connection show github
 ```bash
 ai-office connection allow github issue_read list_issues
 ```
+
+`--ask` makes a tool ask first, also one that reads. `--without-asking` allows one beforehand; then what workers send with it goes out unseen.
 
 **4. Give it to a project** or small job. Its workers have it from their next turn on; `--position researcher` gives it to only those:
 
@@ -315,6 +319,28 @@ Or give it from the start, to a small job, a project or each run of a routine. `
 ```bash
 ai-office job start "Sum up the issues of this week" --connection github --no-web
 ```
+
+### A call that asks
+
+When a worker calls a tool that asks first, nothing is sent. The call waits in your inbox, and you are told of it. Its task waits too, while other work goes on. You see the service, the tool, the worker, the project and everything that will be sent:
+
+```bash
+ai-office connection calls
+```
+
+```bash
+ai-office connection approve <id>
+```
+
+```bash
+ai-office connection refuse <id> "Not this week"
+```
+
+The office sends exactly what you saw, once, and the worker gets the answer. With `--remember` your answer counts for that tool from then on: it is allowed, or off, in every project with this connection. A worker can have at most five calls waiting.
+
+- **A call that you allow later** is not sent when the tool changed, was turned off, or the project no longer has the connection. The call is closed and the worker is told. It is also closed when the project ends or the worker is gone.
+- **When the answer is lost,** or the office stops while sending, the call may or may not have been done. It is never tried again by itself: look at the service.
+- **Who may answer.** In the API, allowing and refusing take the scope `approve`, and remembering takes `admin`. A reply to the inbox item sends nothing.
 
 **In the web UI** you add a connection and turn on its tools in **Settings, Tools**, and in the building at the workbench in the engine room. A project's page and its floor sign show under *From outside* what it has, let you change that, and list what went out. The forms for a new project, a small job and a routine have the same choice.
 
@@ -365,6 +391,41 @@ ai-office memory reject P1
 You need a token with the scope `approve` to change them, and one that isn't limited to some projects. Turning suggestions on or off needs `admin`.
 
 **In the browser:** the **Memory** page has the facts, the suggestions and the switch for them. In the building it is the notebook in the penthouse, with a slip in it while a suggestion waits. A project's page and its floor sign have *Use what the office remembers of me*, and so do the forms for a new project or small job, to leave it out from the start.
+
+## Where the text of a project may go
+
+A project's text goes to the models that work on it. Say per project which those may be:
+
+```bash
+ai-office project create "Sort my medical letters" --text local
+ai-office project text private <id>
+ai-office project text local --new     # for every new project
+```
+
+| Rule | Models that may get the text |
+|---|---|
+| `anywhere` | Any. This is how it starts |
+| `private` | Those on your computer or network, and those you marked private |
+| `local` | Only those on your computer or network |
+
+- `--text` works for `job start` and for a routine too.
+- **It holds for every model:** those of the workers, the CEO, and what summarizes or drafts lessons and facts. The office checks it before each request.
+- **The CEO has to be allowed as well,** as it reads a project to propose a team. If its model isn't, creating the project is refused. Move the CEO with `ai-office ceo update`. A small job doesn't need the CEO.
+- **Make it stricter while people work on it,** and the project is paused if one of their models isn't allowed. Your inbox says whose. Move them with `ai-office worker update`, or change the rule, and go on with `ai-office project resume <id>`.
+- **What was sent before** can't be taken back.
+- **It is about models only.** What workers look up on the web or in a connection can hold your text too. Turn those off apart, with `--no-web` and [connections](#connections).
+- **A lesson or fact that you approve** is the office's, and goes to the models of your other projects too.
+
+Mark models as private when their provider says that it keeps nothing. Venice says so for each of its models, and the office can take that over:
+
+```bash
+ai-office backend private venice --from-provider
+ai-office backend private venice                   # which are marked
+```
+
+**In the browser:** *Which models may get its text* is on a project's page and floor sign, and in the forms for a new project, small job or routine. What new ones get is in the settings, under *Privacy*. Private models are marked in the form of a backend, which can take them over from the provider as well.
+
+The office takes the provider's word for it. For another provider, read what it promises and name the models yourself. A backend is local by its address. A server on your network that passes the text on to a provider looks local too, so don't trust the rule with one of those.
 
 ## Checkpoints
 

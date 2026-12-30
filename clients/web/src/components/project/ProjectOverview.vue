@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /** The first tab of a project: what waits for the user, its brief and questions, and what it used. */
-import type { Project, SnapshotWorker } from '@svanschooten/ai-office-contract';
+import type { Project } from '@svanschooten/ai-office-contract';
 import { usePendingStaff, useUsage } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import ProjectOutside from '@/components/outside/ProjectOutside.vue';
+import ProjectTextRule from '@/components/outside/ProjectTextRule.vue';
 import RelTime from '@/components/RelTime.vue';
 import SpendMeters from '@/components/SpendMeters.vue';
 import StaffRequestCard from '@/components/StaffRequestCard.vue';
@@ -18,17 +19,19 @@ import ProjectQuestions from '@/components/project/ProjectQuestions.vue';
 import TeamProposalPanel from '@/components/project/TeamProposalPanel.vue';
 import { cost, tokens } from '@/lib/format';
 import { PLANNED } from '@/lib/states';
+import { nameIn, type Teammate } from '@/lib/team';
 
 const props = defineProps<{
   project: Project;
   /** Which version of the project this is, to approve the plan as it is shown. */
   etag: string | undefined;
-  team: readonly SnapshotWorker[];
+  /** Everyone who worked on it, also who left. */
+  team: readonly Teammate[];
 }>();
 
 const staff = usePendingStaff(() => props.project.id);
 const usage = useUsage(() => props.project.id);
-const nameOf = (worker: string) => props.team.find(w => w.id === worker)?.name;
+const nameOf = (worker: string) => nameIn(props.team, worker);
 </script>
 
 <template>
@@ -66,6 +69,7 @@ const nameOf = (worker: string) => props.team.find(w => w.id === worker)?.name;
           <dt>Workers</dt><dd class="mono">{{ team.length }}</dd>
         </dl>
         <ProjectMemory :project="project" />
+        <ProjectTextRule :key="project.id" :project="project" />
       </section>
       <section v-if="project.status !== 'archived'" class="panel stack">
         <h2>From outside</h2>
