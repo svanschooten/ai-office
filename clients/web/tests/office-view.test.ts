@@ -1030,6 +1030,14 @@ describe('OfficeView', () => {
       view.unmount();
     });
 
+    it('says what is waited for, and since when', async () => {
+      status.value = { isActive: true, scheduler: { running: [], standing: [], waiting: [], faults: [], unreachable: [{ backend: 'lmstudio', since: '2026-12-30T10:00:00.000Z', error: 'refused' }] } } as unknown as OfficeStatus;
+      const { view } = await open('/office?floor=lobby');
+      await show('directory');
+      expect(view.get('.opened .note').text()).toContain('waiting for lmstudio, which can’t be reached since');
+      view.unmount();
+    });
+
     it('opens only its own things', async () => {
       const { view } = await open('/office?floor=lobby');
       await show('tray');

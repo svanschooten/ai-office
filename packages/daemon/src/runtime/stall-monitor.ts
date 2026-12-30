@@ -2,7 +2,7 @@
  * Notices projects in planning or execution where nothing moves: after the configured time
  * without progress the project manager is asked once; if that changes
  * nothing for as long again, the user is told once. Never in a loop. Time that
- * the office was off or the PC slept doesn't count.
+ * the office was off, the PC slept or a backend was away doesn't count.
  */
 
 import { newId } from '@svanschooten/ai-office-core/ids';
@@ -22,6 +22,8 @@ export interface StallMonitorDeps {
    * waits for a team slot.
    */
   isBusy: (projectId: string) => boolean;
+  /** Whether somebody of it waits for a backend that can't be reached. */
+  waitsForBackend?: ((projectId: string) => boolean) | undefined;
   /** Whether nothing can go on before the user answers at a checkpoint. */
   waitsAtCheckpoint?: ((projectId: string) => Promise<boolean>) | undefined;
   /** What the project manager has to say of a checkpoint before work goes on. */
@@ -48,6 +50,8 @@ export class StallMonitor {
   private checking: Promise<void> | undefined;
   /** Since when the office has been at work without a break. */
   private awakeSince = 0;
+  /** When each project last waited for a backend. */
+  private readonly held = new Map<string, number>();
 
   constructor(private readonly deps: StallMonitorDeps) {
     this.minutes = deps.minutes;
@@ -123,13 +127,18 @@ export class StallMonitor {
     limit: number
   ): Promise<void> {
     const { database } = this.deps;
+    if (this.deps.waitsForBackend?.(project.id) === true) {
+      this.held.set(project.id, now);
+      return;
+    }
     const key = `stall:${project.id}`;
     const board = await database.tasks.lastChange(project.id);
     const since =
       board !== undefined && board > project.updatedAt
         ? board
         : project.updatedAt;
-    const standing = (from: number) => now - Math.max(from, this.awakeSince);
+    const standing = (from: number) =>
+      now - Math.max(from, this.awakeSince, this.held.get(project.id) ?? 0);
     if (standing(Date.parse(since)) < limit) return;
     // A question or a checkpoint that waits for the user is not a stall
     if ((await this.deps.waitsAtCheckpoint?.(project.id)) === true) return;

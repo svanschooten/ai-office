@@ -63,9 +63,10 @@ Goal: it doesn't get in the way of your PC, and you see what is wrong, also on y
 - [x] [Health in the web UI and the building](tickets/29-health.md)
 - [x] [What credit is left, per backend](tickets/29-credit-left.md)
 - [x] [What happens when the PC, WSL or a model stops](tickets/29-when-things-stop.md)
+- [x] [Wait for a model server, and resume all at once](tickets/29-wait-and-resume.md)
 - [x] [The web UI on your phone](tickets/29-phone-app.md)
 - [x] [Research: as easy as Claude Code on a phone](tickets/29-phone-research.md)
-- [ ] [Say why a project is paused, with a way there](tickets/29-paused-message.md)
+- [x] [Say why a project is paused, with a way there](tickets/29-paused-message.md)
 - [ ] [Release 0.8.0](tickets/29-release-0.8.0.md)
 
 ## Phase 30: How well it works, and release 0.9.0

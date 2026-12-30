@@ -8,7 +8,11 @@ import { Scheduler } from '../../../src/runtime/scheduler';
 import { Permit } from '../../../src/runtime/backend-limiter';
 import type { ModelResolver } from '../../../src/runtime/backends/backend-service';
 import { BackendFaults } from '../../../src/runtime/backend-faults';
-import { reportBackendFault } from '../../../src/runtime/backend-notices';
+import { BackendWaits } from '../../../src/runtime/backend-waits';
+import {
+  reportBackendFault,
+  tellOfWait,
+} from '../../../src/runtime/backend-notices';
 import { NO_EVENTS } from '@svanschooten/ai-office-core/events';
 import { workerDeps } from '../../../../../tests/helpers/office';
 import {
@@ -17,6 +21,9 @@ import {
 } from '../../../../../tests/helpers/fake-backend';
 
 describe('workers and a failing backend', () => {
+  /** Whether the server of `fake` can be reached. */
+  let up: boolean;
+  let waits: BackendWaits;
   let office: OfficeDatabase;
   let scheduler: Scheduler;
   let bus: DefaultMessageBus;
@@ -28,7 +35,19 @@ describe('workers and a failing backend', () => {
     await office.initializeSchema();
     bus = new DefaultMessageBus();
     backend = await fakeBackend();
+    up = true;
+    waits = new BackendWaits({
+      answers: async () => up,
+      load: async () => undefined,
+      save: async () => undefined,
+      onWait: () => undefined,
+      onBack: () => undefined,
+      tell: wait => tellOfWait(office.messages, wait),
+      looksMs: [20],
+      tellAfterMs: 0,
+    });
     scheduler = new Scheduler({
+      waits,
       faults: new BackendFaults(fault =>
         reportBackendFault(office.messages, NO_EVENTS, fault)
       ),
@@ -39,19 +58,21 @@ describe('workers and a failing backend', () => {
   afterEach(async () => {
     for (const w of workers.splice(0)) await w.terminate();
     scheduler.close();
+    await waits.close();
     await office.close();
     await backend.close();
   });
 
-  const hire = async (id: string, models = backend.models) => {
+  const hire = async (id: string, models = backend.models, on = 'fake') => {
     const worker = new WorkerInstance(
       {
         id,
         name: id,
         position: 'coder',
         root_directory: '.',
-        backend: 'fake',
+        backend: on,
         model: 'm1',
+        current_project: 'p1',
       } as any,
       { id: 'coder', system_prompt: 'You are a coder.', tools: {} } as any,
       new WorkerStore(office, id),
@@ -180,6 +201,102 @@ describe('workers and a failing backend', () => {
         waitReason: null,
       })
     );
+  });
+
+  describe('and a server that is away', () => {
+    const away = () => {
+      up = false;
+      backend.reply = () =>
+        up ? { text: 'done' } : { status: 503, error: 'nobody there' };
+    };
+    const waitsFor = (id: string) =>
+      eventually(async () =>
+        expect(await office.workers.get(id)).toMatchObject({
+          status: 'paused',
+          waitReason: 'backend',
+        })
+      );
+
+    it('waits without spending an attempt, tells it once, and goes on by itself', async () => {
+      away();
+      await hire('alice');
+      await hire('bob');
+      await send('alice', 't1');
+      await send('bob', 't2');
+      await waitsFor('alice');
+      await waitsFor('bob');
+      // So its project doesn't count as standing still
+      await eventually(() =>
+        expect(scheduler.waitsForBackend('p1')).toBe(true)
+      );
+      const asked = backend.requests.length;
+      // Many looks later
+      await new Promise(resolve => setTimeout(resolve, 300));
+      expect(backend.requests).toHaveLength(asked);
+      expect(scheduler.snapshot()).toMatchObject({
+        faults: [],
+        unreachable: [{ backend: 'fake', since: expect.any(String) }],
+      });
+      expect((await office.getInbox()).map(m => m.subject)).toEqual([
+        'Waiting for backend fake',
+      ]);
+      for (const id of ['t1', 't2']) {
+        expect(await message(id)).toMatchObject({
+          status: 'pending',
+          attempts: 0,
+        });
+      }
+
+      up = true;
+      await completed('t1');
+      await completed('t2');
+      expect((await message('t1'))?.attempts).toBe(0);
+      expect(scheduler.snapshot().unreachable).toEqual([]);
+      await eventually(() =>
+        expect(scheduler.waitsForBackend('p1')).toBe(false)
+      );
+    });
+
+    it('lets those on another backend work on', async () => {
+      away();
+      await hire('alice');
+      await send('alice', 't1');
+      await waitsFor('alice');
+      const other = await fakeBackend();
+      other.reply = () => ({ text: 'done' });
+      try {
+        await hire('bob', other.models, 'other');
+        await send('bob', 't2');
+        await completed('t2');
+        expect((await message('t1'))?.status).toBe('pending');
+      } finally {
+        await other.close();
+      }
+    });
+
+    it('keeps a worker paused that the user paused meanwhile', async () => {
+      away();
+      const alice = await hire('alice');
+      await send('alice', 't1');
+      await waitsFor('alice');
+      await alice.pause();
+      up = true;
+      await eventually(() => expect(waits.list()).toEqual([]));
+      await new Promise(resolve => setTimeout(resolve, 100));
+      expect((await message('t1'))?.status).toBe('pending');
+      await alice.resume();
+      await completed('t1');
+    });
+
+    it('still counts the failures of one that answers but does no work', async () => {
+      backend.reply = () => ({ status: 503, error: 'overloaded' });
+      await hire('alice');
+      await send('alice', 't1');
+      await eventually(async () =>
+        expect((await message('t1'))?.attempts).toBe(1)
+      );
+      expect(waits.list()).toEqual([]);
+    });
   });
 
   describe('and a key that changes', () => {

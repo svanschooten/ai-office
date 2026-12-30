@@ -16,6 +16,7 @@ import type { InboxMessage } from '@svanschooten/ai-office-core/message-bus';
 import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import type { InboxItem, Project } from '@svanschooten/ai-office-core/types';
 import { closedMessage } from '../../runtime/user-notices';
+import { paused } from '../../standing-still';
 import type { ProjectCheckpoints } from './checkpoints';
 import type { CeoContext } from './context';
 
@@ -36,7 +37,7 @@ export class OfficeInbox implements InboxService {
       ...this.teamProposals(),
       ...(await this.staffRequests()),
       ...(await this.reached()),
-      ...this.stoppedProjects(),
+      ...this.stoppedProjects(await this.ctx.office.getDatabase().getInbox()),
     ];
     return Array.from(new Map(items.map(item => [item.id, item])).values());
   }
@@ -121,20 +122,28 @@ export class OfficeInbox implements InboxService {
   }
 
   /** Projects that are paused, or that nobody works on any more. */
-  private stoppedProjects(): InboxItem[] {
+  private stoppedProjects(inbox: InboxMessage[]): InboxItem[] {
     return (
       this.ctx.office
         .listProjects()
         // One held back has its own notice, and can't be resumed
         .filter(project => !this.ctx.reachesOffice(project))
         .filter(p => p.status === 'paused' || this.isInterrupted(p))
-        .map(project => ({
-          id: `resume-${project.id}`,
-          ...FROM_CEO,
-          text: `Project '${nonEmpty(project.name) ?? project.id}' ${howToGoOn(project)}`,
-          projectId: project.id,
-          createdAt: project.updatedAt,
-        }))
+        .map(project => {
+          const name = `Project '${nonEmpty(project.name) ?? project.id}'`;
+          return {
+            id: `resume-${project.id}`,
+            ...FROM_CEO,
+            ...(project.status === 'paused'
+              ? {
+                  text: whyPaused(name, project, inbox),
+                  action: 'go_on_project' as const,
+                }
+              : { text: `${name} ${howToGoOn(project)}` }),
+            projectId: project.id,
+            createdAt: project.updatedAt,
+          };
+        })
     );
   }
 
@@ -300,19 +309,24 @@ const ACTIONS: readonly (readonly [string, InboxItem['action']])[] = [
 ];
 
 /** Why a project stands still, and the command that sets it going. */
-function howToGoOn({ id, status, pauseReason }: Project): string {
+function howToGoOn({ id, status }: Project): string {
   if (status === 'awaiting_plan_approval') {
     return `is awaiting plan approval. Run 'ai-office approve plan ${id}' to approve the plan and start execution.`;
   }
-  const reason =
-    pauseReason === 'recovered_after_crash'
-      ? 'was paused after a crash'
-      : pauseReason === 'restored'
-        ? 'was paused when the office was restored from a backup'
-        : status === 'paused'
-          ? 'is paused'
-          : 'was interrupted';
-  return `${reason}. Run 'ai-office project resume ${id}' to continue.`;
+  return `was interrupted. Run 'ai-office project resume ${id}' to continue.`;
+}
+
+/** Why a project is paused and what helps; the first line has no command. */
+function whyPaused(
+  name: string,
+  project: Project,
+  inbox: InboxMessage[]
+): string {
+  const { reason, steps } = paused(project, inbox);
+  return `${name}: ${reason}.\n\n${[
+    ...steps,
+    `Or call it off: ai-office project cancel ${project.id}`,
+  ].join('\n')}`;
 }
 
 /** A call that waits is allowed or refused, never just answered. */

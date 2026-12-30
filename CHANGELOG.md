@@ -9,6 +9,9 @@
 
 ### Added
 
+- **Waiting for a model server:** when a server or the network is away, the agents that use it wait, without using up attempts or blocking tasks. You get one notice per backend, and the work goes on by itself.
+- **Resume all at once:** `ai-office project resume --all`, or a button in the web UI and the building, resumes the projects that a stop or crash of the office paused.
+- **The inbox says why a project is paused** and what helps; in the web UI and the building it links to the project.
 - **Internet without your own network,** for the programs that workers run: they can fetch packages and pages, and whatever a model tries, your home network stays out of reach. See [the guide](docs/guides/network.md).
 - **Who looks up names** for programs with the internet only: Quad9, or with `ai-office office quad9 off` this computer's own name server. It is also in the settings of the web UI and the building. See [the difference](docs/guides/network.md#who-looks-up-names).
 - **Take back a yes for your own network:** `ai-office position allow-network <id> --withdraw`, or the button at the position in the web UI and the building.

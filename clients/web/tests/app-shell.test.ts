@@ -58,6 +58,19 @@ it('says apart from a fault what waits for room on the PC, and why', async () =>
   expect(badge().exists()).toBe(false);
 });
 
+it('says which backend is waited for, and since when', () => {
+  const stubs = { RouterLink: true, RouterView: true, RestartBanner: true, TrialBanner: true, ThemeSwitch: true, NotificationBell: true };
+  status.value = {
+    activeWorkersCount: 1,
+    scheduler: { running: [], standing: [], faults: [], unreachable: [{ backend: 'lmstudio', since: '2026-12-30T10:00:00.000Z', error: 'connect ECONNREFUSED' }] },
+  } as unknown as OfficeStatus;
+  const view = mount(AppShell, { global: { stubs } });
+  const badge = view.get('.office .tone-warn');
+  expect(badge.text()).toContain('Waiting for lmstudio, away since');
+  expect(badge.attributes('title')).toContain('connect ECONNREFUSED');
+  view.unmount();
+});
+
 it('still says in fullscreen, without the top bar, that the office restarts or is offline', async () => {
   const view = mount(AppShell, { global: { plugins: [VueQueryPlugin], stubs: { RouterLink: true, ThemeSwitch: true, NotificationBell: true } } });
   const notices = () => view.get('.notices').text();

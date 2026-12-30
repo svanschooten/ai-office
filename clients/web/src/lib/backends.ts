@@ -70,6 +70,13 @@ export function faultOf(status: OfficeStatus | undefined, id: string) {
   );
 }
 
+/** Since when a backend can't be reached, if it is waited for; nothing of a daemon before 0.8.0. */
+export function waitOf(status: OfficeStatus | undefined, id: string) {
+  return waitsOf(status).find(w => w.backend === id);
+}
+export const waitsOf = (status: OfficeStatus | undefined) =>
+  (status?.scheduler.unreachable as OfficeStatus['scheduler']['unreachable'] | undefined) ?? [];
+
 /** Model ids as typed, with commas or on lines of their own. */
 export function modelList(text: string): string[] {
   return [...new Set(text.split(/[,\n]/).map(id => id.trim()).filter(Boolean))];

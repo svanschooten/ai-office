@@ -34,6 +34,8 @@ export interface ModelFailure {
   status?: number | undefined;
   /** How long the backend asked to wait. */
   retryAfterMs?: number | undefined;
+  /** The call never got to the server. */
+  unreached?: boolean | undefined;
 }
 
 /** Fatal reasons that stop every call to a backend, not just this one. */
@@ -67,6 +69,9 @@ export class ModelCallError extends AIOfficeError {
  * is put aside, not failed.
  */
 export class BackendUnavailableError extends ModelCallError {}
+
+/** The backend can't be reached. What was being done waits until it can. */
+export class BackendAwayError extends BackendUnavailableError {}
 
 const EXPLAIN: Record<ModelErrorReason, string> = {
   rate_limit: 'rate limited',
@@ -104,6 +109,16 @@ const NETWORK_CODES = new Set([
   'UND_ERR_HEADERS_TIMEOUT',
   'UND_ERR_BODY_TIMEOUT',
   'UND_ERR_SOCKET',
+]);
+
+/** Those that say no connection was made. */
+const UNREACHED_CODES = new Set([
+  'ECONNREFUSED',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'UND_ERR_CONNECT_TIMEOUT',
 ]);
 
 const NETWORK_TEXT =
@@ -291,5 +306,9 @@ export function classifyModelError(
       error instanceof Error ? error.message : String(error ?? 'unknown error'),
     status,
     retryAfterMs: retryAfterMs(headers ?? {}, now),
+    ...(rule.reason === 'network' &&
+    evidence.codes.some(c => UNREACHED_CODES.has(c))
+      ? { unreached: true }
+      : {}),
   };
 }

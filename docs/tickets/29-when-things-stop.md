@@ -12,4 +12,4 @@ Done, with [a guide](../guides/when-things-stop.md). Decided:
 - After a crash, projects stay paused until you resume them, as before.
 - The office removes locks that git left in its save points, never those in your own repository.
 
-Open, for the owner: a model server that is away for longer than about two minutes. The office then gives up on the messages, and goes on only when the project manager is asked: by you, or after `stall.minutes`. Proposal: wait for the server instead, tell the owner once, and go on when it is back.
+A model server that is away for longer than about two minutes is [waited for](29-wait-and-resume.md).

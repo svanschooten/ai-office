@@ -1,7 +1,7 @@
 import { typedCheckpoint, WHEN } from './checkpoint';
 import { Command } from 'commander';
 import chalk from 'chalk';
-import { ApiClient, allPages, Project } from '../api/client';
+import { ApiClient, ApiRequestError, allPages, Project } from '../api/client';
 import type { ProjectAnswers } from '@svanschooten/ai-office-contract';
 import { readManifest } from '@svanschooten/ai-office-core/project-document';
 import { TEXT_RULE_WORDS } from '@svanschooten/ai-office-core/text-rule';
@@ -10,7 +10,7 @@ import { ConflictError } from '@svanschooten/ai-office-core/errors';
 import { Outcome, Runner } from '../action';
 import { budgetOf, budgetOptions, positive, spendLines } from '../budget';
 import { CommandContext } from '../context';
-import { UsageError } from '../errors';
+import { EXIT, UsageError } from '../errors';
 import { printable, table } from '../format';
 import { withOfficeFiles } from '../office-files';
 import { compareFolder, moveHint } from '../project-folder';
@@ -237,6 +237,77 @@ async function change(
                 ),
                 `Follow it with: ai-office task show ${data.taskId}`,
               ],
+      };
+    }
+  );
+}
+
+/** Why a project stays paused when all are resumed; without one the user did it. */
+const STAYS_PAUSED: Record<
+  NonNullable<Project['pauseReason']> | 'user',
+  string
+> = {
+  user: 'you paused it',
+  budget: 'its budget ran out',
+  project_manager: 'it has no project manager',
+  restored: 'the office was restored from a backup',
+  office_folder: "its folder reaches the office's own",
+  text_rule: 'a model may not get its text',
+  recovered_after_crash: 'the office stopped unexpectedly',
+};
+
+/** Resume the projects that a stop or crash of the office paused, no others. */
+async function resumeAll(context: CommandContext): Promise<Outcome> {
+  const named = ({ id, name }: Project) => `${name ?? 'Unnamed'} (${id})`;
+  const paused = (await listProjects(context.client)).filter(
+    p => p.status === 'paused'
+  );
+  const wanted = paused.filter(p => p.pauseReason === 'recovered_after_crash');
+  const left = paused
+    .filter(p => !wanted.includes(p))
+    .map(p => ({ ...p, why: STAYS_PAUSED[p.pauseReason ?? 'user'] }));
+  const stays = left.map(p => `Stays paused: ${named(p)}, as ${p.why}.`);
+  const leftData = left.map(({ id, name, why }) => ({ id, name, why }));
+  if (wanted.length === 0) {
+    return {
+      data: { resumed: [], left: leftData, failed: [] },
+      text: [
+        'No project was paused by a stop or crash of the office.',
+        ...stays,
+      ],
+    };
+  }
+  const them = wanted.length === 1 ? 'project' : `${wanted.length} projects`;
+  return context.ifConfirmed(
+    `resume ${them}, which use their models again: ${wanted.map(named).join(', ')}`,
+    async () => {
+      const resumed: { id: string; name?: string | undefined }[] = [];
+      const failed: { id: string; name?: string | undefined; error: string }[] =
+        [];
+      for (const { id, name } of wanted) {
+        try {
+          await context.client.postProjectsByIdResume(id);
+          resumed.push({ id, name });
+        } catch (error) {
+          // It says why; the others can go on
+          if (!(error instanceof ApiRequestError)) throw error;
+          failed.push({ id, name, error: error.message });
+        }
+      }
+      return {
+        data: { resumed, left: leftData, failed },
+        text: [
+          ...resumed.map(p =>
+            chalk.green(`Resumed: ${p.name ?? 'Unnamed'} (${p.id}).`)
+          ),
+          ...failed.map(p =>
+            chalk.red(
+              `Not resumed: ${p.name ?? 'Unnamed'} (${p.id}): ${p.error}`
+            )
+          ),
+          ...stays,
+        ],
+        ...(failed.length === 0 ? {} : { exitCode: EXIT.conflict }),
       };
     }
   );
@@ -469,26 +540,44 @@ export function registerProjectCommands(program: Command, run: Runner) {
     );
 
   for (const [verb, description, done, act] of ACTIONS) {
-    project
+    const command = project
       .command(verb)
       .description(description)
       .argument('[id]', ID_ARGUMENT)
       .action(
-        run.action(async (context: CommandContext, id: string | undefined) => {
-          const projectId = await context.requireProject(id);
-          const perform = async () => ({
-            data: await act(context.client, projectId),
-            text: chalk.green(`Project ${projectId} ${done}.`),
-          });
-          if (verb !== 'delete' && verb !== 'cancel') return perform();
-          const { name, status } =
-            await context.client.getProjectsById(projectId);
-          return context.ifConfirmed(
-            `${verb} project ${name ?? projectId} (${status})`,
-            perform
-          );
-        })
+        run.action(
+          async (
+            context: CommandContext,
+            id: string | undefined,
+            { all }: { all?: boolean }
+          ) => {
+            if (all === true) {
+              if (id !== undefined) {
+                throw new UsageError('Give either a project or --all');
+              }
+              return resumeAll(context);
+            }
+            const projectId = await context.requireProject(id);
+            const perform = async () => ({
+              data: await act(context.client, projectId),
+              text: chalk.green(`Project ${projectId} ${done}.`),
+            });
+            if (verb !== 'delete' && verb !== 'cancel') return perform();
+            const { name, status } =
+              await context.client.getProjectsById(projectId);
+            return context.ifConfirmed(
+              `${verb} project ${name ?? projectId} (${status})`,
+              perform
+            );
+          }
+        )
       );
+    if (verb === 'resume') {
+      command.option(
+        '--all',
+        'Every project that a stop or crash of the office paused; not those you paused, or that a budget or a restore did'
+      );
+    }
   }
 
   project

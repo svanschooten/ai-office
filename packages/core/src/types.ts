@@ -197,6 +197,11 @@ export interface InboxItem {
  * `connect_provider`: no backend answers. `connect_search`: `web_search`
  * doesn't work. `restart`: settings wait for one.
  * `continue_job`: its small job stopped, and waits for the user.
+ * `go_on_project`: its project is paused.
  */
 export type InboxAction =
-  'connect_provider' | 'connect_search' | 'restart' | 'continue_job';
+  | 'connect_provider'
+  | 'connect_search'
+  | 'restart'
+  | 'continue_job'
+  | 'go_on_project';

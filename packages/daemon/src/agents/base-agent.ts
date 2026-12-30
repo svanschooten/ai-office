@@ -359,7 +359,7 @@ export abstract class BaseAgent implements ScheduledAgent {
    * the agent's own). A call in a turn uses the turn's slot; a `background`
    * call waits for its own.
    */
-  protected callModel<T>(
+  protected async callModel<T>(
     call: (feedback: string | undefined, meter: CallMeter) => Promise<T>,
     options: ModelCallOptions<T> = {}
   ): Promise<T> {
@@ -432,7 +432,8 @@ export abstract class BaseAgent implements ScheduledAgent {
         if (held === undefined) permit.release();
       }
     };
-    return runModelCall({
+    const { waits } = this.scheduler;
+    const result = await runModelCall({
       backend: model.backend,
       model: model.id,
       attempt,
@@ -440,6 +441,8 @@ export abstract class BaseAgent implements ScheduledAgent {
       mayRetry: options.mayRetry,
       policy: this.scheduler.retryPolicy,
       signal,
+      isAway: async failure =>
+        (await waits?.isAway(model.backend, failure, signal)) ?? false,
       onBackendFault: failure => {
         // Refused with a key that was replaced meanwhile: the next try has
         // the new one, and nobody needs to be paused
@@ -452,6 +455,8 @@ export abstract class BaseAgent implements ScheduledAgent {
         this.scheduler.faults.report(model.backend, model.id, failure);
       },
     });
+    waits?.worked(model.backend);
+    return result;
   }
 
   /** Throws when this model may not get the text of a project in the call. */

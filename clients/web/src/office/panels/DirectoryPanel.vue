@@ -6,6 +6,9 @@ import { useArrivals, useStatus } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import RelTime from '@/components/RelTime.vue';
 import StateBadge from '@/components/StateBadge.vue';
+import { waitsOf } from '@/lib/backends';
+import { dateTime } from '@/lib/format';
+import ResumeAll from '@/components/project/ResumeAll.vue';
 import { projectLook, roomWait, workerLook } from '@/lib/states';
 import { passerOf } from '../behaviour';
 import { byState, type Building, type Floor } from '../model';
@@ -32,6 +35,11 @@ const office = computed(() => {
   const { running, standing, waiting, faults } = s.scheduler;
   const out = faults.filter(f => f.resumedAt === undefined).map(f => f.backend);
   if (out.length > 0) return { text: `Open, but ${[...new Set(out)].join(', ')} can’t be used now.`, tone: 'warn' };
+  const away = waitsOf(s);
+  if (away.length > 0) {
+    const since = away.map(w => `${w.backend}, which can’t be reached since ${dateTime(w.since)}`).join(', and ');
+    return { text: `Open, and waiting for ${since}. Who uses it goes on by themselves once it answers.`, tone: 'warn' };
+  }
   const room = roomWait(s);
   const full = room === undefined ? '' : ` ${room.count} waiting for room on this PC: ${room.why}`;
   // A daemon before 0.3.0 doesn't tell which turns stand still
@@ -43,6 +51,7 @@ const office = computed(() => {
 <template>
   <ErrorNote :error="status.error.value" />
   <p v-if="office" class="note" :class="`tone-${office.tone}`">{{ office.text }}</p>
+  <ResumeAll />
   <ul class="floors">
     <li v-for="floor in floors" :key="floor.id">
       <button type="button" class="line" @click="emit('go', floor.id)">

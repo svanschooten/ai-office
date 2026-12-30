@@ -765,6 +765,7 @@ export type InboxItem = {
     | 'connect_search'
     | 'restart'
     | 'continue_job'
+    | 'go_on_project'
     | undefined;
   createdAt: string;
 };
@@ -1112,6 +1113,11 @@ export type OfficeStatus = {
       };
       since: string;
       resumedAt?: string | undefined;
+    }>;
+    unreachable: Array<{
+      backend: string;
+      since: string;
+      error: string;
     }>;
     queuedProjects: Array<string>;
   };

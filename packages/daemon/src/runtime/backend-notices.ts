@@ -3,8 +3,9 @@ import type { EventSink } from '@svanschooten/ai-office-core/events';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import type { MessageRepository } from '../store/repositories/messages';
 import type { BackendFault } from './backend-faults';
+import type { BackendWait } from './backend-waits';
 import { emitSafely } from './event-bus';
-import { notifyUserOnce } from './user-notices';
+import { notifyUser, notifyUserOnce } from './user-notices';
 
 /** A notice about the same fault is not repeated for this long. */
 const REPEAT_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -55,4 +56,25 @@ export function reportBackendFault(
       ? fault.resumedAt
       : dayAgo
   );
+}
+
+/** Tell the user that work waits for a server that can't be reached. */
+export function tellOfWait(
+  messages: Pick<MessageRepository, 'insert' | 'onNotice'>,
+  { backend, since, error }: BackendWait
+): Promise<void> {
+  return notifyUser(messages, {
+    notify: {
+      kind: 'problems',
+      text: `Backend ${backend} can't be reached, and its agents wait`,
+    },
+    subject: `Waiting for backend ${backend}`,
+    markdown:
+      `Backend ${backend} can't be reached since ${since}:` +
+      `\n\n${fenced(error)}\n\nThe agents that use it wait, and go on by ` +
+      'themselves once it answers. Check that the server runs and that this ' +
+      'PC has a network. If its address is wrong, change it: ' +
+      `\`ai-office backend update ${backend} --url <address>\`.`,
+    metadata: { waitsForBackend: backend },
+  });
 }

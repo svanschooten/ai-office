@@ -23,7 +23,11 @@ import type { NotificationText } from '@svanschooten/ai-office-core/notification
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { emitSafely } from './event-bus';
 import { notifyUser, UserNotice } from './user-notices';
-import { BackendUnavailableError, ModelCallError } from './model-errors';
+import {
+  BackendAwayError,
+  BackendUnavailableError,
+  ModelCallError,
+} from './model-errors';
 import { INTERRUPTED, TurnInterrupted, isUrgent } from './interrupts';
 import { BudgetExhaustedError } from './budget-service';
 import { TextRuleError } from './text-rules';
@@ -430,7 +434,8 @@ export class TurnRunner {
         signal?.aborted === true ||
         error instanceof TurnInterrupted ||
         error instanceof BudgetExhaustedError ||
-        error instanceof TextRuleError
+        error instanceof TextRuleError ||
+        error instanceof BackendAwayError
       ) {
         // Stopped part way: the next turn is told to check what was done
         await this.postponeTurn(agent, turn, INTERRUPTED);
