@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { Command } from 'commander';
+import { Argument, Command, InvalidArgumentError } from 'commander';
 import chalk from 'chalk';
 import { ApiRequestError } from '@svanschooten/ai-office-contract';
 import type { Backup, CheckedBackup } from '../api/client';
@@ -8,13 +8,20 @@ import { CommandContext } from '../context';
 import { UsageError } from '../errors';
 import { printable } from '../format';
 
+function wholeNumber(value: string): number {
+  if (!/^\d{1,4}$/.test(value)) {
+    throw new InvalidArgumentError('Not a whole number.');
+  }
+  return Number(value);
+}
+
 const size = (bytes: number) =>
   bytes < 1e6
     ? `${Math.ceil(bytes / 1000)} kB`
     : `${(bytes / 1e6).toFixed(1)} MB`;
 
 const line = (backup: Backup) =>
-  `${chalk.cyan(printable(backup.name))}  ${new Date(backup.madeAt).toLocaleString()}  ${size(backup.bytes)}`;
+  `${chalk.cyan(printable(backup.name))}  ${new Date(backup.madeAt).toLocaleString()}  ${size(backup.bytes)}${backup.own ? '' : '  of another office'}`;
 
 function contents(backup: CheckedBackup): string[] {
   const { keys, projects } = backup;
@@ -68,7 +75,72 @@ async function setFolder(context: CommandContext, given: string) {
     data: { folder },
     text: [
       chalk.green(`Backups go to ${printable(folder)}`),
-      'Make one with: ai-office backup make',
+      'The office makes one each day from now on. Make one now with: ai-office backup make',
+    ],
+  };
+}
+
+interface KeepOptions {
+  days?: number;
+  weeks?: number;
+  months?: number;
+  years?: number;
+}
+
+function kept(settings: {
+  keep: string;
+  last: number;
+  days: number;
+  weeks: number;
+  months: number;
+  years: number;
+}): string {
+  if (settings.keep === 'last') return `The last ${settings.last} are kept.`;
+  if (settings.keep === 'spread') {
+    return 'Kept are one for each of the last 7 days and the last 12 months, and one for each year.';
+  }
+  const { days, weeks, months, years } = settings;
+  return `Kept is one for each of the last ${days} days, ${weeks} weeks, ${months} months and ${years} years.`;
+}
+
+async function keep(
+  context: CommandContext,
+  rule: string | undefined,
+  count: number | undefined,
+  options: KeepOptions
+) {
+  const given = Object.keys(options).length > 0;
+  if (given && rule !== 'custom') {
+    throw new UsageError(
+      '--days, --weeks, --months and --years go with custom'
+    );
+  }
+  if ((count === undefined) === (rule === 'last')) {
+    throw new UsageError(
+      rule === 'last' ? 'Say how many: last 7' : 'A number goes with last only'
+    );
+  }
+  const { settings } =
+    rule === undefined
+      ? await context.client.getSettings()
+      : await context.client.patchSettings({
+          backups: {
+            keep: rule as 'spread' | 'last' | 'custom',
+            ...(count === undefined ? {} : { last: count }),
+            // What isn't named is not kept, whatever it was before
+            ...(rule === 'custom' && given
+              ? { days: 0, weeks: 0, months: 0, years: 0, ...options }
+              : {}),
+          },
+        });
+  const { folder: _folder, ...data } = settings.backups;
+  return {
+    data,
+    text: [
+      kept(settings.backups),
+      ...(rule === undefined
+        ? []
+        : ['Older ones go when the next backup is made.']),
     ],
   };
 }
@@ -118,6 +190,26 @@ export function registerBackupCommands(program: Command, run: Runner) {
     );
 
   backup
+    .command('keep')
+    .description('Show or choose which backups are kept')
+    .addArgument(
+      new Argument(
+        '[rule]',
+        'spread: days, then months, then years; last: the newest ones; custom: your own numbers'
+      ).choices(['spread', 'last', 'custom'])
+    )
+    .argument('[count]', 'With last: how many', wholeNumber)
+    .option(
+      '--days <n>',
+      'With custom: for how many days one each',
+      wholeNumber
+    )
+    .option('--weeks <n>', 'The same for weeks', wholeNumber)
+    .option('--months <n>', 'The same for months', wholeNumber)
+    .option('--years <n>', 'The same for years', wholeNumber)
+    .action(run.action(keep));
+
+  backup
     .command('make')
     .description('Make a backup now, while the office runs, and check it')
     .action(
@@ -125,7 +217,13 @@ export function registerBackupCommands(program: Command, run: Runner) {
         const data = await context.client.postBackups();
         return {
           data,
-          text: [chalk.green('Made and checked:'), ...contents(data)],
+          text: [
+            chalk.green('Made and checked:'),
+            ...contents(data),
+            ...(data.removed.length === 0
+              ? []
+              : [`Removed, as not to be kept: ${data.removed.join(', ')}`]),
+          ],
         };
       })
     );

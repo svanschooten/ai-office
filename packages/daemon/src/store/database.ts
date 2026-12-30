@@ -4,6 +4,7 @@ import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { DatabaseError } from '@svanschooten/ai-office-core/errors';
 import { MIGRATIONS, Migration } from './migrations';
+import { copyBeforeUpgrade, upgradeDone } from './upgrade-copy';
 
 /** How long a statement waits for a lock another process holds. */
 const BUSY_TIMEOUT = 'PRAGMA busy_timeout=5000';
@@ -158,9 +159,22 @@ export class Database implements Executor {
       });
       return;
     }
+    const onDisk = this.file !== ':memory:';
+    if (onDisk && current < latest) {
+      await copyBeforeUpgrade(this.file, current, () => this.foldLog());
+    }
     for (const migration of migrations) {
       if (migration.version <= current) continue;
       await this.transaction(tx => applyMigration(tx, migration));
+    }
+    if (onDisk) upgradeDone(this.file);
+  }
+
+  /** Put all of the log beside the file into it. */
+  private async foldLog(): Promise<void> {
+    const result = await this.execute('PRAGMA wal_checkpoint(TRUNCATE)');
+    if (Number(result.rows[0]?.['busy'] ?? 0) !== 0) {
+      throw new Error('another program is using the database');
     }
   }
 

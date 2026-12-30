@@ -309,9 +309,16 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office backup folder /mnt/backup/ai-office',
     'ai-office backup folder --off',
   ],
+  'backup keep': [
+    'ai-office backup keep spread',
+    'ai-office backup keep last 7',
+    'ai-office backup keep custom --days 14 --months 6',
+  ],
   'backup make': ['ai-office backup make'],
   'backup list': ['ai-office backup list'],
-  'backup check': ['ai-office backup check ai-office-2026-12-30T214500Z.db.gz'],
+  'backup check': [
+    'ai-office backup check ai-office-3f9a00aa-2026-12-30T214500Z.db.gz',
+  ],
   'lesson list': ['ai-office lesson list --position coder'],
   'lesson proposals': ['ai-office lesson proposals --project <id>'],
   'lesson approve': [

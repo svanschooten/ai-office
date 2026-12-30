@@ -13,6 +13,7 @@ import {
 } from '@svanschooten/ai-office-core/config/positions';
 import type { TemplateChange } from '@svanschooten/ai-office-core/config/template-registry';
 import { Backups } from './runtime/backup/backups';
+import { DailyBackups } from './runtime/backup/daily';
 import { diagnose } from './doctor';
 import { fenced } from '@svanschooten/ai-office-core/checks';
 import { resolvePath } from '@svanschooten/ai-office-core/paths';
@@ -769,6 +770,27 @@ export function createOffice(
     }
   };
 
+  const officeBackups = new Backups({
+    paths,
+    settings: () => global.backups,
+    office: () => officeId(database.state, paths.home),
+    keys: () => config.secrets.held(),
+  });
+  const dailyBackups = new DailyBackups({
+    backups: officeBackups,
+    works: () => closeNotices('backup'),
+    failed: why =>
+      notifyUserUnlessOpen(
+        database.messages,
+        {
+          notify: { kind: 'problems', text: "Today's backup was not made" },
+          subject: "Today's backup was not made",
+          markdown: `The office tries again every hour, and this message goes when it works.\n\n${fenced(why)}\n\nTo use another folder: \`ai-office backup folder <folder>\`, or in the web UI under Settings, Office.`,
+          metadata: { backup: true },
+        },
+        'backup'
+      ),
+  });
   let started = false;
   let stopping: Promise<void> | undefined;
   /** The next look for a backend, while none answers. */
@@ -785,6 +807,7 @@ export function createOffice(
         },
       ],
       ['stop looking for stalled projects', () => stalls.close()],
+      ['stop making backups', () => dailyBackups.close()],
       ['stop starting routines', () => ceo.routines.close()],
       ['stop watching the settings', () => reloader.close()],
       ['stop watching the positions', () => templates.close()],
@@ -871,11 +894,7 @@ export function createOffice(
       usage: budgets,
       events,
       shutdownSeconds: () => global.shutdown.timeout_seconds,
-      backups: new Backups({
-        paths,
-        folder: () => global.backups.folder,
-        keys: () => config.secrets.held(),
-      }),
+      backups: officeBackups,
       logsDir: paths.logsDir,
       diagnose: () => diagnose({ home: paths.home, execution: ceo, database }),
     },
@@ -927,6 +946,7 @@ export function createOffice(
       await auth.tokens.bootstrap(credentialsFile(paths.home));
       watchFiles();
       await serve();
+      dailyBackups.start();
       options.running?.(global);
       if (options.serverUndone === true) {
         await notifyUser(database.messages, {

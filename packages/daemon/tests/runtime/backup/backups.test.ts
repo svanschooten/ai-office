@@ -30,7 +30,8 @@ beforeEach(async () => {
   now = new Date('2026-12-30T21:45:00Z');
   backups = new Backups({
     paths: config.paths,
-    folder: () => folder,
+    settings: () => ({ ...config.global.backups, folder }),
+    office: async () => '3f9a00aa77',
     keys: () => config.secrets.held(),
     now: () => now,
   });
@@ -64,15 +65,17 @@ describe('Backups', () => {
     const backup = await made;
 
     expect(backup).toMatchObject({
-      name: 'ai-office-2026-12-30T214500Z.db.gz',
+      name: 'ai-office-3f9a00aa-2026-12-30T214500Z.db.gz',
       madeAt: '2026-12-30T21:45:00.000Z',
       usable: true,
     });
     expect(backup.projects).toContainEqual({ name: 'p1', folder: '/work/p1' });
-    expect(backups.list().items).toEqual([
-      { name: backup.name, madeAt: backup.madeAt, bytes: backup.bytes },
+    const { name, madeAt, bytes, removed, ...rest } = backup;
+    expect(removed).toEqual([]);
+    expect((await backups.list()).items).toEqual([
+      { name, madeAt, bytes, own: true },
     ]);
-    expect(await backups.check(backup.name)).toEqual(backup);
+    expect(await backups.check(name)).toEqual({ name, madeAt, bytes, ...rest });
     // Nothing half done is left beside it
     expect(fs.readdirSync(folder!)).toEqual([backup.name]);
   });
@@ -205,7 +208,27 @@ describe('Backups', () => {
     await expect(backups.make()).rejects.toThrow('Is its disk connected?');
     expect(fs.existsSync(folder!)).toBe(false);
     folder = undefined;
-    expect(backups.list()).toEqual({ folder: undefined, items: [] });
+    expect(await backups.list()).toEqual({ folder: undefined, items: [] });
     await expect(backups.make()).rejects.toThrow('No folder is set');
+  });
+
+  it('removes what is not to be kept, but nothing it did not make', async () => {
+    const others = [
+      'ai-office-00000000-2020-01-01T000000Z.db.gz',
+      'ai-office-3f9a00aa-2020-01-01T000000Z.db.gz.partial',
+      'holiday.jpg',
+    ];
+    for (const name of others) fs.writeFileSync(path.join(folder!, name), 'x');
+    config.global.backups = { ...config.global.backups, keep: 'last', last: 2 };
+    const made: string[] = [];
+    for (let day = 1; day <= 3; day++) {
+      now = new Date(Date.UTC(2026, 11, day, 12));
+      const { name, removed } = await backups.make();
+      expect(removed).toEqual(day === 3 ? [made[0]] : []);
+      made.push(name);
+    }
+    expect(fs.readdirSync(folder!).sort()).toEqual(
+      [...others, ...made.slice(1)].sort()
+    );
   });
 });

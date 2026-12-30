@@ -39,7 +39,7 @@ Goal: a broken disk or a bad upgrade costs you a day at most.
 
 - [x] [Backup: decide what is in it](tickets/27-backup-decisions.md)
 - [x] [Make, list and check a backup](tickets/27-backup-make.md)
-- [ ] [Backups by themselves](tickets/27-backup-by-itself.md)
+- [x] [Backups by themselves](tickets/27-backup-by-itself.md)
 - [ ] [Restore a backup](tickets/27-restore.md)
 - [ ] [Backups in the web UI and the building](tickets/27-backup-web-and-building.md)
 - [ ] [A guide for backups](tickets/27-backup-guide.md)
@@ -59,7 +59,7 @@ Goal: whatever a model tries, it stays in its project.
 Goal: it doesn't get in the way of your PC, and you see what is wrong, also on your phone.
 
 - [ ] [Limits for the PC](tickets/29-pc-limits.md)
-- [ ] [More in the doctor](tickets/29-doctor.md)
+- [x] [More in the doctor](tickets/29-doctor.md)
 - [ ] [Health in the web UI and the building](tickets/29-health.md)
 - [ ] [What credit is left, per backend](tickets/29-credit-left.md)
 - [ ] [What happens when the PC, WSL or a model stops](tickets/29-when-things-stop.md)

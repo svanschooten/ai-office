@@ -15742,6 +15742,81 @@
                                 "type": "null"
                               }
                             ]
+                          },
+                          "keep": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "spread",
+                                  "last",
+                                  "custom"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "last": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "days": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "weeks": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "months": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "years": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
                           }
                         },
                         "additionalProperties": false
@@ -16692,7 +16767,7 @@
       },
       "post": {
         "operationId": "postBackups",
-        "summary": "Make a backup now, and check it",
+        "summary": "Make a backup now, check it, and remove those not to be kept any more",
         "tags": [
           "Backups"
         ],
@@ -16714,7 +16789,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CheckedBackup"
+                  "$ref": "#/components/schemas/MadeBackup"
                 }
               }
             }
@@ -17199,12 +17274,16 @@
           },
           "bytes": {
             "type": "number"
+          },
+          "own": {
+            "type": "boolean"
           }
         },
         "required": [
           "name",
           "madeAt",
-          "bytes"
+          "bytes",
+          "own"
         ],
         "additionalProperties": false
       },
@@ -17915,6 +17994,9 @@
           "bytes": {
             "type": "number"
           },
+          "own": {
+            "type": "boolean"
+          },
           "office": {
             "type": "string"
           },
@@ -17953,6 +18035,7 @@
           "name",
           "madeAt",
           "bytes",
+          "own",
           "office",
           "usable",
           "files",
@@ -19370,6 +19453,75 @@
         "required": [
           "lines",
           "cursor"
+        ],
+        "additionalProperties": false
+      },
+      "MadeBackup": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "madeAt": {
+            "type": "string"
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "own": {
+            "type": "boolean"
+          },
+          "office": {
+            "type": "string"
+          },
+          "usable": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "number"
+          },
+          "keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "folder": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "folder"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "removed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "madeAt",
+          "bytes",
+          "own",
+          "office",
+          "usable",
+          "files",
+          "keys",
+          "projects",
+          "removed"
         ],
         "additionalProperties": false
       },
@@ -22703,8 +22855,61 @@
                     "description": "Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in the office's own folder or a project's. Unset, no backups are made.",
                     "type": "string",
                     "minLength": 1
+                  },
+                  "keep": {
+                    "default": "spread",
+                    "description": "Which to keep. spread: one for each of the last 7 days and the last 12 months, and one for each year. last: the newest ones. custom: your own numbers of days, weeks, months and years.",
+                    "type": "string",
+                    "enum": [
+                      "spread",
+                      "last",
+                      "custom"
+                    ]
+                  },
+                  "last": {
+                    "default": 7,
+                    "description": "How many to keep, with last",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000
+                  },
+                  "days": {
+                    "default": 7,
+                    "description": "For how many days to keep one each, with custom",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000
+                  },
+                  "weeks": {
+                    "default": 0,
+                    "description": "For how many weeks to keep one each, with custom",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000
+                  },
+                  "months": {
+                    "default": 12,
+                    "description": "For how many months to keep one each, with custom",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000
+                  },
+                  "years": {
+                    "default": 10,
+                    "description": "For how many years to keep one each, with custom",
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000
                   }
                 },
+                "required": [
+                  "keep",
+                  "last",
+                  "days",
+                  "weeks",
+                  "months",
+                  "years"
+                ],
                 "additionalProperties": false
               },
               "git": {

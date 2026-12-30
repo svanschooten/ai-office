@@ -2838,13 +2838,14 @@ Usage: ai-office backup [options] [command]
 Copies of the office, to restore it from
 
 Options:
-  -h, --help                 display help for command
+  -h, --help                     display help for command
 
 Commands:
-  folder [options] [folder]  Show or choose the folder for backups
-  make                       Make a backup now, while the office runs, and check it
-  list                       List the backups, newest first
-  check <backup>             Read a backup whole, and say what is in it
+  folder [options] [folder]      Show or choose the folder for backups
+  keep [options] [rule] [count]  Show or choose which backups are kept
+  make                           Make a backup now, while the office runs, and check it
+  list                           List the backups, newest first
+  check <backup>                 Read a backup whole, and say what is in it
 
 Examples:
   $ ai-office backup make
@@ -2868,6 +2869,31 @@ Options:
 Examples:
   $ ai-office backup folder /mnt/backup/ai-office
   $ ai-office backup folder --off
+```
+
+## ai-office backup keep
+
+```text
+Usage: ai-office backup keep [options] [rule] [count]
+
+Show or choose which backups are kept
+
+Arguments:
+  rule          spread: days, then months, then years; last: the newest ones; custom: your
+                own numbers (choices: "spread", "last", "custom")
+  count         With last: how many
+
+Options:
+  --days <n>    With custom: for how many days one each
+  --weeks <n>   The same for weeks
+  --months <n>  The same for months
+  --years <n>   The same for years
+  -h, --help    display help for command
+
+Examples:
+  $ ai-office backup keep spread
+  $ ai-office backup keep last 7
+  $ ai-office backup keep custom --days 14 --months 6
 ```
 
 ## ai-office backup make
@@ -2912,7 +2938,7 @@ Options:
   -h, --help  display help for command
 
 Examples:
-  $ ai-office backup check ai-office-2026-12-30T214500Z.db.gz
+  $ ai-office backup check ai-office-3f9a00aa-2026-12-30T214500Z.db.gz
 ```
 
 ## ai-office git

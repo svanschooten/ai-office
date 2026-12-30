@@ -312,7 +312,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /backups` | The backups in the folder for them, newest first | `admin` |  |
-| `POST /backups` | Make a backup now, and check it | `admin` |  |
+| `POST /backups` | Make a backup now, check it, and remove those not to be kept any more | `admin` |  |
 | `POST /backups/check` | Read a backup whole, and say what is in it | `admin` | `name` |
 
 ## web-search

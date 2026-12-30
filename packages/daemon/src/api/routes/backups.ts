@@ -4,7 +4,11 @@
  */
 import { z } from 'zod';
 import { route, type Route } from '../route';
-import { BackupResource, CheckedBackupResource } from '../schemas/resources';
+import {
+  BackupResource,
+  CheckedBackupResource,
+  MadeBackupResource,
+} from '../schemas/resources';
 import type { ApiDeps } from './deps';
 
 const tag = 'Backups';
@@ -27,11 +31,12 @@ export function backupRoutes(deps: ApiDeps): Route[] {
     route({
       method: 'post',
       path: '/backups',
-      summary: 'Make a backup now, and check it',
+      summary:
+        'Make a backup now, check it, and remove those not to be kept any more',
       tag,
       access: 'admin',
       status: 201,
-      response: CheckedBackupResource,
+      response: MadeBackupResource,
       handler: () => deps.backups.make(),
     }),
     route({

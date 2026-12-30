@@ -1289,6 +1289,8 @@ const BackupFields = {
   name: z.string(),
   madeAt: z.string(),
   bytes: z.number(),
+  /** Whether this office made it. */
+  own: z.boolean(),
 };
 
 /** A backup in the folder for them (ADR-037). */
@@ -1312,6 +1314,11 @@ export const CheckedBackupResource = z
     ),
   })
   .meta({ id: 'CheckedBackup' });
+
+export const MadeBackupResource = CheckedBackupResource.extend({
+  /** The older ones that were not to be kept any more. */
+  removed: z.array(z.string()),
+}).meta({ id: 'MadeBackup' });
 
 export const MemoryFactResource = z
   .object({

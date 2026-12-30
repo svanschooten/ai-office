@@ -61,6 +61,7 @@ export type Backup = {
   name: string;
   madeAt: string;
   bytes: number;
+  own: boolean;
 };
 
 export type Benchmark = {
@@ -263,6 +264,7 @@ export type CheckedBackup = {
   name: string;
   madeAt: string;
   bytes: number;
+  own: boolean;
   office: string;
   usable: boolean;
   files: number;
@@ -775,6 +777,22 @@ export type LogEntry = {
 export type Logs = {
   lines: Array<string>;
   cursor: string;
+};
+
+export type MadeBackup = {
+  name: string;
+  madeAt: string;
+  bytes: number;
+  own: boolean;
+  office: string;
+  usable: boolean;
+  files: number;
+  keys: Array<string>;
+  projects: Array<{
+    name?: string | undefined;
+    folder: string;
+  }>;
+  removed: Array<string>;
 };
 
 export type McpConnection = {
@@ -1638,6 +1656,18 @@ export type Settings = {
     backups: {
       /** Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in the office's own folder or a project's. Unset, no backups are made. */
       folder?: string | undefined;
+      /** Which to keep. spread: one for each of the last 7 days and the last 12 months, and one for each year. last: the newest ones. custom: your own numbers of days, weeks, months and years. */
+      keep: 'spread' | 'last' | 'custom';
+      /** How many to keep, with last */
+      last: number;
+      /** For how many days to keep one each, with custom */
+      days: number;
+      /** For how many weeks to keep one each, with custom */
+      weeks: number;
+      /** For how many months to keep one each, with custom */
+      months: number;
+      /** For how many years to keep one each, with custom */
+      years: number;
     };
     git: {
       /** Say below the message of a commit how the office made it */
@@ -3657,6 +3687,12 @@ export type PatchSettingsBody = {
   backups?:
     | {
         folder?: string | null | undefined;
+        keep?: 'spread' | 'last' | 'custom' | null | undefined;
+        last?: number | null | undefined;
+        days?: number | null | undefined;
+        weeks?: number | null | undefined;
+        months?: number | null | undefined;
+        years?: number | null | undefined;
       }
     | null
     | undefined;
@@ -3818,7 +3854,7 @@ export type GetBackupsResponse = {
   items: Array<Backup>;
 };
 
-export type PostBackupsResponse = CheckedBackup;
+export type PostBackupsResponse = MadeBackup;
 
 export type PostBackupsCheckBody = {
   name: string;
@@ -6069,7 +6105,7 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('GET', `/backups`, { ...options, route: '/backups' });
   }
 
-  /** Make a backup now, and check it */
+  /** Make a backup now, check it, and remove those not to be kept any more */
   postBackups(options: RequestOptions = {}): Promise<PostBackupsResponse> {
     return this.request('POST', `/backups`, { ...options, route: '/backups' });
   }

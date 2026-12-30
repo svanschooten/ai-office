@@ -334,6 +334,16 @@ export const PrivacyConfigSchema = z.object({
     ),
 });
 
+const keepCount = (count: number, period: string) =>
+  z
+    .number()
+    .int()
+    .min(0)
+    .max(1000)
+    .optional()
+    .default(count)
+    .describe(`For how many ${period} to keep one each, with custom`);
+
 // Backups (ADR-037, see src/runtime/backup/ in the daemon)
 export const BackupsConfigSchema = z.object({
   folder: z
@@ -343,6 +353,25 @@ export const BackupsConfigSchema = z.object({
     .describe(
       "Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in the office's own folder or a project's. Unset, no backups are made."
     ),
+  keep: z
+    .enum(['spread', 'last', 'custom'])
+    .optional()
+    .default('spread')
+    .describe(
+      'Which to keep. spread: one for each of the last 7 days and the last 12 months, and one for each year. last: the newest ones. custom: your own numbers of days, weeks, months and years.'
+    ),
+  last: z
+    .number()
+    .int()
+    .min(1)
+    .max(1000)
+    .optional()
+    .default(7)
+    .describe('How many to keep, with last'),
+  days: keepCount(7, 'days'),
+  weeks: keepCount(0, 'weeks'),
+  months: keepCount(12, 'months'),
+  years: keepCount(10, 'years'),
 });
 
 // Commits in your own git (ADR-035, see src/runtime/own-git/)

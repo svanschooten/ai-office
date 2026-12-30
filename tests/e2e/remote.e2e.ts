@@ -533,6 +533,7 @@ describe('the CLI against a remote office', () => {
     const folder = path.join(office.work, 'backups');
     fs.mkdirSync(folder);
     expect(await cli('backup', 'folder', folder, '--yes')).toEqual({ folder });
+    expect(await cli('backup', 'keep', 'last', '3')).toMatchObject({ last: 3 });
     const { name } = await cli('backup', 'make');
     expect((await cli('backup', 'list')).items).toMatchObject([{ name }]);
     expect(await cli('backup', 'check', name)).toMatchObject({ usable: true });

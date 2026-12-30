@@ -449,8 +449,14 @@ memory:                           # what it remembers of you is not here, but in
 privacy:
   text_rule: anywhere             # which models may get the text of a new project: anywhere, private or local
 
-backups: {}                       # made only once there is a folder for them
+backups:                          # one each day, once there is a folder for them
   # folder: /mnt/backup/ai-office # there already, such as on another disk; not in the office's folder or a project's
+  keep: spread                    # one for each of the last 7 days and 12 months, and each year; or last, or custom
+  last: 7                         # with last: how many
+  days: 7                         # with custom: for how many days one each, and so on
+  weeks: 0
+  months: 12
+  years: 10
 
 git:                              # commits of a project's work in your own git
   sign_off: true                  # say below the message how the office made it
