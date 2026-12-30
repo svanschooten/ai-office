@@ -56,7 +56,9 @@ const PATIENCE_MS = 3000;
 /** Some send a number as text, to keep all its digits. */
 const Amount = z
   .union([z.number(), z.string().regex(/^-?\d+(\.\d+)?$/)])
-  .transform(Number);
+  .transform(Number)
+  // Text can have more digits than a number
+  .pipe(z.number());
 
 interface Teller {
   name: string;
@@ -88,11 +90,15 @@ const TELLERS: Readonly<Record<string, Teller>> = {
     read: answer => {
       const { USD, DIEM, BUNDLED_CREDITS } =
         VeniceAnswer.parse(answer).data.balances;
-      return [
-        { amount: USD ?? 0, unit: 'USD' },
-        { amount: DIEM ?? 0, unit: 'DIEM', note: 'for today' },
-        { amount: BUNDLED_CREDITS ?? 0, unit: 'USD', note: 'from your plan' },
-      ].filter((a, i) => i === 0 || a.amount !== 0);
+      const told = [
+        { amount: USD, unit: 'USD' },
+        { amount: DIEM, unit: 'DIEM', note: 'for today' },
+        { amount: BUNDLED_CREDITS, unit: 'USD', note: 'from your plan' },
+      ].flatMap(({ amount, ...of }) =>
+        amount === undefined || amount === null ? [] : [{ amount, ...of }]
+      );
+      if (told.length === 0) throw new Error('no balance');
+      return told.filter((a, i) => i === 0 || a.amount !== 0);
     },
   },
   'openrouter.ai': {

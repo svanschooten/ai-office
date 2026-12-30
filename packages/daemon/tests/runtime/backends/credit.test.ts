@@ -134,17 +134,36 @@ describe('CreditReader', () => {
     expect(asked).toHaveLength(5);
   });
 
-  it.each([['a huge answer', balances(1, { more: 'x'.repeat(2_000_000) })]])(
-    'makes no amount of an odd answer: %s',
-    async (_, body) => {
+  it.each([
+    ['{}', '{"data":{"balances":{}}}'],
+    ['only null', balances(null, { DIEM: null })],
+    ['more digits than a number has', balances('9'.repeat(400))],
+    ['a huge answer', balances(1, { more: 'x'.repeat(2_000_000) })],
+  ])('makes no amount of an odd answer: %s', async (_, body) => {
+    reply = res => res.end(body);
+    expect(await reader.credit('venice')).toEqual({
+      state: 'unread',
+      problem: "Venice gave an answer that the office can't read.",
+      next_seconds: 300,
+    });
+  });
+
+  it('names only the credit that Venice tells, also when it is none', async () => {
+    const amounts = async (body: string) => {
       reply = res => res.end(body);
-      expect(await reader.credit('venice')).toEqual({
-        state: 'unread',
-        problem: "Venice gave an answer that the office can't read.",
-        next_seconds: 300,
-      });
-    }
-  );
+      vi.advanceTimersByTime(300_000);
+      return (await reader.credit('venice')).amounts;
+    };
+    const diem = (amount: number) => ({ amount, unit: 'DIEM', note: 'for today' }); // prettier-ignore
+    expect(await amounts(balances(null, { DIEM: 3 }))).toEqual([diem(3)]);
+    expect(await amounts(balances(null, { DIEM: 0 }))).toEqual([diem(0)]);
+    expect(await amounts(balances(0, { DIEM: 0 }))).toEqual([
+      { amount: 0, unit: 'USD' },
+    ]);
+    expect(await amounts(balances(-1.5))).toEqual([
+      { amount: -1.5, unit: 'USD' },
+    ]);
+  });
 
   it('follows no redirect with the key', async () => {
     reply = res => {
