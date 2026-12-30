@@ -9,6 +9,7 @@ import {
   type OfficeConfig,
 } from '@svanschooten/ai-office-core/config';
 import { Backups } from '../../../src/runtime/backup/backups';
+import { SIGN_INS } from '../../../src/store/backup-copy';
 import { OfficeDatabase } from '../../../src/store/office-database';
 
 const KEY = 'sk-canary-0123456789';
@@ -101,6 +102,21 @@ describe('Backups', () => {
     expect(live.filter(each => !copied.includes(each))).toEqual([
       'table libsql_vector_meta_shadow',
     ]);
+  });
+
+  // What refers to a row that isn't in the backup stops a restore
+  it('leaves out every table that refers to one it leaves out', async () => {
+    const { rows } = await database.db.execute(
+      `SELECT t.name AS name, f."table" AS refers
+       FROM sqlite_master t, pragma_foreign_key_list(t.name) f
+       WHERE t.type = 'table'`
+    );
+    expect(rows).toContainEqual({ name: 'phones', refers: 'auth_sessions' });
+    const copied = rows.filter(
+      ({ name, refers }) =>
+        SIGN_INS.includes(String(refers)) && !SIGN_INS.includes(String(name))
+    );
+    expect(copied).toEqual([]);
   });
 
   it('holds no key, wherever one can be, and says which are missing', async () => {
