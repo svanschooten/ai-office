@@ -698,6 +698,29 @@ describe.skipIf(!dockerAvailable)('ContainerRunner with docker', () => {
     expect(result.stderr).toMatch(/memory limit/);
   }, 120_000);
 
+  it('gets no more of the processor than its limit', async () => {
+    const small = new ContainerRunner(
+      'docker',
+      execConfig({ image: TEST_IMAGE, cpus: 0.2 })
+    );
+    const result = await small.run({
+      cmd: 'node',
+      args: [
+        '-e',
+        `const { readFileSync } = require('fs');
+         const start = Date.now();
+         while (Date.now() - start < 1000);
+         console.log(readFileSync('/sys/fs/cgroup/cpu.max', 'utf8').trim());
+         console.log(readFileSync('/sys/fs/cgroup/cpu.stat', 'utf8'));`,
+      ],
+      workspace,
+      timeoutMs: 60_000,
+    });
+    // What the kernel holds it to, and that it was held back
+    expect(result.stdout).toMatch(/^20000 100000\n/);
+    expect(result.stdout).toMatch(/^nr_throttled [1-9]/m);
+  }, 120_000);
+
   it('cannot move a folder with a protected path in it', async () => {
     const project = tempDir('container-move');
     try {
