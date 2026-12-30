@@ -430,7 +430,8 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
 
   /**
    * A small job goes on as a project: its worker leaves, and the CEO proposes
-   * a team. `note` is what the worker said last.
+   * a team. `note` is what the worker said last. Can be done again, when the
+   * office stopped half-way.
    */
   async becomeProject(
     project: Project,
@@ -446,14 +447,16 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       this.ctx.leaving.delete(id);
     }
     await writeInitialProjectDocument(project, note);
-    // As a new project has them
+    // As a new project has them. A job has none, so what is there was added here
+    const { checkpoints } = this.ctx.board;
     const defaults = this.ctx.globalConfig.checkpoints.default;
-    if ((await this.ctx.board.checkpoints.list(id)).length === 0) {
-      for (const checkpoint of defaults.map(checkpointOf)) {
-        await this.ctx.board.checkpoints.add(id, checkpoint);
-      }
+    const added = (await checkpoints.list(id)).length;
+    for (const checkpoint of defaults.slice(added).map(checkpointOf)) {
+      await checkpoints.add(id, checkpoint);
     }
-    await this.reEvaluateProject(id);
+    if (project.status === 'analyzing' && !(await this.hasQueuedAnalysis(id))) {
+      await this.reEvaluateProject(id);
+    }
     this.ctx.updateSubscriptions();
   }
 
@@ -1266,6 +1269,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
         await this.restoreWorkers(project);
         await this.requireManager(project);
         await this.ctx.jobs.carryOn(project);
+        await this.ctx.board.noteWaiting(project.id);
         await this.ctx.checkpoints.complete(project.id);
       } catch (error) {
         Logger.error(`Could not restore the team of project ${project.id}`, {

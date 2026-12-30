@@ -27,9 +27,11 @@ const positions = computed(() =>
   [...(known.data.value?.values() ?? [])].filter(p => p.role === 'worker').sort((a, b) => a.name.localeCompare(b.name))
 );
 const limits = computed(() => limitsOf(form.limits));
+/** The office takes a backend only with one of its models. */
+const needsModel = computed(() => form.backend !== '' && !form.model.trim());
 
 async function start() {
-  if (busy.value || limits.value.problem !== undefined) return;
+  if (busy.value || limits.value.problem !== undefined || needsModel.value) return;
   const accepted = accept();
   const chosen = Object.fromEntries(
     Object.entries({ name: form.name, position: form.position, backend: form.backend, model: form.model })
@@ -79,7 +81,7 @@ async function start() {
           <div class="field">
             <span class="label">Backend and model</span>
             <BackendSelect v-model="form.backend" label="Backend" none="As the position has it" @update:model-value="form.model = ''" />
-            <ModelSelect v-if="form.backend" v-model="form.model" :backend="form.backend" label="Model" none="As the position has it" />
+            <ModelSelect v-if="form.backend" v-model="form.model" :backend="form.backend" label="Model" />
           </div>
         </template>
         <LimitFields v-model="form.limits" label="What it may use (optional)" />
@@ -94,7 +96,7 @@ async function start() {
       <button
         class="button primary"
         type="submit"
-        :disabled="busy || !form.description.trim() || !form.rootDirectory.trim() || limits.problem !== undefined"
+        :disabled="busy || !form.description.trim() || !form.rootDirectory.trim() || limits.problem !== undefined || needsModel"
       >
         {{ held.length > 0 ? 'Use these files and start' : 'Start' }}
       </button>

@@ -24,6 +24,7 @@ const StartBody = z.strictObject({
   rootDirectory: z.string().min(1),
   /** The position of the worker who does it; `assistant` when unset. */
   position: z.string().min(1).optional(),
+  /** With `model`, or neither for the position's own. */
   backend: z.string().min(1).optional(),
   model: z.string().min(1).optional(),
   /** What it may use; `budgets.job` of the settings when unset. */

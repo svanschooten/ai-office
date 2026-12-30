@@ -95,6 +95,10 @@ describe('starting a small job', () => {
     expect(position!.findAll('option').map(o => o.text())).toEqual(['The assistant', 'Writer']);
     await position!.setValue('writer');
     await backend!.setValue('claude');
+    // The office refuses one without the other
+    await send(view);
+    expect(api.postJobs).not.toHaveBeenCalled();
+    expect(view.get('button[type="submit"]').attributes('disabled')).toBeDefined();
     await view.findAll('select')[2]!.setValue('haiku');
     const tokens = view.get('input[inputmode="numeric"]');
     await tokens.setValue('20.000');

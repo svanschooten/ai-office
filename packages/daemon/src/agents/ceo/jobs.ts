@@ -44,6 +44,8 @@ interface Hire {
 }
 
 const hireKey = (id: ProjectId) => `job:${id}`;
+/** Set while a job is made a project, with what its worker said last. */
+const toProjectKey = (id: ProjectId) => `to-project:${id}`;
 
 export class SmallJobs implements JobService, JobSteps, JobRecovery {
   constructor(
@@ -149,6 +151,13 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
       this.ctx.requireAwayFromOffice(project);
       this.projects.requireProjectFolder(project);
       const tasks = await this.ctx.office.getDatabase().tasks.list(id);
+      const note = tasks
+        .filter(
+          t => t.note !== undefined && t.noteBy?.startsWith('worker:') === true
+        )
+        .at(-1)?.note;
+      const { state } = this.ctx.office.getDatabase();
+      await state.set(toProjectKey(id), JSON.stringify({ note }));
       const { kind, budget } = project;
       // The job's budget is no measure for a team
       Object.assign(project, { kind: undefined, budget: undefined });
@@ -156,16 +165,39 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
         await this.ctx.office.lifecycle.project(project, 'to_project', 'user');
       } catch (error) {
         Object.assign(project, { kind, budget });
+        await state.set(toProjectKey(id), '');
         throw error;
       }
-      const note = tasks
-        .filter(
-          t => t.note !== undefined && t.noteBy?.startsWith('worker:') === true
-        )
-        .at(-1)?.note;
       await this.projects.becomeProject(project, note);
+      await state.set(toProjectKey(id), '');
       return project;
     });
+  }
+
+  /** The office stopped while a job was made a project: do what is left. */
+  async finishToProject(): Promise<void> {
+    const { office } = this.ctx;
+    const { state } = office.getDatabase();
+    for (const project of office.listProjects()) {
+      const stored = (await state.get(toProjectKey(project.id))) ?? '';
+      if (stored === '') continue;
+      const { status, pausedFrom } = project;
+      const at = status === 'paused' ? pausedFrom : status;
+      try {
+        // Still a job, or further on: nothing is left to do
+        if (project.kind !== 'job' && at === 'analyzing') {
+          const { note } = JSON.parse(stored) as { note?: string };
+          await this.ctx.serialize(() =>
+            this.projects.becomeProject(project, note)
+          );
+        }
+        await state.set(toProjectKey(project.id), '');
+      } catch (error) {
+        Logger.error(`Could not finish making job ${project.id} a project`, {
+          error: errorMessage(error),
+        });
+      }
+    }
   }
 
   async done(projectId: ProjectId): Promise<void> {
@@ -285,6 +317,13 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
     if (roleOf(position) !== 'worker') {
       throw new UnprocessableError(
         `"${id}" manages a team: choose a position that does the work itself`
+      );
+    }
+    // One without the other would pair a backend with a model it may not have
+    if ((params.backend === undefined) !== (params.model === undefined)) {
+      throw new ValidationError(
+        params.backend === undefined ? 'backend' : 'model',
+        "is missing: give both a backend and a model, or neither for the position's own"
       );
     }
     const { config } = this.ctx;
