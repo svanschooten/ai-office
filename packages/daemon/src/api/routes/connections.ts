@@ -125,9 +125,12 @@ export function connectionRoutes(deps: ApiDeps): Route[] {
       response: z.object({ services: z.array(ConnectionServiceResource) }),
       handler: () => ({
         services: CONNECTION_SERVICE_IDS.map(id => {
-          const { name, url, env, keysUrl, keyAdvice } =
-            CONNECTION_SERVICES[id];
+          const service = CONNECTION_SERVICES[id];
+          const { name, url, env, keysUrl, keyAdvice } = service;
           return {
+            ...('auth' in service
+              ? { sign_in: service.auth, client_set: deps.signIns.hasClient() }
+              : {}),
             id,
             name,
             url,
@@ -150,6 +153,13 @@ export function connectionRoutes(deps: ApiDeps): Route[] {
       status: 201,
       response: ConnectionResource,
       handler: ({ body }) => {
+        const known = body.service && CONNECTION_SERVICES[body.service];
+        if (known && 'auth' in known) {
+          throw new ValidationError(
+            'service',
+            `${known.name} signs in with Google: use POST /connections/sign-in`
+          );
+        }
         const url = body.url ?? CONNECTION_SERVICES[body.service!].url;
         const { username, password } = new URL(url);
         if (username !== '' || password !== '') {

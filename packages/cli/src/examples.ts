@@ -326,6 +326,8 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office connection add github --api-key -',
     'ai-office connection add gitlab --api-key-env GITLAB_TOKEN',
     'ai-office connection add notes --url http://192.168.1.20:8080/mcp --local',
+    'ai-office connection add gmail',
+    'ai-office connection add google-calendar --sending',
   ],
   'connection list': ['ai-office connection list'],
   'connection show': [
@@ -348,6 +350,8 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'connection take': ['ai-office connection take <id> github'],
   'connection web': ['ai-office connection web <id> off'],
   'connection log': ['ai-office connection log <id>'],
+  'connection sign-in': ['ai-office connection sign-in gmail'],
+  'connection forget-google': ['ai-office connection forget-google'],
   backend: ['ai-office backend list'],
   'backend list': ['ai-office backend list'],
   'backend connect': [

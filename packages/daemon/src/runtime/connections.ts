@@ -34,6 +34,11 @@ import type {
   ToolRecord,
 } from '../store/repositories/connections';
 import type { UserNotice } from './user-notices';
+import {
+  SignInNeededError,
+  type KeptSignIn,
+  type SignInKeeper,
+} from './google/keeper';
 
 /** A server, and the key for it. */
 export interface McpServer {
@@ -168,6 +173,8 @@ export interface ConnectionDeps {
   notify: (notice: UserNotice & { metadata: { connection: string } }) => void;
   /** Settle the notices about a connection. */
   settled: (connection: string) => void;
+  /** The connections that sign in with Google. */
+  signIns?: SignInKeeper;
   env?: NodeJS.ProcessEnv;
   clock?: () => number;
 }
@@ -214,6 +221,7 @@ export class Connections
     if ((await this.store.get(id)) !== undefined) throw taken();
     if (key === undefined) this.deps.secrets.removeConnectionKey(id);
     else this.deps.secrets.setConnectionKey(id, key);
+    this.deps.signIns?.drop(id);
     const at = new Date(this.now()).toISOString();
     const record = { id, url, local, keyEnv, checkedAt: at, createdAt: at };
     await this.store.add(record);
@@ -222,12 +230,53 @@ export class Connections
     return this.get(id);
   }
 
+  /** Add one that signed in: its tools are read with the token just got. */
+  async addSignedIn(
+    id: string,
+    url: string,
+    signIn: KeptSignIn
+  ): Promise<void> {
+    const tools = await this.deps.client.tools({
+      url,
+      local: false,
+      key: signIn.access.token,
+    });
+    if ((await this.store.get(id)) !== undefined) {
+      throw new ConflictError(`There is already a connection "${id}"`);
+    }
+    this.deps.secrets.removeConnectionKey(id);
+    this.deps.signIns!.keep(id, signIn);
+    const at = new Date(this.now()).toISOString();
+    const record = { id, url, local: false, checkedAt: at, createdAt: at };
+    await this.store.add(record);
+    await this.store.offer(record, tools, at);
+    await this.changed(id, 'added');
+  }
+
+  /** Signed in again: its tools and projects stay. */
+  async signedInAgain(id: string, signIn: KeptSignIn): Promise<void> {
+    const record = await this.record(id);
+    const tools = await this.deps.client.tools({
+      url: record.url,
+      local: record.local,
+      key: signIn.access.token,
+    });
+    await this.record(id);
+    this.deps.signIns!.keep(id, signIn);
+    await this.store.setProblem(id, undefined);
+    await this.took({ ...record, problem: undefined }, tools);
+    await this.changed(id, 'key');
+  }
+
   async setKey(
     id: string,
     { key, keyEnv }: { key?: string | undefined; keyEnv?: string | undefined }
   ): Promise<Connection> {
     const record = await this.record(id);
     const { url, local } = record;
+    if (this.deps.signIns?.has(id) === true) {
+      throw new ValidationError('api_key', `${id} signs in: sign in again`);
+    }
     const found = this.keyFrom(key, keyEnv);
     if (found === undefined) {
       throw new ValidationError('api_key', 'give a key or a variable');
@@ -299,6 +348,7 @@ export class Connections
     await this.record(id);
     await this.store.remove(id);
     this.deps.secrets.removeConnectionKey(id);
+    await this.deps.signIns?.remove(id);
     this.failing.delete(id);
     this.deps.settled(id);
     await this.changed(id, 'removed');
@@ -397,7 +447,7 @@ export class Connections
         await this.refresh(record);
         tool = await this.usable(user, toolId);
       }
-      const server = this.serverOf(record);
+      const server = await this.serverOf(record);
       // Kept first: what was sent stays known when the office stops here
       await this.store.noteOutgoing(user.projectId!, {
         workerId: user.workerId,
@@ -417,7 +467,12 @@ export class Connections
         : `The tool says it failed: ${result.text}`;
     } catch (error) {
       if (!(error instanceof UpstreamError)) throw error;
-      await this.failed(record, error);
+      // Told already, and waiting will not help
+      if (error instanceof SignInNeededError) {
+        await this.store.setProblem(record.id, error.message);
+      } else await this.failed(record, error);
+      // Its token may be why: the next try gets a new one
+      this.deps.signIns?.renew(record.id);
       throw new UpstreamError(
         `The connection ${connection} failed: ${error.message}`
       );
@@ -475,7 +530,16 @@ export class Connections
     return value;
   }
 
-  private serverOf({ id, url, local, keyEnv }: ConnectionRecord): McpServer {
+  private async serverOf({
+    id,
+    url,
+    local,
+    keyEnv,
+  }: ConnectionRecord): Promise<McpServer> {
+    const { signIns } = this.deps;
+    if (signIns?.has(id) === true) {
+      return { url, local, key: await signIns.accessToken(id, url) };
+    }
     if (keyEnv === undefined) {
       return { url, local, key: this.deps.secrets.connectionKey(id) };
     }
@@ -488,10 +552,13 @@ export class Connections
 
   private async describe(record: ConnectionRecord): Promise<Connection> {
     const { keyEnv, ...rest } = record;
+    const signedIn = this.deps.signIns?.has(record.id) === true;
     return {
       ...rest,
-      keySource:
-        keyEnv !== undefined
+      ...(signedIn ? { sending: this.deps.signIns!.sends(record.id) } : {}),
+      keySource: signedIn
+        ? 'sign-in'
+        : keyEnv !== undefined
           ? 'env'
           : this.deps.secrets.connectionKey(record.id) === undefined
             ? 'none'
@@ -529,7 +596,7 @@ export class Connections
     const check = (async () => {
       const before = await this.get(id);
       try {
-        const tools = await this.deps.client.tools(this.serverOf(record));
+        const tools = await this.deps.client.tools(await this.serverOf(record));
         await this.took(record, tools);
       } catch (error) {
         await this.store.setProblem(id, errorMessage(error));

@@ -311,13 +311,15 @@ export type CommitPreview = {
 };
 
 export type ConnectionService = {
-  id: 'github' | 'gitlab';
+  id: 'github' | 'gitlab' | 'gmail' | 'google-calendar';
   name: string;
   url: string;
   env: string;
   env_set: boolean;
   keys_url: string;
   key_advice: string;
+  sign_in?: 'google' | undefined;
+  client_set?: boolean | undefined;
 };
 
 export type Desktop = {
@@ -727,7 +729,8 @@ export type McpConnection = {
   id: string;
   url: string;
   local: boolean;
-  keySource: 'env' | 'secret' | 'none';
+  keySource: 'env' | 'secret' | 'sign-in' | 'none';
+  sending?: boolean | undefined;
   keyEnv?: string | undefined;
   problem?: string | undefined;
   checkedAt: string;
@@ -1680,6 +1683,13 @@ export type Settings = {
     | undefined;
 };
 
+export type SignIn = {
+  id: string;
+  state: 'waiting' | 'done' | 'failed';
+  problem?: string | undefined;
+  missing?: Array<string> | undefined;
+};
+
 export type Snapshot = {
   seq: number;
   projects: Array<Project>;
@@ -2476,7 +2486,7 @@ export type GetConnectionsResponse = {
 
 export type PostConnectionsBody = {
   id: string;
-  service?: 'github' | 'gitlab' | undefined;
+  service?: 'github' | 'gitlab' | 'gmail' | 'google-calendar' | undefined;
   url?: string | undefined;
   local?: boolean | undefined;
   api_key?: string | undefined;
@@ -2533,6 +2543,29 @@ export type GetProjectsByIdOutgoingResponse = {
   items: Array<Outgoing>;
   nextCursor?: string | undefined;
 };
+
+export type PostConnectionsSignInBody = {
+  id: string;
+  service?: 'github' | 'gitlab' | 'gmail' | 'google-calendar' | undefined;
+  sending?: boolean | undefined;
+  client_id?: string | undefined;
+  client_secret?: string | undefined;
+};
+
+export type PostConnectionsSignInResponse = {
+  id: string;
+  address: string;
+};
+
+export type GetConnectionsSignInByIdResponse = SignIn;
+
+export type PostConnectionsSignInByIdFinishBody = {
+  address: string;
+};
+
+export type PostConnectionsSignInByIdFinishResponse = SignIn;
+
+export type DeleteGoogleClientResponse = Success;
 
 export type GetProjectsByIdFilesQuery = {
   folder?: string | undefined;
@@ -4580,6 +4613,53 @@ export abstract class ApiClient extends ApiTransport {
       query,
       ...options,
       route: '/projects/{id}/outgoing',
+    });
+  }
+
+  /** Start signing in with Google; open the address that comes back */
+  postConnectionsSignIn(
+    body: PostConnectionsSignInBody,
+    options: RequestOptions = {}
+  ): Promise<PostConnectionsSignInResponse> {
+    return this.request('POST', `/connections/sign-in`, {
+      body,
+      ...options,
+      route: '/connections/sign-in',
+    });
+  }
+
+  /** How a sign-in is going */
+  getConnectionsSignInById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetConnectionsSignInByIdResponse> {
+    return this.request(
+      'GET',
+      `/connections/sign-in/${encodeURIComponent(id)}`,
+      { ...options, route: '/connections/sign-in/{id}' }
+    );
+  }
+
+  /** Finish with the address Google sent you to, when its page didn't load */
+  postConnectionsSignInByIdFinish(
+    id: string,
+    body: PostConnectionsSignInByIdFinishBody,
+    options: RequestOptions = {}
+  ): Promise<PostConnectionsSignInByIdFinishResponse> {
+    return this.request(
+      'POST',
+      `/connections/sign-in/${encodeURIComponent(id)}/finish`,
+      { body, ...options, route: '/connections/sign-in/{id}/finish' }
+    );
+  }
+
+  /** Forget your Google client; connections that are there go on */
+  deleteGoogleClient(
+    options: RequestOptions = {}
+  ): Promise<DeleteGoogleClientResponse> {
+    return this.request('DELETE', `/google-client`, {
+      ...options,
+      route: '/google-client',
     });
   }
 

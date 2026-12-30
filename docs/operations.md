@@ -324,10 +324,35 @@ ai-office job start "Sum up the issues of this week" --connection github --no-we
 - **At most 20 tools** for one project: each costs tokens in every call, and a small model loses its way.
 - **When it fails three times in a row,** it is left alone for five minutes and your inbox says why. Give another key with `ai-office connection key github --api-key -`.
 - **GitLab** works the same, with `connection add gitlab`. Its key has to be a fine-grained token with *MCP tool: Execute*. For your own GitLab, use a name of your own and `--url https://<address>/api/v4/mcp`.
-- **Any other MCP server** with an address works with a name of your own and `--url`. One on your own network needs `--local`. The office doesn't start servers itself, and services where you sign in with a browser, such as Gmail, don't work yet.
+- **Any other MCP server** with an address works with a name of your own and `--url`. One on your own network needs `--local`. The office doesn't start servers itself. For Gmail and Google Calendar you sign in with Google ([how](#gmail-and-google-calendar)); other services where you sign in with a browser don't work yet.
 - **Project managers** and the CEO never have a connection.
 
 In the API these are at `/api/v1/connections` and `/api/v1/projects/<id>/connections`. Adding one or turning on tools takes the scope `admin`, giving one to a project `approve`.
+
+### Gmail and Google Calendar
+
+These take no key: you sign in with Google. In the web UI, choose *Add a connection* and then *Gmail* or *Google Calendar*; it walks you through the steps below. In the terminal:
+
+```bash
+ai-office connection add gmail
+ai-office connection add google-calendar
+```
+
+**1. Make your own Google client.** Google wants to know which app asks. It is free, only for your own account, and you do it once for both. Open [Google's setup page](https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=desktop&isAgent=true), choose or create a project, and give the client a name such as *AI Office*. Leave *Desktop app* and *Use this client for an AI-powered agent* as they are, agree to the policy and press *Continue*.
+
+**2. Give the office the client ID and secret** that Google shows. The ID ends in `.apps.googleusercontent.com`. They are kept in `secrets.yaml`, readable by you alone, and never shown again. In the terminal, `--client-id <id> --client-secret -` reads the secret from stdin.
+
+**3. Choose what it may do.** By default it can only read. *Read, send and change* (`--sending`) adds writing drafts and sending mail, or adding and changing appointments. It never asks to delete or label mail.
+
+**4. Sign in.** Open the address the office shows. Google may warn that it hasn't verified the app: it is your own client, so press *Advanced* and then *Go to …*. Leave the boxes ticked.
+
+After that, turn on tools and give the connection to a project, as above.
+
+**When the browser is on another computer,** such as your phone, or a laptop that reaches the office over SSH, the page Google sends you to can't load: it is on the office's own computer. Copy its whole address from the top of the browser (it starts with `http://127.0.0.1`) and paste it where the office asks, or run `ai-office connection sign-in <name> --address "<address>"` within 10 minutes. `--no-wait` shows the address and returns at once.
+
+**When Google ends the sign-in,** your inbox asks you to sign in again: press *Sign in again* on the connection, or run `ai-office connection sign-in <name>`. Its tools and projects stay. Google ends each sign-in after 7 days while the project is in *Testing*; you find that under [Audience](https://console.cloud.google.com/auth/audience), where you can publish it.
+
+**To stop,** remove the connection. The office withdraws its access at Google where it can; while another connection uses the same project at Google, it only forgets its own sign-in, as withdrawing would end both. You can always withdraw access yourself at [myaccount.google.com/connections](https://myaccount.google.com/connections). `ai-office connection forget-google` forgets your client ID and secret.
 
 ## What the office remembers of you
 

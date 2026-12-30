@@ -159,6 +159,8 @@ describe('the command set', () => {
         'take',
         'web',
         'log',
+        'sign-in',
+        'forget-google',
       ],
       backend: [
         'connect',

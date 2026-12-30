@@ -221,7 +221,9 @@ export const ConnectionResource = z
     url: z.string(),
     /** Its address may be of the office's computer or the local network. */
     local: z.boolean(),
-    keySource: z.enum(['env', 'secret', 'none']),
+    keySource: z.enum(['env', 'secret', 'sign-in', 'none']),
+    /** Signed in with Google: whether it may also send and change. */
+    sending: z.boolean().optional(),
     keyEnv: z.string().optional(),
     /** What went wrong the last time, until it works again. */
     problem: z.string().optional(),
@@ -245,8 +247,23 @@ export const ConnectionServiceResource = z
     /** Where to create a key, and which kind. */
     keys_url: z.string(),
     key_advice: z.string(),
+    /** Set when you sign in in place of giving a key; `keys_url` sets it up. */
+    sign_in: z.literal('google').optional(),
+    /** With `sign_in`: whether the office has your Google client. */
+    client_set: z.boolean().optional(),
   })
   .meta({ id: 'ConnectionService' });
+
+export const SignInResource = z
+  .object({
+    id: z.string(),
+    state: z.enum(['waiting', 'done', 'failed']),
+    /** Why it failed. */
+    problem: z.string().optional(),
+    /** Rights that were asked and not given. */
+    missing: z.array(z.string()).optional(),
+  })
+  .meta({ id: 'SignIn' });
 
 export const ProjectConnectionsResource = z
   .object({
