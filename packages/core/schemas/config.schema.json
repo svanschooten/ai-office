@@ -78,6 +78,11 @@
             "own_network": "The internet and your own network"
           }
         },
+        "quad9": {
+          "default": true,
+          "description": "Who looks up names for code that may reach the internet only. On: Quad9, a public service, which sees the names; names of devices in your house don't work. Off: the name server this computer uses itself, so your router or provider sees them, and that code can look up the names of devices in your house, but not reach them.",
+          "type": "boolean"
+        },
         "image": {
           "default": "node:22-bookworm",
           "description": "The container image it runs in.",

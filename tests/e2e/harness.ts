@@ -97,6 +97,11 @@ export class TestOffice extends TemporaryOffice {
     });
   }
 
+  /** Where its API listens, on 127.0.0.1. */
+  get port(): number {
+    return Number(this.env.AI_OFFICE_PORT);
+  }
+
   /** The scenario the next start answers from. */
   setScenario(...names: string[]): void {
     writeScenario(this.script, names, this.values);

@@ -21,8 +21,9 @@ RUN npm run build && npm prune --omit=dev \
 FROM docker:28-cli AS docker-cli
 
 FROM node:22.22.2-bookworm-slim
+# nftables sets the rules of a sandbox that may reach the internet only
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends ca-certificates git \
+  && apt-get install -y --no-install-recommends ca-certificates git nftables \
   && rm -rf /var/lib/apt/lists/*
 COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
 WORKDIR /app

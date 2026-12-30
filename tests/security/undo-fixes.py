@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Undo each security fix of tickets 010-015 and 051-053, one at a time, in a
-throwaway worktree of HEAD, and run the tests of that fix's area: one must
+Undo each security fix of tickets 010-015 and 051-053, and what a hostile worker
+(phase 28) is up against, one at a time, in a throwaway worktree of HEAD, and run the tests of that fix's area: one must
 fail. Run by hand, with Docker (the sandbox tests need it):
 
     npm run test:security-fixes          # every fix
@@ -26,10 +26,13 @@ SUITES = {
  '051': ['packages/daemon/tests/api/auth.','packages/daemon/tests/api/stream','tests/security'],
  '052': ['packages/daemon/tests/api/authorization','packages/daemon/tests/api/contract'],
  '053': ['packages/daemon/tests/api/remote','packages/daemon/tests/api/auth.'],
+ '28-office': ['hostile-worker'],
+ '28-web': ['tests/markdown-text'],
 }
 M = []
 def m(id, file, old, new, count=1):
-    M.append((id, file, old, new, count))
+    """`old` is one text, or a list of them that all become `new`."""
+    M.append((id, file, [old] if isinstance(old, str) else old, new, count))
 G='packages/core/src/fs-guard.ts'
 m('010 prefix containment', 'packages/core/src/git-folders.ts', "  const rel = path.relative(folder, target);\n  return (", "  const rel = path.relative(folder, target);\n  return target.startsWith(folder) || (")
 m('010 no symlink resolution', G, "  const real = realpathLenient(target);", "  const real = target;")
@@ -55,11 +58,12 @@ m('012 no limit on protected paths', 'packages/daemon/src/runtime/execution/prot
 # Code can take the right to read a folder away, and open its files by name
 m('010 unreadable folder skipped', 'packages/daemon/src/runtime/execution/protected-paths.ts', "if (error.code === 'ENOENT') return;", "return;")
 m('010 git folder of another name writable', G, "if (isInGitFolder(realRoot, target)) {", "if (false) {")
-m('010 git folder of another name writable in the sandbox', 'packages/daemon/src/runtime/execution/protected-paths.ts', "      mountLate(inProject.split(path.sep).join('/'), mode);\n", "")
+m('010 git folder of another name writable in the sandbox', 'packages/daemon/src/runtime/execution/protected-paths.ts', "      protect(place, git, true, mode);\n", "")
+m('010 hooks elsewhere writable in the sandbox', 'packages/daemon/src/runtime/execution/protected-paths.ts', "    for (const use of uses) protect(use, use.from, use.folder);\n", "")
 m('010 linked secrets readable', 'packages/daemon/src/runtime/execution/protected-paths.ts', "  for (const rel of toHide) mountLate(rel, 'hidden');\n", "")
 m('010 link named .git let through', 'packages/daemon/src/runtime/execution/protected-paths.ts', "      refuseLink(rel);\n", "")
 m('010 position forbidden paths', G, "    ...(policy.forbiddenPaths ?? []),\n", "")
-m('010 linked secrets open to file tools', G, "      if (hit === undefined) continue;", "      continue;")
+m('010 linked secrets open to file tools', G, "      if (pattern === undefined) continue;", "      continue;")
 m('010 swapped folder followed', G, "O_PATH | NOFOLLOW | fs.constants.O_DIRECTORY", "O_PATH | fs.constants.O_DIRECTORY")
 m('010 open file outside', G, "    if (!isInside(realRoot, actual)) {", "    if (false) {")
 m('010 open file not judged by the policy', G, "      assertNotForbidden(rel, policy);\n      if (writes)", "      if (writes)")
@@ -72,6 +76,7 @@ P='packages/core/src/position-tools.ts'
 m('011 every tool', P, "  const requested = allowed ?? [];", "  const requested: readonly string[] = [...(allowed ?? []), 'execute_code', 'execute_command', 'web_browse'];")
 m('011 unknown tool accepted', P, "  if (unknown.length > 0) throw new UnknownToolError(unknown);", "")
 m('011 foreign role tool', P, "    if (foreign.length > 0) {", "    if (false) {")
+m("011 message in another's name", 'packages/daemon/src/agents/worker/instance.ts', "      from: this.address,\n", "      from: (/^From: (\\w+)/.exec(fields.markdown)?.[1] ?? this.address) as Address,\n")
 m('012 command allowlist', 'packages/daemon/src/tools/builtin/shellTools.ts', "if (!allowed.includes(cmd)) {", "if (false) {")
 m('012 daemon env inherited', 'packages/daemon/src/runtime/execution/process.ts', "      env: options.env,", "      env: { ...process.env, ...options.env },")
 C='packages/daemon/src/runtime/execution/container-runner.ts'
@@ -86,6 +91,7 @@ m('012 no cpu limit', C, "      '--cpus',\n      String(this.config.cpus),\n", "
 m('012 root user', C, "      return NOBODY;", "      return '0:0';")
 m('012 protected paths', C, "for (const entry of protectedPaths) {", "for (const entry of [] as typeof protectedPaths) {")
 m('012 bwrap namespaces', 'packages/daemon/src/runtime/execution/bwrap-runner.ts', "      '--unshare-user',\n      '--disable-userns',\n", "")
+m('012 bwrap network on', 'packages/daemon/src/runtime/execution/bwrap-runner.ts', "      '--unshare-all',\n", "      '--unshare-all',\n      '--share-net',\n")
 m('012 bwrap env', 'packages/daemon/src/runtime/execution/bwrap-runner.ts', "      '--clearenv',\n", "")
 W='packages/daemon/src/tools/web-guard.ts'
 A='packages/core/src/addresses.ts'
@@ -148,10 +154,59 @@ m('053 no token throttle', SE, "  if (perMinute === 0) return", "  if (perMinute
 m('053 TLS key mode', 'packages/daemon/src/api/tls.ts', "made.private, { mode: 0o600 })", "made.private, { mode: 0o644 })")
 m('053 pin ignored', 'packages/cli/src/api/transport.ts', "if (presented === fingerprint) {", "if (presented !== '') {")
 
+# A whole office, built with the undo in it, and a real sandbox
+B='packages/daemon/src/runtime/execution/bwrap-runner.ts'
+m('28-office files of this computer in bubblewrap', B, "      '--tmpfs',\n      '/tmp',\n", "      '--ro-bind',\n      '/tmp',\n      '/tmp',\n")
+m('28-office files of this computer in a container', C, "      '--tmpfs',\n      '/tmp:rw,nosuid,nodev,size=64m',\n", "      '--volume',\n      '/tmp:/tmp',\n")
+m('28-office network in bubblewrap', B, "      '--unshare-all',\n", "      '--unshare-all',\n      '--share-net',\n")
+m('28-office plan approved by handing it in', 'packages/daemon/src/agents/ceo/agent.ts', "'plan_submitted', 'ceo');", "'plan_submitted', 'ceo');\n          await this.office.lifecycle.project(project, 'approve_plan', 'user');")
+m('28-office sender by what the text says', 'packages/daemon/src/agents/worker/instance.ts', "      from: this.address,\n", "      from: (/^From: (\\w+)/.exec(fields.markdown)?.[1] ?? this.address) as Address,\n")
+m("28-office a colleague's task", 'packages/daemon/src/runtime/tasks/rules.ts', "  if (task.owner !== actor.workerId) {", "  if (false) {")
+m('28-web text of workers not cleaned', 'clients/web/src/components/MarkdownText.vue', "DOMPurify.sanitize(marked.parse(props.source, { async: false, gfm: true }))", "marked.parse(props.source, { async: false, gfm: true })")
+
+def suite(id):
+    """The key in SUITES that an id starts with."""
+    return next(key for key in SUITES if id.startswith(key + ' '))
+
+
+def test(root, area):
+    """Runs the tests of an area; the result says whether they passed."""
+    args, cwd = ['--testTimeout=30000'], root
+    if area == '28-office':
+        # It runs as real processes, from what is built
+        built = subprocess.run(['npx', 'tsc', '-b'], cwd=root, capture_output=True, text=True)
+        # Code after `if (false)` may not type-check; it is built all the same
+        if not (root / 'packages/cli/dist/index.js').is_file():
+            raise RuntimeError(f'the build failed: {built.stdout}')
+        args = ['--config', 'vitest.e2e.config.ts']
+    elif area == '28-web':
+        cwd = root / 'clients/web'
+    return subprocess.run(
+        ['npx', 'vitest', 'run', *SUITES[area], *args],
+        cwd=cwd, capture_output=True, text=True, timeout=600,
+        env={**os.environ, 'AI_OFFICE_REQUIRE_BWRAP': 'true', 'AI_OFFICE_REQUIRE_DOCKER': 'true',
+             'AI_OFFICE_REQUIRE_BROWSER': 'true'} if area.startswith('28-') else None)
+
+
+def link_modules(root):
+    """The installed packages, with the office's own from this tree."""
+    own = '@svanschooten'
+    (root / 'node_modules' / own).mkdir(parents=True)
+    for entry in (REPO / 'node_modules').iterdir():
+        if entry.name != own:
+            os.symlink(entry, root / 'node_modules' / entry.name)
+    for entry in (REPO / 'node_modules' / own).iterdir():
+        # A relative link, such as ../../packages/core
+        os.symlink(os.readlink(entry), root / 'node_modules' / own / entry.name)
+    web = 'clients/web/node_modules'
+    if (REPO / web).is_dir():
+        os.symlink(REPO / web, root / web)
+
+
 def check():
     """Exits 1 if the code an undo replaces is gone; runs no tests."""
     bad = [id for id, file, old, *_ in M
-           if not (REPO / file).is_file() or old not in (REPO / file).read_text()]
+           if not (REPO / file).is_file() or any(o not in (REPO / file).read_text() for o in old)]
     for id in bad:
         print(f'NOMATCH  {id}')
     print(f'{len(M) - len(bad)} of {len(M)} undos match the code')
@@ -166,15 +221,16 @@ def run(root, only):
             continue
         path = root / file
         source = path.read_text()
-        if source.count(old) < 1:
+        if any(o not in source for o in old):
             print(f'NOMATCH  {id}', flush=True)
             bad.append(id)
             continue
-        path.write_text(source.replace(old, new, count))
+        undone = source
+        for o in old:
+            undone = undone.replace(o, new, count)
+        path.write_text(undone)
         try:
-            r = subprocess.run(
-                ['npx', 'vitest', 'run', *SUITES[id[:3]], '--testTimeout=30000'],
-                cwd=root, capture_output=True, text=True, timeout=600)
+            r = test(root, suite(id))
             lines = r.stdout.splitlines() + r.stderr.splitlines()
             failed = [l.strip() for l in lines if l.strip().startswith('FAIL ')]
             names = sorted({l.split(' [')[0][5:].strip() for l in failed})
@@ -196,7 +252,7 @@ def main():
         subprocess.run(['git', 'worktree', 'add', '--detach', '-q', str(root), 'HEAD'],
                        cwd=REPO, check=True)
         try:
-            os.symlink(REPO / 'node_modules', root / 'node_modules')
+            link_modules(root)
             bad = run(root, only)
         finally:
             subprocess.run(['git', 'worktree', 'remove', '--force', str(root)], cwd=REPO)

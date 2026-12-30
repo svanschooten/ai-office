@@ -50,7 +50,7 @@ Goal: whatever a model tries, it stays in its project.
 
 - [x] [The threat model](tickets/28-threat-model.md)
 - [x] [Internet without your own network, for agents' code](tickets/28-internet-only.md)
-- [ ] [A hostile worker](tickets/28-hostile-worker.md)
+- [x] [A hostile worker](tickets/28-hostile-worker.md)
 - [ ] [A short audit, of what is new](tickets/28-audit.md)
 - [x] [Change or withdraw a key or token](tickets/28-withdraw-keys.md)
 
@@ -62,7 +62,7 @@ Goal: it doesn't get in the way of your PC, and you see what is wrong, also on y
 - [x] [More in the doctor](tickets/29-doctor.md)
 - [x] [Health in the web UI and the building](tickets/29-health.md)
 - [x] [What credit is left, per backend](tickets/29-credit-left.md)
-- [ ] [What happens when the PC, WSL or a model stops](tickets/29-when-things-stop.md)
+- [x] [What happens when the PC, WSL or a model stops](tickets/29-when-things-stop.md)
 - [x] [The web UI on your phone](tickets/29-phone-app.md)
 - [x] [Research: as easy as Claude Code on a phone](tickets/29-phone-research.md)
 - [ ] [Release 0.8.0](tickets/29-release-0.8.0.md)

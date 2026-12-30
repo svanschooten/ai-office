@@ -149,41 +149,55 @@ export function registerPositionCommands(program: Command, run: Runner) {
       "Let a position that asks for it reach your own network (--project for a project's own)"
     )
     .argument('<id>', 'Position id')
+    .option('--withdraw', 'Take that back, also for its earlier versions')
     .action(
-      run.action(async (context: CommandContext, id: string) => {
-        const project = context.options.project;
-        const found = await context.client.getPositionsById(id, { project });
-        if (found.config.execution?.network !== 'own_network') {
-          throw new UsageError(
-            `${id} doesn't ask for your own network. Set execution.network: own_network in ${found.file} first.`
+      run.action(
+        async (
+          context: CommandContext,
+          id: string,
+          options: { withdraw?: true }
+        ) => {
+          const project = context.options.project;
+          if (options.withdraw === true) {
+            await context.client.deletePositionsByIdOwnNetwork(id, { project });
+            return {
+              data: { allowed: false },
+              text: `${id} may no longer reach your own network. That counts from the next program its workers run; one that runs now goes on.`,
+            };
+          }
+          const found = await context.client.getPositionsById(id, { project });
+          if (found.config.execution?.network !== 'own_network') {
+            throw new UsageError(
+              `${id} doesn't ask for your own network. Set execution.network: own_network in ${found.file} first.`
+            );
+          }
+          if (found.ownNetworkWaits === undefined) {
+            return {
+              data: { allowed: true },
+              text: `${id} may reach your own network already.`,
+            };
+          }
+          context.info(
+            `Code that workers of ${id} run can then reach your router, other computers and, with bwrap, services on this machine, and send what it finds there to the internet. The template is ${found.file}, and ai-office position show ${id} shows it.`
           );
-        }
-        if (found.ownNetworkWaits === undefined) {
+          const allowed = await context.confirm(
+            `let ${id} reach your own network`
+          );
+          if (allowed) {
+            await context.client.postPositionsByIdOwnNetwork(
+              id,
+              { version: found.version },
+              { project }
+            );
+          }
           return {
-            data: { allowed: true },
-            text: `${id} may reach your own network already.`,
+            data: { allowed },
+            text: allowed
+              ? chalk.green(`${id} may reach your own network.`)
+              : 'Nothing changed.',
           };
         }
-        context.info(
-          `Code that workers of ${id} run can then reach your router, other computers and, with bwrap, services on this machine, and send what it finds there to the internet. The template is ${found.file}, and ai-office position show ${id} shows it.`
-        );
-        const allowed = await context.confirm(
-          `let ${id} reach your own network`
-        );
-        if (allowed) {
-          await context.client.postPositionsByIdOwnNetwork(
-            id,
-            { version: found.version },
-            { project }
-          );
-        }
-        return {
-          data: { allowed },
-          text: allowed
-            ? chalk.green(`${id} may reach your own network.`)
-            : 'Nothing changed.',
-        };
-      })
+      )
     );
 
   position

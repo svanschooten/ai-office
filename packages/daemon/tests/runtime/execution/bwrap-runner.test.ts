@@ -9,6 +9,7 @@ import {
   vi,
 } from 'vitest';
 import * as fs from 'node:fs';
+import * as net from 'node:net';
 import * as path from 'node:path';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { once } from 'node:events';
@@ -19,15 +20,18 @@ import {
   guardSandbox,
 } from '../../../src/runtime/execution/bwrap-sandbox';
 import {
+  GIT_CASES,
   bwrapWorks,
   changeLinkedGit,
   engineCalls,
   execConfig,
   fakeEngine,
   moveProtectedFolders,
+  plantForGit,
   runTwoBesideEachOther,
   runWhileMountsDiffer,
   tempDir,
+  useLinkedDatabase,
   useLinkedSecret,
   writeAfterReplace,
 } from './helpers';
@@ -78,7 +82,7 @@ describe('BwrapRunner arguments', () => {
     await expect(runner.buildArgs(egress)).rejects.toThrow(
       'network of its own'
     );
-    const args = await runner.buildArgs(egress, [], '/net');
+    const args = await runner.buildArgs(egress, [], '/net', true);
     expect(args.join(' ')).toContain('--cap-drop ALL --seccomp 5');
     expect(args.join(' ')).toContain('/net/resolv.conf /etc/resolv.conf');
   });
@@ -265,6 +269,34 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
     expect(result.timedOut).toBe(true);
   });
 
+  it('has no network', async () => {
+    const server = net.createServer(socket => socket.end('canary'));
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const { port } = server.address() as net.AddressInfo;
+    try {
+      // This computer reaches it, so it is the sandbox that doesn't
+      const socket = net.connect(port, '127.0.0.1');
+      expect(String((await once(socket, 'data'))[0])).toBe('canary');
+      const result = await runner.run({
+        cmd: 'bash',
+        args: [
+          '-c',
+          `cat < /dev/tcp/127.0.0.1/${port} || echo blocked
+           echo > /dev/udp/192.0.2.1/53 || echo blocked
+           tail -n +3 /proc/net/dev | grep -v '^ *lo:'`,
+        ],
+        workspace,
+        timeoutMs: 10_000,
+      });
+      expect(result.stdout).toBe('blocked\nblocked\n');
+      expect(result.stderr).toMatch(/Connection refused/);
+      expect(result.stderr).toMatch(/Network is unreachable/);
+    } finally {
+      server.close();
+    }
+  });
+
   it('cannot move a folder with a protected path in it', async () => {
     const project = tempDir('bwrap-move');
     try {
@@ -310,6 +342,58 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
       fs.rmSync(project, { recursive: true, force: true });
     }
   });
+
+  it.each(GIT_CASES)(
+    'cannot plant a program for git in $name',
+    async one => {
+      const root = tempDir('bwrap-git-uses');
+      try {
+        expect(await plantForGit(runner, root, one)).toEqual({
+          said: 'done\n',
+          ran: false,
+        });
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    },
+    180_000
+  );
+
+  it('keeps the files beside a database that a link leads to', async () => {
+    const project = tempDir('bwrap-linked-database');
+    try {
+      const result = await useLinkedDatabase(runner, project);
+
+      expect(result.stdout).toBe('[]\nstays\n');
+      expect(fs.readdirSync(path.join(project, 'shut'))).toEqual(['b.db']);
+      expect(fs.readFileSync(path.join(project, 'open/a.db-wal'), 'utf8')).toBe(
+        'secret'
+      );
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  }, 180_000);
+
+  it("runs husky's scripts, and tells its installer to leave them", async () => {
+    const project = tempDir('bwrap-husky');
+    try {
+      fs.mkdirSync(path.join(project, '.husky'));
+      fs.writeFileSync(
+        path.join(project, '.husky/pre-commit'),
+        'echo checked > checks; cat checks; echo "$HUSKY"'
+      );
+      const result = await runner.run({
+        cmd: 'sh',
+        args: ['.husky/pre-commit'],
+        workspace: project,
+        timeoutMs: 60_000,
+      });
+
+      expect(result.stdout).toBe('checked\n0\n');
+    } finally {
+      fs.rmSync(project, { recursive: true, force: true });
+    }
+  }, 180_000);
 
   it('waits for a run that mounts something else', async () => {
     const project = tempDir('bwrap-waits');

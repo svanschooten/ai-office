@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { setImmediate as nextTurn } from 'timers/promises';
 import { isInFolder as isInside, isInGitFolder } from './git-folders';
 
 /**
@@ -275,50 +276,90 @@ export function isReadOnlyPattern(pattern: string): boolean {
   );
 }
 
+/** What a link with a hidden name leads to. */
+interface HiddenByLink {
+  link: string;
+  pattern: string;
+  real: string;
+}
+
+/** How long the links that were found count: a model often reads many files. */
+const LINKS_COUNT_MS = 10_000;
+/** After this long the walk lets the rest of the office go on. */
+const TURN_MS = 10;
+const linksFound = new Map<string, Promise<HiddenByLink[]>>();
+
 /**
  * Throws for a resolved path that a link with a hidden name leads to, such as
- * one named `.env`: the sandbox hides that as well. It looks through the
- * project, so ask once for each use of a tool.
+ * one named `.env`: the sandbox hides that as well. A new link counts within
+ * ten seconds.
  */
-export function assertNotHiddenByLink(
+export async function assertNotHiddenByLink(
   root: string,
   target: string,
   policy: FsPolicy
-): void {
+): Promise<void> {
   const realRoot = fs.realpathSync(root);
   const patterns = [
     ...DEFAULT_FORBIDDEN_PATHS,
     ...(policy.forbiddenPaths ?? []),
   ];
-  const look = (folder: string) => {
-    let entries: fs.Dirent[];
+  const key = JSON.stringify([realRoot, patterns]);
+  let found = linksFound.get(key);
+  if (found === undefined) {
+    found = findHiddenByLink(realRoot, patterns);
+    linksFound.set(key, found);
+    const forget = () => linksFound.delete(key);
+    found.then(() => setTimeout(forget, LINKS_COUNT_MS).unref(), forget);
+  }
+  const hit = (await found).find(({ real }) => isInside(real, target));
+  if (hit !== undefined) {
+    throw new FsGuardError(
+      `Path is forbidden by workspace policy (${hit.pattern}): ${hit.link} leads to it`
+    );
+  }
+}
+
+/** Looks through the project's folders, which can be many, a few at a time. */
+async function findHiddenByLink(
+  realRoot: string,
+  patterns: string[]
+): Promise<HiddenByLink[]> {
+  const found: HiddenByLink[] = [];
+  const folders = [''];
+  let since = performance.now();
+  for (let folder = folders.pop(); folder !== undefined;) {
+    if (performance.now() - since > TURN_MS) {
+      await nextTurn();
+      since = performance.now();
+    }
+    let entries: fs.Dirent[] = [];
     try {
       entries = fs.readdirSync(path.join(realRoot, folder), {
         withFileTypes: true,
       });
     } catch {
-      return;
+      // Gone, or out of reach
     }
     for (const entry of entries) {
       const rel = path.posix.join(folder, entry.name);
       if (!entry.isSymbolicLink()) {
         if (!entry.isDirectory() || entry.name === 'node_modules') continue;
-        if (!patterns.some(p => matchesForbidden(rel, p))) look(rel);
+        if (!patterns.some(p => matchesForbidden(rel, p))) folders.push(rel);
         continue;
       }
-      const hit = patterns.find(
+      const pattern = patterns.find(
         p => !isReadOnlyPattern(p) && matchesForbidden(rel, p)
       );
-      if (hit === undefined) continue;
+      if (pattern === undefined) continue;
       const real = realpathOf(path.join(realRoot, rel));
-      if (real !== undefined && real !== realRoot && isInside(real, target)) {
-        throw new FsGuardError(
-          `Path is forbidden by workspace policy (${hit}): ${rel} leads to it`
-        );
+      if (real !== undefined && real !== realRoot) {
+        found.push({ link: rel, pattern, real });
       }
     }
-  };
-  look('');
+    folder = folders.pop();
+  }
+  return found;
 }
 
 /** Undefined for a link that leads nowhere. */
@@ -531,6 +572,12 @@ function withParent<T>(
         'fd' in what ? whereIs(what.fd) : path.join(whereIs(parent), what.name)
       )
     );
+  } catch (error) {
+    // The number of an open folder tells nobody which file it was
+    if (error instanceof Error && codeOf(error) !== undefined) {
+      error.message = error.message.replace(/\/proc\/self\/fd\/[^']*/, target);
+    }
+    throw error;
   } finally {
     fs.closeSync(parent);
   }

@@ -80,7 +80,11 @@ jobs:
 
       - name: End-to-end tests
         # The build step has run; no network is needed
-        timeout-minutes: 5
+        timeout-minutes: 7
+        env:
+          # Nor may the hostile worker's sandboxes be skipped
+          AI_OFFICE_REQUIRE_DOCKER: 'true'
+          AI_OFFICE_REQUIRE_BWRAP: 'true'
         run: npx vitest --config vitest.e2e.config.ts
 
       - name: Fallow Code Analysis
@@ -224,6 +228,9 @@ jobs:
 
       - name: Test
         # After the build: the server's tests serve it
+        env:
+          # What workers write is shown in a real one, which the runner has
+          AI_OFFICE_REQUIRE_BROWSER: 'true'
         run: npm test
 
   # CodeQL needs GitHub Advanced Security on a private repository

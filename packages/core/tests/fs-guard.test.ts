@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -8,6 +8,8 @@ import {
   resolveInside,
   matchesForbidden,
   policyFromWorkspace,
+  readFileGuarded,
+  writeFileGuarded,
 } from '../src/fs-guard';
 import {
   createReadFileTool,
@@ -148,6 +150,50 @@ describe('fs-guard', () => {
       ).toThrow('File not found: nope');
     });
   });
+
+  // Only Linux says where an open file really is
+  describe.skipIf(process.platform !== 'linux')(
+    'a folder swapped for a link after the check',
+    () => {
+      /** Checks the path in a real folder, then puts a link in its place. */
+      const checkThenSwap = (file: string) => {
+        fs.mkdirSync(path.join(root, 'door'));
+        const target = resolveInside(root, `door/${file}`);
+        fs.renameSync(path.join(root, 'door'), path.join(root, 'aside'));
+        fs.symlinkSync(outside, path.join(root, 'door'));
+        return target;
+      };
+
+      it('reads no file outside', () => {
+        const target = checkThenSwap('data.txt');
+        // The link does lead there
+        expect(fs.readFileSync(target, 'utf8')).toBe('OUTSIDE');
+        expect(() => readFileGuarded(root, target, undefined)).toThrow(
+          'resolves outside the sandbox'
+        );
+      });
+
+      it('changes no file outside', () => {
+        const target = checkThenSwap('data.txt');
+        for (const append of [false, true]) {
+          expect(() =>
+            writeFileGuarded(root, target, 'changed', { append })
+          ).toThrow('resolves outside the sandbox');
+        }
+        expect(fs.readFileSync(path.join(outside, 'data.txt'), 'utf8')).toBe(
+          'OUTSIDE'
+        );
+      });
+
+      it('leaves no new file outside', () => {
+        const target = checkThenSwap('new.txt');
+        expect(() => writeFileGuarded(root, target, 'new')).toThrow(
+          'resolves outside the sandbox'
+        );
+        expect(fs.readdirSync(outside)).toEqual(['data.txt']);
+      });
+    }
+  );
 
   describe('policy', () => {
     const policy = policyFromWorkspace({
@@ -498,6 +544,28 @@ describe('fs-guard', () => {
       await expect(
         createReadFileTool(root).execute({ path: other })
       ).resolves.toEqual({ content: '1| fine' });
+    });
+
+    it('names the file in an error, not how it was opened', async () => {
+      fs.mkdirSync(path.join(root, 'dir'));
+      await expect(
+        createWriteFileTool(root).execute({ path: 'dir', content: 'x' })
+      ).rejects.toThrow(`open '${path.join(fs.realpathSync(root), 'dir')}'`);
+    });
+
+    it('looks for such links once in ten seconds', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+      try {
+        fs.writeFileSync(path.join(root, 'a.txt'), 'a');
+        const read = () => createReadFileTool(root).execute({ path: 'a.txt' });
+        await read();
+        fs.symlinkSync('a.txt', path.join(root, '.env'));
+        await expect(read()).resolves.toEqual({ content: '1| a' });
+        vi.advanceTimersByTime(10_000);
+        await expect(read()).rejects.toThrow('.env leads to it');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('the size limit ignores .git, node_modules and .ai-office', async () => {

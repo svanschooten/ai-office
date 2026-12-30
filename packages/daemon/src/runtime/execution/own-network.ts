@@ -20,23 +20,52 @@ export const OWN_NETWORK_RISK =
  * another text needs another yes (ADR-038).
  */
 export class OwnNetwork {
-  private allowed = new Set<string>();
+  /** Each version, and the position it is of. */
+  private allowed = new Map<string, string>();
   private state: Pick<OfficeStateRepository, 'get' | 'set'> | undefined;
 
   /** Without it nothing is allowed. */
   async load(state: Pick<OfficeStateRepository, 'get' | 'set'>): Promise<void> {
     this.state = state;
-    this.allowed = new Set(JSON.parse((await state.get(KEY)) ?? '[]'));
+    const saved: (string | [string, string])[] = JSON.parse(
+      (await state.get(KEY)) ?? '[]'
+    );
+    // At first only the versions were kept
+    this.allowed = new Map(
+      saved.map(yes => (typeof yes === 'string' ? [yes, ''] : yes))
+    );
   }
 
   has(version: string | undefined): boolean {
     return version !== undefined && this.allowed.has(version);
   }
 
-  async allow(version: string): Promise<void> {
+  async allow(template: Template, project?: string): Promise<void> {
+    const { version } = template;
     if (this.allowed.has(version)) return;
-    await this.state?.set(KEY, JSON.stringify([...this.allowed, version]));
-    this.allowed.add(version);
+    await this.save(
+      new Map(this.allowed).set(version, placeOf(template, project))
+    );
+  }
+
+  /**
+   * Take a yes back: of this template and of its earlier versions, which
+   * workers hired before may still have. It counts from their next program.
+   */
+  async withdraw(template: Template, project?: string): Promise<void> {
+    const place = placeOf(template, project);
+    await this.save(
+      new Map(
+        [...this.allowed].filter(
+          ([version, of]) => version !== template.version && of !== place
+        )
+      )
+    );
+  }
+
+  private async save(allowed: Map<string, string>): Promise<void> {
+    await this.state?.set(KEY, JSON.stringify([...allowed]));
+    this.allowed = allowed;
   }
 
   /** Whether a template asks for it without a yes. */
@@ -44,6 +73,10 @@ export class OwnNetwork {
     return sandboxOf(config).network === 'own_network' && !this.has(version);
   }
 }
+
+/** A position of the office, or a project's own by the same id. */
+const placeOf = ({ config, level }: Template, project: string | undefined) =>
+  level === 'project' ? `${config.id} ${project ?? ''}` : config.id;
 
 /** Throws, saying what it does, unless the user agreed or already had. */
 export function requireYes(confirmed: string | undefined): void {

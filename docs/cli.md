@@ -134,6 +134,8 @@ Commands:
   service             Run the office as a service of this machine
   shortcut [options]  Put the office in Windows's Start menu, when it runs in WSL: starts
                       and opens it
+  quad9 [to]          Show or choose who looks up names for code that may reach the
+                      internet only
   doctor              Check the system configuration and backends
 
 Examples:
@@ -314,6 +316,24 @@ Examples:
   $ ai-office office shortcut
   $ ai-office office shortcut --at-sign-in
   $ ai-office office shortcut --remove
+```
+
+## ai-office office quad9
+
+```text
+Usage: ai-office office quad9 [options] [to]
+
+Show or choose who looks up names for code that may reach the internet only
+
+Arguments:
+  to          on: Quad9, a public service; off: this computer's own name server
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office office quad9
+  $ ai-office office quad9 off
 ```
 
 ## ai-office office doctor
@@ -2439,16 +2459,17 @@ Usage: ai-office position [options] [command]
 Work with position templates
 
 Options:
-  -h, --help           display help for command
+  -h, --help                    display help for command
 
 Commands:
-  list                 List the templates to hire from (--project adds a project's own)
-  show <id>            Show a position template
-  new [options] <id>   Create a template of your own from an existing one
-  allow-network <id>   Let a position that asks for it reach your own network (--project
-                       for a project's own)
-  validate [paths...]  Validate position templates (schema, tool allowlist and tool
-                       settings)
+  list                          List the templates to hire from (--project adds a
+                                project's own)
+  show <id>                     Show a position template
+  new [options] <id>            Create a template of your own from an existing one
+  allow-network [options] <id>  Let a position that asks for it reach your own network
+                                (--project for a project's own)
+  validate [paths...]           Validate position templates (schema, tool allowlist and
+                                tool settings)
 
 Examples:
   $ ai-office position list
@@ -2515,10 +2536,12 @@ Arguments:
   id          Position id
 
 Options:
+  --withdraw  Take that back, also for its earlier versions
   -h, --help  display help for command
 
 Examples:
   $ ai-office position allow-network tester
+  $ ai-office position allow-network tester --withdraw
 ```
 
 ## ai-office position validate

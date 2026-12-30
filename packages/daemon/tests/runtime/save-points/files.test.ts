@@ -543,6 +543,56 @@ describe('the saved files of a project', () => {
     }
   );
 
+  it('goes on after a stop that left locks and half a repository', async () => {
+    write('a.txt', 'a');
+    const { tree } = await held();
+    const saved = path.join(base, 'saved.git');
+    for (const name of [
+      'index',
+      'HEAD',
+      'config',
+      'packed-refs',
+      'refs/save-points/S2',
+    ]) {
+      fs.writeFileSync(path.join(saved, `${name}.lock`), '');
+    }
+    const next = new SavedFolder(saved, () => root);
+    const files = await next.save();
+    expect(files.tree).toBe(tree);
+    await next.hold('S2', files);
+    await next.release('S2');
+
+    // Stopped while it was made: git makes HEAD before the rest
+    const half = path.join(base, 'half.git');
+    fs.mkdirSync(half);
+    fs.writeFileSync(path.join(half, 'HEAD'), 'ref: refs/heads/main\n');
+    expect((await new SavedFolder(half, () => root).save()).tree).toBe(tree);
+  });
+
+  it('has the files on the disk before it says they are saved', async () => {
+    write('a.txt', 'a');
+    const real = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+    const trace = path.join(base, 'trace');
+    const bin = path.join(base, 'bin');
+    fs.mkdirSync(bin);
+    fs.writeFileSync(
+      path.join(bin, 'git'),
+      `#!/bin/sh\nGIT_TRACE2_PERF='${trace}' exec '${real}' "$@"\n`,
+      { mode: 0o755 }
+    );
+    const before = process.env['PATH'];
+    process.env['PATH'] = `${bin}:${before}`;
+    try {
+      await held();
+    } finally {
+      process.env['PATH'] = before;
+    }
+    // The files, the folder, what is beside them, and two names
+    expect(
+      fs.readFileSync(trace, 'utf8').match(/name:hardware-flush/g)?.length
+    ).toBeGreaterThanOrEqual(5);
+  });
+
   it('packs nothing more once it is told to stop', async () => {
     write('a', '1\n');
     await held();

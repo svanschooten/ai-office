@@ -117,7 +117,7 @@ export const createReadFileTool = (
         policy: effective,
         checkExtension: true,
       });
-      assertNotHiddenByLink(rootDirectory, fullPath, effective);
+      await assertNotHiddenByLink(rootDirectory, fullPath, effective);
       const bytes = readBytesGuarded(rootDirectory, fullPath, effective);
       if (imageType(bytes) !== undefined) {
         return {
@@ -171,7 +171,7 @@ export const createWriteFileTool = (
         policy: effective,
         checkExtension: true,
       });
-      assertNotHiddenByLink(rootDirectory, fullPath, effective);
+      await assertNotHiddenByLink(rootDirectory, fullPath, effective);
       assertNotOfficeWritten(rootDirectory, fullPath);
       const content = withoutNumbers(filePath, given);
       const append = mode === 'append';
@@ -256,7 +256,7 @@ export const createListFilesTool = (
         notFoundMessage: `Directory not found: ${resolvedPath}`,
         policy: effective,
       });
-      assertNotHiddenByLink(rootDirectory, fullPath, effective);
+      await assertNotHiddenByLink(rootDirectory, fullPath, effective);
       if (!fs.statSync(fullPath).isDirectory()) {
         throw new Error(`Not a directory: ${resolvedPath}`);
       }

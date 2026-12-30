@@ -147,6 +147,7 @@ describe('the CLI against a remote office', () => {
     await cli('status');
     await cli('office', 'status');
     await cli('office', 'doctor');
+    expect(await cli('office', 'quad9')).toMatchObject({ quad9: true });
     await cli('office', 'logs', '-n', '5');
     await cli('backend', 'list');
     await cli('backend', 'test', 'lmstudio');
@@ -227,6 +228,10 @@ describe('the CLI against a remote office', () => {
     );
     expect(await cli('position', 'allow-network', 'reviewer')).toEqual({
       allowed: true,
+    });
+    await cli('position', 'allow-network', 'reviewer', '--withdraw');
+    expect(await cli('position', 'show', 'reviewer')).toMatchObject({
+      ownNetworkWaits: true,
     });
     await cli('position', 'validate');
     await cli('playbook', 'list');

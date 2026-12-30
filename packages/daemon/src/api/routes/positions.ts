@@ -84,7 +84,7 @@ export function positionRoutes(deps: ApiDeps): Route[] {
       requireYes(confirm);
     }
     const saved = templates().save(yaml, { overwrite });
-    if (own) await ownNetwork().allow(saved.version);
+    if (own) await ownNetwork().allow(saved);
     return saved;
   };
 
@@ -211,7 +211,27 @@ export function positionRoutes(deps: ApiDeps): Route[] {
             'The position does not ask to reach your own network.'
           );
         }
-        await ownNetwork().allow(template.version);
+        await ownNetwork().allow(template, rootOf(query.project));
+        return summary(template);
+      },
+    }),
+    route({
+      method: 'delete',
+      path: '/positions/:id/own-network',
+      summary:
+        'Take back that the workers of a template may reach your own network, also in its earlier versions',
+      tag,
+      access: 'admin',
+      params: IdParams,
+      query: ProjectQuery,
+      response: PositionResource,
+      handler: async ({ params, query }) => {
+        const root = rootOf(query.project);
+        const template = templates().find(params.id, root);
+        if (template === undefined) {
+          throw new NotFoundError('Position', params.id);
+        }
+        await ownNetwork().withdraw(template, root);
         return summary(template);
       },
     }),

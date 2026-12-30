@@ -188,4 +188,27 @@ describe('the shared benchmark results', () => {
     expect(fs.existsSync(sharedBenchmarksFile(home))).toBe(false);
     expect(website).toHaveBeenCalledTimes(1);
   });
+
+  it('are given up when they never end, also when Node lost the time limit', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(
+      new AbortController().signal
+    );
+    try {
+      website.mockResolvedValueOnce(new Response(new ReadableStream()));
+      let found: unknown;
+      void office()
+        .list()
+        .then(list => (found = list.shared));
+      await vi.advanceTimersByTimeAsync(5000);
+      await vi.waitFor(() =>
+        expect(found).toMatchObject({
+          error: 'no answer within 5 seconds',
+        })
+      );
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
 });

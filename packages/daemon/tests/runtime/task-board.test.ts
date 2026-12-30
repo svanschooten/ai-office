@@ -1240,6 +1240,35 @@ describe('task board', () => {
       (await database.getInbox()).filter(m => m.subject === 'Project stalled')
         .length;
 
+    it('does not count the time that the PC slept or the office was off', async () => {
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      const pass = async (minutes: number) => {
+        for (let i = 0; i < minutes; i++) {
+          now += MINUTE;
+          vi.advanceTimersByTime(MINUTE);
+          await monitor.check();
+        }
+      };
+      try {
+        now += 8 * 60 * MINUTE;
+        monitor.start();
+        await pass(8);
+        now += 8 * 60 * MINUTE;
+        await pass(9);
+        expect(await pings()).toBe(0);
+        await pass(3);
+        expect(await pings()).toBe(1);
+        now += 8 * 60 * MINUTE;
+        await pass(9);
+        expect(await escalations()).toBe(0);
+        await pass(3);
+        expect(await escalations()).toBe(1);
+      } finally {
+        await monitor.close();
+        vi.useRealTimers();
+      }
+    });
+
     it('asks the manager once, then tells the user once', async () => {
       await after(5);
       expect(await pings()).toBe(0);
