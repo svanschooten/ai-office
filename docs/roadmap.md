@@ -80,6 +80,7 @@ Goal: you can choose models and see progress on facts.
 - [ ] [Reproduced results](tickets/30-reproduced-results.md)
 - [ ] [A light building](tickets/30-light-building.md)
 - [ ] [Notifications and opening files on Linux](tickets/30-linux.md)
+- [ ] [Choose per kind how you are told](tickets/30-notifications-per-kind.md)
 - [ ] [Photos and files with what you type: trials and a design first](tickets/30-photos-and-files.md)
 - [ ] [The full audit](tickets/30-full-audit.md)
 - [ ] [Release 0.9.0](tickets/30-release-0.9.0.md)
