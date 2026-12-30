@@ -3,6 +3,7 @@
  */
 import { AIOfficeError } from '@svanschooten/ai-office-core/errors';
 import { errorReport, retryAfterMs } from './backend-limiter';
+import { REDIRECT_CODE } from './backends/no-redirects';
 
 /**
  * - `rate_limited`: try again when the backend says so
@@ -21,6 +22,7 @@ export type ModelErrorReason =
   | 'auth'
   | 'quota'
   | 'model_not_found'
+  | 'redirect'
   | 'context_too_long'
   | 'bad_request';
 
@@ -39,6 +41,7 @@ const BACKEND_REASONS: ReadonlySet<ModelErrorReason> = new Set([
   'auth',
   'quota',
   'model_not_found',
+  'redirect',
 ]);
 
 /** Whether the backend (or the model on it) can't be used at all. */
@@ -73,6 +76,7 @@ const EXPLAIN: Record<ModelErrorReason, string> = {
   auth: 'authentication failed (check the API key)',
   quota: 'quota or credit used up',
   model_not_found: 'model not found (check the model id and the URL)',
+  redirect: 'the backend redirects',
   context_too_long: 'the prompt is too long for the model',
   bad_request: 'request refused',
 };
@@ -182,6 +186,11 @@ const RULES: readonly Rule[] = [
     kind: 'invalid_output',
     reason: 'output',
     when: ({ codes }) => codes.some(c => c.startsWith('STRUCTURED_OUTPUT')),
+  },
+  {
+    kind: 'fatal',
+    reason: 'redirect',
+    when: ({ codes }) => codes.includes(REDIRECT_CODE),
   },
   // Backends send these with all sorts of statuses, so the text goes first
   {

@@ -105,6 +105,11 @@ beforeEach(async () => {
     `INSERT INTO connection_calls (id, project_id, worker_id, worker_name, connection, tool, version, arguments, state, created_at, updated_at)
      VALUES ('c1', 'busy', 'w', 'Ada', 'github', 'send', 'v', '{}', 'waiting', '${AT}', '${AT}')`,
     `INSERT INTO api_tokens (id, name, hash, scopes, created_at) VALUES ('t', 'phone', 'h', '[]', '${AT}')`,
+    ...['pending', 'completed'].map(
+      status =>
+        `INSERT INTO messages (id, thread_id, from_addr, to_addr, lane, intent, subject, markdown, status, available_at, created_at, updated_at)
+         VALUES ('${status}', 't', 'user', 'ceo', 'mail', 'request', 's', 'm', '${status}', '${AT}', '${AT}', '${AT}')`
+    ),
     "INSERT INTO office_state (key, value, updated_at) VALUES ('running', '1', 'x'), ('restoring:busy', 'p', 'x')"
   );
   const backups = new Backups({
@@ -156,6 +161,7 @@ describe('restoring a backup', () => {
       projects: ['busy'],
       routines: ['daily'],
       calls: 1,
+      forCeo: 1,
       missing: [{ name: 'busy' }, { name: 'waits' }],
     });
     expect(
@@ -188,9 +194,11 @@ describe('restoring a backup', () => {
       { key: 'restoring:busy', value: '' },
       { key: 'running', value: '0' },
     ]);
-    expect(await rows('SELECT subject FROM messages')).toEqual([
-      { subject: 'A backup was restored' },
-    ]);
+    expect(
+      await rows(
+        "SELECT subject, markdown LIKE '%waited for the CEO%: 1%' AS told FROM messages WHERE from_addr <> 'user'"
+      )
+    ).toEqual([{ subject: 'A backup was restored', told: 1 }]);
   });
 
   it('restores into an empty office, and says which keys to enter', async () => {
