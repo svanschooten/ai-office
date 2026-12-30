@@ -106,7 +106,7 @@ stateDiagram-v2
   draft --> analyzing: submit
   analyzing --> proposed: analyzed
   proposed --> analyzing: reevaluate
-  proposed --> staffing: approve_team
+  proposed --> staffing: approve_team, to_job
   staffing --> planning: team_ready
   planning --> awaiting_plan_approval: plan_submitted
   awaiting_plan_approval --> planning: reject_plan

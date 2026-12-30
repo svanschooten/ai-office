@@ -193,7 +193,8 @@ export class TaskBoardService implements TaskBoard {
     description: string
   ): Promise<void> {
     return this.change(projectId, async tasks => {
-      if (tasks.length === 0) {
+      // What was called off is of before it was a job
+      if (tasks.every(t => t.status === 'cancelled')) {
         const now = new Date().toISOString();
         const task: TaskRecord = {
           id: `T${await this.repo.nextNumber(projectId)}`,

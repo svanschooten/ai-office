@@ -76,7 +76,7 @@ describe('the command set', () => {
         'lessons',
         'budget',
       ],
-      job: ['start', 'list', 'continue', 'to-project'],
+      job: ['start', 'list', 'continue', 'to-project', 'from-project'],
       routine: [
         'add',
         'list',

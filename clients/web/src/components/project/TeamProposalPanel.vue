@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Check, Users } from '@lucide/vue';
+import { useQueryClient } from '@tanstack/vue-query';
+import { Check, User, Users } from '@lucide/vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useProposal } from '@/api/queries';
@@ -31,6 +32,12 @@ const reject = (reason: string) =>
     reason === '' ? {} : { reason },
     { ifMatch: proposal.data.value?.etag }
   );
+
+const client = useQueryClient();
+async function toJob() {
+  await api.postProjectsByIdToJob(props.projectId);
+  for (const queryKey of [...stale, keys.projects]) void client.invalidateQueries({ queryKey: [...queryKey] });
+}
 </script>
 
 <template>
@@ -41,6 +48,13 @@ const reject = (reason: string) =>
     </header>
     <ErrorNote :error="proposal.error.value" />
     <template v-if="proposal.data.value">
+      <p v-if="proposal.data.value.proposal.smallJob" class="hint" role="note">
+        <User aria-hidden="true" class="icon" />
+        <span>
+          <strong>One worker can do this, the CEO thinks.</strong>
+          As a small job it is quicker and cheaper: there is no plan to approve, and nobody checks the work but you.
+        </span>
+      </p>
       <div class="table-wrap">
         <table class="table">
           <thead>
@@ -94,6 +108,16 @@ const reject = (reason: string) =>
           reason="optional"
           :action="reject"
         />
+        <ActionDialog
+          label="Do it as a small job"
+          title="Have one worker do it?"
+          description="It starts at once, without this team or a plan. Nobody checks the work but you. If it turns out too large, you can make it a project again."
+          confirm="Start"
+          :variant="proposal.data.value.proposal.smallJob ? 'primary' : 'plain'"
+          :action="toJob"
+        >
+          <template #icon><User aria-hidden="true" /></template>
+        </ActionDialog>
       </div>
     </template>
   </section>
@@ -101,5 +125,7 @@ const reject = (reason: string) =>
 
 <style scoped>
 .icon { width: 18px; height: 18px; color: var(--highlight-fg); }
+.hint { display: flex; gap: var(--space-2); align-items: flex-start; }
+.hint .icon { flex: none; margin-top: 2px; }
 .decision { border-color: var(--highlight-fg); }
 </style>
