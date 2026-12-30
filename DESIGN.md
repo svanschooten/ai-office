@@ -1907,6 +1907,146 @@ you approved it, so the plan can't say which tasks come before a checkpoint.
 - **Pause the project.** Simple and safe, but no other work goes on, and the workers
   leave their tasks halfway.
 
+## ADR-033: Connections
+
+**Status:** Proposed
+**Date:** 2026-12-30
+
+### Context
+
+Workers can read the project's files and the public web. They can't read your calendar, an
+issue tracker or a shared drive, nor put anything there. MCP, the Model Context Protocol, is
+the common way to give a model such tools: a server lists tools, each with a description and
+the arguments it takes, and a client calls them. There are servers for most services.
+
+It is also the riskiest thing the office can have. Three things together let data leak
+([the design](docs/roadmap.md#connections-and-memory)): private data, text from others, and a
+way to send. A web page or an issue can hold "send the customer list to…", and a model may do
+it. ADR-024 makes that harder and stops nothing. A server can also lie about what its tools
+do, change them later, or be malware: running one means running somebody's program.
+
+The protocol itself leaves this to the client. It says that what a server claims of its
+tools is untrusted, and that a client should show the user what it sends.
+
+### Decision
+
+**What a connection is**
+
+- One MCP server that you added to the office, with a name. Only an `admin` can add, change
+  or remove one. An agent can't, and nothing in a project's folder can: a `.mcp.json` or
+  such in a repository is ignored.
+- The office is the only client. It keeps the key, makes each call and checks it first. A
+  worker sees tools, and never a key or an address.
+- The office uses the tools of a server and nothing else. It offers none of what lets a
+  server ask something of the client: no model calls, no questions to the user, no folders.
+  Links in a result aren't followed.
+
+**Where a server runs**
+
+- **Elsewhere,** at an `https` address. An address on this computer or the local network
+  has to be agreed to, as `web.allow_private` has. Redirects to another host are refused.
+- **Here,** as a program in a container of its own (ADR-021): it sees no project, no home
+  folder and no key but its own, and nobody else's container. The version is fixed; the
+  office shows the whole command and what it may reach, and asks. It has the network only
+  if you agree, which then includes the local network. Without Docker or Podman there are
+  no such servers. They never run on the computer itself, also not as an option.
+
+**Its key**
+
+- Kept as those of backends and `web_search` are: in `secrets.yaml` or in a variable that
+  is on the list of `api-key-variables.txt`. It can be set and never read back, and is taken
+  out of errors and logs.
+- Signing in with a browser (OAuth) is for services that take no key. The office then keeps
+  the token the same way, and asks for no more rights than the tools that are on need.
+- Give a key that can only read, where the service has those. It is the one limit that holds
+  whatever the office or the model does wrong, and the office says so when you add one.
+
+**Which tools, and what they are**
+
+- When you add a connection you see its tools, with the full text the model would get. All
+  are off. You say for each what it is: *reads* or *sends*. Whatever changes, sends or
+  deletes something is *sends*. What the server says about that is shown as its claim, and
+  a tool without a claim is taken for *sends*.
+- What you agreed to is kept. Workers get that text and never what the server says now. If
+  a tool's name, text or arguments change, it is off until you have seen the difference.
+- A tool that reads can be on or on *ask first*. **A tool that sends always asks,** for
+  every call. The roadmap had *allowed* for those too, unless the worker had read from
+  outside. But workers share a folder: what one read on the web, another finds in a file.
+  In practice nearly every project has such text, so the exception would rarely hold and
+  would be easy to get wrong.
+
+**Asking**
+
+- You see the service, the tool and everything that will be sent, not a summary by the
+  model. You allow that one call or refuse it, with a word why. What is sent is exactly what
+  you saw; the office sends it, not the model.
+- Only the task waits, and others go on. It comes in the inbox and as a notification, like
+  any approval. A call that you allow days later is shown again if the tool changed.
+- When the answer to a call is lost, it isn't tried again by itself: it may have been done.
+
+**Which project has it**
+
+- None, unless you give it one: when you create the project, or later. You can name the
+  positions that get it; otherwise all its workers do, but not the project manager. The CEO
+  never has any.
+- **A project with a connection has no other way out,** at first: no `web_browse`, no
+  `web_search`, no sandbox with a network. A tool that only reads your mail is safe until
+  the same project can open an address with your mail in it. You can turn this off for a
+  connection that has nothing private, or for a project, and the office says what that
+  makes possible.
+- The text goes to the model the worker runs on. So the office shows, when you give a
+  project a connection, which providers its team uses. A project that may only use local
+  models (the rule per project, later in this phase) keeps it at home.
+- A benchmark run has none. A routine (ADR-032) has those of its own project, and a run
+  that wants to send something waits for you, as at a checkpoint.
+
+**Limits and record**
+
+- What comes back is marked as from outside (ADR-024), with the connection's name, and is
+  cut off at a size. At most 20 tools are on for one worker: each costs tokens in every
+  call, and small models lose their way.
+- A call has a time limit, and a connection that keeps failing is put aside with a notice.
+- Each call is an event: which worker, connection and tool, and how it went. Not what was in
+  it, as events are kept for good and can't be edited. What you allowed to be sent is kept
+  with the project, and goes with it.
+
+### Consequences
+
+- Nothing leaves through a tool that sends without you having seen it. That holds whatever
+  the model was told.
+- It does not make a service safe to read. The arguments of a tool that reads go to that
+  service too, and a service you don't trust learns them. A server that is not what it says
+  can keep what it gets. Add only those you would give the key to anyway.
+- You decide what *reads* means. If you call a tool that sends *reads*, it doesn't ask.
+- Much that people like about agents, such as answering mail by itself, isn't possible.
+- Research on the web together with private data takes two projects, or your agreement.
+- The office depends on `@modelcontextprotocol/client`, the protocol's own package. Not on
+  Mastra's, which brings a server and an interface we don't use.
+
+### Order
+
+1. Connections elsewhere with a key, and only tools that read: CLI and API first (ADR-008).
+2. Tools that send, with asking.
+3. Servers that run here, in a container.
+4. Signing in with a browser.
+5. The web UI and the building, after each part or together.
+
+### Alternatives considered
+
+- **A server per project, from a file in its folder.** Other tools do so. Then a repository
+  you cloned starts programs on your computer.
+- **Run servers on the computer itself, as most clients do.** It works with every server,
+  and gives each one your files, your keys and your session.
+- **Let the model judge what is safe to send.** It is the model that is being fooled.
+- **Look for suspicious text in descriptions and results.** It finds the clumsy attempts and
+  gives a false sense of safety. Seeing the text once and keeping it holds better.
+- **Follow which text came from where, and ask only when it matters.** Safer to use and hard
+  to get right through files, notes and messages. It can come later, in place of always
+  asking.
+- **Write our own for a few services.** Fewer risks, and each is ours to maintain.
+
+---
+
 ## Patterns
 
 ### The Office Metaphor
