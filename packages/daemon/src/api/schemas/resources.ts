@@ -11,6 +11,8 @@ import {
 import {
   OUTGOING_KINDS,
   CONNECTION_SERVICE_IDS,
+  CONNECTION_CALL_STATES,
+  QUESTION_FIELD_KINDS,
   TOOL_STATES,
 } from '@svanschooten/ai-office-core/connections';
 import { EDITOR_IDS } from '@svanschooten/ai-office-core/desktop';
@@ -28,6 +30,7 @@ import {
 } from '@svanschooten/ai-office-core/benchmarks';
 import { SEARCH_SERVICE_IDS } from '@svanschooten/ai-office-core/config/web-search';
 import { z } from 'zod';
+import { TEXT_RULES } from '@svanschooten/ai-office-core/text-rule';
 import { SCOPES } from '@svanschooten/ai-office-core/auth';
 import { CHECK_OUTCOMES } from '@svanschooten/ai-office-core/checks';
 import {
@@ -94,6 +97,7 @@ export const ProjectResource = z
         'project_manager',
         'recovered_after_crash',
         'office_folder',
+        'text_rule',
       ])
       .optional(),
     budget: Budget.optional(),
@@ -101,6 +105,8 @@ export const ProjectResource = z
     draftLessons: z.boolean().optional(),
     /** Its agents don't get what the office remembers of you. */
     withoutMemory: z.boolean().optional(),
+    /** Which models may get its text; any when unset. */
+    textRule: z.enum(TEXT_RULES).optional(),
     /** Commits of its work have no sign-off. */
     withoutSignOff: z.boolean().optional(),
     /** The most checkpoints its plan may propose; the office's if unset. */
@@ -178,6 +184,8 @@ export const RoutineResource = z
     model: z.string().optional(),
     /** What each run has from outside. */
     connections: z.array(GrantResource).optional(),
+    /** Which models may get the text of its runs; the office's setting when unset. */
+    textRule: z.enum(TEXT_RULES).optional(),
     /** False when its workers may not use the web. */
     web: z.boolean().optional(),
     /** `stopped` is by the office, after runs that went wrong. */
@@ -210,6 +218,8 @@ export const ConnectionToolResource = z
      * to any more.
      */
     state: z.enum(TOOL_STATES),
+    /** Each call waits for you; else it is allowed. */
+    ask: z.boolean(),
     /** What you agreed to, when that is something else. */
     agreed: z.object(ToolText).optional(),
   })
@@ -221,7 +231,9 @@ export const ConnectionResource = z
     url: z.string(),
     /** Its address may be of the office's computer or the local network. */
     local: z.boolean(),
-    keySource: z.enum(['env', 'secret', 'none']),
+    keySource: z.enum(['env', 'secret', 'sign-in', 'none']),
+    /** Signed in with Google: whether it may also send and change. */
+    sending: z.boolean().optional(),
     keyEnv: z.string().optional(),
     /** What went wrong the last time, until it works again. */
     problem: z.string().optional(),
@@ -240,13 +252,32 @@ export const ConnectionServiceResource = z
     url: z.string(),
     /** The environment variable its own tools read the key from. */
     env: z.string(),
+    /** Whether `sending` gives it an address with tools that send too. */
+    can_send: z.boolean(),
+    /** Which kind of key to create for sending. */
+    sending_key_advice: z.string().optional(),
     /** Whether that variable is set where the daemon runs. */
     env_set: z.boolean(),
     /** Where to create a key, and which kind. */
     keys_url: z.string(),
     key_advice: z.string(),
+    /** Set when you sign in in place of giving a key; `keys_url` sets it up. */
+    sign_in: z.literal('google').optional(),
+    /** With `sign_in`: whether the office has your Google client. */
+    client_set: z.boolean().optional(),
   })
   .meta({ id: 'ConnectionService' });
+
+export const SignInResource = z
+  .object({
+    id: z.string(),
+    state: z.enum(['waiting', 'done', 'failed']),
+    /** Why it failed. */
+    problem: z.string().optional(),
+    /** Rights that were asked and not given. */
+    missing: z.array(z.string()).optional(),
+  })
+  .meta({ id: 'SignIn' });
 
 export const ProjectConnectionsResource = z
   .object({
@@ -257,6 +288,77 @@ export const ProjectConnectionsResource = z
     backends: z.array(z.string()),
   })
   .meta({ id: 'ProjectConnections' });
+
+const QuestionValueSchema = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.array(z.string()),
+]);
+
+const ServiceQuestionResource = z
+  .object({
+    /** Of this question: the answer has to name it. */
+    id: z.string(),
+    /** Written by the service, as are the fields. */
+    text: z.string(),
+    /** None when a yes is enough. */
+    fields: z.array(
+      z.object({
+        name: z.string(),
+        label: z.string(),
+        hint: z.string().optional(),
+        kind: z.enum(QUESTION_FIELD_KINDS),
+        options: z
+          .array(z.object({ value: z.string(), label: z.string() }))
+          .optional(),
+        required: z.boolean(),
+        /** What the service suggests. */
+        usual: QuestionValueSchema.optional(),
+      })
+    ),
+    /** After this the office says no. */
+    until: z.string(),
+  })
+  .meta({ id: 'ServiceQuestion' });
+
+export const AnswerBody = z.strictObject({
+  /** The id of the question that this answers. */
+  question: z.string(),
+  yes: z.boolean(),
+  /** By the name of the field. */
+  values: z
+    .record(z.string().max(200), QuestionValueSchema)
+    .refine(
+      values => JSON.stringify(values).length <= 20_000,
+      'is too long together'
+    )
+    .optional(),
+});
+
+export const ConnectionCallResource = z
+  .object({
+    id: z.string(),
+    projectId: z.string(),
+    projectName: z.string().optional(),
+    workerId: z.string(),
+    workerName: z.string(),
+    connection: z.string(),
+    /** Unset once the connection is gone. */
+    url: z.string().optional(),
+    tool: z.string(),
+    version: z.string(),
+    /** All that is sent. */
+    arguments: z.record(z.string(), z.unknown()),
+    state: z.enum(CONNECTION_CALL_STATES),
+    /** Of the service, while the call is in `asks`. */
+    question: ServiceQuestionResource.optional(),
+    /** Why it was closed or refused. */
+    note: z.string().optional(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+  })
+  .meta({ id: 'ConnectionCall' });
 
 export const OutgoingResource = z
   .object({
@@ -739,6 +841,12 @@ export const WorkerResource = z
     waitReason: z.string().nullable(),
   })
   .meta({ id: 'Worker' });
+
+export const TeamMemberResource = WorkerResource.extend({
+  earlierIds: z
+    .array(z.string())
+    .describe('What it was called by id before it left and came back'),
+}).meta({ id: 'TeamMember' });
 
 export const HistoryEntryResource = z
   .object({
@@ -1302,6 +1410,10 @@ export const BackendResource = z
       .optional(),
     /** The models that can see images; `*` for all. */
     vision_models: z.array(z.string()).optional(),
+    /** The models marked private: their provider says it keeps no text; `*` for all. */
+    private_models: z.array(z.string()).optional(),
+    /** Whether its address is on this computer or network. */
+    local: z.boolean(),
     has_api_key: z.boolean(),
     /** `secret`: kept in secrets.yaml, readable by the office's user alone. */
     api_key_source: z.enum(['env', 'secret', 'literal', 'none']),
@@ -1317,6 +1429,8 @@ export const ModelResource = z
     description: z.string().optional(),
     contextWindow: z.number().optional(),
     capabilities: z.array(z.string()).optional(),
+    /** What the provider says, where it does: whether it keeps no text. */
+    private: z.boolean().optional(),
   })
   .meta({ id: 'Model' });
 
@@ -1441,8 +1555,8 @@ const ProjectResultResource = z
     completedAt: z.string().nullable(),
     /** Milliseconds from creation to completion, or null if not known. */
     elapsedMs: z.number().nullable(),
-    /** Milliseconds in working states, or null without a complete history. */
-    activeMs: z.number().nullable(),
+    /** Milliseconds in which at least one agent had a turn. */
+    activeMs: z.number(),
     totals: z.object({
       ...totals,
       /** Estimated US dollars for priced calls only. */

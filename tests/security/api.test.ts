@@ -298,9 +298,13 @@ describe('secrets', () => {
       expectClean(target, answer);
     }
     // The sweep means little unless the routes find what is asked for: these
-    // need an upgrade, a staff request, a backend that answers or a commit
+    // need an upgrade, a staff request, a waiting call, a backend that answers
+    // or a commit
     expect(unanswered.sort()).toEqual([
       '/backends/:id/models',
+      '/connection-calls/:id',
+      // Only while someone signs in
+      '/connections/sign-in/:id',
       '/projects/:id/commits/push',
       '/staff-requests/:id',
       '/ws',
@@ -428,8 +432,13 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /memory/proposals/:id/approve': {},
   'post /routines/:id/resume': {},
   'post /connections': { id: 'x', url: 'https://example.com/mcp' },
+  'post /connections/sign-in': { id: 'x', service: 'gmail' },
+  'post /connections/sign-in/:id/finish': { address: 'x' },
   'patch /connections/:id': { api_key: 'x' },
   'put /connections/:id/tools': { tools: [{ name: 'x', on: false }] },
+  'post /connection-calls/:id/allow': {},
+  'post /connection-calls/:id/refuse': {},
+  'post /connection-calls/:id/answer': { question: 'q1', yes: true },
   'put /projects/:id/connections': { connections: [], web: true },
   'post /routines/:id/run': {},
   'post /projects': { description: 'x', rootDirectory: '/tmp/x' },

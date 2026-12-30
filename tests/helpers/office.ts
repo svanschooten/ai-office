@@ -17,7 +17,10 @@ import {
   PositionConfig,
 } from '@svanschooten/ai-office-core/config/positions';
 import type { WorkerDeps } from '@svanschooten/ai-office-daemon/agents/worker/instance';
-import { GitConfigSchema } from '@svanschooten/ai-office-core/config/schemas';
+import {
+  GitConfigSchema,
+  PrivacyConfigSchema,
+} from '@svanschooten/ai-office-core/config/schemas';
 import { EventSink, NO_EVENTS } from '@svanschooten/ai-office-core/events';
 
 /** Embeddings that are all zeros. */
@@ -79,6 +82,7 @@ export function createTestCEO(
       checkpoints: { max_proposed: 2, default: [] },
       memory: { propose: false },
       git: GitConfigSchema.parse({}),
+      privacy: PrivacyConfigSchema.parse({}),
       ...deps.globalConfig,
     } as CEODeps['globalConfig'],
   });

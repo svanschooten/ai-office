@@ -2,11 +2,13 @@
 /** What waits for the user: decisions, then messages to answer. The inbox page, and the tray in the building. */
 import { computed } from 'vue';
 import { LIST_CAP, useInbox, usePendingStaff, useProjects } from '@/api/queries';
+import ConnectionCallCard from '@/components/connections/ConnectionCallCard.vue';
 import DecisionCard from '@/components/DecisionCard.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
 import InboxMessage from '@/components/InboxMessage.vue';
 import StaffRequestCard from '@/components/StaffRequestCard.vue';
 import CheckpointCard from '@/components/project/CheckpointCard.vue';
+import { useCallCards } from '@/lib/connection-calls';
 import { checkpointIn } from '@/lib/checkpoints';
 import { withoutDecisions } from '@/lib/inbox';
 import { AWAITS_USER } from '@/lib/states';
@@ -18,6 +20,7 @@ const emit = defineEmits<{ decide: [projectId: string] }>();
 const inbox = useInbox();
 const projects = useProjects();
 const pending = usePendingStaff();
+const calls = useCallCards(call => props.only === undefined || call.id === props.only);
 
 const staff = computed(() => pending.data.value ?? []);
 const decisions = computed(() => projects.data.value?.filter(p => AWAITS_USER.includes(p.status)) ?? []);
@@ -36,9 +39,12 @@ const checkpoints = computed(() =>
     return id === undefined ? [] : [{ item, id }];
   })
 );
-const written = computed(() => messages.value.filter(item => checkpointIn(item) === undefined));
+/** None until it is known which are calls, so that none of those gets a reply field. */
+const written = computed(() =>
+  calls.loading.value ? [] : messages.value.filter(item => checkpointIn(item) === undefined && !calls.known.value.has(item.id))
+);
 const empty = computed(
-  () => inbox.data.value !== undefined && [messages, decisions, staff].every(list => list.value.length === 0)
+  () => inbox.data.value !== undefined && [messages, decisions, staff, calls.ids].every(list => list.value.length === 0)
 );
 </script>
 
@@ -47,16 +53,19 @@ const empty = computed(
 
   <p v-if="only === undefined && empty" class="empty">Nothing waits for you. The office is on it.</p>
 
-  <section v-if="only === undefined && (decisions.length || staff.length)" class="stack-3">
-    <h2>Decisions</h2>
-    <DecisionCard
-      v-for="project in decisions"
-      :key="project.id"
-      :project="project"
-      :inside="inside"
-      @decide="emit('decide', project.id)"
-    />
-    <StaffRequestCard v-for="request in staff" :key="request.id" :request="request" show-project />
+  <section v-if="(only === undefined && (decisions.length || staff.length)) || calls.ids.value.length" class="stack-3">
+    <h2 v-if="only === undefined">Decisions</h2>
+    <template v-if="only === undefined">
+      <DecisionCard
+        v-for="project in decisions"
+        :key="project.id"
+        :project="project"
+        :inside="inside"
+        @decide="emit('decide', project.id)"
+      />
+      <StaffRequestCard v-for="request in staff" :key="request.id" :request="request" show-project />
+    </template>
+    <ConnectionCallCard v-for="id in calls.ids.value" :id="id" :key="id" hideable @hide="calls.hide(id)" />
   </section>
 
   <section v-if="checkpoints.length" class="stack-3">

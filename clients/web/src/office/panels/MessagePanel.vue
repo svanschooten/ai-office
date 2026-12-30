@@ -1,12 +1,14 @@
 <script setup lang="ts">
 /** One message in full, and what can be done with it: as in the tray while it waits for the user. */
 import { ArrowRight } from '@lucide/vue';
-import { computed } from 'vue';
-import { useInbox, useMessage, usePendingStaff, useProjects } from '@/api/queries';
+import { computed, ref, watchEffect } from 'vue';
+import { useConnectionCalls, useInbox, useMessage, usePendingStaff, useProjects } from '@/api/queries';
+import ConnectionCallCard from '@/components/connections/ConnectionCallCard.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
 import InboxList from '@/components/InboxList.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import RelTime from '@/components/RelTime.vue';
+import { isCall } from '@/lib/chat';
 import { isPassing, withoutDecisions } from '@/lib/inbox';
 import { isJob, mailState, titleOf, useNames } from '../mail';
 import { floorById, projectFloorId, type Building } from '../model';
@@ -27,6 +29,13 @@ const passing = computed(() => isPassing(props));
 const query = useMessage(() => props.id, () => inbox.data.value !== undefined && item.value === undefined && !passing.value);
 const message = computed(() => query.data.value);
 const { who, projectName } = useNames();
+const calls = useConnectionCalls();
+/** Stays a call once it is answered, and then says how it went. */
+const callId = ref<string>();
+watchEffect(() => {
+  const waits = calls.data.value?.some(c => c.id === props.id);
+  if (waits || (message.value?.id === props.id && isCall(message.value))) callId.value = props.id;
+});
 const floor = computed(() => {
   const project = message.value?.projectId;
   return project === undefined ? undefined : floorById(props.building, projectFloorId(project));
@@ -34,7 +43,8 @@ const floor = computed(() => {
 </script>
 
 <template>
-  <template v-if="decision">
+  <ConnectionCallCard v-if="callId === id" :id="id" :key="id" />
+  <template v-else-if="decision">
     <p>This now waits for your decision.</p>
     <div v-if="item?.projectId" class="row">
       <button type="button" class="button small" @click="emit('go', { floor: projectFloorId(item.projectId), thing: 'plan' })">

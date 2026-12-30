@@ -5,10 +5,11 @@
  */
 import type { McpConnection, McpTool } from '@svanschooten/ai-office-contract';
 import { TriangleAlert } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, ref } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import ErrorNote from '@/components/ErrorNote.vue';
+import SettingsDialog from '@/components/settings/SettingsDialog.vue';
 import { useAction } from '@/lib/action';
 import { visible, visibleLine } from '@/lib/connections';
 
@@ -21,45 +22,23 @@ const CLAIMS = {
   none: { text: "doesn't say", tone: 'tone-warn' },
 } as const;
 const STATES = {
-  on: { text: 'on', tone: 'tone-ok' },
-  off: { text: 'off', tone: 'tone-muted' },
   new: { text: 'off, new', tone: 'tone-muted' },
   changed: { text: 'off, changed since you agreed', tone: 'tone-warn' },
   gone: { text: 'off, the service no longer has it', tone: 'tone-danger' },
 } as const;
 
-const canTick = (tool: McpTool) => tool.state !== 'on' && tool.state !== 'gone';
-
-/** The ticked tools, each with the version that was on screen when ticked. */
-const ticked = ref(new Map<string, string>());
-const dropped = ref(false);
-const isTicked = (tool: McpTool) => ticked.value.get(tool.name) === tool.version;
-const chosen = computed(() => props.connection.tools.filter(t => canTick(t) && isTicked(t)));
-const unsure = computed(() => chosen.value.filter(t => t.claim !== 'reads'));
-const readers = computed(() => props.connection.tools.filter(t => canTick(t) && t.claim === 'reads'));
-
-// A tick on what is no longer there goes, for good: it was not what you read
-watch(
-  () => props.connection.tools,
-  tools => {
-    for (const [name, version] of ticked.value) {
-      const tool = tools.find(t => t.name === name);
-      if (tool === undefined || tool.version !== version || !canTick(tool)) {
-        ticked.value.delete(name);
-        if (tool?.state !== 'on') dropped.value = true;
-      }
-    }
-  }
-);
-
-function tick(tool: McpTool, on: boolean) {
-  dropped.value = false;
-  if (on) ticked.value.set(tool.name, tool.version);
-  else ticked.value.delete(tool.name);
-}
-function tickReaders() {
-  for (const tool of readers.value) tick(tool, true);
-}
+type Use = 'off' | 'ask' | 'allowed';
+const USES: { id: Use; label: string }[] = [
+  { id: 'off', label: 'Off' },
+  { id: 'ask', label: 'Ask first' },
+  { id: 'allowed', label: 'Allowed' },
+];
+const useOf = (tool: McpTool): Use => (tool.state !== 'on' ? 'off' : tool.ask ? 'ask' : 'allowed');
+const badge = (tool: McpTool) => {
+  if (tool.state === 'on') return { text: tool.ask ? 'asks first' : 'allowed', tone: 'tone-ok' };
+  if (tool.state === 'off') return { text: 'off', tone: 'tone-muted' };
+  return STATES[tool.state];
+};
 
 const search = ref('');
 const searchable = computed(() => props.connection.tools.length > 10);
@@ -73,24 +52,89 @@ const shown = computed(() => {
 const schema = (tool: Pick<McpTool, 'inputSchema'>) => visible(JSON.stringify(tool.inputSchema, null, 2));
 const isLong = (text: string) => text.length > 500 || text.split('\n').length > 8;
 
-const stale = [keys.connections, keys.inbox];
-const set = (tools: { name: string; on: boolean; version?: string }[]) =>
-  run(() => api.putConnectionsByIdTools(props.connection.id, { tools }), stale);
-
-async function turnOn() {
-  dropped.value = false;
-  const tools = chosen.value.map(t => ({ name: t.name, on: true, version: ticked.value.get(t.name)! }));
-  if (await set(tools)) ticked.value.clear();
+interface Change {
+  tool: McpTool;
+  use: Use;
 }
-const turnOff = (tool: McpTool) => set([{ name: tool.name, on: false }]);
+
+/** What setting all tools at once would change. One that changed since you agreed is set by itself, once read. */
+const changesFor = (target: (tool: McpTool) => Use): Change[] =>
+  props.connection.tools.flatMap(tool => {
+    const use = target(tool);
+    if (use !== 'off' && (tool.state === 'gone' || tool.state === 'changed')) return [];
+    return use === useOf(tool) ? [] : [{ tool, use }];
+  });
+const bulk = computed(() =>
+  [
+    { label: 'Everything asks first', changes: changesFor(() => 'ask') },
+    { label: 'Reading allowed, the rest asks', changes: changesFor(t => (t.claim === 'reads' ? 'allowed' : 'ask')) },
+    { label: 'Everything allowed', changes: changesFor(() => 'allowed') },
+    { label: 'All off', changes: changesFor(() => 'off') },
+  ]
+);
+const changed = computed(() => props.connection.tools.filter(t => t.state === 'changed').length);
+
+/** Where it was asked for, to say there what went wrong: a tool, or all of them. */
+const at = ref<string>();
+/** What waits for a yes: something would be used unseen that doesn't say it only reads. */
+const asking = ref<{ changes: Change[]; unsure: McpTool[]; where: string }>();
+const open = computed({
+  get: () => asking.value !== undefined,
+  set: value => {
+    if (!value) asking.value = undefined;
+  },
+});
+
+async function apply(changes: Change[], where: string) {
+  at.value = where;
+  // The version on screen: what you agree to is what you read
+  const tools = changes.map(({ tool, use }) =>
+    use === 'off' ? { name: tool.name, on: false } : { name: tool.name, on: true, ask: use === 'ask', version: tool.version }
+  );
+  await run(() => api.putConnectionsByIdTools(props.connection.id, { tools }), [keys.connections, keys.inbox]);
+}
+
+function choose(changes: Change[], where: string) {
+  if (busy.value || changes.length === 0) return;
+  const unsure = changes.filter(c => c.use === 'allowed' && c.tool.claim !== 'reads').map(c => c.tool);
+  if (unsure.length > 0) asking.value = { changes, unsure, where };
+  else void apply(changes, where);
+}
+
+function confirm() {
+  const waiting = asking.value;
+  asking.value = undefined;
+  if (waiting) void apply(waiting.changes, waiting.where);
+}
 </script>
 
 <template>
   <div class="stack-3">
     <p class="muted small">
-      Every tool is off until you turn it on. Read what it says first: a model reads the same text,
+      Each tool is off, asks first, or is allowed. <b>Off:</b> workers don't have it. <b>Ask first:</b>
+      each call waits for you, and you see all that it will send. <b>Allowed:</b> workers use it unseen,
+      in every project with this connection. Read what a tool says first: a model reads the same text,
       and any of it can steer a worker. What a tool says about only reading was not checked by anyone.
     </p>
+    <div v-if="may('admin') && connection.tools.length > 0" class="stack">
+      <span class="label">All tools at once</span>
+      <div class="row bulk" role="group" aria-label="All tools at once">
+        <button
+          v-for="all in bulk"
+          :key="all.label"
+          type="button"
+          class="button small"
+          :disabled="busy || all.changes.length === 0"
+          @click="choose(all.changes, '')"
+        >
+          {{ all.label }}
+        </button>
+      </div>
+      <span v-if="changed > 0" class="muted small">
+        {{ changed }} {{ changed === 1 ? 'tool' : 'tools' }} changed since you agreed. Read what it says now, and set it by itself.
+      </span>
+      <ErrorNote v-if="at === ''" :error="error" />
+    </div>
     <label v-if="searchable" class="field">
       <span class="label">Search the tools</span>
       <input v-model="search" class="input" type="search" />
@@ -100,19 +144,9 @@ const turnOff = (tool: McpTool) => set([{ name: tool.name, on: false }]);
 
     <ul class="tools">
       <li v-for="tool in shown" :key="tool.name" class="stack tool" :data-tool="tool.name">
+        <b class="mono name">{{ visibleLine(tool.name) }}</b>
         <div class="row">
-          <label v-if="may('admin') && canTick(tool)" class="row pick">
-            <input type="checkbox" :checked="isTicked(tool)" @change="tick(tool, ($event.target as HTMLInputElement).checked)" />
-            <b class="mono name">{{ visibleLine(tool.name) }}</b>
-          </label>
-          <b v-else class="mono name">{{ visibleLine(tool.name) }}</b>
-          <span class="grow" />
-          <button v-if="may('admin') && tool.state === 'on'" type="button" class="button small" :disabled="busy" @click="turnOff(tool)">
-            Turn off
-          </button>
-        </div>
-        <div class="row">
-          <span class="badge wrap" :class="STATES[tool.state].tone">{{ STATES[tool.state].text }}</span>
+          <span v-if="!may('admin') || (tool.state !== 'on' && tool.state !== 'off')" class="badge wrap" :class="badge(tool).tone">{{ badge(tool).text }}</span>
           <span class="badge wrap" :class="CLAIMS[tool.claim].tone">{{ CLAIMS[tool.claim].text }}</span>
         </div>
         <span v-if="tool.agreed" class="label">What it says now</span>
@@ -131,48 +165,59 @@ const turnOff = (tool: McpTool) => set([{ name: tool.name, on: false }]);
             <pre class="text">{{ schema(tool.agreed) }}</pre>
           </details>
         </div>
+        <div v-if="may('admin')" class="segmented use" role="group" :aria-label="`Use of ${visibleLine(tool.name)}`">
+          <button
+            v-for="use in USES"
+            :key="use.id"
+            type="button"
+            :aria-pressed="useOf(tool) === use.id"
+            :aria-disabled="busy"
+            :disabled="tool.state === 'gone' && use.id !== 'off'"
+            @click="useOf(tool) !== use.id && choose([{ tool, use: use.id }], tool.name)"
+          >
+            {{ use.label }}
+          </button>
+        </div>
+        <ErrorNote v-if="at === tool.name" :error="error" />
       </li>
     </ul>
 
-    <div v-if="may('admin')" class="stack actions-bar">
-      <p v-if="dropped" class="note tone-warn" role="status">
-        <span>A tool you had ticked changed, so its tick is gone. Read it again.</span>
-      </p>
-      <p v-if="unsure.length > 0" class="note tone-warn warning" role="alert">
-        <TriangleAlert aria-hidden="true" />
-        <span>
-          {{ unsure.map(t => visibleLine(t.name)).join(', ') }}: the service doesn't say that it only reads.
-          Workers use a tool that is on without asking you, so turn it on only if you know that it
-          changes and sends nothing.
-        </span>
-      </p>
-      <ErrorNote :error="error" />
-      <div class="row">
-        <button v-if="readers.length > 0" type="button" class="button small" @click="tickReaders">
-          Tick all that say they only read
-        </button>
-        <span class="grow" />
-        <button type="button" class="button primary" :disabled="busy || chosen.length === 0" @click="turnOn">
-          Turn on {{ chosen.length }} {{ chosen.length === 1 ? 'tool' : 'tools' }}
-        </button>
-      </div>
-    </div>
+    <SettingsDialog v-model:open="open" title="Use without asking?">
+      <template v-if="asking">
+        <p class="note tone-warn warning">
+          <TriangleAlert aria-hidden="true" />
+          <span>
+            {{ asking.unsure.map(t => visibleLine(t.name)).join(', ') }}:
+            the service doesn't say that {{ asking.unsure.length === 1 ? 'it only reads' : 'they only read' }}.
+            Allowed means that workers use {{ asking.unsure.length === 1 ? 'it' : 'them' }} unseen, in every
+            project with this connection: what they send or change that way, you don't see first.
+          </span>
+        </p>
+        <div class="row">
+          <span class="grow" />
+          <button type="button" class="button ghost" @click="open = false">Cancel</button>
+          <button type="button" class="button danger" @click="confirm">Allow without asking</button>
+        </div>
+      </template>
+    </SettingsDialog>
   </div>
 </template>
 
 <style scoped>
 .small { font-size: 12px; }
+.bulk { flex-wrap: wrap; }
 .tools { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .tool { border-top: 1px solid var(--border); padding-top: var(--space-2); grid-template-columns: minmax(0, 1fr); }
-.pick { flex-wrap: nowrap; min-width: 0; cursor: pointer; }
 .name { overflow-wrap: anywhere; min-width: 0; unicode-bidi: isolate; }
 .wrap { white-space: normal; justify-self: start; }
+.use { justify-self: start; }
+.use button { padding: 7px 14px; }
+.use button:disabled { opacity: 0.45; cursor: default; }
 .text {
   margin: 0; padding: 8px 10px; background: var(--sunken); border-radius: var(--radius);
   white-space: pre-wrap; overflow-wrap: anywhere; max-height: 180px; overflow: auto;
 }
 .agreed { border-left: 3px solid var(--border-strong); padding-left: var(--space-2); grid-template-columns: minmax(0, 1fr); }
 summary { cursor: pointer; font-size: 12px; }
-.actions-bar { position: sticky; bottom: 0; background: var(--surface); padding-block: var(--space-2); border-top: 1px solid var(--border); }
-.warning { overflow-wrap: anywhere; }
+.warning { overflow-wrap: anywhere; margin: 0; }
 </style>

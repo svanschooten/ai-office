@@ -109,6 +109,28 @@ export class UsageRepository {
     return result.rows.map(row => str(row, 'worker_id'));
   }
 
+  /** How long at least one agent of a project had a turn. */
+  async workedMs(projectId: string): Promise<number> {
+    const { rows } = await this.db.execute({
+      sql: 'SELECT ts, duration_ms FROM usage WHERE project_id = ?',
+      args: [projectId],
+    });
+    // A row is written when its turn ends
+    const turns = rows
+      .map(row => {
+        const end = Date.parse(str(row, 'ts'));
+        return { start: end - Number(row['duration_ms'] ?? 0), end };
+      })
+      .sort((a, b) => a.start - b.start);
+    let worked = 0;
+    let until = -Infinity;
+    for (const { start, end } of turns) {
+      worked += Math.max(0, end - Math.max(start, until));
+      until = Math.max(until, end);
+    }
+    return worked;
+  }
+
   /** Model usage for a result, retaining how many calls had no price. */
   async projectModels(
     projectId: string

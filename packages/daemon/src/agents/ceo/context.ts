@@ -15,6 +15,7 @@ import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templ
 import type { NameAllocator } from '@svanschooten/ai-office-core/names';
 import type {
   PositionCatalog,
+  PositionConfig,
   Template,
 } from '@svanschooten/ai-office-core/config/positions';
 import type { PlaybookCatalog } from '../worker/playbook-pins';
@@ -35,12 +36,18 @@ import type {
   ProjectStatus,
   TeamId,
 } from '@svanschooten/ai-office-core/types';
+import { nonEmpty } from '@svanschooten/ai-office-core/text';
+import {
+  TEXT_RULE_WORDS,
+  type TextRule,
+} from '@svanschooten/ai-office-core/text-rule';
 import type { z } from 'zod';
 import type { ModelResolver } from '../../runtime/backends/backend-service';
 import type { ConnectionGiver } from '../../runtime/connections';
 import type { Scheduler } from '../../runtime/scheduler';
 import type { SavePoints } from '../../runtime/save-points/service';
 import type { TaskBoardService } from '../../runtime/task-board';
+import { TextRuleError, type TextRules } from '../../runtime/text-rules';
 import type { Office, PendingTeam } from '../office';
 import type { WorkerSpawner } from '../worker/spawner';
 import type { Oversight } from './oversight';
@@ -163,7 +170,8 @@ export class CeoContext {
   /** Projects whose files are going back: nobody may start work in them. */
   readonly restoring = new Set<ProjectId>();
   readonly office: Office;
-  readonly config: CEOConfig;
+  /** As it is now: the CEO can move to another model. */
+  config: CEOConfig;
   readonly globalConfig: GlobalConfig;
   readonly positions: PositionCatalog;
   readonly playbooks: PlaybookCatalog | undefined;
@@ -253,6 +261,67 @@ export class CeoContext {
         `Project ${project.id} is held back. ${this.heldBack(project)}`
       );
     }
+  }
+
+  private get textRules(): TextRules {
+    return this.scheduler.textRules;
+  }
+
+  /** Whether the CEO's model may get the text of a project. */
+  ceoMayRead(projectId: ProjectId): boolean {
+    const { backend, model } = this.config;
+    return this.textRules.mayUse(projectId, backend, model);
+  }
+
+  /** The CEO reads a project to analyse it: refuse one that it may not. */
+  requireCeoMayRead(rule: TextRule): void {
+    const { backend, model } = this.config;
+    if (this.textRules.allows(rule, backend, model)) return;
+    throw new TextRuleError(
+      `The project's text may go to ${TEXT_RULE_WORDS[rule]}, and the CEO, who analyses it, is ${model} on ${backend}. Move the CEO first (ai-office ceo update), or choose another rule for the project.`
+    );
+  }
+
+  /** Refuse a model for somebody who is hired. */
+  requireMayRead(rule: TextRule, backend: string, model: string, who: string) {
+    this.textRules.check(rule, backend, model, `the model of ${who}`);
+  }
+
+  /**
+   * What somebody in this position works on when nothing else is chosen: the
+   * position's own, or the CEO's where the project's rule allows only that.
+   */
+  modelFor(
+    position:
+      Pick<PositionConfig, 'default_backend' | 'default_model'> | undefined,
+    rule: TextRule = 'anywhere'
+  ): { backend: string; model: string } {
+    const { backend, model } = this.config;
+    const own = {
+      backend: nonEmpty(position?.default_backend) ?? backend,
+      model: nonEmpty(position?.default_model) ?? model,
+    };
+    return !this.textRules.allows(rule, own.backend, own.model) &&
+      this.textRules.allows(rule, backend, model)
+      ? { backend, model }
+      : own;
+  }
+
+  /** Those who can't go on with a project, as their model may not read it. */
+  async barred(project: Project): Promise<string[]> {
+    const { textRule: rule = 'anywhere', status, pausedFrom } = project;
+    if (rule === 'anywhere') return [];
+    const at = status === 'paused' ? pausedFrom : status;
+    const team = (await this.office.getDatabase().workers.listActive())
+      .map(w => w.config)
+      .filter(c => c.current_project === project.id);
+    const ceo =
+      at === 'analyzing' || at === 'failed'
+        ? [{ ...this.config, name: 'the CEO' }]
+        : [];
+    return [...ceo, ...team]
+      .filter(w => !this.textRules.allows(rule, w.backend, w.model))
+      .map(w => `${w.name} (${w.model} on ${w.backend})`);
   }
 
   /** Show a project's status in its document, which a small job has none of. */

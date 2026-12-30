@@ -37,9 +37,7 @@ A change to a setting that is read at startup can be wrong in a way that only sh
 ai-office project results
 ```
 
-The table shows completed projects newest first, including those archived after completion. Total time runs from creation to the latest completion, including any changes requested after an earlier completion. **At work** excludes pauses and time spent waiting for approval. A checkpoint wait is excluded when the recorded task history shows that all tasks were finished during the wait, as at final approval. A dash means the recorded history cannot establish the time, for example if other work might have continued during a checkpoint wait. Reopened projects do not appear until they complete again.
-
-Cost is an estimate in US dollars. When prices are missing, the table labels the affected models and shows only the known part, if any. The token count includes input and output. Add `--all` for completed small jobs and routine runs, or `--json` for the same results as data: durations are in milliseconds (`null` if unknown), `totals.cost` covers only priced calls, and each model reports its `unpricedCalls`. The command only shows projects your token can list.
+It lists completed projects, newest first, also those you archived after that. **Total time** runs from creation to the last completion. **At work** is the time in which at least one agent had a turn, so waiting for you doesn't count. Cost is an estimate, and says so when a model has no price. Add `--all` for small jobs and the runs of routines.
 
 ## Be told what waits for you
 
@@ -294,9 +292,9 @@ In the API these are at `/api/v1/routines`; changing one takes the scope `approv
 
 ## Connections
 
-A connection lets workers read from a service, such as the issues, pull requests and code of a private repository on GitHub. It goes through MCP, the common way to give a model tools. Workers can only read through one for now. How it is made safe is in [ADR-033](../DESIGN.md).
+A connection lets workers use a service, such as the issues, pull requests and code of a private repository on GitHub. It goes through MCP, the common way to give a model tools. They read through it, and can send too, such as a comment on an issue, after asking you. How it is made safe is in [ADR-033](../DESIGN.md).
 
-**1. Make a key** that can do no more than it needs. On GitHub that is a [fine-grained token](https://github.com/settings/personal-access-tokens/new), for only the repositories it is about, with only rights to read. It is the one limit that holds whatever a model does.
+**1. Make a key** that can do no more than it needs. On GitHub that is a [fine-grained token](https://github.com/settings/personal-access-tokens/new), for only the repositories it is about, with only rights to read. If workers should send too, give it the rights to write for that and no others. It is the one limit that holds whatever a model does.
 
 **2. Add the connection.** This asks for the key, without showing it in your shell history:
 
@@ -304,7 +302,9 @@ A connection lets workers read from a service, such as the issues, pull requests
 ai-office connection add github --api-key -
 ```
 
-**3. Look at its tools, and turn on what you want.** They are all off at first. You see all that a model gets of each, also what it says of its arguments. Workers use a tool that is on without asking you:
+For GitHub this gives only its tools that read. Add `--sending` to get those that change and send too. GitLab has both at its one address.
+
+**3. Look at its tools, and turn on what you want.** They are all off at first. You see all that a model gets of each, also what it says of its arguments. A tool that is on is either *allowed* or *asks first*. One that the service says only reads is allowed, so workers use it without asking you. Any other asks first:
 
 ```bash
 ai-office connection show github
@@ -313,6 +313,8 @@ ai-office connection show github
 ```bash
 ai-office connection allow github issue_read list_issues
 ```
+
+`--ask` makes a tool ask first, also one that reads. `--without-asking` allows one beforehand; then what workers send with it goes out unseen.
 
 **4. Give it to a project** or small job. Its workers have it from their next turn on; `--position researcher` gives it to only those:
 
@@ -326,7 +328,54 @@ Or give it from the start, to a small job, a project or each run of a routine. `
 ai-office job start "Sum up the issues of this week" --connection github --no-web
 ```
 
+### A call that asks
+
+When a worker calls a tool that asks first, nothing is sent. The call waits in your inbox, and you are told of it. Its task waits too, while other work goes on. You see the service, the tool, the worker, the project and everything that will be sent:
+
+```bash
+ai-office connection calls
+```
+
+```bash
+ai-office connection approve <id>
+```
+
+```bash
+ai-office connection refuse <id> "Not this week"
+```
+
+The office sends exactly what you saw, once, and the worker gets the answer. With `--remember` your answer counts for that tool from then on: it is allowed, or off, in every project with this connection. A worker can have at most five calls waiting.
+
+- **A call that you allow later** is not sent when the tool changed, was turned off, or the project no longer has the connection. The call is closed and the worker is told. It is also closed when the project ends or the worker is gone.
+- **When the answer is lost,** or the office stops while sending, the call may or may not have been done. It is never tried again by itself: look at the service.
+- **Who may answer.** In the API, allowing and refusing take the scope `approve`, and remembering takes `admin`. A reply to the inbox item sends nothing.
+
 **In the web UI** you add a connection and turn on its tools in **Settings, Tools**, and in the building at the workbench in the engine room. A project's page and its floor sign show under *From outside* what it has, let you change that, and list what went out. The forms for a new project, a small job and a routine have the same choice.
+
+### When the service asks you something
+
+A service can want a yes of your own before it does a call, also for a tool that you allowed without asking. Google does so before it changes an appointment. Its question goes to your inbox, with the call it is about:
+
+```bash
+ai-office connection calls
+ai-office connection call <id>
+ai-office connection answer <id> yes
+ai-office connection answer <id> no
+```
+
+- **The office never answers for you,** and the words are the service's own, not the office's. Give no password there. When it asks for something to fill in, `connection call` names it: answer with `--set <name>=<value>`.
+- **You have 10 minutes.** After that the office says no, and the worker is told. It also says no when the project ends or the office stops.
+- **To be asked once** for such a tool, set it to *Allowed*: then only the service asks you. Do that only when you know that it asks each time.
+- **A choice such as *Always allow* in the service's own question** is kept by the service, not by the office. With the tool set to *Allowed* here as well, nobody asks you any more. To be asked again, set the tool to ask first in the office.
+- **A choice such as *Deny* in it** goes to the service when you answer yes, as part of your answer. To refuse, answer no.
+- **A yes in the terminal** shows the question first and asks if you are sure. `--question <id>`, as `connection call` prints it, answers only that one.
+- A question that sends you to another page, or asks for a password, key or code, is not passed on: the call then fails.
+
+### A call in the web UI and the building
+
+- **What a tool may do** is set under **Settings, Tools**: press **Tools** on the connection, and choose *Off*, *Ask first* or *Allowed* for each. **All tools at once** sets them together, but never turns on one that changed since you agreed: read that one and set it by itself. Choosing *Allowed* for a tool that doesn't say it only reads asks you to confirm it.
+- **GitHub** is added with only reading, unless you choose **Also tools that send** in the form.
+- **A call that waits** is a card in the **Inbox**, on its project's page, and in the building in your tray, in the mail room and in the chat with the worker. It has everything that will be sent; when that is long, scroll in its box. Press **Allow this call**, or **Refuse** and say why if you like. **Remember for this tool** does what `--remember` does, and takes the scope `admin`. There is no reply to write and nothing to dismiss: the card goes when you put it away after your answer, or when you leave the page.
 
 - **What a service says is not trusted.** What a tool answers is marked as from outside, like a web page. It can still fool a model, so think of who can write there: anyone can open an issue in a public repository.
 - **What workers read goes to the models they run on.** `ai-office connection project <project>` shows which backends those are.
@@ -335,10 +384,35 @@ ai-office job start "Sum up the issues of this week" --connection github --no-we
 - **At most 20 tools** for one project: each costs tokens in every call, and a small model loses its way.
 - **When it fails three times in a row,** it is left alone for five minutes and your inbox says why. Give another key with `ai-office connection key github --api-key -`.
 - **GitLab** works the same, with `connection add gitlab`. Its key has to be a fine-grained token with *MCP tool: Execute*. For your own GitLab, use a name of your own and `--url https://<address>/api/v4/mcp`.
-- **Any other MCP server** with an address works with a name of your own and `--url`. One on your own network needs `--local`. The office doesn't start servers itself, and services where you sign in with a browser, such as Gmail, don't work yet.
+- **Any other MCP server** with an address works with a name of your own and `--url`. One on your own network needs `--local`. The office doesn't start servers itself. For Gmail and Google Calendar you sign in with Google ([how](#gmail-and-google-calendar)); other services where you sign in with a browser don't work yet.
 - **Project managers** and the CEO never have a connection.
 
 In the API these are at `/api/v1/connections` and `/api/v1/projects/<id>/connections`. Adding one or turning on tools takes the scope `admin`, giving one to a project `approve`.
+
+### Gmail and Google Calendar
+
+These take no key: you sign in with Google. In the web UI, choose *Add a connection* and then *Gmail* or *Google Calendar*; it walks you through the steps below. In the terminal:
+
+```bash
+ai-office connection add gmail
+ai-office connection add google-calendar
+```
+
+**1. Make your own Google client.** Google wants to know which app asks. It is free, only for your own account, and you do it once for both. Open [Google's setup page](https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=desktop&isAgent=true), choose or create a project, and give the client a name such as *AI Office*. Leave *Desktop app* and *Use this client for an AI-powered agent* as they are, agree to the policy and press *Continue*.
+
+**2. Give the office the client ID and secret** that Google shows. The ID ends in `.apps.googleusercontent.com`. They are kept in `secrets.yaml`, readable by you alone, and never shown again. In the terminal, `--client-id <id> --client-secret -` reads the secret from stdin.
+
+**3. Choose what it may do.** By default it can only read. *Read, send and change* (`--sending`) adds writing drafts and sending mail, or adding, changing and deleting appointments. It never asks to delete or label mail. Each call asks you first, unless you say otherwise. For some actions, such as adding an appointment, Google also wants you to [confirm it to Google itself](#when-the-service-asks-you-something).
+
+**4. Sign in.** Open the address the office shows. Google may warn that it hasn't verified the app: it is your own client, so press *Advanced* and then *Go to …*. Leave the boxes ticked.
+
+After that, turn on tools and give the connection to a project, as above.
+
+**When the browser is on another computer,** such as your phone, or a laptop that reaches the office over SSH, the page Google sends you to can't load: it is on the office's own computer. Copy its whole address from the top of the browser (it starts with `http://127.0.0.1`) and paste it where the office asks, or run `ai-office connection sign-in <name> --address "<address>"` within 10 minutes. `--no-wait` shows the address and returns at once.
+
+**When Google ends the sign-in,** your inbox asks you to sign in again: press *Sign in again* on the connection, or run `ai-office connection sign-in <name>`. Its tools and projects stay. Google ends each sign-in after 7 days while the project is in *Testing*; you find that under [Audience](https://console.cloud.google.com/auth/audience), where you can publish it.
+
+**To stop,** remove the connection. The office withdraws its access at Google where it can; while another connection uses the same project at Google, it only forgets its own sign-in, as withdrawing would end both. You can always withdraw access yourself at [myaccount.google.com/connections](https://myaccount.google.com/connections). `ai-office connection forget-google` forgets your client ID and secret.
 
 ## What the office remembers of you
 
@@ -375,6 +449,41 @@ ai-office memory reject P1
 You need a token with the scope `approve` to change them, and one that isn't limited to some projects. Turning suggestions on or off needs `admin`.
 
 **In the browser:** the **Memory** page has the facts, the suggestions and the switch for them. In the building it is the notebook in the penthouse, with a slip in it while a suggestion waits. A project's page and its floor sign have *Use what the office remembers of me*, and so do the forms for a new project or small job, to leave it out from the start.
+
+## Where the text of a project may go
+
+A project's text goes to the models that work on it. Say per project which those may be:
+
+```bash
+ai-office project create "Sort my medical letters" --text local
+ai-office project text private <id>
+ai-office project text local --new     # for every new project
+```
+
+| Rule | Models that may get the text |
+|---|---|
+| `anywhere` | Any. This is how it starts |
+| `private` | Those on your computer or network, and those you marked private |
+| `local` | Only those on your computer or network |
+
+- `--text` works for `job start` and for a routine too.
+- **It holds for every model:** those of the workers, the CEO, and what summarizes or drafts lessons and facts. The office checks it before each request.
+- **The CEO has to be allowed as well,** as it reads a project to propose a team. If its model isn't, creating the project is refused. Move the CEO with `ai-office ceo update`. A small job doesn't need the CEO.
+- **Make it stricter while people work on it,** and the project is paused if one of their models isn't allowed. Your inbox says whose. Move them with `ai-office worker update`, or change the rule, and go on with `ai-office project resume <id>`.
+- **What was sent before** can't be taken back.
+- **It is about models only.** What workers look up on the web or in a connection can hold your text too. Turn those off apart, with `--no-web` and [connections](#connections).
+- **A lesson or fact that you approve** is the office's, and goes to the models of your other projects too.
+
+Mark models as private when their provider says that it keeps nothing. Venice says so for each of its models, and the office can take that over:
+
+```bash
+ai-office backend private venice --from-provider
+ai-office backend private venice                   # which are marked
+```
+
+**In the browser:** *Which models may get its text* is on a project's page and floor sign, and in the forms for a new project, small job or routine. What new ones get is in the settings, under *Privacy*. Private models are marked in the form of a backend, which can take them over from the provider as well.
+
+The office takes the provider's word for it. For another provider, read what it promises and name the models yourself. A backend is local by its address. A server on your network that passes the text on to a provider looks local too, so don't trust the rule with one of those.
 
 ## Checkpoints
 

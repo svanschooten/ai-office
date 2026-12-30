@@ -162,6 +162,7 @@ export class OfficeInbox implements InboxService {
     const originalMessage = busInbox.find(m => m.id === messageId);
 
     if (originalMessage) {
+      requireNoCall(originalMessage);
       Logger.info(`CEO is responding to message ${messageId}`, {
         to: originalMessage.from,
       });
@@ -227,6 +228,7 @@ export class OfficeInbox implements InboxService {
     const originalMessage = busInbox.find(m => m.id === messageId);
 
     if (originalMessage) {
+      requireNoCall(originalMessage);
       Logger.info(`CEO is dismissing message ${messageId}`);
 
       await database.updateInboxMessageStatus(messageId, 'cancelled');
@@ -309,6 +311,15 @@ function howToGoOn({ id, status, pauseReason }: Project): string {
         ? 'is paused'
         : 'was interrupted';
   return `${reason}. Run 'ai-office project resume ${id}' to continue.`;
+}
+
+/** A call that waits is allowed or refused, never just answered. */
+function requireNoCall({ id, status, metadata }: InboxMessage): void {
+  if (metadata?.['connectionCall'] === undefined) return;
+  if (status !== 'awaiting_user') return;
+  throw new ConflictError(
+    `This is a call that waits for you, and a reply doesn't answer it. See it and how to answer with 'ai-office connection call ${id}'.`
+  );
 }
 
 /** A checkpoint has answers of its own. */

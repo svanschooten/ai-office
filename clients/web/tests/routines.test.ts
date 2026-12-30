@@ -204,6 +204,7 @@ describe('what a routine has from outside', () => {
     expect(after({})).toEqual({});
     expect(after({ connections: [{ connection: 'gitlab' }, { connection: 'github', positions: ['assistant', 'writer'] }] })).toEqual({});
     expect(after({ connections: [], web: true })).toEqual({ connections: null, web: true });
+    expect(after({ textRule: 'local' })).toEqual({ textRule: 'local' });
     expect(after({ connections: [{ connection: 'github', positions: [] }] })).toEqual({ problem: 'Choose at least one position, or give it to all workers.' });
   });
 

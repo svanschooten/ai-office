@@ -10,6 +10,7 @@ import ErrorNote from '@/components/ErrorNote.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import RelTime from '@/components/RelTime.vue';
 import { useAction } from '@/lib/action';
+import { isCall } from '@/lib/chat';
 import { canAnswer } from '@/lib/inbox';
 import { isJob, mailState, titleOf, useNames } from '../mail';
 
@@ -43,14 +44,20 @@ function dismiss(item: InboxItem) {
     </summary>
     <div class="stack text">
       <p v-if="isJob(message)" class="muted">A job the office gave itself.</p>
+      <template v-else-if="isCall(message)">
+        <p>{{ waiting.has(message.id) ? 'A call of a tool waits for you. Open it to see all of it, and to answer.' : 'A call of a tool. Open it to see what was sent and how it went.' }}</p>
+        <div v-if="!waiting.has(message.id)" class="row">
+          <button type="button" class="button small" @click="emit('open', message.id)">Open<ArrowRight aria-hidden="true" /></button>
+        </div>
+      </template>
       <MarkdownText v-else :source="message.markdown" />
       <template v-if="waiting.has(message.id)">
         <ErrorNote v-if="failed === message.id" :error="error" />
         <div class="row">
           <button type="button" class="button small" @click="emit('open', message.id)">
-            {{ canAnswer(waiting.get(message.id)!) ? 'Answer' : 'Open' }}<ArrowRight aria-hidden="true" />
+            {{ canAnswer(waiting.get(message.id)!) && !isCall(message) ? 'Answer' : 'Open' }}<ArrowRight aria-hidden="true" />
           </button>
-          <button v-if="may('interact')" type="button" class="button small ghost" :disabled="busy" @click="dismiss(waiting.get(message.id)!)">
+          <button v-if="may('interact') && !isCall(message)" type="button" class="button small ghost" :disabled="busy" @click="dismiss(waiting.get(message.id)!)">
             <X aria-hidden="true" />Dismiss
           </button>
         </div>

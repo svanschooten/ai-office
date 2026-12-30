@@ -246,6 +246,8 @@ export class CEOWorker extends BaseAgent {
     const drafting: DraftingDeps = {
       models: deps.models,
       callModel: (call, options) => this.callModel(call, options),
+      mayUse: (projectId, { backend, model }) =>
+        scheduler.textRules.mayUse(projectId, backend, model),
       beforeStep: this.beforeStep,
       maxTokensPerCall: backend =>
         scheduler.backends.for(backend).maxTokensPerCall,
@@ -360,6 +362,7 @@ export class CEOWorker extends BaseAgent {
       agent: () => this.mastraAgent,
       backendType: () => this.backendType,
       callModel: (call, options) => this.callModel(call, options),
+      mayAnswer: id => this.context.ceoMayRead(id),
       beforeStep: this.beforeStep,
     });
     this.context.projects = this.projects;
@@ -795,6 +798,7 @@ export class CEOWorker extends BaseAgent {
   moveTo(backend: string, model: string): void {
     this.moveModel({ backend, id: model });
     this.config = { ...this.config, backend, model };
+    this.context.config = this.config;
   }
 
   /**
