@@ -1306,6 +1306,33 @@ export type ProjectConnections = {
   backends: Array<string>;
 };
 
+export type ProjectResult = {
+  id: string;
+  name: string;
+  completedAt: string | null;
+  elapsedMs: number | null;
+  activeMs: number;
+  totals: {
+    /** Model calls: one agent loop each, which may make several requests */
+    calls: number;
+    /** Requests sent to the model: the steps of those calls */
+    requests: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedTokens: number;
+    cost: number;
+  };
+  models: Array<{
+    backend: string;
+    model: string;
+    unpricedCalls: number;
+  }>;
+};
+
+export type ProjectResults = {
+  items: Array<ProjectResult>;
+};
+
 export type Provider = {
   id: string;
   name: string;
@@ -2243,6 +2270,12 @@ export type PostProjectsResponse = {
   projectId: string;
   projectUrl: string;
 };
+
+export type GetProjectsResultsQuery = {
+  all?: 'true' | 'false' | undefined;
+};
+
+export type GetProjectsResultsResponse = ProjectResults;
 
 export type GetProjectsByIdResponse = Project;
 
@@ -4126,6 +4159,18 @@ export abstract class ApiClient extends ApiTransport {
       body,
       ...options,
       route: '/projects',
+    });
+  }
+
+  /** List completed project results, newest first */
+  getProjectsResults(
+    query: GetProjectsResultsQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetProjectsResultsResponse> {
+    return this.request('GET', `/projects/results`, {
+      query,
+      ...options,
+      route: '/projects/results',
     });
   }
 
