@@ -128,8 +128,56 @@ export function checkFolders(
       }
     }
   }
+  const { folder } = after.backups;
+  if (folder !== undefined && folder !== before.backups.folder) {
+    checkBackupFolder(folder, home, projects);
+  }
   if (changed('log_directory'))
     checkLogFolder(after.log_directory, home, projects);
+}
+
+function checkBackupFolder(
+  setting: string,
+  home: string,
+  projects: readonly string[]
+): void {
+  const refuse = (why: string): never => {
+    throw new ValidationError('backups.folder', `${setting} ${why}`);
+  };
+  if (!isAnchored(setting)) refuse('must be an absolute path or start with ~');
+  const folder = resolvePath(setting, home);
+  // Not made here: a disk that isn't there would get its backups elsewhere
+  if (!isFolder(folder)) refuse('is not a folder the office can open');
+  if (dataFolderClash(folder, [home]) !== undefined) {
+    refuse("is in or around the office's own folder: choose one of its own");
+  }
+  if (dataFolderClash(folder, projects) !== undefined) {
+    refuse('is in or around a project folder: choose one of its own');
+  }
+}
+
+/** What goes to a new folder for backups, for the user to agree to. */
+export function backupRisks(
+  before: GlobalConfig,
+  after: GlobalConfig,
+  restricted: readonly { name: string; rule: string }[]
+): Risk[] {
+  const { folder } = after.backups;
+  if (folder === undefined || folder === before.backups.folder) return [];
+  const names = restricted.map(({ name, rule }) => `${name} (${rule})`);
+  return [
+    {
+      path: 'backups.folder',
+      message: [
+        `Backups in ${folder} hold your conversations and the text of all projects, readable by who can open that folder. The keys that the office keeps for you are not in them.`,
+        ...(names.length === 0
+          ? []
+          : [
+              `That includes projects whose text may only go to some models: ${names.join(', ')}.`,
+            ]),
+      ].join(' '),
+    },
+  ];
 }
 
 function checkLogFolder(

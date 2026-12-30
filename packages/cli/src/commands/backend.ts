@@ -6,6 +6,7 @@ import { CommandContext } from '../context';
 import { EXIT, UsageError } from '../errors';
 import { table } from '../format';
 import { registerConnectCommand } from './connect';
+import { registerCreditCommand } from './credit';
 
 interface KeyOptions {
   url?: string;
@@ -86,6 +87,7 @@ async function listedPrivate(client: ApiClient, id: string): Promise<string[]> {
 export function registerBackendCommands(program: Command, run: Runner) {
   const backend = program.command('backend').description('Manage backends');
   registerConnectCommand(backend, run);
+  registerCreditCommand(backend, run);
 
   backend
     .command('list')

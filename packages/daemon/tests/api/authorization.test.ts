@@ -171,12 +171,19 @@ describe('authorization', () => {
       'post /tokens': 'admin',
     });
     // Nothing that changes something needs only `read`: a ticket is no
-    // change, and neither is a look at what a commit would be
+    // change, and neither is a look at what a commit would be. A browser
+    // may say for itself whether it is told of what it may read
     expect(
       allRoutes()
         .filter(r => r.method !== 'get' && r.access === 'read')
         .map(r => r.path)
-    ).toEqual(['/auth/stream-ticket', '/projects/:id/commits/preview']);
+    ).toEqual([
+      '/auth/stream-ticket',
+      '/notifications/phone',
+      '/notifications/phone',
+      '/notifications/phone/test',
+      '/projects/:id/commits/preview',
+    ]);
   });
 
   it('needs admin to write a template through a proposal', async () => {

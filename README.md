@@ -103,7 +103,7 @@ For something small, `ai-office job start "…"` has one worker do it at once, w
 
 ## Security Model
 
-The office runs agents that read and write your files, so it assumes a model may try anything.
+The office runs agents that read and write your files, so it assumes a model may try anything. This is the short version; [the threat model](docs/threat-model.md) says per threat what holds, which test proves it, and what is not promised.
 
 | Boundary | What holds it |
 |---|---|

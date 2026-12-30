@@ -3,16 +3,17 @@
 import { Bell, BellOff } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { useNotifications } from '@/api/queries';
-import { useNotifier } from '@/lib/notifications';
+import { useNotifier, useToldByWorker } from '@/lib/notifications';
 import { popupState } from '@/lib/notifier';
 import NotificationSettings from './settings/NotificationSettings.vue';
 import SettingsDialog from './settings/SettingsDialog.vue';
 
 useNotifier();
+const byWorker = useToldByWorker();
 const query = useNotifications();
 const open = ref(false);
 /** Popups are wanted, and don't come here. */
-const missing = computed(() => query.data.value?.ways.popup === true && popupState.value !== 'granted');
+const missing = computed(() => query.data.value?.ways.popup === true && popupState.value !== 'granted' && !byWorker.value);
 </script>
 
 <template>

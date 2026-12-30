@@ -367,7 +367,7 @@ execution:
 
       const response = await patch({
         max_total_workers: 4,
-        scheduler: { max_parallel_turns: 2 },
+        scheduler: { max_parallel_turns: 2, min_free_memory_mb: 100 },
       });
 
       expect(response.status).toBe(200);
@@ -376,6 +376,11 @@ execution:
       expect(body.restart).toEqual({ needed: false, keys: [] });
       expect(config.global.max_total_workers).toBe(4);
       expect(config.global.scheduler.max_parallel_turns).toBe(2);
+      // As many sandboxes as turns, unless it says otherwise
+      expect(app.ceo.getStatus().sandboxes).toMatchObject({
+        maxSandboxes: 2,
+        neededMemoryMb: 100 + 512,
+      });
       const text = fs.readFileSync(file, 'utf8');
       expect(text).toContain('# Mine');
       expect(text).toContain('max_total_workers: 4 # all');
@@ -503,6 +508,40 @@ execution:
         before.replace(new RegExp(`^${key}:.*`, 'm'), `${key}: ${elsewhere}`)
       );
       expect((await patch({ [key]: null })).status).toBe(400);
+    });
+
+    it('puts backups only in a folder that is there, once you agree', async () => {
+      const folder = path.join(home, '..', `${path.basename(home)}-backups`);
+      const set = (to: string, query = '') =>
+        api(`/api/v1/settings${query}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ backups: { folder: to } }),
+        });
+      expect((await set(folder)).status).toBe(400);
+      expect((await set('backups')).status).toBe(400);
+      expect((await set(config.paths.configDir)).status).toBe(400);
+      fs.mkdirSync(folder);
+      try {
+        const refused = await set(folder);
+        expect(refused.status).toBe(409);
+        const { error } = await refused.json();
+        expect(error.details[0].message).toContain('the text of all projects');
+        expect((await set(folder, '?confirm=backups.folder')).status).toBe(200);
+        expect(config.global.backups.folder).toBe(folder);
+        // From then on no project may be there, nor around it
+        for (const rootDirectory of [folder, path.dirname(folder)]) {
+          const project = await api('/api/v1/projects', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ description: 'x', rootDirectory }),
+          });
+          expect(project.status).toBe(400);
+          expect(await project.text()).toContain('AI.Office data folder');
+        }
+      } finally {
+        fs.rmdirSync(folder);
+      }
     });
 
     describe('that give workers more reach', () => {
@@ -761,7 +800,7 @@ execution:
       // The defaults it was shown are not written into the file
       const text = fs.readFileSync(config.paths.configFile, 'utf8');
       expect(text).not.toMatch(/^server:/m);
-      expect(text).not.toContain('memory_mb');
+      expect(text).not.toMatch(/^\s*memory_mb/m);
     });
 
     it('removes one entry of a record with null', async () => {

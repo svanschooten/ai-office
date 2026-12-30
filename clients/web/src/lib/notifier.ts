@@ -40,7 +40,7 @@ export const POPUP_REASONS: Record<Exclude<PopupState, 'granted'>, string> = {
     'Browsers show popups only for a page on this computer (localhost) or on https. This address is neither. A sound and the title of the tab work here.',
   unsupported: 'This browser has no popups for pages.',
   phone:
-    'This browser shows no popups for a page on a phone. While the office is open here, a sound and the title of the tab work.',
+    'This browser shows no popups for a page on a phone. While the office is open here, a sound and the title of the tab work. To be told on this phone, turn that on below.',
 };
 
 export type Told = { ok: true; how: string } | { ok: false; why: string };

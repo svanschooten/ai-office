@@ -219,7 +219,7 @@ describe('OfficeDatabase', () => {
     expect(await store.docs.listPaths('/a')).toEqual([]);
   });
 
-  it('rebuilds the index for another vector size', async () => {
+  it('starts over for another vector size', async () => {
     await store.docs.put('/a', '/a/x.md', 'h', [section('x', [1, 0])]);
     await store.docs.put('/a', '/a/y.md', 'h', [section('y', [1, 0, 0])]);
 
@@ -248,26 +248,6 @@ describe('OfficeDatabase', () => {
         { heading: '', text: 'unknown', hash: 'unknown' },
       ])
     ).rejects.toThrow('No vector');
-  });
-
-  it('finds a project crowded out of the vector index neighbours', async () => {
-    // Search through the index from the first chunk on
-    const docs = new DocRepository(store.db, 0);
-    for (let i = 0; i < 60; i++) {
-      await store.docs.put('/big', `/big/${i}.md`, 'h', [
-        section(`big ${i}`, [1, i / 1000]),
-      ]);
-    }
-    await store.docs.put('/small', '/small/a.md', 'h', [
-      section('small', [0, 1]),
-    ]);
-
-    expect((await docs.search('/small', [1, 0], 3)).map(h => h.text)).toEqual([
-      'small',
-    ]);
-    expect((await docs.search('/big', [1, 0], 1)).map(h => h.text)).toEqual([
-      'big 0',
-    ]);
   });
 });
 

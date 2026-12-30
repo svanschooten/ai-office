@@ -124,3 +124,35 @@ export function summarize(
   const more = notifications.length - 1;
   return more === 0 ? first.text : `${first.text}, and ${more} more`;
 }
+
+/** What there is to tell at one time, of the kinds that are switched on. */
+export interface NotificationView {
+  kinds: Record<NotificationKind, boolean>;
+  items: readonly Notification[];
+}
+
+/**
+ * What is new since the last look. What waited at the first look is not news,
+ * nor what waited when its kind was switched on; one that went and comes back
+ * is.
+ */
+export class NotificationNews {
+  private last: { ids: Set<string>; kinds: NotificationView['kinds'] } | null =
+    null;
+
+  of({ items }: NotificationView): Notification[] {
+    const { last } = this;
+    if (last === null) return [];
+    return items.filter(
+      ({ id, kind }) => !last.ids.has(id) && last.kinds[kind]
+    );
+  }
+
+  seen({ items, kinds }: NotificationView): void {
+    this.last = {
+      ids: new Set(items.map(({ id }) => id)),
+      // A copy: the office changes its settings in place
+      kinds: { ...kinds },
+    };
+  }
+}

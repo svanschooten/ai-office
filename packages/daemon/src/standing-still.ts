@@ -96,6 +96,13 @@ function paused(
         reason: 'the office stopped unexpectedly, and it is paused',
         steps: [`Check its work, then resume it: ${resume}`],
       };
+    case 'restored':
+      return {
+        reason: 'the office was restored from a backup, and it is paused',
+        steps: [
+          `Check its files, which may be newer than the backup, then resume it: ${resume}`,
+        ],
+      };
     // Resuming is refused while a model of its team may not get its text
     case 'text_rule':
       return {

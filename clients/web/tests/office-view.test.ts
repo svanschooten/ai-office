@@ -187,6 +187,7 @@ vi.mock('@/api/settings', async original => ({
   // Only when it is asked for
   useBackends: (enabled: () => boolean = () => true) => ({ data: computed(() => (toValue(enabled) ? backends.value : undefined)), error: ref(null), isLoading: ref(false) }),
   useWebSearch: (enabled: () => boolean = () => true) => ({ data: computed(() => (toValue(enabled) ? webSearch.value : undefined)), error: ref(null) }),
+  useCredit: () => ({ data: ref({ state: 'told', amounts: [{ amount: 5, unit: 'USD' }], read_at: new Date().toISOString() }), error: ref(null), isFetching: ref(false) }),
   useCeoModel: () => ({ data: ref(undefined), error: ref(null) }),
   useModels: () => ({ data: ref(undefined), error: ref(null), isLoading: ref(false) }),
   useProviders: () => ({ data: ref([]), error: ref(null) }),
@@ -1010,7 +1011,7 @@ describe('OfficeView', () => {
     };
 
     it('lists the floors, and who came and went', async () => {
-      status.value = { isActive: true, scheduler: { running: ['w1'], standing: [], waiting: [], faults: [] } } as unknown as OfficeStatus;
+      status.value = { isActive: true, scheduler: { running: ['w1', 'w2'], standing: ['w2'], waiting: [], faults: [] }, sandboxes: { running: 1, waiting: 1, lacks: 'number' } } as unknown as OfficeStatus;
       arrivals.value = [
         { seq: 1, ts: '2026-01-01', type: 'worker.hired', worker_id: 'w1', project_id: 'p1', data: { name: 'Ada', position: 'coder' } },
         { seq: 2, ts: '2026-01-02', type: 'worker.terminated', worker_id: 'w0', project_id: 'gone', data: { name: 'Bo' } },
@@ -1020,7 +1021,7 @@ describe('OfficeView', () => {
       expect(things(view)).toEqual(['Reception', 'Directory', 'Mail room', 'Plaques', 'Calendar', 'Delivery table', 'Front door']);
       await show('directory');
       const panel = view.get('.opened');
-      expect(panel.get('.note').text()).toContain('1 at work');
+      expect(panel.get('.note').text()).toContain('1 at work, 0 waiting for a turn. 1 waiting for room on this PC: 1 sandbox runs.');
       expect(panel.findAll('.passed').map(p => p.text().split(' · ')[0]!.trim())).toEqual(['Bo left', 'Ada was hired as coder, Atlas']);
       await panel.findAll('.line').find(l => l.text().includes('Atlas'))!.trigger('click');
       await flushPromises();
@@ -1604,6 +1605,7 @@ describe('OfficeView', () => {
       await flushPromises();
       expect(view.get('.opened tr[aria-current]').text()).toContain('local');
       expect(view.get('.opened tr[aria-current]').text()).toContain('Resume');
+      expect(view.get('.opened .credits').text()).toContain('$5.00');
       // Its key is missing
       webSearch.value = search('brave');
       await flushPromises();

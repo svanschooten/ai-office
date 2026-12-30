@@ -107,6 +107,8 @@ export async function stayWith(context: CommandContext): Promise<void> {
 }
 
 const SERVICE_WAIT_MS = 15_000;
+/** As long as the service gives its turns to wind down, and a bit. */
+const SERVICE_STOP_MS = 130_000;
 
 /**
  * Have an installed service start, or wait for it: it may be starting with the
@@ -139,15 +141,37 @@ async function startServices(context: CommandContext): Promise<void> {
   }
 }
 
+/**
+ * Stop the services of the user: systemd starts a daemon that fails again and
+ * again, also while its files are being replaced.
+ */
+export async function stopServices(context: CommandContext): Promise<void> {
+  const { env } = context.environment;
+  const found = installedServices(context.home, env);
+  if (found?.own !== true) return;
+  await promisify(execFile)('systemctl', ['--user', 'stop', ...found.names], {
+    env,
+    timeout: SERVICE_STOP_MS,
+  }).catch(() => undefined); // The user's systemd may not run
+}
+
+/** The daemon of this machine, by its service when there is one. */
+export async function startThisDaemon(
+  context: CommandContext,
+  timeout = START_WAIT_SECONDS
+): Promise<Outcome | void> {
+  if (!(await daemonRuns(context))) await startServices(context);
+  return (await daemonRuns(context))
+    ? { data: { state: 'running' }, text: 'The daemon runs already.' }
+    : startDaemon(context, { timeout });
+}
+
 /** The daemon and the web UI of this machine, started where they don't run. */
 export async function startOffice(
   context: CommandContext,
   timeout = START_WAIT_SECONDS
 ): Promise<{ data: object; text: string[] }> {
-  if (!(await daemonRuns(context))) await startServices(context);
-  const daemon = (await daemonRuns(context))
-    ? { data: { state: 'running' }, text: 'The daemon runs already.' }
-    : await startDaemon(context, { timeout });
+  const daemon = await startThisDaemon(context, timeout);
   const { url, already } = await startWeb(
     context.home,
     context.environment.env,
@@ -540,6 +564,23 @@ function schedulerLines({ scheduler }: OfficeStatus): string[] {
   ];
 }
 
+/** The sandboxes on this PC, and what waits for room; that is no fault. */
+function sandboxLines({ sandboxes }: OfficeStatus): string[] {
+  // A daemon before 0.8.0 doesn't tell
+  if ((sandboxes as typeof sandboxes | undefined) === undefined) return [];
+  const { running, waiting, maxSandboxes, lacks } = sandboxes;
+  const of = maxSandboxes === null ? '' : ` of ${maxSandboxes}`;
+  const memory =
+    lacks === 'memory'
+      ? ` (${sandboxes.freeMemoryMb} MB of memory is free, ${sandboxes.neededMemoryMb} MB is needed)`
+      : '';
+  return [
+    `Sandboxes running: ${running}${of}${
+      waiting === 0 ? '' : `, waiting for room on this PC: ${waiting}${memory}`
+    }`,
+  ];
+}
+
 async function checkStatus(context: CommandContext): Promise<Outcome> {
   const { client } = context;
   // Unreachable is a failure here too, for scripts to tell
@@ -570,7 +611,9 @@ async function checkStatus(context: CommandContext): Promise<Outcome> {
                 `The web UI on ${web.url} does not answer. Start it: ai-office start --web`
               ),
             ]),
-      ...(status === undefined ? [] : schedulerLines(status)),
+      ...(status === undefined
+        ? []
+        : [...schedulerLines(status), ...sandboxLines(status)]),
       ...(project === undefined
         ? []
         : [

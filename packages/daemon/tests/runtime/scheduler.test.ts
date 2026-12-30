@@ -269,6 +269,30 @@ describe('Scheduler', () => {
       );
     });
 
+    it('says what the first of its waits is for now', async () => {
+      const s = scheduler({ maxParallelTurns: 1 });
+      const agent = new FakeAgent('a');
+      agent.onTurn = async () => {
+        const slot = turnSlot.getStore()!;
+        const [one, two] = [slot.waitForSandbox(), slot.waitForSandbox('room')];
+        one.on('room');
+        one.on('sandbox');
+        await one.rejoin(undefined);
+        await two.rejoin(undefined);
+      };
+      await send(agent);
+      await s.add(agent, runner);
+      await vi.waitFor(() =>
+        expect(agent.waits.slice(0, 5)).toEqual([
+          'sandbox',
+          'room',
+          'sandbox',
+          'room',
+          undefined,
+        ])
+      );
+    });
+
     it('waits for no slot when it is stopped', async () => {
       const s = scheduler({ maxParallelTurns: 1, limiters: limited(1) });
       const { go, until, agents } = await setUp(s, ['a', 'b']);

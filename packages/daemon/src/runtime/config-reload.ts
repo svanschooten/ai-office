@@ -46,6 +46,7 @@ import {
 } from '@svanschooten/ai-office-core/config/local-models';
 import { readNames } from '@svanschooten/ai-office-core/names';
 import {
+  backupRisks,
   checkFolders,
   prepareLogFolder,
   risksOf,
@@ -91,6 +92,8 @@ export interface ConfigReloadDeps {
   home: string;
   /** The folders of all projects. */
   projectRoots: () => string[];
+  /** Projects whose text may not go to any model (ADR-036). */
+  restricted?: () => { name: string; rule: string }[];
   /** The file with names for workers, and what draws from it. */
   namesFile: string;
   useNames: (names: string[]) => void;
@@ -292,6 +295,7 @@ export class ConfigReloader {
     }
     const risks = [
       ...risksOf(was, result.data, this.deps.home),
+      ...backupRisks(was, result.data, this.deps.restricted?.() ?? []),
       ...this.deps.serverRisks(was.server, result.data.server),
     ];
     if (risks.some(risk => !confirmed.includes(risk.path))) {

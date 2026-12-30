@@ -41,6 +41,13 @@ The web UI and the building do the same while a page of the office is open, also
 - With several tabs open, one of them tells you. A browser makes no sound in a page you haven't clicked in yet; the popup then makes its own.
 - With a browser and `inbox --watch --notify` both open, both tell you.
 
+## On your phone
+
+The web UI can tell your phone while it is closed: [how to turn it on](../deployment.md#on-your-phone). It follows the same kinds. The ways (`popup`, `sound`, `title`) are for computers; on the phone its own settings decide.
+
+- `ai-office notifications phone list` shows which phones are told, `phone test <id>` tries one and `phone remove <id>` stops it.
+- It ends with the phone's sign-in. Turn it on again on the phone after you sign in anew there, and after a [restore](backup.md).
+
 ## In a terminal
 
 The office can't tell whether your terminal showed the popup. In tmux, that needs `set -g allow-passthrough on`.

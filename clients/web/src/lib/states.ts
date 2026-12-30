@@ -36,7 +36,7 @@ import {
   Users,
   type LucideIcon,
 } from '@lucide/vue';
-import type { Project, Task } from '@svanschooten/ai-office-contract';
+import type { OfficeStatus, Project, Task } from '@svanschooten/ai-office-contract';
 
 export type Tone =
   | 'accent'
@@ -82,12 +82,24 @@ const WAITS: Record<string, string> = {
   reply: 'for a reply',
   capacity: 'for a free turn slot',
   sandbox: 'for another sandbox in its project',
+  room: 'for room on this PC',
   backend: 'until its backend answers',
   user: 'by you',
 };
 
 /** Why someone waits or is paused, to follow their state. */
 export const waitLabel = (reason: string): string => WAITS[reason] ?? reason;
+
+/** What waits for room on the PC, and why; nothing of a daemon before 0.8.0. */
+export function roomWait(status: OfficeStatus): { count: number; why: string } | undefined {
+  const room = status.sandboxes as OfficeStatus['sandboxes'] | undefined;
+  if (room === undefined || room.waiting === 0) return undefined;
+  const why =
+    room.lacks === 'memory'
+      ? `${room.freeMemoryMb} MB of memory is free, and ${room.neededMemoryMb} MB is needed`
+      : `${room.running} sandbox${room.running === 1 ? ' runs' : 'es run'}`;
+  return { count: room.waiting, why: `${why}. They start by themselves once there is room.` };
+}
 
 type ProjectStatus = Project['status'];
 
@@ -134,6 +146,7 @@ const PAUSE_REASONS: Record<string, string> = {
   budget: 'its budget ran out',
   project_manager: 'its project manager was lost',
   recovered_after_crash: 'the daemon restarted while it ran',
+  restored: 'the office was restored from a backup',
   office_folder: "its folder reached the office's own",
   text_rule: 'the model of somebody at work on it may not get its text',
 };

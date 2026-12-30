@@ -57,7 +57,7 @@ ai-office start
 ai-office office doctor
 ```
 
-The first start brings the database up to date. An older version can't open it after that: to go back, install that version and put the copy back in place. The [changelog](../CHANGELOG.md) says what each version asks of you.
+The first start brings the database up to date, and an older version can't open it after that. So the office first makes a copy by itself: `office.db.before-upgrade-from-` and a number, in `~/.ai-office`. The next upgrade replaces it. To go back, stop the office, install the older version, delete `office.db-wal` and `office.db-shm`, and put the copy in the place of `office.db`. The [changelog](../CHANGELOG.md) says what each version asks of you.
 
 - The copy holds your API keys and tokens. Keep it as private as the original, and delete it when you no longer need it.
 - The web UI comes along with the CLI, in the same version. From 0.4.0 there is nothing to build; start it with `ai-office start --web`.
@@ -301,6 +301,10 @@ docker restart office
 
 In the terminal and in the browser: which kinds, a popup or a sound, and a test. [The guide](guides/notifications.md).
 
+## Keep your PC usable
+
+How many sandboxes run at once, and how much memory stays free. [The guide](guides/pc-limits.md).
+
 ## Small jobs
 
 One worker that does something at once, without a team or a plan. [The guide](guides/small-jobs.md).
@@ -325,6 +329,10 @@ See and open what the team made, also from another machine. [The guide](guides/r
 
 What finished projects cost, and how long they took. [The guide](guides/results.md#compare-completed-projects).
 
+## What credit is left
+
+Per backend, where the provider tells it. [The guide](guides/credit.md).
+
 ## Save points
 
 What changed, and going back to an earlier moment. [The guide](guides/save-points.md).
@@ -348,3 +356,7 @@ To any model, to local and private ones, or to local ones only. [The guide](guid
 ## When the PC, WSL or a model stops
 
 What the office does by itself after a power failure, sleep, or a model server that went away, and what you do. [The guide](guides/when-things-stop.md).
+
+## Backups
+
+Put the office back after a broken disk, or on a new computer. [The guide](guides/backup.md).
