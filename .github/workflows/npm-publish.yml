@@ -5,6 +5,11 @@ on:
     # Not `created`: GitHub does not send that for a release drafted first
     types: [published]
 
+# Else each install fetches 236 MB for NVIDIA cards, which the office doesn't
+# use, and fails when that server does
+env:
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 jobs:
   publish:
     runs-on: ubuntu-latest

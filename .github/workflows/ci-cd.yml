@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [master, 'release/**']
 
+# Else each install fetches 236 MB for NVIDIA cards, which the office doesn't
+# use, and fails when that server does
+env:
+  ONNXRUNTIME_NODE_INSTALL: skip
+
 jobs:
   # What does this change touch? Each part of the repository is checked only
   # when it, or something it builds on, changed; see .github/scripts.

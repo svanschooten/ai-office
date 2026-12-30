@@ -29,6 +29,7 @@ ai-office open
 `start` creates `~/.ai-office/` with its configuration and runs the office in the background, with the web UI beside it. `open` opens that in your browser, signed in. An office without projects shows the first steps there: connect a model, check the sandbox, choose a folder, hand in a project.
 
 - **On Windows**, install and start it in WSL2, then put it in the Start menu with `ai-office office shortcut` ([more](docs/operations.md#windows-wsl2)).
+- **On Linux and WSL2, install faster:** put `ONNXRUNTIME_NODE_INSTALL=skip` before `npm install`. It leaves out a download of 236 MB for NVIDIA cards, which the office doesn't use.
 - **On another machine than the one you work on**, such as a PC at home: see [Remote Setup](#remote-setup).
 - **Coming from an earlier version?** See [upgrading](docs/operations.md#upgrading).
 
