@@ -3693,6 +3693,7 @@ Arguments:
 
 Options:
   --set <name=value...>  What it asks for, as connection call shows it
+  --question <id>        The question you saw, to answer only that one
   -h, --help             display help for command
 
 Examples:

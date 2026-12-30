@@ -441,7 +441,7 @@ function describeCall(call: ConnectionCall): string[] {
 /** The service's question in its own words, and how to answer it. */
 function describeQuestion(
   { id, connection }: ConnectionCall,
-  { text, fields, until }: ServiceQuestion
+  { id: question, text, fields, until }: ServiceQuestion
 ): string[] {
   const values = fields
     .filter(f => f.required)
@@ -460,8 +460,8 @@ function describeQuestion(
         : [`    It suggests: ${printable(String(f.usual))}`]),
     ]),
     `Answer before ${new Date(until).toLocaleTimeString()}, or the office says no:`,
-    `  ai-office connection answer ${id} yes${values.join('')}`,
-    `  ai-office connection answer ${id} no`,
+    `  ai-office connection answer ${id} yes${values.join('')} --question ${question}`,
+    `  ai-office connection answer ${id} no --question ${question}`,
   ];
 }
 
@@ -535,20 +535,29 @@ async function answer(
   context: CommandContext,
   id: string,
   said: string,
-  { set = [] }: { set?: string[] }
+  { set = [], question: seen }: { set?: string[]; question?: string }
 ): Promise<Outcome> {
   const yes = said === 'yes';
-  const { question, state } = await context.client.getConnectionCallsById(id);
+  const asked = await context.client.getConnectionCallsById(id);
+  const { question, state } = asked;
   if (question === undefined) {
     throw new ConflictError(
       `The service asks nothing now: this call is ${state}`
     );
   }
-  const data = await context.client.postConnectionCallsByIdAnswer(id, {
+  const body = {
+    question: seen ?? question.id,
     yes,
     ...(yes ? { values: valuesOf(set, question) } : {}),
-  });
-  return { data, text: outcomeOf(data) };
+  };
+  const send = async () => {
+    const data = await context.client.postConnectionCallsByIdAnswer(id, body);
+    return { data, text: outcomeOf(data) };
+  };
+  // Which question they mean is only sure when they name it, or see it now
+  if (!yes || seen !== undefined) return send();
+  for (const line of describeCall(asked)) context.info(line);
+  return context.ifConfirmed('answer yes', send);
 }
 
 async function call(context: CommandContext, id: string): Promise<Outcome> {
@@ -704,6 +713,7 @@ export function registerConnectionCommands(program: Command, run: Runner) {
       '--set <name=value...>',
       'What it asks for, as connection call shows it'
     )
+    .option('--question <id>', 'The question you saw, to answer only that one')
     .action(run.action(answer));
 
   connection

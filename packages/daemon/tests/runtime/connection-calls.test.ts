@@ -363,6 +363,15 @@ describe('a tool that asks', () => {
     expect(await service.waitingCalls('w1')).toEqual(Array(5).fill('T1'));
   });
 
+  const reply = async (
+    id: string,
+    answer: { yes: boolean; values?: Record<string, string | number> }
+  ) =>
+    service.calls.answer(id, {
+      question: (await service.calls.get(id)).question?.id ?? 'none',
+      ...answer,
+    });
+
   describe.each([
     { era: 'on the stream of the call', modern: false },
     { era: 'before a new request', modern: true },
@@ -409,7 +418,7 @@ describe('a tool that asks', () => {
       expect(message.markdown).toContain('Add "Dentist" to your calendar?');
       expect(message.markdown).toContain(`connection answer ${id} yes`);
 
-      expect(await service.calls.answer(id, { yes: true })).toMatchObject({
+      expect(await reply(id, { yes: true })).toMatchObject({
         state: 'sent',
         question: undefined,
       });
@@ -418,7 +427,7 @@ describe('a tool that asks', () => {
       expect(told[0]!.markdown).toContain('they said yes');
       expect(told[0]!.markdown).toContain('Added');
       expect((await question(id)).status).toBe('completed');
-      await expect(service.calls.answer(id, { yes: true })).rejects.toThrow(
+      await expect(reply(id, { yes: true })).rejects.toThrow(
         'asks nothing now'
       );
       expect(events.map(e => (e.data as { what?: string }).what)).toEqual(
@@ -427,10 +436,47 @@ describe('a tool that asks', () => {
       expect(JSON.stringify(events)).not.toContain('Dentist');
     });
 
+    it('takes no answer for another question than the one it asks now', async () => {
+      const id = await ask();
+      await service.calls.allow(id, {});
+      await expect(
+        service.calls.answer(id, { question: 'older', yes: true })
+      ).rejects.toThrow('something else by now');
+      expect(mcp.said).toEqual([]);
+      expect((await service.calls.get(id)).state).toBe('asks');
+      await reply(id, { yes: false });
+    });
+
+    it('says no while the office stops', async () => {
+      const id = await ask();
+      await service.calls.allow(id, {});
+      await service.calls.stop();
+      expect(mcp.said).toEqual([{ action: 'cancel' }]);
+      expect(await service.calls.get(id)).toMatchObject({
+        state: 'failed',
+        note: 'the office stopped',
+      });
+    });
+
+    it('does not pass on a question for a password', async () => {
+      mcp.question = {
+        message: 'x',
+        requestedSchema: {
+          type: 'object',
+          properties: { password: { type: 'string' } },
+        },
+      };
+      const id = await ask();
+      expect(await service.calls.allow(id, {})).toMatchObject({
+        state: 'failed',
+      });
+      expect(mcp.said).toEqual([{ action: 'cancel' }]);
+    });
+
     it('passes on a no', async () => {
       const id = await ask();
       await service.calls.allow(id, {});
-      expect(await service.calls.answer(id, { yes: false })).toMatchObject({
+      expect(await reply(id, { yes: false })).toMatchObject({
         state: 'failed',
         note: 'you said no to its question',
       });
@@ -473,7 +519,7 @@ describe('a tool that asks', () => {
         { name: 'guests', label: 'guests', kind: 'number', required: false },
       ]);
       const answer = (values: Record<string, string | number>) =>
-        service.calls.answer(id, { yes: true, values });
+        reply(id, { yes: true, values });
       await expect(answer({})).rejects.toThrow('calendar is needed');
       await expect(answer({ calendar: 'c' })).rejects.toThrow('calendar');
       await expect(answer({ calendar: 'a', guests: 1.5 })).rejects.toThrow(
@@ -509,7 +555,7 @@ describe('a tool that asks', () => {
       const { id, state } = await waiting();
       expect(state).toBe('asks');
       expect((await question(id)).status).toBe('awaiting_user');
-      expect(await service.calls.answer(id, { yes: true })).toMatchObject({
+      expect(await reply(id, { yes: true })).toMatchObject({
         state: 'sent',
       });
       expect(told[0]!.markdown).toContain('Added');
@@ -547,9 +593,9 @@ describe('a tool that asks', () => {
       state: 'unknown',
       question: undefined,
     });
-    await expect(again.calls.answer(id, { yes: true })).rejects.toThrow(
-      'asks nothing now'
-    );
+    await expect(
+      again.calls.answer(id, { question: 'q', yes: true })
+    ).rejects.toThrow('asks nothing now');
     expect((await question(id)).status).toBe('completed');
   });
 

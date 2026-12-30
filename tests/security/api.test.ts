@@ -438,7 +438,7 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'put /connections/:id/tools': { tools: [{ name: 'x', on: false }] },
   'post /connection-calls/:id/allow': {},
   'post /connection-calls/:id/refuse': {},
-  'post /connection-calls/:id/answer': { yes: true },
+  'post /connection-calls/:id/answer': { question: 'q1', yes: true },
   'put /projects/:id/connections': { connections: [], web: true },
   'post /routines/:id/run': {},
   'post /projects': { description: 'x', rootDirectory: '/tmp/x' },

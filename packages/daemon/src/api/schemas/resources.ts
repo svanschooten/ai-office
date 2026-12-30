@@ -298,6 +298,8 @@ const QuestionValueSchema = z.union([
 
 const ServiceQuestionResource = z
   .object({
+    /** Of this question: the answer has to name it. */
+    id: z.string(),
     /** Written by the service, as are the fields. */
     text: z.string(),
     /** None when a yes is enough. */
@@ -321,9 +323,17 @@ const ServiceQuestionResource = z
   .meta({ id: 'ServiceQuestion' });
 
 export const AnswerBody = z.strictObject({
+  /** The id of the question that this answers. */
+  question: z.string(),
   yes: z.boolean(),
   /** By the name of the field. */
-  values: z.record(z.string(), QuestionValueSchema).optional(),
+  values: z
+    .record(z.string().max(200), QuestionValueSchema)
+    .refine(
+      values => JSON.stringify(values).length <= 20_000,
+      'is too long together'
+    )
+    .optional(),
 });
 
 export const ConnectionCallResource = z

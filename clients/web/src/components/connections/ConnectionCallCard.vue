@@ -41,7 +41,7 @@ const draft = computed(() => `call-${props.id}`);
 /** What the user can answer now: the call itself, or a question of the service. */
 const open = computed(() => {
   const { state, question } = call.value ?? {};
-  return state === 'waiting' ? 'call' : state === 'asks' ? `question ${question?.until} ${question?.text}` : undefined;
+  return state === 'waiting' ? 'call' : state === 'asks' ? `question ${question?.id}` : undefined;
 });
 /** The last that was open while this card showed it. */
 const shown = ref<string>();
@@ -75,8 +75,8 @@ async function send(post: () => Promise<ConnectionCall>, taken: () => void = () 
   if (!ok) await client.invalidateQueries({ queryKey: [...keys.inbox] });
 }
 
-const reply = (body: PostConnectionCallsByIdAnswerBody) =>
-  send(() => api.postConnectionCallsByIdAnswer(props.id, body), () => (saidNo.value = !body.yes));
+const reply = (question: string, body: Omit<PostConnectionCallsByIdAnswerBody, 'question'>) =>
+  send(() => api.postConnectionCallsByIdAnswer(props.id, { question, ...body }), () => (saidNo.value = !body.yes));
 
 async function answer(allow: boolean) {
   const { id } = props;
@@ -184,7 +184,7 @@ const outcome = computed(() => {
         </template>
         <p v-else class="muted">Allowing or refusing it takes a token with the <code>approve</code> scope.</p>
       </template>
-      <ServiceQuestion v-else-if="call.state === 'asks' && call.question" :key="open ?? ''" :question="call.question" :from="from" :busy="busy" @answer="reply" />
+      <ServiceQuestion v-else-if="call.state === 'asks' && call.question" :key="open ?? ''" :question="call.question" :from="from" :busy="busy" @answer="body => reply(call!.question!.id, body)" />
       <template v-else>
         <p v-if="elsewhere" class="muted">This was answered elsewhere, or closed by the office, while you were looking.</p>
         <p v-if="outcome" class="note" :class="outcome.tone" role="status"><span>{{ outcome.text }}</span></p>

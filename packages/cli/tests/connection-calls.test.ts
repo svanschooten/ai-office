@@ -24,6 +24,7 @@ const CALL = {
 const ASKS = {
   state: 'asks',
   question: {
+    id: 'q1',
     text: 'Add it\u202e?\nIt can be undone.',
     fields: [
       { name: 'guests', label: 'Guests', kind: 'number', required: true },
@@ -114,7 +115,9 @@ describe('connection calls in the CLI', () => {
     expect(out).not.toContain('\u202e');
     expect(out).toContain('It can be undone.');
     expect(out).toContain('mail: Mail them (may be left out)');
-    expect(out).toContain('answer call-1 yes --set guests=<number>');
+    expect(out).toContain(
+      'answer call-1 yes --set guests=<number> --question q1'
+    );
   });
 
   it('answers with values of the right kind, or with no', async () => {
@@ -126,12 +129,25 @@ describe('connection calls in the CLI', () => {
       '--set',
       'guests=2',
       'mail=no',
+      '--yes',
     ]);
     expect(yes.out).toContain('Sent.');
     await cli(['answer', 'call-1', 'no']);
     expect(posted()).toEqual([
-      'POST /connection-calls/call-1/answer {"yes":true,"values":{"guests":2,"mail":false}}',
-      'POST /connection-calls/call-1/answer {"yes":false}',
+      'POST /connection-calls/call-1/answer {"question":"q1","yes":true,"values":{"guests":2,"mail":false}}',
+      'POST /connection-calls/call-1/answer {"question":"q1","yes":false}',
+    ]);
+  });
+
+  it('shows the question before a yes, unless you name it', async () => {
+    state = 'asks';
+    const answer = ['answer', 'call-1', 'yes', '--set', 'guests=2'];
+    const no = await cli(answer, async () => false);
+    expect(no.out).toContain('It can be undone.');
+    expect(posted()).toEqual([]);
+    await cli([...answer, '--question', 'q0']);
+    expect(posted()).toEqual([
+      'POST /connection-calls/call-1/answer {"question":"q0","yes":true,"values":{"guests":2}}',
     ]);
   });
 

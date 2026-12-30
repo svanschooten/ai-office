@@ -146,7 +146,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /connection-calls/{id}` | A call of a tool, with all that it sends | `read` |  |
 | `POST /connection-calls/{id}/allow` | Send a call that waits; remember allows the tool from now on (scope admin) | `approve` | `remember?` |
 | `POST /connection-calls/{id}/refuse` | Refuse a call that waits; remember turns the tool off (scope admin) | `approve` | `why?` `remember?` |
-| `POST /connection-calls/{id}/answer` | Answer what the service asks before it does a call | `approve` | `yes` `values?` |
+| `POST /connection-calls/{id}/answer` | Answer what the service asks before it does a call | `approve` | `question` `yes` `values?` |
 | `GET /connections` | The connections, with their tools as you agreed to them | `read` | `?cursor?` `?limit?` |
 | `POST /connections` | Add an MCP server and read its tools, which are all off at first | `admin` | `id` `service?` `url?` `local?` `sending?` `api_key?` `api_key_env?` |
 | `GET /connection-services` | The services the office knows the address of | `admin` |  |

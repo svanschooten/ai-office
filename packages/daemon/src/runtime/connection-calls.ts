@@ -27,6 +27,7 @@ import {
   type EventSink,
 } from '@svanschooten/ai-office-core/events';
 import { wrapExternal } from '@svanschooten/ai-office-core/external-content';
+import { setTimeout as delay } from 'timers/promises';
 import { newId, shortId } from '@svanschooten/ai-office-core/ids';
 import {
   ENDED_PROJECT_STATES,
@@ -59,6 +60,9 @@ const MAX_ARGUMENTS = 50_000;
 /** How long the user has for a question of a service, which waits for it. */
 export const QUESTION_MS = 10 * 60_000;
 
+/** How long a service has to take that no when the office stops. */
+const STOP_MS = 3000;
+
 /** A call on its way to the service, as long as this office runs. */
 interface Flow {
   /** It ended; rejects only when nothing was sent. */
@@ -67,7 +71,11 @@ interface Flow {
   asked: { promise: Promise<void>; resolve: () => void };
   /** Set while its question is open. */
   open?:
-    | { check: AskedQuestion['check']; give: (answer: UserAnswer) => void }
+    | {
+        id: string;
+        check: AskedQuestion['check'];
+        give: (answer: UserAnswer) => void;
+      }
     | undefined;
   questions: number;
   /** Why the service got no yes, for the user and for the worker. */
@@ -152,12 +160,6 @@ function newFlow(): Flow {
   };
 }
 
-const shownQuestion = ({ text, fields }: AskedQuestion): ServiceQuestion => ({
-  text,
-  fields,
-  until: new Date(Date.now() + QUESTION_MS).toISOString(),
-});
-
 /** Which call a message to its worker is about. */
 const whichCall = (call: CallRecord): string => {
   const sent = call.arguments;
@@ -241,6 +243,27 @@ export class ConnectionCalls implements ConnectionCallService {
     if (signal?.aborted === true) stop();
     signal?.addEventListener('abort', stop);
     let call: CallRecord | undefined;
+    let opening: Promise<UserAnswer | undefined> | undefined;
+    const open = async (question: AskedQuestion) => {
+      const id = newId();
+      const { shown, answer } = this.prepare(id, flow, question);
+      const made: CallRecord = {
+        ...(await this.made(user, tool, canonicalJson(args))),
+        id,
+        state: 'asks',
+        question: shown,
+      };
+      const message = await this.questionOf(made);
+      const { outcome } = await this.store.open(made, MAX_OPEN_CALLS, message);
+      if (outcome !== 'opened') {
+        flow.open?.give({ action: 'cancel' });
+        return answer;
+      }
+      call = made;
+      this.flows.set(id, flow);
+      await this.isAsked(made, flow, message);
+      return answer;
+    };
     const sending = this.office.send(
       record,
       tool.definition,
@@ -250,24 +273,10 @@ export class ConnectionCalls implements ConnectionCallService {
         signal: turn.signal,
         ask: async question => {
           if (call !== undefined) return this.put(call, flow, question);
-          const made: CallRecord = {
-            ...(await this.made(user, tool, canonicalJson(args))),
-            state: 'asks',
-            question: shownQuestion(question),
-          };
-          const message = await this.questionOf(made);
-          const { outcome } = await this.store.open(
-            made,
-            MAX_OPEN_CALLS,
-            message
-          );
-          if (outcome !== 'opened') return { action: 'cancel' };
-          call = made;
           signal?.removeEventListener('abort', stop);
-          this.flows.set(made.id, flow);
-          this.deps.asked(message);
-          await this.record(made, 'asks', 'system');
-          return this.wait(made, flow, question);
+          const answer = open(question);
+          opening = answer;
+          return answer;
         },
       }
     );
@@ -276,11 +285,17 @@ export class ConnectionCalls implements ConnectionCallService {
         sending,
         flow.asked.promise.then(() => undefined),
       ]);
-      if (result !== undefined) return result;
+      if (result !== undefined && opening === undefined) return result;
+    } catch (error) {
+      if (opening === undefined) throw error;
     } finally {
       signal?.removeEventListener('abort', stop);
     }
-    const waits = call!;
+    // The service may have gone on, or gone, while its question was written
+    // down: wait until that is done, so the call is never left open
+    await Promise.race([opening, flow.asked.promise]);
+    if (call === undefined) return sending;
+    const waits = call;
     flow.done = sending.then(
       result => this.arrived(waits, flow, result),
       () => this.lost(waits, 'the connection broke after sending began')
@@ -331,15 +346,25 @@ export class ConnectionCalls implements ConnectionCallService {
   async answer(
     id: string,
     {
+      question,
       yes,
       values = {},
-    }: { yes: boolean; values?: Record<string, QuestionValue> | undefined }
+    }: {
+      question: string;
+      yes: boolean;
+      values?: Record<string, QuestionValue> | undefined;
+    }
   ): Promise<ConnectionCall> {
     const call = await this.found(id);
     const flow = this.flows.get(id);
     if (call.state !== 'asks' || flow?.open === undefined) {
       throw new ConflictError(
         `The service asks nothing now: this call is ${call.state}`
+      );
+    }
+    if (flow.open.id !== question) {
+      throw new ConflictError(
+        'The service asks something else by now: look at the call again'
       );
     }
     const problem = yes ? flow.open.check(values) : undefined;
@@ -397,6 +422,19 @@ export class ConnectionCalls implements ConnectionCallService {
         await this.reply(call.id, flow, { action: 'cancel' }, no);
       }
     }
+  }
+
+  /** The office stops: say no to what is still asked, while that can be done. */
+  async stop(): Promise<void> {
+    const flows = [...this.flows.values()].filter(f => f.open !== undefined);
+    if (flows.length === 0) return;
+    await this.close(call => call.state === 'asks', 'the office stopped');
+    const enough = new AbortController();
+    await Promise.race([
+      Promise.allSettled(flows.map(f => f.done)),
+      delay(STOP_MS, undefined, { signal: enough.signal }),
+    ]);
+    enough.abort();
   }
 
   /** Before the office takes calls: one that was on its way may have arrived. */
@@ -470,7 +508,11 @@ export class ConnectionCalls implements ConnectionCallService {
           error: errorMessage(error),
         })
       )
-      .finally(() => this.flows.delete(id));
+      .finally(() => {
+        // The service went on without the answer
+        flow.open?.give({ action: 'cancel' });
+        this.flows.delete(id);
+      });
   }
 
   private async deliver(
@@ -539,37 +581,52 @@ export class ConnectionCalls implements ConnectionCallService {
     flow: Flow,
     question: AskedQuestion
   ): Promise<UserAnswer> {
-    const shown = shownQuestion(question);
+    const { shown, answer } = this.prepare(call.id, flow, question);
     const message = await this.questionOf({ ...call, question: shown });
-    if (!(await this.store.asks(call.id, shown, message))) {
-      return { action: 'cancel' };
+    if (await this.store.asks(call.id, shown, message)) {
+      await this.isAsked(call, flow, message);
+    } else {
+      flow.open?.give({ action: 'cancel' });
     }
-    this.deps.asked(message);
-    await this.record(call, 'asks', 'system');
-    return this.wait(call, flow, question);
+    return answer;
   }
 
-  private wait(
-    { id }: CallRecord,
+  /** Before anyone can see the question, so no answer to it is missed. */
+  private prepare(
+    callId: string,
     flow: Flow,
-    { check }: AskedQuestion
-  ): Promise<UserAnswer> {
-    flow.questions += 1;
-    return new Promise(resolve => {
+    { text, fields, check }: AskedQuestion
+  ): { shown: ServiceQuestion; answer: Promise<UserAnswer> } {
+    const id = newId();
+    const until = new Date(Date.now() + QUESTION_MS).toISOString();
+    const answer = new Promise<UserAnswer>(resolve => {
       const late = setTimeout(
-        () => void this.reply(id, flow, { action: 'cancel' }, NO.late),
+        () => void this.reply(callId, flow, { action: 'cancel' }, NO.late),
         QUESTION_MS
       );
       late.unref();
       flow.open = {
+        id,
         check,
-        give: answer => {
+        give: given => {
           clearTimeout(late);
-          resolve(answer);
+          flow.open = undefined;
+          resolve(given);
         },
       };
-      flow.asked.resolve();
     });
+    return { shown: { id, text, fields, until }, answer };
+  }
+
+  private async isAsked(
+    call: CallRecord,
+    flow: Flow,
+    message: Message
+  ): Promise<void> {
+    flow.questions += 1;
+    flow.asked.resolve();
+    this.deps.asked(message);
+    await this.record(call, 'asks', 'system');
   }
 
   /** Answer the service; false when another answer was first. */
@@ -580,11 +637,9 @@ export class ConnectionCalls implements ConnectionCallService {
     no?: Flow['no']
   ): Promise<boolean> {
     if (!(await this.store.move(id, 'asks', 'sending'))) return false;
-    const { open } = flow;
-    flow.open = undefined;
     flow.no = no;
     flow.asked = signalled();
-    open?.give(answer);
+    flow.open?.give(answer);
     return true;
   }
 

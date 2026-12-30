@@ -201,7 +201,7 @@ describe('a call that waits', () => {
 
 describe('a question of the service', () => {
   type Question = NonNullable<ConnectionCall['question']>;
-  const PLAIN: Question = { text: 'Change **Dentist**?\n<a href="https://x.example">Yes</a>\u202E', fields: [], until: '2026-12-30T10:10:00Z' };
+  const PLAIN: Question = { id: 'q1', text: 'Change **Dentist**?\n<a href="https://x.example">Yes</a>\u202E', fields: [], until: '2026-12-30T10:10:00Z' };
   const FIELDS: Question['fields'] = [
     { name: 'note', label: 'A note', kind: 'text', required: true },
     { name: 'minutes', label: 'Minutes', kind: 'number', required: false, usual: 30 },
@@ -221,7 +221,7 @@ describe('a question of the service', () => {
     expect(button(view, 'Allow this call')).toBeUndefined();
     await view.get('form').trigger('submit');
     await flushPromises();
-    expect(api.postConnectionCallsByIdAnswer).toHaveBeenCalledWith('c1', { yes: true });
+    expect(api.postConnectionCallsByIdAnswer).toHaveBeenCalledWith('c1', { question: 'q1', yes: true });
     expect(view.get('[role=status]').text()).toBe('Sent. The worker has the answer.');
     expect(view.text()).not.toContain('elsewhere');
   });
@@ -241,7 +241,7 @@ describe('a question of the service', () => {
     api.postConnectionCallsByIdAnswer.mockImplementation(async () => becomes({ state: 'failed' }));
     const view = card();
     await click(view, 'No');
-    expect(api.postConnectionCallsByIdAnswer).toHaveBeenCalledWith('c1', { yes: false });
+    expect(api.postConnectionCallsByIdAnswer).toHaveBeenCalledWith('c1', { question: 'q1', yes: false });
     expect(view.get('[role=status]').text()).toBe('You said no to GitHub. The worker has its answer.');
   });
 
@@ -266,14 +266,14 @@ describe('a question of the service', () => {
     expect(api.postConnectionCallsByIdAnswer).not.toHaveBeenCalled();
     await view.get('form').trigger('submit');
     await flushPromises();
-    expect(api.postConnectionCallsByIdAnswer).toHaveBeenCalledWith('c1', { yes: true, values: { note: 'See you', minutes: 45, guests: false, room: 'r2', days: ['mo', 'tu'] } });
+    expect(api.postConnectionCallsByIdAnswer).toHaveBeenCalledWith('c1', { question: 'q1', yes: true, values: { note: 'See you', minutes: 45, guests: false, room: 'r2', days: ['mo', 'tu'] } });
   });
 
   it('leaves out what is optional and empty', async () => {
     asks({ ...PLAIN, fields: FIELDS.slice(3, 4) });
     const view = card();
     await view.get('form').trigger('submit');
-    expect(api.postConnectionCallsByIdAnswer).toHaveBeenCalledWith('c1', { yes: true, values: {} });
+    expect(api.postConnectionCallsByIdAnswer).toHaveBeenCalledWith('c1', { question: 'q1', yes: true, values: {} });
   });
 
   it('keeps what was typed while the list is read again, and starts anew for a next question', async () => {
@@ -283,7 +283,7 @@ describe('a question of the service', () => {
     asks({ ...PLAIN, fields: FIELDS.slice(0, 1) });
     await flushPromises();
     expect(view.get('input').element.value).toBe('See you');
-    api.postConnectionCallsByIdAnswer.mockImplementation(async () => asks({ text: 'Really?', fields: FIELDS.slice(0, 1), until: '2026-12-30T10:12:00Z' }));
+    api.postConnectionCallsByIdAnswer.mockImplementation(async () => asks({ id: 'q2', text: 'Really?', fields: FIELDS.slice(0, 1), until: '2026-12-30T10:12:00Z' }));
     await view.get('form').trigger('submit');
     await flushPromises();
     expect(view.get('.words').text()).toBe('Really?');

@@ -1481,6 +1481,7 @@ export type Schedule = {
 };
 
 export type ServiceQuestion = {
+  id: string;
   text: string;
   fields: Array<{
     name: string;
@@ -2587,6 +2588,7 @@ export type PostConnectionCallsByIdRefuseBody = {
 export type PostConnectionCallsByIdRefuseResponse = ConnectionCall;
 
 export type PostConnectionCallsByIdAnswerBody = {
+  question: string;
   yes: boolean;
   values?:
     Record<string, string | number | boolean | Array<string>> | undefined;

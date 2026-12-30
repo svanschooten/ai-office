@@ -6205,13 +6205,17 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "question": {
+                    "type": "string"
+                  },
                   "yes": {
                     "type": "boolean"
                   },
                   "values": {
                     "type": "object",
                     "propertyNames": {
-                      "type": "string"
+                      "type": "string",
+                      "maxLength": 200
                     },
                     "additionalProperties": {
                       "anyOf": [
@@ -6235,6 +6239,7 @@
                   }
                 },
                 "required": [
+                  "question",
                   "yes"
                 ],
                 "additionalProperties": false
@@ -21740,6 +21745,9 @@
       "ServiceQuestion": {
         "type": "object",
         "properties": {
+          "id": {
+            "type": "string"
+          },
           "text": {
             "type": "string"
           },
@@ -21823,6 +21831,7 @@
           }
         },
         "required": [
+          "id",
           "text",
           "fields",
           "until"

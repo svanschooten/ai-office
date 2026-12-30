@@ -248,6 +248,8 @@ export interface QuestionField {
 
 /** What a service asks the user during a call. It wrote all of this text. */
 export interface ServiceQuestion {
+  /** Its own: a service may ask more than once in one call. */
+  id: string;
   text: string;
   /** None when a yes is enough. */
   fields: QuestionField[];
@@ -297,6 +299,8 @@ export interface ConnectionCallService {
   answer(
     id: string,
     answer: {
+      /** The question that the user saw. */
+      question: string;
       yes: boolean;
       values?: Record<string, QuestionValue> | undefined;
     }
