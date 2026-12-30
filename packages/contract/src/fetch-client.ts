@@ -124,6 +124,7 @@ export class FetchApiClient extends ApiClient {
   ): AsyncGenerator<StreamFrame> {
     const connection = this.connection();
     const silent = new AbortController();
+    const ended = AbortSignal.any([signal, silent.signal]);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const heard = () => {
       clearTimeout(timer);
@@ -143,7 +144,7 @@ export class FetchApiClient extends ApiClient {
             ...connection.headers,
           },
           redirect: 'error',
-          signal: AbortSignal.any([signal, silent.signal]),
+          signal: ended,
         });
       } catch (error) {
         // The caller stopped listening: not the daemon's doing
@@ -158,7 +159,7 @@ export class FetchApiClient extends ApiClient {
         const parser = new FrameParser();
         const decoder = new TextDecoder();
         for (;;) {
-          const { done, value } = await reader.read();
+          const { done, value } = await orAborted(ended, reader.read());
           if (done) break;
           heard();
           yield* parser.push(decoder.decode(value, { stream: true }));
@@ -192,6 +193,10 @@ export class FetchApiClient extends ApiClient {
     let status: number;
     let text: string;
     let etag: string | undefined;
+    const limit =
+      signal === undefined
+        ? AbortSignal.timeout(timeoutMs)
+        : AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
     try {
       const response = await send(connection, urlOf(connection, path, query), {
         method,
@@ -205,14 +210,11 @@ export class FetchApiClient extends ApiClient {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         // A redirect would take the token somewhere else
         redirect: 'error',
-        signal:
-          signal === undefined
-            ? AbortSignal.timeout(timeoutMs)
-            : AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+        signal: limit,
       });
       status = response.status;
       etag = response.headers.get('etag') ?? undefined;
-      text = await response.text();
+      text = await orAborted(limit, response.text());
     } catch (error) {
       // The caller gave up: not the daemon's doing
       if (signal?.aborted === true) throw signal.reason;
@@ -259,6 +261,21 @@ export class FetchApiClient extends ApiClient {
     }
     return checked === undefined ? answer : checked;
   }
+}
+
+/**
+ * What is read of an answer, or the reason of `signal` once it aborts: Node's
+ * own `fetch` can lose its signal when the headers are in.
+ */
+function orAborted<T>(signal: AbortSignal, reading: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const stop = () => reject(signal.reason as Error);
+    if (signal.aborted) stop();
+    else signal.addEventListener('abort', stop, { once: true });
+    void reading
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener('abort', stop));
+  });
 }
 
 function send(

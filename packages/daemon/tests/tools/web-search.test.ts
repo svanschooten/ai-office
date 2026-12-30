@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SearchServiceId } from '@svanschooten/ai-office-core/config/web-search';
 import { createWebSearchTool } from '../../src/tools/builtin/webTools';
 import { WebSearch, WebSearchDeps } from '../../src/tools/web-search';
@@ -155,6 +155,30 @@ describe('WebSearch', () => {
     const searching = search.search('x', abort.signal);
     setTimeout(() => abort.abort(new Error('stop')), 5);
     await expect(searching).rejects.toThrow(/abort|stop/i);
+  });
+});
+
+describe('an answer that never ends', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('is given up, also when Node lost the time limit of the request', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(
+      new AbortController().signal
+    );
+    const { search } = searchWith('tavily', [], {
+      fetch: async () => new Response(new ReadableStream()),
+    });
+    let error: unknown;
+    void search.search('x').catch(e => (error = e));
+    // Each try has its own time limit
+    await vi.waitFor(() => {
+      vi.advanceTimersByTime(30_000);
+      expect(String(error)).toContain('not received within 30000ms');
+    });
   });
 });
 

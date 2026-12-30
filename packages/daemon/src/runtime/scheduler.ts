@@ -6,7 +6,8 @@
  *
  * Nothing polls: the scheduler looks again when it is woken (a message was
  * sent, a turn finished, a slot came free, a project changed) and on one
- * timer for the next retry, lease, rate limit or idle timeout.
+ * timer for the next retry, lease, rate limit or idle timeout. A timer stands
+ * still while the PC sleeps, so the clock is looked at again each minute.
  */
 import type {
   EventType,
@@ -78,6 +79,9 @@ export interface SchedulerOptions {
   /** Retire agents that did nothing for this long. */
   idleTimeoutMs?: number | undefined;
 }
+
+/** The longest a timer runs: one for longer is late by the time the PC slept. */
+const LONGEST_TIMER_MS = 60_000;
 
 const NO_RULES = new TextRules({
   project: () => ({}),
@@ -818,7 +822,10 @@ export class Scheduler {
   private setTimer(at: number): void {
     this.clearTimer();
     if (this.closed || at === Infinity) return;
-    const delay = Math.min(2 ** 31 - 1, Math.max(10, at - Date.now() + 10));
+    const delay = Math.min(
+      LONGEST_TIMER_MS,
+      Math.max(10, at - Date.now() + 10)
+    );
     this.timer = setTimeout(() => {
       this.timer = undefined;
       this.wake();

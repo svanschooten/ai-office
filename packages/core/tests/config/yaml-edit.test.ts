@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import { syncBuiltinESMExports } from 'module';
+import nodeFs from 'fs';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -124,6 +126,21 @@ describe('writeFileAtomic', () => {
       expect(fs.statSync(file).mode & 0o777).toBe(0o640);
       expect(fs.readdirSync(dir)).toEqual(['config.yaml']);
     } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('has the text on the disk before the file has its name', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-yaml-'));
+    const file = path.join(dir, 'config.yaml');
+    const written = vi.spyOn(nodeFs, 'writeFileSync');
+    syncBuiltinESMExports();
+    try {
+      writeFileAtomic(file, 'a: 1\n');
+      expect(written.mock.calls[0]?.[2]).toMatchObject({ flush: true });
+    } finally {
+      vi.restoreAllMocks();
+      syncBuiltinESMExports();
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });

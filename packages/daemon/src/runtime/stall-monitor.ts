@@ -1,7 +1,8 @@
 /**
  * Notices projects in planning or execution where nothing moves: after the configured time
  * without progress the project manager is asked once; if that changes
- * nothing for as long again, the user is told once. Never in a loop.
+ * nothing for as long again, the user is told once. Never in a loop. Time that
+ * the office was off or the PC slept doesn't count.
  */
 
 import { newId } from '@svanschooten/ai-office-core/ids';
@@ -38,28 +39,43 @@ interface Stall {
 }
 
 const MINUTE = 60_000;
+/** A check this many times later than planned: the PC slept. */
+const SLEPT = 3;
 
 export class StallMonitor {
   private timer: NodeJS.Timeout | undefined;
   private minutes: number | undefined;
   private checking: Promise<void> | undefined;
+  /** Since when the office has been at work without a break. */
+  private awakeSince = 0;
 
   constructor(private readonly deps: StallMonitorDeps) {
     this.minutes = deps.minutes;
   }
 
   start(): void {
+    this.awakeSince = this.now();
+    this.watch();
+  }
+
+  private watch(): void {
     this.stopTimer();
     if (this.minutes === undefined || this.minutes === 0) return;
     const every = Math.min(MINUTE, (this.minutes * MINUTE) / 2);
-    this.timer = setInterval(() => void this.check(), every);
+    let last = this.now();
+    this.timer = setInterval(() => {
+      const now = this.now();
+      if (now - last > SLEPT * every) this.awakeSince = now;
+      last = now;
+      void this.check();
+    }, every);
     this.timer.unref();
   }
 
   /** Apply a changed time. */
   configure(minutes: number | undefined): void {
     this.minutes = minutes;
-    if (this.timer !== undefined) this.start();
+    if (this.timer !== undefined) this.watch();
   }
 
   async close(): Promise<void> {
@@ -81,6 +97,10 @@ export class StallMonitor {
     return this.checking;
   }
 
+  private now(): number {
+    return this.deps.now?.() ?? Date.now();
+  }
+
   private stopTimer(): void {
     clearInterval(this.timer);
     this.timer = undefined;
@@ -89,7 +109,7 @@ export class StallMonitor {
   private async checkAll(): Promise<void> {
     if (this.minutes === undefined || this.minutes === 0) return;
     const limit = this.minutes * MINUTE;
-    const now = this.deps.now?.() ?? Date.now();
+    const now = this.now();
     for (const project of this.deps.projects()) {
       if (project.status !== 'executing' && project.status !== 'planning')
         continue;
@@ -109,7 +129,8 @@ export class StallMonitor {
       board !== undefined && board > project.updatedAt
         ? board
         : project.updatedAt;
-    if (now - Date.parse(since) < limit) return;
+    const standing = (from: number) => now - Math.max(from, this.awakeSince);
+    if (standing(Date.parse(since)) < limit) return;
     // A question or a checkpoint that waits for the user is not a stall
     if ((await this.deps.waitsAtCheckpoint?.(project.id)) === true) return;
     const unplaced = await this.deps.unplaced?.(project.id);
@@ -148,7 +169,7 @@ export class StallMonitor {
       );
       return;
     }
-    if (current.stage !== 'pinged' || now - current.at < limit) return;
+    if (current.stage !== 'pinged' || standing(current.at) < limit) return;
     await notifyUser(database.messages, {
       notify: {
         kind: 'problems',

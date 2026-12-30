@@ -322,8 +322,9 @@ export async function plantForGit(
     git(project, 'commit', '-q', '--allow-empty', '-m', 'x');
     if (push) git(project, 'push', '-q', './store.git', 'HEAD:refs/heads/x');
   } catch (error) {
-    // As before the run
-    if (!String(error).includes('not a git repository')) throw error;
+    // As before the run; git says it one way or the other, by its version
+    if (!/not a git repository|valid repository/.test(String(error)))
+      throw error;
   }
   return { said: result.stdout + result.stderr, ran: fs.existsSync(ran) };
 }

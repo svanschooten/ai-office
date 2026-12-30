@@ -9,6 +9,7 @@ import {
   vi,
 } from 'vitest';
 import * as fs from 'node:fs';
+import * as net from 'node:net';
 import * as path from 'node:path';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { once } from 'node:events';
@@ -266,6 +267,34 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
   it('kills a runaway script at its timeout', async () => {
     const result = await sh('while :; do :; done', 500);
     expect(result.timedOut).toBe(true);
+  });
+
+  it('has no network', async () => {
+    const server = net.createServer(socket => socket.end('canary'));
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const { port } = server.address() as net.AddressInfo;
+    try {
+      // This computer reaches it, so it is the sandbox that doesn't
+      const socket = net.connect(port, '127.0.0.1');
+      expect(String((await once(socket, 'data'))[0])).toBe('canary');
+      const result = await runner.run({
+        cmd: 'bash',
+        args: [
+          '-c',
+          `cat < /dev/tcp/127.0.0.1/${port} || echo blocked
+           echo > /dev/udp/192.0.2.1/53 || echo blocked
+           tail -n +3 /proc/net/dev | grep -v '^ *lo:'`,
+        ],
+        workspace,
+        timeoutMs: 10_000,
+      });
+      expect(result.stdout).toBe('blocked\nblocked\n');
+      expect(result.stderr).toMatch(/Connection refused/);
+      expect(result.stderr).toMatch(/Network is unreachable/);
+    } finally {
+      server.close();
+    }
   });
 
   it('cannot move a folder with a protected path in it', async () => {

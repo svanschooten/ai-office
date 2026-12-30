@@ -257,7 +257,8 @@ export class WebSearch implements WebSearcher {
     const seconds = Number(response.headers.get('retry-after') ?? 0);
     return {
       status: response.status,
-      body: await readTextLimited(response, MAX_BYTES),
+      // Node can lose the signal above once the headers are in
+      body: await readTextLimited(response, MAX_BYTES, TIMEOUT_MS),
       retryAfter: Number.isFinite(seconds) ? seconds * 1000 : 0,
     };
   }

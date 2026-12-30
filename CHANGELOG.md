@@ -14,6 +14,12 @@
 - **Take back a yes for your own network:** `ai-office position allow-network <id> --withdraw`, or the button at the position in the web UI and the building.
 - **The internet only, with the office in a container:** its image now has what that needs.
 - **No way past the sandbox to Windows:** with bubblewrap, a program without a network could still open a socket to the host of a virtual machine, such as Windows under WSL. It can't any more.
+- **When the PC, WSL or a model stops:** [a new guide](docs/guides/when-things-stop.md) says for each case what the office does and what you do. These were fixed along the way:
+  - After a power failure, what the office had saved is still there. Before, the last changes could be lost, and a save point that was cut off could stop the next ones.
+  - After the PC slept, the office goes on within a minute, and doesn't take the hours of sleep for a worker or task that stands still, or for a model that was too slow.
+  - A model that is unloaded or crashes during an answer is asked again. When none is loaded, its workers are paused with one notice, instead of giving up on their messages.
+  - Stopping the office while it starts now stops it in order.
+  - A web search or the shared benchmark results no longer hang when the other side never finishes its answer.
 - **The web UI on your phone:** add it to your home screen, and turn on **Tell me on this phone** behind the bell to be told while it is closed, of the same things as in the browser. It needs an https address, such as the one of Tailscale Serve. The push service of the browser, such as Google's, passes a notification on and can't read it. `ai-office notifications phone` lists the phones, tests one and removes it, and signing a phone out ends its notifications. See [On your phone](docs/deployment.md#on-your-phone).
 - **What credit is left:** `ai-office backend credit` shows per backend what is left at its provider, and when that was read. The web UI and the building show it with the backends, read it again every 5 minutes while you look, and have a button to read it now ([the guide](docs/guides/credit.md)). Venice tells it with the key you gave, and OpenRouter usually does. Anthropic and OpenAI don't tell what is left: there the office says why, what an admin key would tell and could do, and where you see your credit yourself. It never asks for such a key.
 - **The threat model:** [one page](docs/threat-model.md) that says per threat what the office promises, what keeps it and which test proves it, and what it does not promise.

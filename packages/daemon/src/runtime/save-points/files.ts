@@ -83,6 +83,9 @@ const SETTINGS = [
   'core.splitIndex=false',
   'submodule.recurse=false',
   'gc.autoDetach=false',
+  // Not by default: after a power failure, files could be empty for good
+  'core.fsync=committed',
+  'core.fsyncMethod=batch',
 ].flatMap(setting => ['-c', setting]);
 
 /** Paths by their permissions, such as `600`; a folder's ends with a slash. */
@@ -135,6 +138,16 @@ const foldersOf = (file: string): string[] =>
     .split('/')
     .slice(0, -1)
     .map((_, i, parts) => parts.slice(0, i + 1).join('/'));
+
+/** The names in `refs` that have a lock. */
+function lockedRefs(repository: string): string[] {
+  const refs = path.join(repository, 'refs');
+  if (!fs.existsSync(refs)) return [];
+  return fs
+    .readdirSync(refs, { recursive: true, encoding: 'utf8' })
+    .filter(name => name.endsWith('.lock'))
+    .map(name => path.join('refs', name.slice(0, -'.lock'.length)));
+}
 
 /** Give permissions, where they differ. True unless they can't be given. */
 function permit(file: string, now: number, mode: number): boolean {
@@ -822,15 +835,19 @@ export class SavedFolder {
   private async prepare(): Promise<void> {
     if (this.ready) return;
     const { repository } = this;
-    if (!fs.existsSync(path.join(repository, 'HEAD'))) {
-      fs.mkdirSync(repository, { recursive: true, mode: 0o700 });
-      await this.run(['init', '--quiet', '--bare', '--template=', repository]);
+    fs.mkdirSync(repository, { recursive: true, mode: 0o700 });
+    // Left by a daemon that was stopped: this one is the only one at work
+    for (const name of [
+      ...['index', 'HEAD', 'config', 'packed-refs'],
+      ...lockedRefs(repository),
+    ]) {
+      fs.rmSync(path.join(repository, `${name}.lock`), { force: true });
     }
+    // Also where there is one: it adds what is missing of one half made
+    await this.run(['init', '--quiet', '--bare', '--template=', repository]);
     fs.mkdirSync(path.join(repository, 'info'), { recursive: true });
     fs.writeFileSync(path.join(repository, 'info', 'attributes'), ATTRIBUTES);
     fs.writeFileSync(path.join(repository, 'info', 'exclude'), EXCLUDE);
-    // Left by a daemon that was stopped: this one is the only one at work
-    fs.rmSync(path.join(repository, 'index.lock'), { force: true });
     this.ready = true;
   }
 

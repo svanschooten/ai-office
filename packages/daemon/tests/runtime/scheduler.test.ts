@@ -396,6 +396,30 @@ describe('Scheduler', () => {
     await vi.waitFor(async () => expect(await openOf(agent)).toBe(0));
   });
 
+  it('sees within a minute what came due while the PC slept', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    try {
+      const s = scheduler();
+      const agent = new FakeAgent('a');
+      const id = await send(agent);
+      const due = new Date(Date.now() + 8 * 3_600_000).toISOString();
+      await office.db.execute({
+        sql: 'UPDATE messages SET available_at = ? WHERE id = ?',
+        args: [due, id],
+      });
+      const ran = vi.fn(async () => undefined);
+      agent.onTurn = ran;
+      await s.add(agent, runner);
+      await vi.waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
+      // The clock goes on in a sleep, and timers stand still
+      vi.setSystemTime(Date.now() + 9 * 3_600_000);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await vi.waitFor(() => expect(ran).toHaveBeenCalled());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('retires an agent that was idle for the timeout', async () => {
     const s = scheduler({ idleTimeoutMs: 30 });
     const agent = new FakeAgent('a');

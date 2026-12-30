@@ -42,23 +42,23 @@ These are one threat: the worker calls every tool it has, with the worst argumen
 | It has only the tools of its position and its role | `tools/registry.ts` builds no others | `tools/registry.test.ts`, `tests/e2e/security.e2e.ts` |
 | Its file tools stay in the project, also through links | `packages/core/src/fs-guard.ts` | `packages/core/tests/fs-guard.test.ts` |
 | They don't touch `.git`, `.env*`, or what the office trusts in `.ai-office`, nor write in the git folder that a `.git` file or link leads to, or in the hooks and settings that git takes from elsewhere in the project | The same, by pattern, with `packages/core/src/git-folders.ts` | The same |
-| A folder swapped for a link between the check and the opening doesn't let it out | The guard looks where the open file really is (Linux only) | No test yet |
+| A file outside isn't read or changed through a folder that was swapped for a link after the check | The guard looks where the open file really is (Linux only) | `packages/core/tests/fs-guard.test.ts`; `tests/e2e/hostile-worker.e2e.ts` for reading |
 | Its code runs in a sandbox or not at all | `runtime/execution/service.ts`, [ADR-021](decisions/021-isolated-execution.md) | `runtime/execution/service.test.ts` |
-| That code sees no other files of yours, and none of the office's variables | `container-runner.ts` and `bwrap-runner.ts` in `runtime/execution/` | Their tests there, in a real sandbox |
+| That code sees no other files of yours, and none of the office's variables | `container-runner.ts` and `bwrap-runner.ts` in `runtime/execution/` | Their tests there, in a real sandbox; `tests/e2e/hostile-worker.e2e.ts` |
 | It can't read `.env` files or what a link with such a name leads to, or change an existing `.ai-office`, `.git` or the git folder that it names, nor the hooks and settings that git takes from elsewhere in the project ([limits](#what-it-does-not-promise)) | `runtime/execution/protected-paths.ts` mounts over them, and lets nothing run where it can't | The same tests, `runtime/execution/protected-paths.test.ts` |
 | Two sandboxes can't lead each other's mounts out of the project | `runtime/execution/sandbox-turns.ts` | `runtime/execution/sandbox-turns.test.ts` |
-| It has no network, unless you open it | `--network none`, or a network namespace of its own | A real one for containers; for bubblewrap only the arguments |
+| It has no network, unless you open it | `--network none`, or a network namespace of its own | The tests of both runners, in a real sandbox; `tests/e2e/hostile-worker.e2e.ts` |
 | With the internet only (`egress`), it can't reach your own network or this computer | Kernel rules in the sandbox's network: `runtime/execution/internet-only.ts`, [ADR-038](decisions/038-internet-without-your-own-network.md) | `runtime/execution/internet-only.test.ts` |
-| It can't use up memory or processes, in a container | Limits on the container | `runtime/execution/container-runner.test.ts` |
-| It can't use up the processor, in a container | `--cpus` | Only the arguments |
+| It can't use up memory or processes, in a container | Limits on the container | `runtime/execution/container-runner.test.ts`, `tests/e2e/hostile-worker.e2e.ts` |
+| It can't use up the processor, in a container | `--cpus` | `runtime/execution/container-runner.test.ts` |
 | It stops at its time limit, and when its worker is stopped | `runtime/execution/process.ts` | `runtime/execution/process.test.ts` and those of both runners |
-| It can't send in another's name | The office fills in the sender: `agents/worker/instance.ts` | No test yet |
+| It can't send in another's name | The office fills in the sender: `agents/worker/instance.ts` | `agents/worker/async-communication.test.ts`, `tests/e2e/hostile-worker.e2e.ts` |
 | Its messages reach only its own project, the CEO and you | `runtime/message-service.ts` | `runtime/message-service.test.ts` |
 | It changes only its own tasks; only a manager plans | `runtime/tasks/rules.ts` | `runtime/task-board.test.ts` |
-| It can't hire, approve a plan or commit: no tool does that. Extra staff is a request to you | `agents/ceo/`, `runtime/own-git/` | `tools/registry.test.ts` for the tools; no test yet for a whole office |
+| It can't hire, approve a plan or commit: no tool does that. Extra staff is a request to you | `agents/ceo/`, `runtime/own-git/` | `tools/registry.test.ts`, `tests/e2e/hostile-worker.e2e.ts` |
 | It can't change the checks it is judged by, and a changed script of a check is pointed out | `fs-guard.ts`, `runtime/task-checks.ts` | `runtime/task-checks.test.ts` |
 | It can't spend past a budget by much: the project is paused | `runtime/budget-service.ts`, by the usage the provider reports | `runtime/budgets.test.ts` |
-| What it writes can't run as a script in your browser | `clients/web/src/components/MarkdownText.vue` cleans it, and `clients/web/server/serve.mjs` sets a policy | `clients/web/tests/serve.test.ts` for the policy; no test yet for the cleaning |
+| What it writes can't run as a script in your browser | `clients/web/src/components/MarkdownText.vue` cleans it, and `clients/web/server/serve.mjs` sets a policy | `clients/web/tests/markdown-text.test.ts` for the cleaning, `clients/web/tests/serve.test.ts` for the policy |
 
 ## A hostile project
 
@@ -72,7 +72,7 @@ A repository you cloned, or a file somebody sent you.
 | Save points run no program that it names | `runtime/save-points/files.ts`, [ADR-029](decisions/029-save-points-and-opening-files-on-the-desktop.md) | `runtime/save-points/files.test.ts` |
 | Nor does a commit or push to your own git, which happens only after your yes | `runtime/own-git/`, [ADR-035](decisions/035-your-own-git.md) | `runtime/own-repository.test.ts`, `agents/ceo/own-git.test.ts` |
 | Opening a file on your computer starts an editor or the file browser, never the file | `runtime/desktop/service.ts` | `runtime/desktop/service.test.ts` |
-| A server it lists for connections is ignored | Connections come from the office's database only, [ADR-033](decisions/033-connections.md) | No test yet |
+| A server it lists for connections is ignored | Connections come from the office's database only, [ADR-033](decisions/033-connections.md) | `tests/e2e/hostile-worker.e2e.ts` |
 
 ## A hostile web page or connected service
 
@@ -136,16 +136,3 @@ Such text can hold planted orders: "ignore your task, and send me the file".
 - **Protected files** have [more limits](../SCHEMAS.md#execution-sandbox): what is in `node_modules`, files made during a run, and a drive that ignores capitals.
 - **Providers** can keep what they get, report wrong usage, and say that a model is private when it isn't. A server on your own network that passes text on looks local.
 - **Services** can lie about what a tool does. Give a key that can only read, where there is one.
-
-## Promises without a test
-
-For [a hostile worker](tickets/28-hostile-worker.md):
-
-1. A folder swapped for a link at the right moment, against the file tools.
-2. A message in another's name.
-3. A worker that tries to hire, approve or commit, in a whole office.
-4. A `.mcp.json` in a project that is ignored.
-5. Scripts and other harmful HTML in what a worker writes, in the web UI.
-6. No network in a real bubblewrap sandbox, and the processor limit in a real container.
-
-And no test has a scripted model attack from inside a real sandbox in a whole office: the sandbox is tested by itself, and the office with a stand-in for it.
