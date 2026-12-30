@@ -14,8 +14,8 @@ export class ProjectRepository {
     await this.db.execute({
       sql: `INSERT INTO projects (id, name, description, status, root_directory,
               team_id, details, questions, ambiguities, dismissed, answers, analysis, paused_from, budget,
-              pause_reason, draft_lessons, named_by_user, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              pause_reason, draft_lessons, named_by_user, accepted_at, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
               name = excluded.name,
               description = excluded.description,
@@ -33,6 +33,7 @@ export class ProjectRepository {
               pause_reason = excluded.pause_reason,
               draft_lessons = excluded.draft_lessons,
               named_by_user = excluded.named_by_user,
+              accepted_at = excluded.accepted_at,
               updated_at = excluded.updated_at`,
       args: [
         project.id,
@@ -56,6 +57,7 @@ export class ProjectRepository {
             ? 1
             : 0,
         project.namedByUser === true ? 1 : 0,
+        project.acceptedAt ?? null,
         createdAt,
         updatedAt,
       ],
@@ -140,6 +142,7 @@ function toProject(row: Row): Project {
       row['draft_lessons'] === null
         ? undefined
         : Number(row['draft_lessons']) === 1,
+    acceptedAt: optStr(row, 'accepted_at'),
     createdAt: str(row, 'created_at'),
     updatedAt: str(row, 'updated_at'),
   };

@@ -68,6 +68,11 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office project move ~/code/new-place <id>',
     'ai-office project move . <id>',
   ],
+  'project accept': ['ai-office project accept'],
+  'project change': [
+    'ai-office project change "Make the header blue" --cost 1',
+    'ai-office project change - <id> --yes < change.md',
+  ],
   'project archive': ['ai-office project archive <id>'],
   'project delete': ['ai-office project delete <id> --yes'],
   'project team': ['ai-office project team'],

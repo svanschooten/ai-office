@@ -29,6 +29,10 @@ export interface EventDataMap {
   /** The required checks ran on the result, before completing the project. */
   'project.checks': ProjectChecksEventData;
   'project.completed': Record<string, never>;
+  /** You accepted the result. */
+  'project.accepted': Record<string, never>;
+  /** You asked for a change, which is on the board as `taskId`. */
+  'project.change_requested': { taskId: string };
   /** Its files were saved, to compare with and to go back to. */
   'project.saved': { savePoint: string; reason: string };
   /** Its files went back to a save point; `tasks` are open again or not. */
@@ -326,6 +330,8 @@ export const EVENT_TYPES = [
   'project.plan_rejected',
   'project.checks',
   'project.completed',
+  'project.accepted',
+  'project.change_requested',
   'project.saved',
   'project.restored',
   'project.cancelled',

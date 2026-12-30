@@ -154,6 +154,24 @@ export class BudgetService {
     return check;
   }
 
+  /** The budget of a project that may use this much on top of what it did. */
+  async raised(
+    project: Project,
+    more: Pick<ProjectBudget, 'tokens' | 'cost'>
+  ): Promise<ProjectBudget> {
+    const { inputTokens, outputTokens, cost } = await this.deps.usage.totals({
+      projectId: project.id,
+    });
+    return {
+      ...project.budget,
+      ...(more.tokens === undefined
+        ? {}
+        : { tokens: inputTokens + outputTokens + more.tokens }),
+      ...(more.cost === undefined ? {} : { cost: cost + more.cost }),
+      warned: false,
+    };
+  }
+
   /** Why a project can't go on within its budgets, if it can't. */
   async over(projectId: ProjectId): Promise<string | undefined> {
     const project = this.deps.projects.get(projectId);
