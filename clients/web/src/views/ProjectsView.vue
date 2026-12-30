@@ -1,15 +1,5 @@
 <script setup lang="ts">
 import { FolderOpen, Plus, User } from '@lucide/vue';
-import {
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogOverlay,
-  DialogPortal,
-  DialogRoot,
-  DialogTitle,
-  DialogTrigger,
-} from 'reka-ui';
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { may } from '@/api/client';
@@ -67,22 +57,16 @@ async function created(id: string) {
           <button type="button" class="button ghost" @click="openJob = false">Cancel</button>
         </NewJobForm>
       </SettingsDialog>
-      <DialogRoot v-if="may('approve')" v-model:open="open">
-        <DialogTrigger class="button primary"><Plus aria-hidden="true" />New project</DialogTrigger>
-        <DialogPortal>
-          <DialogOverlay class="overlay" />
-          <DialogContent class="dialog">
-            <DialogTitle as="h2">New project</DialogTitle>
-            <DialogDescription class="muted">
-              Tell the CEO what you want done. It analyzes the project, may ask
-              you questions, and proposes a team for you to approve.
-            </DialogDescription>
-            <NewProjectForm @created="created">
-              <DialogClose class="button ghost" type="button">Cancel</DialogClose>
-            </NewProjectForm>
-          </DialogContent>
-        </DialogPortal>
-      </DialogRoot>
+      <button v-if="may('approve')" type="button" class="button primary" @click="open = true"><Plus aria-hidden="true" />New project</button>
+      <SettingsDialog
+        v-model:open="open"
+        title="New project"
+        description="Tell the CEO what you want done. It analyzes the project, may ask you questions, and proposes a team for you to approve."
+      >
+        <NewProjectForm @created="created">
+          <button type="button" class="button ghost" @click="open = false">Cancel</button>
+        </NewProjectForm>
+      </SettingsDialog>
     </div>
 
     <ErrorNote :error="projects.error.value" />

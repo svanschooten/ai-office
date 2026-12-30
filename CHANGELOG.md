@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.6.1 (2026-12-30)
+
+- **Dialogs on a phone** fit the screen, with room beside them to touch and a close button that stays in view.
+- **Notifications in Chrome on Android:** the office says that this browser shows no popups for a page, where it said that they were allowed.
+
 ## 0.6.0 (2026-12-30)
 
 Have small and regular work done without setting up a project, look in where you want to, and see and keep what was made.
