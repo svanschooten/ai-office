@@ -70,6 +70,8 @@ import { FactDrafter } from './draft-facts';
 import { LessonDrafter } from './draft-lessons';
 import type { DraftingDeps } from './drafting';
 import { SavePoints } from '../../runtime/save-points/service';
+import { OwnGit } from '../../runtime/own-git/service';
+import { OFFICE_VERSION } from '../../version';
 import { TaskBoardService } from '../../runtime/task-board';
 import { TaskChecks } from '../../runtime/task-checks';
 import { isProjectManager } from '@svanschooten/ai-office-core/roles';
@@ -166,6 +168,7 @@ export class CEOWorker extends BaseAgent {
   readonly routines: Routines;
   /** What the office remembers of the user. */
   readonly memory: OfficeMemory;
+  readonly git: OwnGit;
   readonly hiring: TeamHiring;
   readonly proposals: TeamProposals;
   readonly inbox: OfficeInbox;
@@ -221,6 +224,15 @@ export class CEOWorker extends BaseAgent {
             ignoreChanged: (projectId, changed, point) =>
               this.tellOfIgnored(projectId, changed, point),
           });
+    const { savePoints } = this;
+    this.git = new OwnGit({
+      database: deps.office.getDatabase(),
+      events: deps.events,
+      project: id => deps.office.getProject(id),
+      settings: () => deps.globalConfig.git,
+      work: savePoints && ((id, use) => savePoints.work(id, use)),
+      version: OFFICE_VERSION,
+    });
     this.oversight = new Oversight({
       board: this.board,
       templates: messageTemplates,

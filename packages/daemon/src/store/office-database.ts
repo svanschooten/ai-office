@@ -25,6 +25,7 @@ import { LessonProposalRepository } from './repositories/lesson-proposals';
 import { ApiTokenRepository } from './repositories/api-tokens';
 import { AuthSessionRepository } from './repositories/auth-sessions';
 import { MemoryRepository } from './repositories/memory';
+import { CommitRepository } from './repositories/commits';
 import { RoutineRepository } from './repositories/routines';
 import { ConnectionRepository } from './repositories/connections';
 import { ConnectionCallRepository } from './repositories/connection-calls';
@@ -78,6 +79,7 @@ export class OfficeDatabase {
   readonly connections: ConnectionRepository;
   readonly connectionCalls: ConnectionCallRepository;
   readonly memory: MemoryRepository;
+  readonly commits: CommitRepository;
   readonly checkpoints: CheckpointRepository;
   private migrated: Promise<void> | null = null;
 
@@ -112,6 +114,7 @@ export class OfficeDatabase {
     this.connections = new ConnectionRepository(this.db);
     this.connectionCalls = new ConnectionCallRepository(this.db);
     this.memory = new MemoryRepository(this.db);
+    this.commits = new CommitRepository(this.db);
     this.checkpoints = new CheckpointRepository(this.db);
   }
 

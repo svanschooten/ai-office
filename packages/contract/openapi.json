@@ -2081,7 +2081,7 @@
       },
       "patch": {
         "operationId": "patchProjectsById",
-        "summary": "Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, or whether it gets what the office remembers of you",
+        "summary": "Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, or whether commits of its work have a sign-off",
         "tags": [
           "projects"
         ],
@@ -2143,6 +2143,9 @@
                     ]
                   },
                   "withoutMemory": {
+                    "type": "boolean"
+                  },
+                  "withoutSignOff": {
                     "type": "boolean"
                   },
                   "maxCheckpoints": {
@@ -11861,6 +11864,400 @@
         }
       }
     },
+    "/projects/{id}/commits": {
+      "get": {
+        "operationId": "getProjectsByIdCommits",
+        "summary": "The commits the office made of a project's work in your own git, oldest first",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ProjectCommit"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postProjectsByIdCommits",
+        "summary": "Commit a project's work to a branch of your own git, as the preview showed it",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "branch": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "files": {
+                    "minItems": 1,
+                    "maxItems": 10000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    }
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "version": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "message",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectCommit"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/commits/preview": {
+      "post": {
+        "operationId": "postProjectsByIdCommitsPreview",
+        "summary": "What a commit of a project's work in your own git would be; makes none",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "branch": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "files": {
+                    "minItems": 1,
+                    "maxItems": 10000,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 4096
+                    }
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommitPreview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/commits/push": {
+      "get": {
+        "operationId": "getProjectsByIdCommitsPush",
+        "summary": "What a push would send, and where it can go",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "commit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^C\\d+$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushPreview"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/commits/{commit}/push": {
+      "post": {
+        "operationId": "postProjectsByIdCommitsByCommitPush",
+        "summary": "Push a commit and its branch to a remote, never with force",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "approve"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "approve"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "commit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^C\\d+$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "remote": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  },
+                  "url": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "remote",
+                  "url"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectCommit"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/benchmarks": {
       "get": {
         "operationId": "getBenchmarks",
@@ -14769,6 +15166,42 @@
                       }
                     ]
                   },
+                  "git": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "sign_off": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          },
+                          "sign_off_template": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "maxLength": 4000
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "signed_off_by": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "notifications": {
                     "anyOf": [
                       {
@@ -16860,6 +17293,106 @@
         ],
         "additionalProperties": false
       },
+      "CommitPreview": {
+        "type": "object",
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "isNew": {
+            "type": "boolean"
+          },
+          "onto": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "change": {
+                  "type": "string",
+                  "enum": [
+                    "added",
+                    "changed",
+                    "removed"
+                  ]
+                },
+                "yours": {
+                  "type": "boolean",
+                  "const": true
+                }
+              },
+              "required": [
+                "path",
+                "change"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "count": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "leftOut": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "why": {
+                  "type": "string",
+                  "enum": [
+                    "large",
+                    "secret",
+                    "repository",
+                    "unreadable"
+                  ]
+                }
+              },
+              "required": [
+                "path",
+                "why"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "hooks": {
+            "type": "boolean"
+          },
+          "working": {
+            "type": "boolean"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "branch",
+          "isNew",
+          "author",
+          "message",
+          "files",
+          "count",
+          "leftOut",
+          "hooks",
+          "working",
+          "version"
+        ],
+        "additionalProperties": false
+      },
       "ConnectionCall": {
         "type": "object",
         "properties": {
@@ -17156,6 +17689,8 @@
               "project.checkpoint",
               "project.saved",
               "project.restored",
+              "project.committed",
+              "project.pushed",
               "project.cancelled",
               "project.archived",
               "project.status_reported",
@@ -17882,6 +18417,8 @@
               "project.checkpoint",
               "project.saved",
               "project.restored",
+              "project.committed",
+              "project.pushed",
               "project.cancelled",
               "project.archived",
               "project.status_reported",
@@ -19682,6 +20219,9 @@
           "withoutMemory": {
             "type": "boolean"
           },
+          "withoutSignOff": {
+            "type": "boolean"
+          },
           "maxCheckpoints": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -19788,6 +20328,50 @@
             "type": "boolean"
           }
         },
+        "additionalProperties": false
+      },
+      "ProjectCommit": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "files": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "pushedTo": {
+            "type": "string"
+          },
+          "pushedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "commit",
+          "branch",
+          "title",
+          "files",
+          "createdAt"
+        ],
         "additionalProperties": false
       },
       "ProjectConnections": {
@@ -19922,6 +20506,73 @@
           "env_set",
           "models",
           "backends"
+        ],
+        "additionalProperties": false
+      },
+      "PushPreview": {
+        "type": "object",
+        "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/ProjectCommit"
+          },
+          "remotes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "along": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "commits": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "commit": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "commit",
+                          "title"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "count",
+                    "commits"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "name",
+                "url",
+                "along"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "commit",
+          "remotes"
         ],
         "additionalProperties": false
       },
@@ -21057,6 +21708,34 @@
                 ],
                 "additionalProperties": false
               },
+              "git": {
+                "type": "object",
+                "properties": {
+                  "sign_off": {
+                    "default": true,
+                    "description": "Say below the message of a commit how the office made it",
+                    "type": "boolean"
+                  },
+                  "sign_off_template": {
+                    "default": "Assisted-by: AI.Office {{office.version}} ({{models}})\nOffice-Project: {{project.name}}\nOffice-Tasks: {{tasks}}\nOffice-Workers: {{workers}}",
+                    "description": "The lines of it, with variables such as {{project.name}}. A line whose variables are all empty is left out. There are: project.id, project.name, routine.name, tasks, workers, models, checks, approved.by, office.version, date, tokens, cost.",
+                    "x-multiline": true,
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "signed_off_by": {
+                    "default": false,
+                    "description": "Add `Signed-off-by` in your name. In many projects that is a legal statement, by a person: that you may give this code away.",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "sign_off",
+                  "sign_off_template",
+                  "signed_off_by"
+                ],
+                "additionalProperties": false
+              },
               "notifications": {
                 "type": "object",
                 "properties": {
@@ -21449,6 +22128,7 @@
               "checkpoints",
               "lessons",
               "memory",
+              "git",
               "notifications",
               "desktop",
               "benchmarks",

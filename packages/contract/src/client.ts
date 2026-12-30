@@ -289,6 +289,27 @@ export type CheckResult = {
   changed?: Array<string> | undefined;
 };
 
+export type CommitPreview = {
+  branch: string;
+  isNew: boolean;
+  onto?: string | undefined;
+  author: string;
+  message: string;
+  files: Array<{
+    path: string;
+    change: 'added' | 'changed' | 'removed';
+    yours?: true | undefined;
+  }>;
+  count: number;
+  leftOut: Array<{
+    path: string;
+    why: 'large' | 'secret' | 'repository' | 'unreadable';
+  }>;
+  hooks: boolean;
+  working: boolean;
+  version: string;
+};
+
 export type ConnectionCall = {
   id: string;
   projectId: string;
@@ -414,6 +435,8 @@ export type ApiEvent = {
     | 'project.checkpoint'
     | 'project.saved'
     | 'project.restored'
+    | 'project.committed'
+    | 'project.pushed'
     | 'project.cancelled'
     | 'project.archived'
     | 'project.status_reported'
@@ -657,6 +680,8 @@ export type LogEntry = {
     | 'project.checkpoint'
     | 'project.saved'
     | 'project.restored'
+    | 'project.committed'
+    | 'project.pushed'
     | 'project.cancelled'
     | 'project.archived'
     | 'project.status_reported'
@@ -1185,6 +1210,7 @@ export type Project = {
   budget?: ProjectBudget | undefined;
   draftLessons?: boolean | undefined;
   withoutMemory?: boolean | undefined;
+  withoutSignOff?: boolean | undefined;
   maxCheckpoints?: number | undefined;
   acceptedAt?: string | undefined;
   createdAt: string;
@@ -1222,6 +1248,18 @@ export type ProjectBudget = {
   warned?: boolean | undefined;
 };
 
+export type ProjectCommit = {
+  id: string;
+  projectId: string;
+  commit: string;
+  branch: string;
+  title: string;
+  files: number;
+  createdAt: string;
+  pushedTo?: string | undefined;
+  pushedAt?: string | undefined;
+};
+
 export type ProjectConnections = {
   connections: Array<{
     connection: string;
@@ -1252,6 +1290,21 @@ export type Provider = {
       | undefined;
   }>;
   backends: Array<string>;
+};
+
+export type PushPreview = {
+  commit: ProjectCommit;
+  remotes: Array<{
+    name: string;
+    url: string;
+    along: {
+      count: number;
+      commits: Array<{
+        commit: string;
+        title: string;
+      }>;
+    };
+  }>;
 };
 
 export type QueuedMessage = {
@@ -1526,6 +1579,14 @@ export type Settings = {
       backend?: string | undefined;
       /** The model on it; the CEO's when unset. */
       model?: string | undefined;
+    };
+    git: {
+      /** Say below the message of a commit how the office made it */
+      sign_off: boolean;
+      /** The lines of it, with variables such as {{project.name}}. A line whose variables are all empty is left out. There are: project.id, project.name, routine.name, tasks, workers, models, checks, approved.by, office.version, date, tokens, cost. */
+      sign_off_template: string;
+      /** Add `Signed-off-by` in your name. In many projects that is a legal statement, by a person: that you may give this code away. */
+      signed_off_by: boolean;
     };
     notifications: {
       /** What to tell you */
@@ -2100,6 +2161,7 @@ export type PatchProjectsByIdBody = {
   acceptOfficeFiles?: boolean | undefined;
   draftLessons?: boolean | null | undefined;
   withoutMemory?: boolean | undefined;
+  withoutSignOff?: boolean | undefined;
   maxCheckpoints?: number | null | undefined;
 };
 
@@ -3018,6 +3080,39 @@ export type PostMemoryProposalsByIdApproveResponse = MemoryFact;
 
 export type PostMemoryProposalsByIdRejectResponse = Success;
 
+export type GetProjectsByIdCommitsResponse = {
+  items: Array<ProjectCommit>;
+};
+
+export type PostProjectsByIdCommitsBody = {
+  branch?: string | undefined;
+  files?: Array<string> | undefined;
+  message: string;
+  version: string;
+};
+
+export type PostProjectsByIdCommitsResponse = ProjectCommit;
+
+export type PostProjectsByIdCommitsPreviewBody = {
+  branch?: string | undefined;
+  files?: Array<string> | undefined;
+};
+
+export type PostProjectsByIdCommitsPreviewResponse = CommitPreview;
+
+export type GetProjectsByIdCommitsPushQuery = {
+  commit?: string | undefined;
+};
+
+export type GetProjectsByIdCommitsPushResponse = PushPreview;
+
+export type PostProjectsByIdCommitsByCommitPushBody = {
+  remote: string;
+  url: string;
+};
+
+export type PostProjectsByIdCommitsByCommitPushResponse = ProjectCommit;
+
 export type GetBenchmarksQuery = {
   cursor?: string | undefined;
   limit?: number | undefined;
@@ -3413,6 +3508,14 @@ export type PatchSettingsBody = {
         propose?: boolean | null | undefined;
         backend?: string | null | undefined;
         model?: string | null | undefined;
+      }
+    | null
+    | undefined;
+  git?:
+    | {
+        sign_off?: boolean | null | undefined;
+        sign_off_template?: string | null | undefined;
+        signed_off_by?: boolean | null | undefined;
       }
     | null
     | undefined;
@@ -3887,7 +3990,7 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, or whether it gets what the office remembers of you */
+  /** Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, or whether commits of its work have a sign-off */
   patchProjectsById(
     id: string,
     body: PatchProjectsByIdBody | undefined = {},
@@ -5368,6 +5471,70 @@ export abstract class ApiClient extends ApiTransport {
       'POST',
       `/memory/proposals/${encodeURIComponent(id)}/reject`,
       { ...options, route: '/memory/proposals/{id}/reject' }
+    );
+  }
+
+  /** The commits the office made of a project's work in your own git, oldest first */
+  getProjectsByIdCommits(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdCommitsResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(id)}/commits`, {
+      ...options,
+      route: '/projects/{id}/commits',
+    });
+  }
+
+  /** Commit a project's work to a branch of your own git, as the preview showed it */
+  postProjectsByIdCommits(
+    id: string,
+    body: PostProjectsByIdCommitsBody,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdCommitsResponse> {
+    return this.request('POST', `/projects/${encodeURIComponent(id)}/commits`, {
+      body,
+      ...options,
+      route: '/projects/{id}/commits',
+    });
+  }
+
+  /** What a commit of a project's work in your own git would be; makes none */
+  postProjectsByIdCommitsPreview(
+    id: string,
+    body: PostProjectsByIdCommitsPreviewBody | undefined = {},
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdCommitsPreviewResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/commits/preview`,
+      { body, ...options, route: '/projects/{id}/commits/preview' }
+    );
+  }
+
+  /** What a push would send, and where it can go */
+  getProjectsByIdCommitsPush(
+    id: string,
+    query: GetProjectsByIdCommitsPushQuery = {},
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdCommitsPushResponse> {
+    return this.request(
+      'GET',
+      `/projects/${encodeURIComponent(id)}/commits/push`,
+      { query, ...options, route: '/projects/{id}/commits/push' }
+    );
+  }
+
+  /** Push a commit and its branch to a remote, never with force */
+  postProjectsByIdCommitsByCommitPush(
+    id: string,
+    commit: string,
+    body: PostProjectsByIdCommitsByCommitPushBody,
+    options: RequestOptions = {}
+  ): Promise<PostProjectsByIdCommitsByCommitPushResponse> {
+    return this.request(
+      'POST',
+      `/projects/${encodeURIComponent(id)}/commits/${encodeURIComponent(commit)}/push`,
+      { body, ...options, route: '/projects/{id}/commits/{commit}/push' }
     );
   }
 

@@ -62,7 +62,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /projects` | List projects | `read` | `?cursor?` `?limit?` |
 | `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` `checkpoints?` `maxCheckpoints?` `connections?` `web?` `withoutMemory?` |
 | `GET /projects/{id}` | A project | `read` |  |
-| `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, or whether it gets what the office remembers of you | `approve` | `name?` `description?` `rootDirectory?` `acceptOfficeFiles?` `draftLessons?` `withoutMemory?` `maxCheckpoints?` |
+| `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, or whether commits of its work have a sign-off | `approve` | `name?` `description?` `rootDirectory?` `acceptOfficeFiles?` `draftLessons?` `withoutMemory?` `withoutSignOff?` `maxCheckpoints?` |
 | `DELETE /projects/{id}` | Delete a project | `approve` |  |
 | `PUT /projects/{id}/budget` | Change what a project may spend | `approve` | `tokens?` `cost?` `workerTokens?` |
 | `POST /projects/{id}/pause` | Pause a project | `approve` |  |
@@ -109,6 +109,11 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /projects/{id}/checkpoints/{checkpoint}/stop` | Pause the project at a checkpoint, and answer it later | `approve` | `reachedAt?` |
 | `GET /projects/{id}/notes` | The notes the project's workers keep for later, one file each | `read` | `?cursor?` `?limit?` |
 | `GET /projects/{id}/notes/{notes}` | The notes of one worker, with their text | `read` |  |
+| `GET /projects/{id}/commits` | The commits the office made of a project's work in your own git, oldest first | `read` |  |
+| `POST /projects/{id}/commits` | Commit a project's work to a branch of your own git, as the preview showed it | `approve` | `branch?` `files?` `message` `version` |
+| `POST /projects/{id}/commits/preview` | What a commit of a project's work in your own git would be; makes none | `read` | `branch?` `files?` |
+| `GET /projects/{id}/commits/push` | What a push would send, and where it can go | `read` | `?commit?` |
+| `POST /projects/{id}/commits/{commit}/push` | Push a commit and its branch to a remote, never with force | `approve` | `remote` `url` |
 
 ## Jobs
 
@@ -290,7 +295,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /settings` | The office settings in config.yaml, and which wait for a restart | `admin` |  |
-| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `?confirm?` `names_file?` `name_collision_strategy?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `checkpoints?` `lessons?` `memory?` `notifications?` `desktop?` `benchmarks?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
+| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `?confirm?` `names_file?` `name_collision_strategy?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `checkpoints?` `lessons?` `memory?` `git?` `notifications?` `desktop?` `benchmarks?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
 | `POST /settings/server/keep` | Keep the new server settings that are on trial | `admin` |  |
 | `POST /settings/server/undo` | Put the server settings back as they were before the trial, and restart with them now | `admin` |  |
 | `GET /settings/names` | The names new workers get, in this order | `admin` |  |

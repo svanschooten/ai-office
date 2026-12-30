@@ -1,8 +1,8 @@
 import type { Migration } from './index';
 
 /** Calls that wait for the user, and which tools ask (ADR-033). */
-export const migration036: Migration = {
-  version: 36,
+export const migration037: Migration = {
+  version: 37,
   name: 'connection calls',
   statements: [
     // NULL: as its claim says; a tool that doesn't say it reads asks

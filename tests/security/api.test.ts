@@ -244,6 +244,7 @@ beforeAll(async () => {
     messageTemplate: 'status_report',
     taskId: 'T1',
     savePoint: 'S1',
+    commit: 'C1',
     checkpoint: 'C1',
   };
   await app.ceo.savePoints!.save(projectId, { reason: 'start' });
@@ -297,10 +298,12 @@ describe('secrets', () => {
       expectClean(target, answer);
     }
     // The sweep means little unless the routes find what is asked for: these
-    // need an upgrade, a staff request, a waiting call or a backend that answers
+    // need an upgrade, a staff request, a waiting call, a backend that answers
+    // or a commit
     expect(unanswered.sort()).toEqual([
       '/backends/:id/models',
       '/connection-calls/:id',
+      '/projects/:id/commits/push',
       '/staff-requests/:id',
       '/ws',
     ]);
@@ -443,6 +446,9 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /projects/:id/dismiss-ambiguity': { ambiguity: 'Unclear' },
   'post /projects/:id/reject-plan': { reason: 'x' },
   'post /projects/:id/save-points/:savePoint/restore': { version: 'x' },
+  'post /projects/:id/commits/preview': {},
+  'post /projects/:id/commits': { message: 'x', version: 'x' },
+  'post /projects/:id/commits/:commit/push': { remote: 'origin', url: 'x' },
   'post /projects/:id/checkpoints': { kind: 'design' },
   'patch /projects/:id/checkpoints/:checkpoint': { approval: false },
   'post /projects/:id/checkpoints/:checkpoint/approve': { reachedAt: 'x' },

@@ -140,6 +140,8 @@ export interface Project {
   draftLessons?: boolean | undefined;
   /** Its agents don't get what the office remembers of the user (ADR-034). */
   withoutMemory?: boolean | undefined;
+  /** Commits of its work say nothing of the office (ADR-035). */
+  withoutSignOff?: boolean | undefined;
   /**
    * The most checkpoints its plan may propose, in place of the office's
    * `checkpoints.max_proposed`.

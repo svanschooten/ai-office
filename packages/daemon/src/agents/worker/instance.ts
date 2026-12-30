@@ -655,6 +655,8 @@ export class WorkerInstance extends BaseAgent {
           own: this.position.messages,
           hasRead: file => this.turnLedger().hasRead(file),
           sentBack: () => this.turnLedger().allowRewrites(),
+          waitingCalls: async () =>
+            (await this.connections?.waitingCalls(this.config.id)) ?? [],
         }),
       },
     };

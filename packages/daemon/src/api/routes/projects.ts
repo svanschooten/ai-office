@@ -68,6 +68,8 @@ const ProjectPatchBody = z.strictObject({
   draftLessons: z.boolean().nullable().optional(),
   /** Leave out what the office remembers of you, from the next turn on. */
   withoutMemory: z.boolean().optional(),
+  /** Leave the sign-off out of commits of its work. */
+  withoutSignOff: z.boolean().optional(),
   /** For its plan; null follows `checkpoints.max_proposed`. */
   maxCheckpoints: MaxCheckpoints.nullable().optional(),
 });
@@ -231,7 +233,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       method: 'patch',
       path: '/projects/:id',
       summary:
-        "Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, or whether it gets what the office remembers of you",
+        "Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, or whether commits of its work have a sign-off",
       tag,
       access: 'approve',
       forProjects: ({ params }) => params.id,

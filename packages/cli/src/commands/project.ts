@@ -84,6 +84,9 @@ function details(project: Project): string[] {
     ...(project.withoutMemory === true
       ? ['', 'It is left out of what the office remembers of you.']
       : []),
+    ...(project.withoutSignOff === true
+      ? ['', 'Commits of its work have no sign-off.']
+      : []),
   ];
 }
 
