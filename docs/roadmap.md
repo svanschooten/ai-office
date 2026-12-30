@@ -1,12 +1,12 @@
 # Roadmap
 
-As of 2026-12-29. Phases 0 to 16 are done, and so is phase 20, but for trying
+As of 2026-12-30. Phases 0 to 16 are done, and so is phase 20, but for trying
 [notifications](#notifications) on two more systems. 0.5.0 is released, with both. Now the
 rest of the [benchmarks](#shared-benchmarks-research-and-design) is built, phases 17 to 19.
-After that come phases 21 to 25: [seeing and changing results, checkpoints you choose,
-small jobs, routines, connections and memory](#after-done-research-and-design), all
-released together as 0.6.0. What may still follow is
-under
+After that come phases 21 to 24: [seeing and changing results, checkpoints you choose,
+small jobs and routines](#after-done-research-and-design), released together as 0.6.0.
+Phases 25 and 26, connections, memory and your own git, are for 0.7.0. What may still
+follow is under
 [Optional, for later](#optional-for-later). Every item below ships as its own
 pull request.
 
@@ -40,8 +40,9 @@ flowchart LR
   V --> W["21 · Results<br/>and changes"]
   W --> X["22 · Checkpoints<br/>you choose"]
   X --> Y["23 · Small jobs"]
-  Y --> Z["24 · Routines"]
-  Z --> AA(("25 · Connections, memory,<br/>0.6.0 release"))
+  Y --> Z(("24 · Routines,<br/>0.6.0 release"))
+  Z --> AA["25 · Connections<br/>and memory"]
+  AA --> AB(("26 · Your own git,<br/>0.7.0 release"))
 ```
 
 What is in each floor of the office building is in
@@ -1235,8 +1236,9 @@ failures in a row. Its history shows each run with its result and cost.
   *allowed*, *ask first* or *off*; whatever sends or changes something starts at *ask
   first*. What a connection says about its own tools is not trusted, and what it brings
   in is [untrusted content](../DESIGN.md) (ADR-024). Text from outside, private data and
-  a way to send together are how data leaks: a worker that read from outside always asks
-  before it sends. A project gets only the connections you gave it.
+  a way to send together are how data leaks. So the office asks before a tool sends, until
+  you have it remember your answer for that tool, and it keeps what went out for you to
+  check. A project gets only the connections you gave it.
 - **Memory** is a short list of facts about you and your preferences, for all projects.
   Like lessons, a fact is proposed and only used once you approved it. You can read,
   change and delete each, and leave them out of a project.
@@ -1244,7 +1246,61 @@ failures in a row. Its history shows each run with its result and cost.
   local and private ones*. Venice, for one, says for each model whether it is private or
   anonymized. The office takes the provider's word for it, and says so.
 
-They come last, as the riskiest part.
+They come after the rest, as the riskiest part.
+
+### Your own git
+
+The office puts a project's work on a branch in your repository, and pushes it when you
+agree. The office does it and not a worker, so no model gets your git login, and no file is
+written out again by a model. Your own branch, and what you had staged, stay as they are.
+
+[Save points](#results-and-changes) already know what changed, but they are in a repository
+of the office's own. Yours has your settings, hooks and history, so part of the work is new.
+
+**What a commit says.** The title and text say what was done. Below that comes a sign-off
+from a template that you can change, on by default. Such as this one:
+
+```
+Add the order form
+
+The form checks the address and shows the total.
+
+Assisted-by: AI.Office 0.7.0 ({{models}})
+Office-Project: {{project.name}}
+Office-Task: {{task.id}} {{task.title}}
+Office-Workers: {{workers}}
+```
+
+- **Variables** for the project or small job, the routine and its run, the task, the
+  workers with their positions, the models, the checks and how they went, who approved it,
+  the version of the office, the date, the tokens and the cost.
+- **Off is really off.** The switch leaves out the whole sign-off, for the office or for one
+  project, and the rest of the message stays. A line whose variables are all empty is left out.
+- You see the whole message before the commit is made, and can change it.
+- A commit that is pushed can't be taken back. So names of your computer and folders are no
+  variables, the cost is not in the default, and what you typed to the office is never added
+  by itself.
+- **You are the author,** with the name and address in your git settings. The lines are git
+  *trailers*, so `git log` and other programs can read them.
+- It isn't called `Signed-off-by`. In many projects that line is a legal statement by a
+  person, that they may give this code away. There is a separate switch for it, off by
+  default, that adds it in your name.
+
+How others do it (2026-12-30):
+
+| | What it adds | To change it |
+|---|---|---|
+| [Aider](https://aider.chat/docs/git.html) | "(aider)" after the name of the author and committer | A switch for each; `Co-authored-by` or a prefix instead; a prompt of your own for the message |
+| [Claude Code](https://dev.classmethod.jp/en/articles/claude-code-attribution-setting/) | `Co-Authored-By` with the model | A text of your own for commits and one for pull requests; empty turns it off |
+| [Codex](https://theregister.com/software/2026/05/04/microsoft-fixes-vs-code-after-copilot-credited-human-code/5223936) | A line naming it, by default since February 2026 | A setting |
+| [Cursor](https://forum.cursor.com/t/disable-auto-co-authored-by-cursor-on-agent-commits-or-make-it-opt-in/168258) | `Co-authored-by: Cursor` | A switch, of which users say that it doesn't always work, and not for agents in its cloud |
+| [VS Code](https://theregister.com/software/2026/05/04/microsoft-fixes-vs-code-after-copilot-credited-human-code/5223936) | `Co-authored-by: Copilot` | Opt in, after it was also added to people's own work |
+| [The Linux kernel](https://docs.kernel.org/process/coding-assistants.html), as a rule for others | `Assisted-by:` with the tool and model | An AI may not add `Signed-off-by` |
+
+What we take from it: none of them has a template with variables, which is what is asked for
+here. The complaints are about a line that nobody chose, that can't be turned off, or that
+is on work the AI didn't do. And `Co-authored-by` makes GitHub show an account as an author,
+while `Assisted-by` only says what helped.
 
 ### What a benchmark leaves out
 
@@ -1406,7 +1462,7 @@ Goal: involved where you want to be, and nowhere else.
 - [x] Both in the web UI and at the reception of the building.
 - [ ] The CEO may propose the short road for a new project; you choose it.
 
-## Phase 24: Routines
+## Phase 24: Routines, and release 0.6.0
 
 [Design](#routines).
 
@@ -1414,18 +1470,34 @@ Goal: involved where you want to be, and nowhere else.
       costs ([ADR-032](../DESIGN.md)).
 - [ ] The same in the web UI and on the calendar of the building.
 - [x] A budget per run, one run at a time, and what happens after a missed or failed one.
+- [ ] Release 0.6.0, with all of phases 17 to 24: documentation, tutorial, website, versions,
+      changelog, npm.
 
-## Phase 25: Connections and memory, and release 0.6.0
+## Phase 25: Connections and memory
 
 [Design](#connections-and-memory).
 
-- [ ] An ADR first, on what may go in and out, where an MCP server runs and where its
-      keys are kept.
-- [ ] **Connections that only read,** then those that send, with *ask first*.
+- [x] An ADR first, on what may go in and out, where an MCP server runs and where its
+      keys are kept ([ADR-033](../DESIGN.md)).
+- [ ] **Connections that only read,** then those that send, with *ask first*: GitHub, then
+      GitLab, with a key.
+- [ ] Signing in with a browser, for Gmail and Google Calendar.
 - [ ] **Memory:** facts to approve, change and delete, in the CLI and the clients.
 - [ ] **A rule per project** for where its text may go, with Venice tried as a backend.
 - [ ] A test that a benchmark run gets no connections and no memory.
-- [ ] Release 0.6.0, with all of phases 17 to 25: documentation, tutorial, website, versions,
+
+## Phase 26: Your own git, and release 0.7.0
+
+[Design](#your-own-git).
+
+- [ ] An ADR first: which git runs with whose settings and hooks, what is asked and when,
+      and what the message says by default.
+- [ ] **Commit a project's work** to a branch of your repository: in the CLI, then in the
+      web UI and the building, with the files, the message and the branch to look at first.
+- [ ] **The sign-off:** a template with variables, on by default, with a switch for the
+      office and for a project.
+- [ ] **Push the branch** once you agreed. A pull request goes through a connection.
+- [ ] Release 0.7.0, with phases 25 and 26: documentation, tutorial, website, versions,
       changelog, npm.
 
 ## Optional, for later
