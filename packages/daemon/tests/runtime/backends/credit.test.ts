@@ -1,7 +1,10 @@
 import * as http from 'http';
 import type { AddressInfo } from 'net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CreditReader } from '../../../src/runtime/backends/credit';
+import {
+  CreditReader,
+  type BackendCredit,
+} from '../../../src/runtime/backends/credit';
 
 const KEY = 'sk-very-secret';
 const VENICE = 'https://api.venice.ai/api/v1';
@@ -131,6 +134,18 @@ describe('CreditReader', () => {
     expect(asked).toHaveLength(5);
   });
 
+  it.each([['a huge answer', balances(1, { more: 'x'.repeat(2_000_000) })]])(
+    'makes no amount of an odd answer: %s',
+    async (_, body) => {
+      reply = res => res.end(body);
+      expect(await reader.credit('venice')).toEqual({
+        state: 'unread',
+        problem: "Venice gave an answer that the office can't read.",
+        next_seconds: 300,
+      });
+    }
+  );
+
   it('follows no redirect with the key', async () => {
     reply = res => {
       res.writeHead(302, { location: '/elsewhere' });
@@ -168,6 +183,27 @@ describe('CreditReader', () => {
       problem: "Venice didn't answer within 10 seconds.",
     });
     expect(timeout).toHaveBeenCalledWith(10_000);
+  });
+
+  it('gives up on an answer that never ends, also when the signal is lost', async () => {
+    vi.useFakeTimers({
+      toFake: ['performance', 'Date', 'setTimeout', 'clearTimeout'],
+    });
+    // Node may collect the signal of a fetch while its body comes in
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(
+      new AbortController().signal
+    );
+    reply = res => void res.write('{"data":');
+    let credit: BackendCredit | undefined;
+    void reader.credit('venice').then(found => (credit = found));
+    for (let i = 0; i < 2000 && credit === undefined; i++) {
+      await new Promise(done => setImmediate(done));
+      if (asked.length > 0) vi.advanceTimersByTime(100);
+    }
+    expect(credit).toMatchObject({
+      state: 'unread',
+      problem: "Venice didn't answer within 10 seconds.",
+    });
   });
 
   it('forgets the amount of another key', async () => {

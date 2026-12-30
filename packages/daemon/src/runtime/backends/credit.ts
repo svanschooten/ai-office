@@ -49,6 +49,7 @@ const HOLDS_MS = 5 * 60_000;
 /** How soon the button reads again. */
 const AT_LEAST_MS = 10_000;
 const TIMEOUT_MS = 10_000;
+const MAX_BYTES = 1_000_000;
 /** How long the last amount is held back for a new one. */
 const PATIENCE_MS = 3000;
 
@@ -241,6 +242,33 @@ async function atMost(ms: number, work: Promise<void>): Promise<void> {
   clearTimeout(timer);
 }
 
+/** The text of an answer, if it comes in time and isn't huge. */
+async function textOf(response: Response, ms: number): Promise<string> {
+  const reader = response.body?.getReader();
+  if (reader === undefined) return '';
+  // Ends the reading below, with what came until then
+  const timer = setTimeout(
+    () => void reader.cancel().catch(() => undefined),
+    Math.max(0, ms)
+  );
+  try {
+    const parts: Uint8Array[] = [];
+    let bytes = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) return Buffer.concat(parts).toString('utf8');
+      parts.push(value);
+      bytes += value.byteLength;
+      if (bytes > MAX_BYTES) {
+        void reader.cancel().catch(() => undefined);
+        throw new RangeError('too large');
+      }
+    }
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Asks the provider, and notes what came of it. Never fails. */
 async function read(
   { name, path, read: amountsIn }: Teller,
@@ -249,6 +277,8 @@ async function read(
   reading: Reading
 ): Promise<void> {
   const failed = (problem: string) => void (reading.problem = problem);
+  const started = performance.now();
+  const left = () => TIMEOUT_MS - (performance.now() - started);
   let answer: unknown;
   try {
     const response = await fetch(`${origin}${path}`, {
@@ -266,13 +296,15 @@ async function read(
           : `${name} answered with error ${response.status}.`
       );
     }
-    answer = await response.json();
+    // Node can lose the signal once the headers are in, so the body has a
+    // time limit of its own
+    answer = JSON.parse(await textOf(response, left()));
   } catch (error) {
     const { name: kind } = error as Error;
     return failed(
-      kind === 'TimeoutError'
+      kind === 'TimeoutError' || left() <= 0
         ? `${name} didn't answer within ${TIMEOUT_MS / 1000} seconds.`
-        : kind === 'SyntaxError'
+        : kind === 'SyntaxError' || kind === 'RangeError'
           ? `${name} gave an answer that the office can't read.`
           : `${name} can't be reached.`
     );
