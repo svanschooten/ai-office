@@ -58,7 +58,7 @@ Goal: whatever a model tries, it stays in its project.
 
 Goal: it doesn't get in the way of your PC, and you see what is wrong, also on your phone.
 
-- [ ] [Limits for the PC](tickets/29-pc-limits.md)
+- [x] [Limits for the PC](tickets/29-pc-limits.md)
 - [ ] [More in the doctor](tickets/29-doctor.md)
 - [ ] [Health in the web UI and the building](tickets/29-health.md)
 - [ ] [What credit is left, per backend](tickets/29-credit-left.md)
