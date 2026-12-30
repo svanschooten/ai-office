@@ -86,7 +86,9 @@ async function leave() {
 </script>
 
 <template>
-  <div class="shell" :class="[room, { 'menu-open': shell.menu }]">
+  <div class="shell" :class="[room, { 'menu-open': shell.menu }]" @keydown.esc="shell.menu = false">
+    <!-- On a phone the menu lies over its own button -->
+    <div v-if="shell.menu" class="behind-menu" @click="shell.menu = false" />
     <div class="rail">
     <nav class="nav" aria-label="Main">
       <div class="brand display">AI.Office</div>
@@ -199,11 +201,15 @@ async function leave() {
 .who { font-size: 12px; }
 .menu-button { display: none; }
 
+/* Shown where the menu lies over the page */
+.behind-menu { display: none; position: fixed; z-index: 35; inset: 0; background: rgb(0 0 0 / 0.4); }
+
 /* The building with the menu folded away, and alone on the screen (office/view-options.ts) */
 .shell.theatre, .shell.fullscreen { grid-template-columns: minmax(0, 1fr); }
 .theatre .rail { display: contents; }
 .theatre .nav { display: none; position: fixed; z-index: 40; width: 220px; top: 45px; height: calc(100vh - 45px); box-shadow: 0 0 24px rgb(0 0 0 / 0.3); }
 .theatre.menu-open .nav { display: flex; }
+.theatre .behind-menu { display: block; }
 .theatre .menu-button { display: inline-flex; }
 .theatre .topbar { padding-left: var(--space-3); }
 .fullscreen .rail, .fullscreen .topbar { display: none; }
@@ -216,6 +222,7 @@ async function leave() {
   .rail { display: contents; }
   .nav { display: none; position: fixed; z-index: 40; width: 220px; box-shadow: 0 0 24px rgb(0 0 0 / 0.3); }
   .menu-open .nav { display: flex; }
+  .behind-menu { display: block; }
   .menu-button { display: inline-flex; }
   .topbar { padding: 8px var(--space-3); }
 }
