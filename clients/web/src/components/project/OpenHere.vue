@@ -24,6 +24,8 @@ const here = computed<Desktop | undefined>(() => {
   return may('admin') && found?.available && found.here ? found : undefined;
 });
 const editor = computed(() => here.value?.editors.find(e => e.id === here.value?.editor)?.name);
+/** The one in the settings, when it isn't installed any more. */
+const gone = computed(() => (editor.value === undefined ? here.value?.editor : undefined));
 
 const { busy, error, run } = useAction();
 const said = ref('');
@@ -46,6 +48,7 @@ const edit = () =>
   <template v-if="here">
     <button v-if="!changes" type="button" class="button small" :disabled="busy" @click="show"><FolderOpen aria-hidden="true" />{{ path === undefined ? 'Open the folder' : 'Show in its folder' }}</button>
     <button v-if="editor && (isFile || changes)" type="button" class="button small" :disabled="busy" @click="edit"><AppWindow aria-hidden="true" />{{ changes ? 'Open all in' : 'Open in' }} {{ editor }}</button>
+    <span v-if="gone && (isFile || changes)" class="muted">The editor in the settings, {{ gone }}, wasn’t found on this computer. Choose another in the settings.</span>
     <span class="muted" role="status">{{ said }}</span>
     <ErrorNote :error="error" />
   </template>

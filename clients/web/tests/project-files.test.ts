@@ -263,6 +263,18 @@ describe('opening files on this computer', () => {
     expect(buttons(view)).not.toContain('Open the folder');
   });
 
+  it('says so when the editor in the settings is gone', async () => {
+    api.getDesktop.mockResolvedValue({ ...HERE, editor: 'zed', editors: [HERE.editors[0]] });
+    const { view, press } = await open();
+    expect(buttons(view).join()).not.toContain('Open all in');
+    expect(view.text()).toContain('zed, wasn’t found on this computer');
+    await press('All files');
+    // A folder needs no editor
+    expect(view.text()).not.toContain('wasn’t found');
+    api.getDesktop.mockResolvedValue({ ...HERE, editor: undefined, editors: [] });
+    expect((await open()).view.text()).not.toContain('wasn’t found');
+  });
+
   it('is offered to a browser that may be there, once it says so', async () => {
     api.getDesktop.mockResolvedValue({ ...HERE, here: false });
     api.patchAuthSession.mockResolvedValue({ success: true });
