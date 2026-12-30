@@ -1,5 +1,5 @@
 /** How the settings pages describe backends. */
-import type { Backend, OfficeStatus, PostProvidersByIdConnectBody } from '@svanschooten/ai-office-contract';
+import type { Backend, BackendCredit, OfficeStatus, PostProvidersByIdConnectBody } from '@svanschooten/ai-office-contract';
 
 export const BACKEND_TYPES = [
   { value: 'anthropic', label: 'Anthropic' },
@@ -85,5 +85,18 @@ export function limitsText(backend: Backend): string {
     l.max_tokens_per_call !== undefined ? `${l.max_tokens_per_call} tokens/call` : '',
   ]
     .filter(Boolean)
+    .join(', ');
+}
+
+/** "$12.30, 4 DIEM for today". */
+export function creditText(amounts: NonNullable<BackendCredit['amounts']>): string {
+  return amounts
+    .map(({ amount, unit, note }) => {
+      const sum =
+        unit === 'USD'
+          ? `${amount < 0 ? '-' : ''}$${Math.abs(amount).toFixed(2)}`
+          : `${Number(amount.toFixed(2))} ${unit}`;
+      return note === undefined ? sum : `${sum} ${note}`;
+    })
     .join(', ');
 }

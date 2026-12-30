@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **What credit is left:** `ai-office backend credit` shows per backend what is left at its provider, and when that was read. The web UI and the building show it with the backends, read it again every 5 minutes while you look, and have a button to read it now. Venice tells it with the key you gave, and OpenRouter usually does. Anthropic and OpenAI don't tell what is left: there the office says why, what an admin key would tell and could do, and where you see your credit yourself. It never asks for such a key.
+
 ## 0.7.0 (2026-12-30)
 
 Let your workers use GitHub, your mail and your calendar, tell the office once what holds for all your work, and get the result in your own git.

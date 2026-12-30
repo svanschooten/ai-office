@@ -50,6 +50,33 @@ export type Backend = {
   literal_api_key_stored: boolean;
 };
 
+export type BackendCredit = {
+  /** `told`: with the amounts; `unread`: the provider tells, but it was never read; `other_key`: not with this key; `not_told`: not at all */
+  state: 'told' | 'unread' | 'other_key' | 'not_told';
+  amounts?:
+    | Array<{
+        amount: number;
+        unit: string;
+        note?: string | undefined;
+      }>
+    | undefined;
+  read_at?: string | undefined;
+  /** Why the last reading failed */
+  problem?: string | undefined;
+  /** Why it is not told */
+  why?: string | undefined;
+  /** What another key would tell, and what else it could do */
+  other_key?: string | undefined;
+  links?:
+    | Array<{
+        text: string;
+        url: string;
+      }>
+    | undefined;
+  /** When to ask again; without it, nothing will change */
+  next_seconds?: number | undefined;
+};
+
 export type BackendTest = {
   ok: boolean;
   latencyMs: number;
@@ -3472,6 +3499,10 @@ export type GetBackendsByIdModelsResponse = {
 
 export type PostBackendsByIdTestResponse = BackendTest;
 
+export type GetBackendsByIdCreditResponse = BackendCredit;
+
+export type PostBackendsByIdCreditResponse = BackendCredit;
+
 export type PostBackendsByIdResumeResponse = {
   resumed: boolean;
 };
@@ -5925,6 +5956,28 @@ export abstract class ApiClient extends ApiTransport {
     return this.request('POST', `/backends/${encodeURIComponent(id)}/test`, {
       ...options,
       route: '/backends/{id}/test',
+    });
+  }
+
+  /** What credit is left at its provider, read at most every 5 minutes */
+  getBackendsByIdCredit(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetBackendsByIdCreditResponse> {
+    return this.request('GET', `/backends/${encodeURIComponent(id)}/credit`, {
+      ...options,
+      route: '/backends/{id}/credit',
+    });
+  }
+
+  /** Read now what credit is left at its provider */
+  postBackendsByIdCredit(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<PostBackendsByIdCreditResponse> {
+    return this.request('POST', `/backends/${encodeURIComponent(id)}/credit`, {
+      ...options,
+      route: '/backends/{id}/credit',
     });
   }
 
