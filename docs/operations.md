@@ -329,6 +329,10 @@ See and open what the team made, also from another machine. [The guide](guides/r
 
 What finished projects cost, and how long they took. [The guide](guides/results.md#compare-completed-projects).
 
+## What credit is left
+
+Per backend, where the provider tells it. [The guide](guides/credit.md).
+
 ## Save points
 
 What changed, and going back to an earlier moment. [The guide](guides/save-points.md).

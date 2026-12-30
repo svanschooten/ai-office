@@ -14594,6 +14594,112 @@
         }
       }
     },
+    "/backends/{id}/credit": {
+      "get": {
+        "operationId": "getBackendsByIdCredit",
+        "summary": "What credit is left at its provider, read at most every 5 minutes",
+        "tags": [
+          "backends"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackendCredit"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postBackendsByIdCredit",
+        "summary": "Read now what credit is left at its provider",
+        "tags": [
+          "backends"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackendCredit"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/backends/{id}/resume": {
       "post": {
         "operationId": "postBackendsByIdResume",
@@ -17319,6 +17425,85 @@
           "has_api_key",
           "api_key_source",
           "literal_api_key_stored"
+        ],
+        "additionalProperties": false
+      },
+      "BackendCredit": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "told",
+              "unread",
+              "other_key",
+              "not_told"
+            ],
+            "description": "`told`: with the amounts; `unread`: the provider tells, but it was never read; `other_key`: not with this key; `not_told`: not at all"
+          },
+          "amounts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "amount": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": "string"
+                },
+                "note": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "amount",
+                "unit"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "read_at": {
+            "type": "string"
+          },
+          "problem": {
+            "description": "Why the last reading failed",
+            "type": "string"
+          },
+          "why": {
+            "description": "Why it is not told",
+            "type": "string"
+          },
+          "other_key": {
+            "description": "What another key would tell, and what else it could do",
+            "type": "string"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "text",
+                "url"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "next_seconds": {
+            "description": "When to ask again; without it, nothing will change",
+            "type": "number"
+          }
+        },
+        "required": [
+          "state"
         ],
         "additionalProperties": false
       },

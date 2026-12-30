@@ -36,6 +36,24 @@ export function useModels(
   });
 }
 
+/**
+ * What credit is left at a backend's provider, asked again while it is on
+ * screen when the daemon says it may have a new reading.
+ */
+export function useCredit(backend: MaybeRefOrGetter<string>) {
+  return useQuery({
+    queryKey: computed(() => keys.credit(toValue(backend))),
+    queryFn: ({ signal }) => api.getBackendsByIdCredit(toValue(backend), { signal }),
+    retry: false,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: ({ state }) =>
+      state.data === undefined
+        ? 5 * 60_000
+        : state.data.next_seconds !== undefined && state.data.next_seconds * 1000,
+  });
+}
+
 export function useProviders() {
   return useQuery({
     queryKey: keys.providers,

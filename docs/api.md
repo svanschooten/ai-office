@@ -293,6 +293,8 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `DELETE /backends/{id}` | Remove a backend; refused while anything uses it | `admin` |  |
 | `GET /backends/{id}/models` | The models a backend offers | `admin` | `?cursor?` `?limit?` |
 | `POST /backends/{id}/test` | Check that a backend answers | `admin` |  |
+| `GET /backends/{id}/credit` | What credit is left at its provider, read at most every 5 minutes | `admin` |  |
+| `POST /backends/{id}/credit` | Read now what credit is left at its provider | `admin` |  |
 | `POST /backends/{id}/resume` | Resume the agents paused because a backend could not be used | `admin` |  |
 | `GET /providers` | Providers that can be connected in one step: hosted ones with an API key, local servers by their address | `admin` |  |
 | `POST /providers/{id}/connect` | Set up a backend for a provider with a key or its address, test it and list its models | `admin` | `backend_id?` `url?` `api_key?` `api_key_env?` |

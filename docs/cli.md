@@ -3084,6 +3084,8 @@ Commands:
                                       local LM Studio, Ollama or OpenAI-compatible server
                                       by its address: set up the backend, test it and list
                                       its models
+  credit [options] [id]               Show what credit is left at the provider of each
+                                      backend, or of one
   list                                List configured backends
   test <id>                           Check that a backend answers
   resume <id>                         Resume the agents paused because a backend could not
@@ -3139,6 +3141,24 @@ Examples:
   $ ai-office backend connect openai --api-key-env OPENAI_API_KEY
   $ ai-office backend connect lmstudio --url http://192.168.1.20:1234/v1 --ceo
   $ ai-office backend connect openai-compatible --id vllm --url http://localhost:8000/v1
+```
+
+## ai-office backend credit
+
+```text
+Usage: ai-office backend credit [options] [id]
+
+Show what credit is left at the provider of each backend, or of one
+
+Options:
+  --now        Read it now, also when it was read in the last 5 minutes
+  -w, --watch  Show it again every 5 minutes, until Ctrl+C
+  -h, --help   display help for command
+
+Examples:
+  $ ai-office backend credit
+  $ ai-office backend credit venice --now
+  $ ai-office backend credit --watch
 ```
 
 ## ai-office backend list

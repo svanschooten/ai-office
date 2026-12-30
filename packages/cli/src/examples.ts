@@ -404,6 +404,11 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office backend add openai --type openai --api-key-env OPENAI_API_KEY',
   ],
   'backend update': ['ai-office backend update openai --clear-api-key'],
+  'backend credit': [
+    'ai-office backend credit',
+    'ai-office backend credit venice --now',
+    'ai-office backend credit --watch',
+  ],
   'backend test': ['ai-office backend test lmstudio'],
   'backend limits': [
     'ai-office backend limits lmstudio',

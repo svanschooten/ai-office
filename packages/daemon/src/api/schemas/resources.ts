@@ -1538,6 +1538,40 @@ export const BackendTestResource = z
   })
   .meta({ id: 'BackendTest' });
 
+export const BackendCreditResource = z
+  .object({
+    state: z
+      .enum(['told', 'unread', 'other_key', 'not_told'])
+      .describe(
+        '`told`: with the amounts; `unread`: the provider tells, but it was never read; `other_key`: not with this key; `not_told`: not at all'
+      ),
+    amounts: z
+      .array(
+        z.object({
+          amount: z.number(),
+          /** `USD`, or what else the provider counts in. */
+          unit: z.string(),
+          /** Which credit it is, where there is more than one. */
+          note: z.string().optional(),
+        })
+      )
+      .optional(),
+    /** When the amounts were read. */
+    read_at: z.string().optional(),
+    problem: z.string().optional().describe('Why the last reading failed'),
+    why: z.string().optional().describe('Why it is not told'),
+    other_key: z
+      .string()
+      .optional()
+      .describe('What another key would tell, and what else it could do'),
+    links: z.array(z.object({ text: z.string(), url: z.string() })).optional(),
+    next_seconds: z
+      .number()
+      .optional()
+      .describe('When to ask again; without it, nothing will change'),
+  })
+  .meta({ id: 'BackendCredit' });
+
 const totals = {
   calls: z
     .number()
