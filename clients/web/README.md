@@ -21,6 +21,8 @@ The web UI of [AI.Office](https://github.com/svanschooten/ai-office): the office
 
 The bell in the top bar says what you are told of while you look elsewhere, and how: a popup, a sound and the number in the title of the tab ([more](../../docs/guides/notifications.md)).
 
+It can be added to the home screen of a phone, and told there while it is closed ([more](../../docs/deployment.md#on-your-phone)). `public/sw.js` does that; it keeps no pages or answers. The icons in `public/icons` are drawn from `favicon.svg`.
+
 The theme switch in the top bar picks **Cyber** or **Retro**, and light, dark or the system's mode; the browser remembers it.
 
 ## Running it

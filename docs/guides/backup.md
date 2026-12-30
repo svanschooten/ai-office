@@ -66,11 +66,11 @@ ai-office stop
 ai-office backup restore ai-office-3f9a00aa-2026-12-30T214500Z.db.gz
 ```
 
-If the office runs as a service of your own, stop that instead: `systemctl --user stop ai-office.service ai-office-web.service`.
+If the office runs as a service, stop that instead: `systemctl --user stop ai-office.service ai-office-web.service`.
 
-It reads the whole backup before it changes anything, and asks you to confirm. Then the office starts, without the web UI: `ai-office start --web` starts that again.
+It reads the whole backup before it changes anything, and asks you to confirm. Then the office starts. Without a service the web UI doesn't: `ai-office start --web` starts that again.
 
-With a service of your own, the restore starts that service again, and the web UI's with it. It can't start a service of the system, one installed with `sudo`: the office then runs outside it. Hand it back once you have looked: `ai-office stop`, then `sudo systemctl start ai-office.service ai-office-web.service`.
+A service of your own user is started again too, with its web UI. With a service of the whole system, start that yourself afterwards: `ai-office stop`, then `sudo systemctl start ai-office.service ai-office-web.service`.
 
 **On a new computer**, [install the office](../../README.md#quick-start) first, in the version of the backup or a newer one. Then give the backup's whole path, such as `/mnt/backup/ai-office/ai-office-….db.gz`.
 

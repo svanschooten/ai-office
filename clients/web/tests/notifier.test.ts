@@ -4,12 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, ref } from 'vue';
 
 const data = ref<Notifications>();
-vi.mock('@/api/queries', () => ({ useNotifications: () => ({ data }) }));
+const phone = ref<object>();
+vi.mock('@/api/queries', () => ({ useNotifications: () => ({ data }), usePhone: () => ({ data: phone }) }));
 const push = vi.fn();
 const route = { path: '/' };
 vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push }) }));
 
 const { claim, useNotifier } = await import('@/lib/notifications');
+const { subscription } = await import('@/lib/push');
 const { allowPopups, playSound, popupState, readPopupState, showPopup, testTitle } = await import('@/lib/notifier');
 
 /** The browser's own, as far as the page uses it. */
@@ -129,6 +131,41 @@ describe('telling what is new', () => {
     show([item('a'), item('b'), item('c')]);
     await later();
     expect(Popup.shown.at(-1)!.options.body).toBe('About c');
+    focus.mockRestore();
+  });
+
+  it('leaves it to the service worker, unless the page has the focus', async () => {
+    const worker = new EventTarget();
+    vi.stubGlobal('navigator', { userAgent: 'Firefox', serviceWorker: worker });
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    phone.value = { publicKey: '', phone: {} };
+    subscription.value = { options: { applicationServerKey: null } } as never;
+    show([]);
+    start();
+    await later();
+    show([item('a')]);
+    await later();
+    expect(Popup.shown).toEqual([]);
+    expect(document.title).toBe('(1) AI.Office');
+    // Left open: the worker says nothing then
+    focus.mockReturnValue(true);
+    show([item('a'), item('b')]);
+    await later();
+    expect(Popup.shown.map(p => p.options.body)).toEqual(['About b']);
+    // The office ended it, for instance from a terminal
+    focus.mockReturnValue(false);
+    phone.value = { publicKey: '' };
+    show([item('a'), item('b'), item('c')]);
+    await later();
+    expect(Popup.shown.at(-1)!.options.body).toBe('About c');
+
+    worker.dispatchEvent(new MessageEvent('message', { data: { type: 'open-notification', projectId: 'p1' } }));
+    expect(push).toHaveBeenLastCalledWith('/projects/p1');
+    route.path = '/office';
+    worker.dispatchEvent(new MessageEvent('message', { data: { type: 'open-notification', projectId: 'p1' } }));
+    expect(push).toHaveBeenLastCalledWith({ path: '/office', query: { floor: expect.stringContaining('p1') } });
+    subscription.value = null;
+    phone.value = undefined;
     focus.mockRestore();
   });
 

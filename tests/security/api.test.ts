@@ -305,6 +305,8 @@ describe('secrets', () => {
       '/connection-calls/:id',
       // Only while someone signs in
       '/connections/sign-in/:id',
+      // Only for a browser's session: `runtime/push/phones.test.ts` reads it
+      '/notifications/phone',
       '/projects/:id/commits/push',
       '/staff-requests/:id',
       '/ws',
@@ -445,6 +447,10 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /projects': { description: 'x', rootDirectory: '/tmp/x' },
   'post /folders': { path: '/tmp/x' },
   'patch /projects/:id': { name: 'x' },
+  'put /notifications/phone': {
+    endpoint: 'https://fcm.googleapis.com/x',
+    keys: { p256dh: 'x', auth: 'x' },
+  },
   'put /projects/:id/budget': { tokens: 1 },
   'post /projects/:id/approve-plan': {},
   'post /projects/:id/change': { change: 'x' },

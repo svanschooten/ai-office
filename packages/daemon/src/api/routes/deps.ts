@@ -32,6 +32,7 @@ import type { Office } from '../../agents/office';
 import type { BackendService } from '../../runtime/backends/backend-service';
 import type { BackendUse } from '../../runtime/backend-users';
 import type { BudgetService } from '../../runtime/budget-service';
+import type { Phones } from '../../runtime/push/phones';
 import type { ConfigReloader } from '../../runtime/config-reload';
 import type { ExecutionStatus } from '../../runtime/execution/service';
 import type { WebSearcher } from '../../tools/web-search';
@@ -108,6 +109,8 @@ export interface ApiDeps {
   messageTemplates: MessageTemplates;
   /** Behind `/settings`. */
   settings: Pick<ConfigReloader, 'settings' | 'update' | 'names' | 'setNames'>;
+  /** Behind `/notifications/phones`. */
+  phones: Pick<Phones, 'publicKey' | 'list' | 'add' | 'remove' | 'test'>;
   /** Opens files on the office's own computer. */
   desktop: Pick<Desktop, 'state' | 'show' | 'edit' | 'editText'>;
   /** Shows that a caller is on that computer. */

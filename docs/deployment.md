@@ -52,9 +52,20 @@ For every day: an address of its own with HTTPS, only within your tailnet, while
 
 Never use `tailscale funnel` for it: that opens the office to the internet.
 
+### On your phone
+
+With Tailscale on the phone too, open the https address of Tailscale Serve there and sign in with **Remember this browser**.
+
+- **On the home screen:** in Chrome on Android, *Add to home screen* in its menu. On an iPhone, *Share*, then *Add to Home Screen*; sign in once more in the app it makes, with a token, as it shares nothing with Safari.
+- **Notifications while it is closed:** press the bell, turn on **Tell me on this phone**, and press **Test**. On an iPhone that is only possible in the app on the home screen.
+
+You are told of the kinds that are on, of the project and what is asked, never what is in it. The office sends it to the push service of the phone's browser, of Google, Mozilla, Apple or Microsoft. That can't read it, but sees that something was sent, and when. The office itself needs internet for it, and nothing at home has to be opened. While you look at the office on the phone, you see it there, and on Android get no notification of it.
+
+`ai-office notifications phone list` shows which phones are told, `test <id>` tries one and `remove <id>` stops it. Notifications end when the phone is signed out, also from elsewhere, and when it wasn't used for 30 days.
+
 ### Who is signed in
 
-**Settings → Access** shows the browsers that are signed in, and `ai-office session list` does in the terminal. Lost a laptop? Sign its browser out there, or with `ai-office session end <id>`.
+**Settings → Access** shows the browsers that are signed in, and `ai-office session list` does in the terminal. Lost a laptop or a phone? Sign its browser out there, or with `ai-office session end <id>`; a phone then gets no notifications any more.
 
 ## The daemon on your private network
 

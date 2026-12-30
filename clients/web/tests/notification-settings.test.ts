@@ -8,6 +8,8 @@ vi.mock('@/api/queries', () => ({
   useNotifications: () =>
     query({ kinds: { approvals: true, other: false }, ways: { popup: true, sound: false, title: true }, items: [] }),
 }));
+vi.mock('@/components/settings/PhoneSwitch.vue', () => ({ default: { template: '<i />' } }));
+vi.mock('@/lib/notifications', () => ({ useToldByWorker: () => ref(false) }));
 vi.mock('@/api/settings', () => ({
   useSettingsSchema: () =>
     query({

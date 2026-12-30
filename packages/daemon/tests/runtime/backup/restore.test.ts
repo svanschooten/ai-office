@@ -105,6 +105,8 @@ beforeEach(async () => {
     `INSERT INTO connection_calls (id, project_id, worker_id, worker_name, connection, tool, version, arguments, state, created_at, updated_at)
      VALUES ('c1', 'busy', 'w', 'Ada', 'github', 'send', 'v', '{}', 'waiting', '${AT}', '${AT}')`,
     `INSERT INTO api_tokens (id, name, hash, scopes, created_at) VALUES ('t', 'phone', 'h', '[]', '${AT}')`,
+    "INSERT INTO auth_sessions (id, hash, token_id, created_at, last_used_at, expires_at) VALUES ('s', 'h', 't', 'x', 'x', 'x')",
+    "INSERT INTO phones (id, session_id, endpoint, p256dh, auth, created_at) VALUES ('p', 's', 'e', 'k', 'a', 'x')",
     ...['pending', 'completed'].map(
       status =>
         `INSERT INTO messages (id, thread_id, from_addr, to_addr, lane, intent, subject, markdown, status, available_at, created_at, updated_at)
@@ -186,6 +188,7 @@ describe('restoring a backup', () => {
       { name: 'send', ask: 1 },
     ]);
     expect(await rows('SELECT * FROM api_tokens')).toEqual([]);
+    expect(await rows('SELECT * FROM phones')).toEqual([]);
     expect(
       await rows(
         "SELECT key, value FROM office_state WHERE key <> 'x' ORDER BY key"

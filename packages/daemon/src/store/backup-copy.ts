@@ -10,8 +10,11 @@ import { DatabaseError } from '@svanschooten/ai-office-core/errors';
 import { str } from './repositories/rows';
 import type { Executor } from './database';
 
-/** Who may sign in: after a restore nobody but the user, with a new token. */
-export const SIGN_INS = ['api_tokens', 'auth_sessions'];
+/**
+ * Who may sign in, and the phones that are told as long as they are: after a
+ * restore nobody but the user, with a new token.
+ */
+export const SIGN_INS = ['api_tokens', 'auth_sessions', 'phones'];
 
 export interface BackupContent {
   /** The office's files by their name in the backup. */

@@ -11,6 +11,10 @@ export const keys = {
   inbox: ['inbox'] as const,
   /** Under the inbox: what is told is of what waits there. */
   notifications: ['inbox', 'notifications'] as const,
+  /** Whether this browser is told while the web UI is closed: read again with the rest, as it may be ended elsewhere. */
+  phone: ['inbox', 'notifications', 'phone'] as const,
+  /** All that are; no event tells of them. */
+  phones: ['phones'] as const,
   projects: ['projects'] as const,
   /** Folders on the daemon's machine, that no event tells of. */
   folders: ['folders'] as const,
