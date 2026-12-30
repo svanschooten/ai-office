@@ -19,12 +19,14 @@ const MAX_STAYS = 10;
 const plural = (count: number, one: string, more = `${one}s`) =>
   `${count} ${count === 1 ? one : more}`;
 
-function why({ reason, taskId, restored }: SavePoint): string {
+function why({ reason, taskId, checkpoint, restored }: SavePoint): string {
   switch (reason) {
     case 'start':
       return 'Plan approved';
     case 'task':
       return `${taskId ?? 'A task'} accepted`;
+    case 'checkpoint':
+      return `Checkpoint ${checkpoint ?? ''} reached`;
     case 'completed':
       return 'Project completed';
     case 'before_restore':
@@ -46,7 +48,7 @@ function leftOutLines(points: readonly SavePoint[]): string[] {
 }
 
 /** What a team can hide from you by naming it in a `.gitignore`. */
-function ignoredLines(
+export function ignoredLines(
   ignored: FileChanges['ignored'],
   since: string,
   max = MAX_FILES
@@ -69,7 +71,7 @@ function ignoredLines(
   ];
 }
 
-function changeLines(changes: FileChanges, max = Infinity): string[] {
+export function changeLines(changes: FileChanges, max = Infinity): string[] {
   const shown = changes.files.slice(0, max);
   const color = {
     added: chalk.green,

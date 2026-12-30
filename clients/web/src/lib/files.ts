@@ -3,12 +3,14 @@ import type { FileDownload, SavePoint } from '@svanschooten/ai-office-contract';
 import { dateTime } from './format';
 
 /** What a save point was made for. */
-export function madeFor({ reason, taskId, restored }: SavePoint): string {
+export function madeFor({ reason, taskId, checkpoint, restored }: SavePoint): string {
   switch (reason) {
     case 'start':
       return 'plan approved';
     case 'task':
       return `${taskId ?? 'a task'} accepted`;
+    case 'checkpoint':
+      return `checkpoint ${checkpoint ?? ''} reached`;
     case 'completed':
       return 'project completed';
     case 'before_restore':

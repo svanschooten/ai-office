@@ -11,6 +11,8 @@ export const SAVE_POINT_REASONS = [
   'start',
   /** The project manager accepted a task. */
   'task',
+  /** A checkpoint was reached. */
+  'checkpoint',
   'completed',
   /** Before the project went back to another one, so that can be undone. */
   'before_restore',
@@ -51,6 +53,8 @@ export interface SavePoint {
   reason: SavePointReason;
   /** The accepted task, for the reason `task`. */
   taskId?: string | undefined;
+  /** The checkpoint reached, for the reason `checkpoint`. */
+  checkpoint?: string | undefined;
   /** The save point gone back to, for the reason `before_restore`. */
   restored?: string | undefined;
   /** How many files it has. */

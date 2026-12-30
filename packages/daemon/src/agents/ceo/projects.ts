@@ -3,6 +3,7 @@
  * approved, paused, resumed, cancelled, archived or deleted, and its team brought back
  * after a restart.
  */
+import { BoardCheckpoints } from '../../runtime/tasks/checkpoints';
 import { statSync } from 'fs';
 import * as path from 'path';
 import { newId } from '@svanschooten/ai-office-core/ids';
@@ -86,6 +87,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     params: SubmitProjectParams
   ): Promise<{ projectId: ProjectId; projectUrl: string }> {
     this.ctx.requireRunning();
+    BoardCheckpoints.check(params.checkpoints ?? []);
     this.requireNotNested(params.rootDirectory);
     this.requireNobodyAtWork(params.rootDirectory, undefined);
     if (params.acceptOfficeFiles !== true) {
@@ -106,6 +108,9 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     };
 
     await this.addProject(project);
+    for (const checkpoint of params.checkpoints ?? []) {
+      await this.ctx.board.checkpoints.add(projectId, checkpoint);
+    }
     const projectUrl = await writeInitialProjectDocument(project);
     // After the document: the folder then holds a name to ask about
     await this.warnOfFolderCase(project);
@@ -1128,8 +1133,10 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
 
     await this.requireManager(project);
     if (project.kind === 'job') await this.ctx.jobs.carryOn(project);
-    else if (project.status === 'executing')
+    else if (project.status === 'executing') {
       await this.ctx.board.dispatch(projectId);
+      await this.ctx.checkpoints.complete(projectId);
+    }
     if (project.status === 'staffing') {
       await this.ctx.hiring.resumeStaffing(project);
     }
@@ -1246,6 +1253,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
         await this.restoreWorkers(project);
         await this.requireManager(project);
         await this.ctx.jobs.carryOn(project);
+        await this.ctx.checkpoints.complete(project.id);
       } catch (error) {
         Logger.error(`Could not restore the team of project ${project.id}`, {
           error: errorMessage(error),

@@ -42,6 +42,8 @@ import {
 } from './completion';
 
 export interface OversightDeps {
+  /** The user approved the result of a completed project before. */
+  accept?: ((projectId: ProjectId) => Promise<unknown>) | undefined;
   /** Told of a completed project. */
   completed?: ((projectId: ProjectId) => Promise<void>) | undefined;
   office: Office;
@@ -58,6 +60,20 @@ export interface OversightDeps {
       projectId: ProjectId,
       signal?: AbortSignal
     ): Promise<FinalChecks>;
+    checkpoints: {
+      /** What the user was asked to look at, for the manager. */
+      waiting(projectId: ProjectId): Promise<string | undefined>;
+      /** The same once the tasks are finished, when the last ones come. */
+      atTheEnd(
+        projectId: ProjectId,
+        asked: { manager: ManagerRef; summary: string }
+      ): Promise<string | undefined>;
+      /** It is completed: nothing of it waits any more. */
+      forgetCompletion(projectId: ProjectId): Promise<void>;
+      /** What the user saw of it is not what it will be. */
+      resultChanged(projectId: ProjectId): Promise<void>;
+      resultApproved(projectId: ProjectId): Promise<boolean>;
+    };
   };
 }
 
@@ -110,7 +126,7 @@ export class Oversight implements ProjectOversight {
     manager: ManagerRef,
     summary: string,
     signal?: AbortSignal
-  ): Promise<void> {
+  ): Promise<string | undefined> {
     const { project, record } = await this.managerOf(manager);
     if (record.config.lead === false) {
       throw new AIOfficeError(
@@ -123,8 +139,11 @@ export class Oversight implements ProjectOversight {
       mayComplete(project, now);
       return now;
     });
+    const asked = await board.checkpoints.waiting(project.id);
+    if (asked !== undefined) return asked;
     let final: FinalChecks;
     let completed: boolean;
+    let waits: string | undefined;
     do {
       final = await this.checkResult(project, signal);
       const checked = tasks;
@@ -133,6 +152,12 @@ export class Oversight implements ProjectOversight {
       [tasks, completed] = await board.settle(project.id, async now => {
         mayComplete(project, now);
         if (!sameBoard(checked, now)) return [now, false];
+        // What the user wants to see before it is over, with the checks passed
+        waits = await board.checkpoints.atTheEnd(project.id, {
+          manager,
+          summary,
+        });
+        if (waits !== undefined) return [now, true];
         await office.lifecycle.project(
           project,
           'complete',
@@ -141,6 +166,11 @@ export class Oversight implements ProjectOversight {
         return [now, true];
       });
     } while (!completed);
+    if (waits === undefined) {
+      await board.checkpoints.forgetCompletion(project.id);
+    } else {
+      return `The project is not completed yet. ${waits}`;
+    }
     await this.close(project, `worker:${record.id}`, () =>
       new ProjectDocument(project.rootDirectory).update(doc =>
         doc.setStatus(project.status)
@@ -166,6 +196,14 @@ export class Oversight implements ProjectOversight {
       projectId: project.id,
       metadata: { projectId: project.id, completed: project.id },
     });
+    // They looked at the result already: don't ask for the same again
+    if (await board.checkpoints.resultApproved(project.id)) {
+      await this.deps.accept?.(project.id).catch((error: unknown) => {
+        Logger.warn(`Could not accept the result of ${project.id}`, {
+          error: errorMessage(error),
+        });
+      });
+    }
     Logger.info(`Project ${project.id} completed`, { by: record.id });
     // The project is completed whether or not something is learned from it
     await this.deps.completed?.(project.id).catch((error: unknown) => {
@@ -173,6 +211,7 @@ export class Oversight implements ProjectOversight {
         error: errorMessage(error),
       });
     });
+    return undefined;
   }
 
   /**
@@ -231,7 +270,11 @@ export class Oversight implements ProjectOversight {
     const reason = await this.deps.board.settle(project.id, async tasks =>
       whyNotComplete(project, tasks)
     );
-    return reason === undefined && !(await this.waitsForUser(project.id));
+    return (
+      reason === undefined &&
+      (await this.deps.board.checkpoints.waiting(project.id)) === undefined &&
+      !(await this.waitsForUser(project.id))
+    );
   }
 
   async awaitsPlan(manager: ManagerRef): Promise<boolean> {
@@ -290,6 +333,8 @@ export class Oversight implements ProjectOversight {
         });
         await state.set(told, '1');
       }
+      // Repairing it changes what the user may have looked at
+      await this.deps.board.checkpoints.resultChanged(project.id);
       throw new AIOfficeError(notComplete(failed));
     } finally {
       this.completing.delete(project.id);

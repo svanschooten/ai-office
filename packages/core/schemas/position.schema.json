@@ -179,6 +179,12 @@
               "granted": "project_manager"
             },
             {
+              "value": "checkpoint_place",
+              "description": "Say which tasks a checkpoint of yours is for",
+              "group": "project",
+              "granted": "project_manager"
+            },
+            {
               "value": "task_create",
               "description": "Put a task on the board",
               "group": "project",
@@ -253,6 +259,7 @@
               "escalate",
               "request_staff",
               "project_complete",
+              "checkpoint_place",
               "task_create",
               "task_assign",
               "task_update",
