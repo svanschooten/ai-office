@@ -9,6 +9,9 @@ export type PositionRole = (typeof POSITION_ROLES)[number];
 /** The template that fills the PM slots unless the user picks another. */
 export const PM_TEMPLATE_ID = 'project-manager';
 
+/** The template of a small job's worker unless the user picks another. */
+export const JOB_TEMPLATE_ID = 'assistant';
+
 /**
  * A position's role. Templates copied to a home folder before roles existed
  * name none, so the shipped project manager is recognised by its id.

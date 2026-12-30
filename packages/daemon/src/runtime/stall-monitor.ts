@@ -121,15 +121,30 @@ export class StallMonitor {
     );
     if (waiting || this.deps.isBusy(project.id)) return;
 
+    const job = project.kind === 'job';
+    // The user was told already, and can help it on
+    if (
+      job &&
+      (await database.tasks.list(project.id)).some(t => t.status === 'blocked')
+    ) {
+      return;
+    }
+
     const stored = await database.state.get(key);
     const stall =
       stored === undefined ? undefined : (JSON.parse(stored) as Stall);
     const current = stall?.since === since ? stall : undefined;
     if (current === undefined) {
-      await this.ping(project, unplaced);
+      // Its worker has nobody above it to ask
+      if (job) await this.tellOfJob(project, since);
+      else await this.ping(project, unplaced);
       await database.state.set(
         key,
-        JSON.stringify({ since, stage: 'pinged', at: now } satisfies Stall)
+        JSON.stringify({
+          since,
+          stage: job ? 'escalated' : 'pinged',
+          at: now,
+        } satisfies Stall)
       );
       return;
     }
@@ -154,6 +169,20 @@ export class StallMonitor {
       key,
       JSON.stringify({ since, stage: 'escalated', at: now } satisfies Stall)
     );
+  }
+
+  private async tellOfJob(project: Project, since: string): Promise<void> {
+    const name = project.name ?? project.id;
+    await notifyUser(this.deps.database.messages, {
+      notify: {
+        kind: 'problems',
+        text: `${name} has made no progress for a while`,
+      },
+      subject: 'Job stalled',
+      markdown: `Your job '${name}' has made no progress since ${since}, and its worker isn't at work. Look at it with \`ai-office project show ${project.id}\`, and tell the worker what to do: \`ai-office job continue ${project.id} "<text>"\`.`,
+      projectId: project.id,
+      metadata: { projectId: project.id, stalledSince: since },
+    });
   }
 
   private async ping(project: Project, unplaced?: string): Promise<void> {

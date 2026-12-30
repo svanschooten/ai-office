@@ -78,6 +78,7 @@ import {
   type GlobalConfig,
 } from './context';
 import { ProjectLifecycle } from './projects';
+import { SmallJobs } from './jobs';
 import { TeamHiring } from './hiring';
 import { TeamProposals } from './team-proposals';
 import { ProjectCheckpoints } from './checkpoints';
@@ -151,6 +152,7 @@ export class CEOWorker extends BaseAgent {
   /** What the CEO's services share, its running state included. */
   private readonly context: CeoContext;
   readonly projects: ProjectLifecycle;
+  readonly jobs: SmallJobs;
   readonly hiring: TeamHiring;
   readonly proposals: TeamProposals;
   readonly inbox: OfficeInbox;
@@ -177,6 +179,15 @@ export class CEOWorker extends BaseAgent {
       maxProposed: () => deps.globalConfig.checkpoints.max_proposed,
       lessons: (position, root) =>
         deps.lessons?.forPosition(position, root) ?? [],
+      waitsForUser: (id, waits) => {
+        // Its place among the teams at work may go to another, or come back
+        if (deps.office.setWaitingForUser(id, waits)) this.scheduler.wake();
+      },
+      // Made below, as they need this board
+      jobs: {
+        done: id => this.jobs.done(id),
+        stopped: task => this.jobs.stopped(task),
+      },
       checks: new TaskChecks({
         database: deps.office.getDatabase(),
         // The spawner is made below, with this board
@@ -285,6 +296,7 @@ export class CEOWorker extends BaseAgent {
       () => deps.globalConfig.max_workers_per_team
     );
     this.projects = new ProjectLifecycle(this.context, this.projectManager);
+    this.jobs = new SmallJobs(this.context, this.projects);
     this.checkpoints = new ProjectCheckpoints(this.context);
     this.context.checkpoints = this.checkpoints;
     this.inbox = new OfficeInbox(this.context, this.checkpoints);
@@ -305,6 +317,7 @@ export class CEOWorker extends BaseAgent {
     this.context.projects = this.projects;
     this.context.hiring = this.hiring;
     this.context.proposals = this.proposals;
+    this.context.jobs = this.jobs;
   }
 
   /**
@@ -388,6 +401,7 @@ export class CEOWorker extends BaseAgent {
     await this.messageBus.deliverPending?.('ceo');
 
     await this.projects.restoreTeams();
+    await this.jobs.finishToProject();
 
     Logger.info('CEO agent started', {
       backend: this.config.backend,
@@ -413,8 +427,16 @@ export class CEOWorker extends BaseAgent {
   }): IdleChoice {
     const projectId = config.current_project;
     if (projectId === undefined) return 'leave';
-    const status = this.office.getProject(projectId)?.status;
+    const project = this.office.getProject(projectId);
+    const status = project?.status;
     if (status === 'completed') return 'rest';
+    // Nobody else would do a small job while it waits for the user
+    if (
+      project?.kind === 'job' &&
+      !FINAL_PROJECT_STATES.includes(project.status)
+    ) {
+      return 'stay';
+    }
     if (
       isProjectManager(config) &&
       status !== undefined &&
@@ -436,13 +458,15 @@ export class CEOWorker extends BaseAgent {
     this.office.removeWorker(workerId);
     if (this.context.isStopping) return;
     const record = await this.office.getDatabase().workers.get(workerId);
-    if (this.context.leaving.has(record?.config.current_project ?? '')) return;
+    const projectId = record?.config.current_project;
+    if (this.context.leaving.has(projectId ?? '')) return;
     await this.board.releaseOwner(workerId).catch((error: unknown) => {
       Logger.warn('Could not release the tasks of a worker', {
         workerId,
         error: errorMessage(error),
       });
     });
+    if (projectId !== undefined) await this.jobs.workerLeft(projectId);
     await this.managerLost(workerId, 'it was terminated');
   }
 

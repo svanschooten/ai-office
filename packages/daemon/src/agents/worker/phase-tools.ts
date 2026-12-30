@@ -21,6 +21,15 @@ const UNUSED_IN: Partial<Record<ProjectStatus, readonly string[]>> = {
   executing: ['submit_plan'],
 };
 
+/** The worker of a small job has no colleagues. */
+const WITHOUT_TEAM: readonly string[] = ['ask_worker', 'notify_worker'];
+
+/** The tools of the worker of a small job; undefined when it keeps all. */
+export function jobTools(tools: readonly string[]): string[] | undefined {
+  const kept = tools.filter(tool => !WITHOUT_TEAM.includes(tool));
+  return kept.length === tools.length ? undefined : kept;
+}
+
 /**
  * The tools a project manager is offered in its project's phase: all of
  * `tools` but the ones the phase has no use for. Undefined when it keeps all

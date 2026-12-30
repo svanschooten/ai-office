@@ -438,7 +438,7 @@ export function createTaskTools(ctx: TaskToolsContext) {
             context?.abortSignal
           );
           // An error, so that the turn doesn't count it as handed in
-          if (task.status !== 'review') {
+          if (task.status === 'in_progress') {
             ctx.sentBack?.();
             throw new AIOfficeError(notHandedIn(task));
           }

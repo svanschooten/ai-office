@@ -42,6 +42,8 @@ export interface TurnLimits {
 export interface BudgetSettings {
   /** The budget of a project that has none of its own. */
   project?: Limit | undefined;
+  /** The budget of a small job that has none of its own. */
+  job?: Limit | undefined;
   /** For the whole office, per day (UTC). */
   daily?: Limit | undefined;
   /** The share of a budget at which the user is warned. */
@@ -252,7 +254,8 @@ export class BudgetService {
 
   /** A project's own limits, each falling back to the configured default. */
   private limit(project: Project): ProjectBudget {
-    const fallback = this.settings?.project;
+    const fallback =
+      project.kind === 'job' ? this.settings?.job : this.settings?.project;
     return {
       tokens: project.budget?.tokens ?? fallback?.tokens,
       cost: project.budget?.cost ?? fallback?.cost,
@@ -337,12 +340,16 @@ export class BudgetService {
             : `The budget of ${name} is running low`,
       },
       subject: `${subject}: ${name}`,
-      markdown: this.templates.render(template, {
-        projectName: name,
-        projectId: project.id,
-        spent: describe(spend),
-        option,
-      }),
+      markdown:
+        this.templates.render(template, {
+          projectName: name,
+          projectId: project.id,
+          spent: describe(spend),
+          option,
+        }) +
+        (project.kind === 'job' && template === 'budget_reached'
+          ? `\n\nIt is a small job. If it is more work than that, make it a project with a team: \`ai-office job to-project ${project.id}\`.`
+          : ''),
       projectId: project.id,
       metadata: { projectId: project.id, budget: spend.scope },
     });
