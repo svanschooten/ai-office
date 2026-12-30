@@ -60,9 +60,9 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /projects` | List projects | `read` | `?cursor?` `?limit?` |
-| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` `checkpoints?` `maxCheckpoints?` `connections?` `web?` `withoutMemory?` |
+| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` `checkpoints?` `maxCheckpoints?` `connections?` `web?` `textRule?` `withoutMemory?` |
 | `GET /projects/{id}` | A project | `read` |  |
-| `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, or whether commits of its work have a sign-off | `approve` | `name?` `description?` `rootDirectory?` `acceptOfficeFiles?` `draftLessons?` `withoutMemory?` `withoutSignOff?` `maxCheckpoints?` |
+| `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, which models may get its text, or whether commits of its work have a sign-off | `approve` | `name?` `description?` `rootDirectory?` `acceptOfficeFiles?` `draftLessons?` `withoutMemory?` `textRule?` `withoutSignOff?` `maxCheckpoints?` |
 | `DELETE /projects/{id}` | Delete a project | `approve` |  |
 | `PUT /projects/{id}/budget` | Change what a project may spend | `approve` | `tokens?` `cost?` `workerTokens?` |
 | `POST /projects/{id}/pause` | Pause a project | `approve` |  |
@@ -119,7 +119,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 
 | Route | What | Scope | Takes |
 |---|---|---|---|
-| `POST /jobs` | Start a small job: one worker does it, without a team or plan | `approve` | `description` `name?` `rootDirectory` `position?` `backend?` `model?` `budget?` `connections?` `web?` `acceptOfficeFiles?` `withoutMemory?` |
+| `POST /jobs` | Start a small job: one worker does it, without a team or plan | `approve` | `description` `name?` `rootDirectory` `position?` `backend?` `model?` `budget?` `connections?` `web?` `textRule?` `acceptOfficeFiles?` `withoutMemory?` |
 | `POST /jobs/{id}/continue` | Have a small job that stopped go on, with an answer or budget | `approve` | `note?` `more?` |
 | `POST /jobs/{id}/to-project` | Make a small job that is too large a project with a team | `approve` |  |
 | `POST /projects/{id}/to-job` | Do a project as a small job, instead of with the proposed team | `approve` |  |
@@ -129,9 +129,9 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /routines` | The routines, each with its next time and last run | `read` | `?cursor?` `?limit?` |
-| `POST /routines` | Have a small job or a project done at set times | `approve` | `name` `kind?` `description` `rootDirectory` `schedule` `budget?` `position?` `backend?` `model?` `connections?` `web?` `acceptOfficeFiles?` |
+| `POST /routines` | Have a small job or a project done at set times | `approve` | `name` `kind?` `description` `rootDirectory` `schedule` `budget?` `position?` `backend?` `model?` `connections?` `web?` `textRule?` `acceptOfficeFiles?` |
 | `GET /routines/{id}` | A routine | `read` |  |
-| `PATCH /routines/{id}` | Change a routine, from its next run on | `approve` | `name?` `description?` `rootDirectory?` `schedule?` `budget?` `position?` `backend?` `model?` `connections?` `web?` `acceptOfficeFiles?` |
+| `PATCH /routines/{id}` | Change a routine, from its next run on | `approve` | `name?` `description?` `rootDirectory?` `schedule?` `budget?` `position?` `backend?` `model?` `connections?` `web?` `textRule?` `acceptOfficeFiles?` |
 | `DELETE /routines/{id}` | Remove a routine and its history; what its runs made stays | `approve` |  |
 | `GET /routines/{id}/runs` | The runs of a routine with what they used, the newest first | `read` | `?cursor?` `?limit?` |
 | `POST /routines/{id}/pause` | Pause a routine; a run that is at work goes on | `approve` |  |
@@ -280,9 +280,9 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /backends` | Configured backends | `admin` | `?cursor?` `?limit?` |
-| `POST /backends` | Add a backend | `admin` | `type` `url?` `api_key?` `api_key_env?` `priority?` `timeout?` `limits?` `pricing?` `vision_models?` `id` |
+| `POST /backends` | Add a backend | `admin` | `type` `url?` `api_key?` `api_key_env?` `priority?` `timeout?` `limits?` `pricing?` `vision_models?` `private_models?` `id` |
 | `GET /backends/{id}` | A backend | `admin` |  |
-| `PATCH /backends/{id}` | Change a backend | `admin` | `type?` `url?` `api_key?` `api_key_env?` `priority?` `timeout?` `limits?` `pricing?` `vision_models?` |
+| `PATCH /backends/{id}` | Change a backend | `admin` | `type?` `url?` `api_key?` `api_key_env?` `priority?` `timeout?` `limits?` `pricing?` `vision_models?` `private_models?` |
 | `DELETE /backends/{id}` | Remove a backend; refused while anything uses it | `admin` |  |
 | `GET /backends/{id}/models` | The models a backend offers | `admin` | `?cursor?` `?limit?` |
 | `POST /backends/{id}/test` | Check that a backend answers | `admin` |  |
@@ -295,7 +295,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /settings` | The office settings in config.yaml, and which wait for a restart | `admin` |  |
-| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `?confirm?` `names_file?` `name_collision_strategy?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `checkpoints?` `lessons?` `memory?` `git?` `notifications?` `desktop?` `benchmarks?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
+| `PATCH /settings` | Change settings in config.yaml; most apply at once | `admin` | `?confirm?` `names_file?` `name_collision_strategy?` `log_directory?` `default_backend?` `embedding_model?` `default_position_variables?` `max_concurrent_teams?` `max_workers_per_team?` `max_total_workers?` `execution?` `web?` `server?` `turns?` `scheduler?` `shutdown?` `stall?` `checkpoints?` `lessons?` `memory?` `privacy?` `git?` `notifications?` `desktop?` `benchmarks?` `model_calls?` `budgets?` `context?` `workspace_roots?` `features?` `logging?` |
 | `POST /settings/server/keep` | Keep the new server settings that are on trial | `admin` |  |
 | `POST /settings/server/undo` | Put the server settings back as they were before the trial, and restart with them now | `admin` |  |
 | `GET /settings/names` | The names new workers get, in this order | `admin` |  |

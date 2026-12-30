@@ -39,6 +39,7 @@ const backend = (change: Partial<Backend>): Backend => ({
   type: 'openai-compatible',
   url: 'http://192.168.1.20:1234/v1',
   timeout: 30000,
+  local: true,
   has_api_key: false,
   api_key_source: 'none',
   literal_api_key_stored: false,

@@ -412,7 +412,7 @@ export function createTaskTools(ctx: TaskToolsContext) {
           const { board, actor } = use();
           const { task_id: id = '', ...fields } = textFields(input);
           // Handing in can end the project, and the call would never be sent
-          if ((await ctx.waitingCalls?.())?.includes(id)) {
+          if ((await ctx.waitingCalls?.())?.includes(id) === true) {
             throw new AIOfficeError(
               'Not handed in: a call you made for this task still waits for the user. Its outcome comes to you as a message; hand in after that. End your turn if there is nothing else to do.'
             );

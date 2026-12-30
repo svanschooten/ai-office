@@ -355,7 +355,7 @@ export class Routines implements RoutineService {
     { number }: RoutineRun
   ): Promise<Project> {
     const { rootDirectory, kind, position, backend, model, budget } = routine;
-    const { connections, web } = routine;
+    const { connections, web, textRule } = routine;
     const day = this.now();
     const params = {
       name: `${routine.name}, ${dateOf(day)}`,
@@ -365,6 +365,7 @@ export class Routines implements RoutineService {
       acceptOfficeFiles: fingerprint(rootDirectory) === routine.officeFiles,
       connections,
       web,
+      textRule,
     };
     if (kind === 'job') {
       return this.jobs.start({ ...params, position, backend, model, budget });
@@ -645,7 +646,9 @@ export class Routines implements RoutineService {
     }
     this.projects.requireFolder(plan.rootDirectory);
     await this.projects.requireOutside(plan.rootDirectory, plan);
-    if (kind === 'job') this.jobs.hireFor(plan);
+    const textRule = plan.textRule ?? this.ctx.globalConfig.privacy.text_rule;
+    if (kind === 'job') this.jobs.hireFor({ ...plan, textRule });
+    else this.ctx.requireCeoMayRead(textRule);
     return {
       kind,
       name: need('name', 'must have a word'),
@@ -660,6 +663,7 @@ export class Routines implements RoutineService {
         plan.connections?.length === 0 ? undefined : plan.connections,
       // On is what goes without it
       web: plan.web === false ? false : undefined,
+      textRule: plan.textRule,
     };
   }
 

@@ -110,6 +110,8 @@ interface Known {
 interface TurnedDown {
   position: string;
   text: string;
+  /** Where it was drafted; unset for a lesson the office had. */
+  projectId?: ProjectId | undefined;
 }
 
 /** What the user has or has not decided on, for the positions of a draft. */
@@ -209,7 +211,8 @@ export class LessonDrafter {
       await events.list({ types: ['lesson.rejected', 'lesson.changed'] })
     ).flatMap((e): TurnedDown[] => {
       if (e.type === 'lesson.rejected') {
-        return [e.data as EventDataMap['lesson.rejected']];
+        const { position, text } = e.data as EventDataMap['lesson.rejected'];
+        return [{ position, text, projectId: e.projectId }];
       }
       const data = e.data as EventDataMap['lesson.changed'];
       const here = e.projectId === undefined || e.projectId === project.id;
@@ -232,7 +235,17 @@ export class LessonDrafter {
     existing: readonly Lesson[],
     before: Earlier
   ): Promise<NewLessonProposal[]> {
-    const { backend, model } = await this.model(project.id);
+    const chosen = await this.model(project.id);
+    if (chosen === undefined) {
+      Logger.info('No lesson is drafted: no model may read the project', {
+        projectId: project.id,
+      });
+      return [];
+    }
+    const { backend, model } = chosen;
+    // What isn't approved is still the text of the project it came from
+    const readable = ({ projectId }: { projectId?: ProjectId | undefined }) =>
+      projectId === undefined || this.deps.mayUse(projectId, chosen);
     const known: Known = {
       reviews: new Map(reviews.map((r, i) => [`R${i + 1}`, r])),
       lessons: new Map(existing.map((l, i) => [`L${i + 1}`, l])),
@@ -241,7 +254,10 @@ export class LessonDrafter {
       id: 'lesson-drafter',
       name: 'Lesson drafter',
       instructions: INSTRUCTIONS,
-      prompt: draftPrompt(project, known, before),
+      prompt: draftPrompt(project, known, {
+        waiting: before.waiting.filter(readable),
+        turnedDown: before.turnedDown.filter(readable),
+      }),
       tool: PROPOSE_LESSONS,
       backend,
       model,
@@ -251,8 +267,13 @@ export class LessonDrafter {
     return takeDrafts(project.id, drafted ?? { lessons: [] }, known);
   }
 
-  /** The model of `lessons` in config.yaml, else the lead manager's. */
-  private async model(projectId: ProjectId) {
+  /**
+   * The model of `lessons` in config.yaml, else the lead manager's; the
+   * first of them that may read the project.
+   */
+  private async model(
+    projectId: ProjectId
+  ): Promise<{ backend: string; model: string } | undefined> {
     const { backend, model } = this.deps.settings();
     const managers = (await this.deps.database.workers.list())
       .map(w => w.config)
@@ -262,10 +283,10 @@ export class LessonDrafter {
     if (lead === undefined && (backend === undefined || model === undefined)) {
       throw new Error(`Project ${projectId} has no manager to draft lessons`);
     }
-    return {
-      backend: backend ?? lead!.backend,
-      model: model ?? lead!.model,
-    };
+    return [
+      { backend: backend ?? lead!.backend, model: model ?? lead!.model },
+      ...(lead === undefined ? [] : [lead]),
+    ].find(m => this.deps.mayUse(projectId, m));
   }
 
   /**

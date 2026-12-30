@@ -13,6 +13,7 @@ import FolderField from './FolderField.vue';
 import OfficeFilesNote from './OfficeFilesNote.vue';
 import WithoutMemory from './memory/WithoutMemory.vue';
 import OutsideFields from './outside/OutsideFields.vue';
+import TextRuleField from './outside/TextRuleField.vue';
 import LimitFields from './project/LimitFields.vue';
 import WorkerFields from './WorkerFields.vue';
 
@@ -69,6 +70,7 @@ async function start() {
         <LimitFields v-model="form.limits" label="What it may use (optional)" />
         <p class="muted hint">Without one, the office's limit for small jobs applies.</p>
         <WithoutMemory v-model="form.withoutMemory" />
+        <TextRuleField v-model="form.textRule" />
         <OutsideFields v-model="form" single />
       </div>
     </details>

@@ -161,6 +161,7 @@ What a background daemon prints before it can log, such as a crash while startin
 | save points | There is no git, so no [save points](#save-points) are made |
 | disk space | Less than 1 GB (warn) or 200 MB (fail) is free |
 | database | Migrations are pending, or the schema is newer than this build |
+| database integrity | SQLite's quick check finds `office.db` damaged (fail), or it can't be checked, such as when it is locked (warn). The check changes nothing. For damage: `ai-office stop` (or stop the service, if the office runs as one), move `office.db` aside with its `-wal` and `-shm` files, and put back those of a [backup](#upgrading). Without one, the next start makes an empty office |
 
 It exits with 1 if anything fails. With this machine's daemon not running, it checks the installation all the same.
 
@@ -396,6 +397,41 @@ ai-office memory reject P1
 You need a token with the scope `approve` to change them, and one that isn't limited to some projects. Turning suggestions on or off needs `admin`.
 
 **In the browser:** the **Memory** page has the facts, the suggestions and the switch for them. In the building it is the notebook in the penthouse, with a slip in it while a suggestion waits. A project's page and its floor sign have *Use what the office remembers of me*, and so do the forms for a new project or small job, to leave it out from the start.
+
+## Where the text of a project may go
+
+A project's text goes to the models that work on it. Say per project which those may be:
+
+```bash
+ai-office project create "Sort my medical letters" --text local
+ai-office project text private <id>
+ai-office project text local --new     # for every new project
+```
+
+| Rule | Models that may get the text |
+|---|---|
+| `anywhere` | Any. This is how it starts |
+| `private` | Those on your computer or network, and those you marked private |
+| `local` | Only those on your computer or network |
+
+- `--text` works for `job start` and for a routine too.
+- **It holds for every model:** those of the workers, the CEO, and what summarizes or drafts lessons and facts. The office checks it before each request.
+- **The CEO has to be allowed as well,** as it reads a project to propose a team. If its model isn't, creating the project is refused. Move the CEO with `ai-office ceo update`. A small job doesn't need the CEO.
+- **Make it stricter while people work on it,** and the project is paused if one of their models isn't allowed. Your inbox says whose. Move them with `ai-office worker update`, or change the rule, and go on with `ai-office project resume <id>`.
+- **What was sent before** can't be taken back.
+- **It is about models only.** What workers look up on the web or in a connection can hold your text too. Turn those off apart, with `--no-web` and [connections](#connections).
+- **A lesson or fact that you approve** is the office's, and goes to the models of your other projects too.
+
+Mark models as private when their provider says that it keeps nothing. Venice says so for each of its models, and the office can take that over:
+
+```bash
+ai-office backend private venice --from-provider
+ai-office backend private venice                   # which are marked
+```
+
+**In the browser:** *Which models may get its text* is on a project's page and floor sign, and in the forms for a new project, small job or routine. What new ones get is in the settings, under *Privacy*. Private models are marked in the form of a backend, which can take them over from the provider as well.
+
+The office takes the provider's word for it. For another provider, read what it promises and name the models yourself. A backend is local by its address. A server on your network that passes the text on to a provider looks local too, so don't trust the rule with one of those.
 
 ## Checkpoints
 

@@ -334,6 +334,12 @@ export class WorkerInstance extends BaseAgent {
       settings: () => this.now.contextSettings,
       models: (backend, model) => this.models(backend, model),
       callModel: (call, options) => this.callModel(call, options),
+      mayUse: (backend, model) =>
+        this.scheduler.textRules.mayUse(
+          this.config.current_project,
+          backend,
+          model
+        ),
       beforeStep: this.beforeStep,
       maxTokensPerCall: backend =>
         this.scheduler.backends.for(backend).maxTokensPerCall,
@@ -811,6 +817,13 @@ export class WorkerInstance extends BaseAgent {
    */
   async moveTo(backend: string, model: string): Promise<void> {
     this.checkModel({ backend, id: model });
+    const { textRules } = this.scheduler;
+    textRules.check(
+      textRules.ruleOf(this.config.current_project),
+      backend,
+      model,
+      'this'
+    );
     const config = { ...this.config, backend, model };
     await this.db.updateState(this.config.id, {}, config);
     this.now.config = config;
@@ -866,6 +879,11 @@ export class WorkerInstance extends BaseAgent {
 
   get label(): string {
     return `Worker ${this.config.name}`;
+  }
+
+  /** It can't go on, so its project waits for the user. */
+  protected override textRefused(projectId: string): Promise<void> {
+    return this.scheduler.textRules.hold(projectId);
   }
 
   eventScope(): EventScope {

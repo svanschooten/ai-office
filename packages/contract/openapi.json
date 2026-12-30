@@ -1969,6 +1969,14 @@
                   "web": {
                     "type": "boolean"
                   },
+                  "textRule": {
+                    "type": "string",
+                    "enum": [
+                      "anywhere",
+                      "private",
+                      "local"
+                    ]
+                  },
                   "withoutMemory": {
                     "type": "boolean"
                   }
@@ -2081,7 +2089,7 @@
       },
       "patch": {
         "operationId": "patchProjectsById",
-        "summary": "Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, or whether commits of its work have a sign-off",
+        "summary": "Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, which models may get its text, or whether commits of its work have a sign-off",
         "tags": [
           "projects"
         ],
@@ -2144,6 +2152,14 @@
                   },
                   "withoutMemory": {
                     "type": "boolean"
+                  },
+                  "textRule": {
+                    "type": "string",
+                    "enum": [
+                      "anywhere",
+                      "private",
+                      "local"
+                    ]
                   },
                   "withoutSignOff": {
                     "type": "boolean"
@@ -4794,6 +4810,14 @@
                   "web": {
                     "type": "boolean"
                   },
+                  "textRule": {
+                    "type": "string",
+                    "enum": [
+                      "anywhere",
+                      "private",
+                      "local"
+                    ]
+                  },
                   "acceptOfficeFiles": {
                     "type": "boolean"
                   },
@@ -5218,6 +5242,14 @@
                   "web": {
                     "type": "boolean"
                   },
+                  "textRule": {
+                    "type": "string",
+                    "enum": [
+                      "anywhere",
+                      "private",
+                      "local"
+                    ]
+                  },
                   "acceptOfficeFiles": {
                     "type": "boolean"
                   }
@@ -5471,6 +5503,21 @@
                   },
                   "web": {
                     "type": "boolean"
+                  },
+                  "textRule": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "anywhere",
+                          "private",
+                          "local"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   },
                   "acceptOfficeFiles": {
                     "type": "boolean"
@@ -13424,6 +13471,13 @@
                       "minLength": 1
                     }
                   },
+                  "private_models": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
                   "id": {
                     "type": "string",
                     "minLength": 1,
@@ -13730,6 +13784,20 @@
                     ]
                   },
                   "vision_models": {
+                    "anyOf": [
+                      {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "private_models": {
                     "anyOf": [
                       {
                         "type": "array",
@@ -15166,6 +15234,34 @@
                       }
                     ]
                   },
+                  "privacy": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "text_rule": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "enum": [
+                                  "anywhere",
+                                  "private",
+                                  "local"
+                                ]
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "git": {
                     "anyOf": [
                       {
@@ -16383,6 +16479,15 @@
               "type": "string"
             }
           },
+          "private_models": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "local": {
+            "type": "boolean"
+          },
           "has_api_key": {
             "type": "boolean"
           },
@@ -16402,6 +16507,7 @@
         "required": [
           "id",
           "type",
+          "local",
           "has_api_key",
           "api_key_source",
           "literal_api_key_stored"
@@ -18934,6 +19040,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "private": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -20207,7 +20316,8 @@
               "budget",
               "project_manager",
               "recovered_after_crash",
-              "office_folder"
+              "office_folder",
+              "text_rule"
             ]
           },
           "budget": {
@@ -20218,6 +20328,14 @@
           },
           "withoutMemory": {
             "type": "boolean"
+          },
+          "textRule": {
+            "type": "string",
+            "enum": [
+              "anywhere",
+              "private",
+              "local"
+            ]
           },
           "withoutSignOff": {
             "type": "boolean"
@@ -20868,6 +20986,14 @@
               ],
               "additionalProperties": false
             }
+          },
+          "textRule": {
+            "type": "string",
+            "enum": [
+              "anywhere",
+              "private",
+              "local"
+            ]
           },
           "web": {
             "type": "boolean"
@@ -21708,6 +21834,25 @@
                 ],
                 "additionalProperties": false
               },
+              "privacy": {
+                "type": "object",
+                "properties": {
+                  "text_rule": {
+                    "default": "anywhere",
+                    "description": "Which models may get the text of a new project: any, those on your computer or network and those marked private, or local ones only. Each project can have its own.",
+                    "type": "string",
+                    "enum": [
+                      "anywhere",
+                      "private",
+                      "local"
+                    ]
+                  }
+                },
+                "required": [
+                  "text_rule"
+                ],
+                "additionalProperties": false
+              },
               "git": {
                 "type": "object",
                 "properties": {
@@ -22128,6 +22273,7 @@
               "checkpoints",
               "lessons",
               "memory",
+              "privacy",
               "git",
               "notifications",
               "desktop",
