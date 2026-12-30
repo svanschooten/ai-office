@@ -24,6 +24,7 @@ import {
 } from '../../store/backup-copy';
 import { MIGRATIONS } from '../../store/migrations';
 import { OFFICE_VERSION } from '../../version';
+import { dataFolderClash } from '../data-folder';
 import { officeFiles } from './files';
 import { toKeep, type BackupSettings } from './rotation';
 
@@ -71,6 +72,8 @@ export interface BackupsDeps {
   settings: () => BackupSettings;
   /** Tells this office from others, in hexadecimal. */
   office: () => Promise<string>;
+  /** The folders of all projects. */
+  projects: () => string[];
   /** Whose keys the office holds. */
   keys: () => string[];
   now?: () => Date;
@@ -118,11 +121,12 @@ export class Backups {
           const copy = path.join(scratch, 'copy.db');
           await copyForBackup(this.deps.paths.officeDb, copy, {
             files,
-            about: {
-              madeAt: now,
-              office: OFFICE_VERSION,
-              keys: [...this.deps.keys(), ...withoutKeys],
-            } satisfies z.input<typeof About>,
+            about: fromDatabase =>
+              ({
+                madeAt: now,
+                office: OFFICE_VERSION,
+                keys: [...this.deps.keys(), ...withoutKeys, ...fromDatabase],
+              }) satisfies z.input<typeof About>,
           });
           await pipeline(
             fs.createReadStream(copy),
@@ -233,6 +237,12 @@ export class Backups {
     ) {
       throw new UnprocessableError(
         `The folder for backups isn't there: ${folder}. Is its disk connected?`
+      );
+    }
+    // Also one that was written in the file, or a project that moved
+    if (dataFolderClash(folder, this.deps.projects()) !== undefined) {
+      throw new UnprocessableError(
+        `The folder for backups is in or around the folder of a project: ${folder}. Choose one of its own, where no worker comes.`
       );
     }
     return folder;

@@ -153,6 +153,8 @@ async function checkBackups(
         (await database.state.get('office-id')) === undefined
           ? ''
           : officeId(database.state, config.paths.home),
+      // Only looked at here: making one asks this
+      projects: () => [],
       keys: () => [],
     }).list();
     const newest = items.find(item => item.own);

@@ -31,6 +31,14 @@ A change to a setting that is read at startup can be wrong in a way that only sh
 - Only `config.yaml` is covered. If `backends.yaml` or the CEO's position doesn't load, the daemon doesn't start.
 - The previous settings may be less strict than the new ones, for instance without TLS. Look at the notice after you tightened something.
 
+## Compare completed projects
+
+```bash
+ai-office project results
+```
+
+It lists completed projects, newest first, also those you archived after that. **Total time** runs from creation to the last completion. **At work** is the time in which at least one agent had a turn, so waiting for you doesn't count. Cost is an estimate, and says so when a model has no price. Add `--all` for small jobs and the runs of routines.
+
 ## Be told what waits for you
 
 ```bash

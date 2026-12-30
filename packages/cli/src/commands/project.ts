@@ -23,6 +23,7 @@ import {
   type OutsideOptions,
 } from './outside';
 import { onDaemon } from './folder';
+import { registerProjectResults } from './project-results';
 import { describeWorker } from './worker';
 
 export const listProjects = (client: ApiClient) =>
@@ -442,6 +443,8 @@ export function registerProjectCommands(program: Command, run: Runner) {
         };
       })
     );
+
+  registerProjectResults(project, run);
 
   project
     .command('show')

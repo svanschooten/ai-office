@@ -774,6 +774,7 @@ export function createOffice(
     paths,
     settings: () => global.backups,
     office: () => officeId(database.state, paths.home),
+    projects: () => office.listProjects().map(p => p.rootDirectory),
     keys: () => config.secrets.held(),
   });
   const dailyBackups = new DailyBackups({
@@ -909,6 +910,10 @@ export function createOffice(
         ...deniedRoots,
         paths.logsDir,
         resolvePath(reloader.settings().settings.log_directory, paths.home),
+        // Its workers would read every conversation, or change a backup
+        ...(global.backups.folder === undefined
+          ? []
+          : [resolvePath(global.backups.folder, paths.home)]),
       ],
       socketPath: server.socketPath,
       trustedProxy: server.trustedProxy,

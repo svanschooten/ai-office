@@ -91,6 +91,10 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'folder list': ['ai-office folder list', 'ai-office folder list ~/code'],
   'folder create': ['ai-office folder create ~/code/shop'],
   'project list': ['ai-office project list --json'],
+  'project results': [
+    'ai-office project results',
+    'ai-office project results --all --json',
+  ],
   'project show': ['ai-office project show', 'ai-office project show <id>'],
   'project status': ['ai-office project status'],
   'project pause': ['ai-office project pause <id>'],

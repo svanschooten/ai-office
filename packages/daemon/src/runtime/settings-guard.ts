@@ -148,11 +148,11 @@ function checkBackupFolder(
   const folder = resolvePath(setting, home);
   // Not made here: a disk that isn't there would get its backups elsewhere
   if (!isFolder(folder)) refuse('is not a folder the office can open');
-  if (dataFolderClash(folder, [home]) === 'inside') {
-    refuse("is in the office's own folder, and would be lost with it");
+  if (dataFolderClash(folder, [home]) !== undefined) {
+    refuse("is in or around the office's own folder: choose one of its own");
   }
-  if (dataFolderClash(folder, projects) === 'inside') {
-    refuse('is in a project folder, where workers can read and change it');
+  if (dataFolderClash(folder, projects) !== undefined) {
+    refuse('is in or around a project folder: choose one of its own');
   }
 }
 

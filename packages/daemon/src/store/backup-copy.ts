@@ -17,8 +17,8 @@ const SIGN_INS = ['api_tokens', 'auth_sessions'];
 export interface BackupContent {
   /** The office's files by their name in the backup. */
   files: ReadonlyMap<string, string>;
-  /** What the backup says of itself. */
-  about: Record<string, unknown>;
+  /** What the backup says of itself; it gets whose keys were left out. */
+  about: (withoutKeys: string[]) => Record<string, unknown>;
 }
 
 const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
@@ -56,8 +56,8 @@ export async function copyForBackup(
     // Deferred, as it only reads the office's own database
     const tx = await client.transaction('deferred');
     try {
-      await copyTables(tx);
-      await addContent(tx, content);
+      const withoutKeys = await copyTables(tx);
+      await addContent(tx, content.files, content.about(withoutKeys));
       await tx.commit();
     } finally {
       tx.close();
@@ -67,7 +67,39 @@ export async function copyForBackup(
   }
 }
 
-async function copyTables(tx: Executor): Promise<void> {
+/**
+ * Copy one table. What follows the `?` in the address of a connection may be
+ * a key. It is left out here: taken out afterwards, it could still be in the
+ * file.
+ */
+async function copyRows(tx: Executor, name: string): Promise<string[]> {
+  const table = quoted(name);
+  if (name !== 'connections') {
+    await tx.execute(`INSERT INTO main.${table} SELECT * FROM live.${table}`);
+    return [];
+  }
+  const { rows } = await tx.execute(`PRAGMA live.table_info(${table})`);
+  const columns = rows.map(row => quoted(str(row, 'name')));
+  const values = columns.map(column =>
+    column === '"url"'
+      ? "CASE instr(url, '?') WHEN 0 THEN url ELSE substr(url, 1, instr(url, '?') - 1) END"
+      : column
+  );
+  await tx.execute(
+    `INSERT INTO main.${table} (${columns.join(', ')})
+     SELECT ${values.join(', ')} FROM live.${table}`
+  );
+  const shortened = await tx.execute(
+    `SELECT id FROM live.${table} WHERE instr(url, '?') > 0 ORDER BY id`
+  );
+  return shortened.rows.map(
+    row => `connection ${str(row, 'id')}, the part of its address after ?`
+  );
+}
+
+/** Whose keys were left out. */
+async function copyTables(tx: Executor): Promise<string[]> {
+  const withoutKeys: string[] = [];
   const schema = (
     await tx.execute(
       `SELECT type, name, tbl_name, sql FROM live.sqlite_master
@@ -80,9 +112,7 @@ async function copyTables(tx: Executor): Promise<void> {
     const name = str(table, 'name');
     if (SIGN_INS.includes(name)) continue;
     await breathe();
-    await tx.execute(
-      `INSERT INTO main.${quoted(name)} SELECT * FROM live.${quoted(name)}`
-    );
+    withoutKeys.push(...(await copyRows(tx, name)));
   }
   // Else a number that was used and removed is given out again
   const counters = await tx.execute(
@@ -103,11 +133,13 @@ async function copyTables(tx: Executor): Promise<void> {
   await tx.execute(
     `PRAGMA main.user_version = ${Number(version.rows[0]!['user_version'])}`
   );
+  return withoutKeys;
 }
 
 async function addContent(
   tx: Executor,
-  { files, about }: BackupContent
+  files: BackupContent['files'],
+  about: Record<string, unknown>
 ): Promise<void> {
   await tx.execute(
     'CREATE TABLE backup_files (name TEXT PRIMARY KEY, content TEXT NOT NULL)'

@@ -2027,6 +2027,63 @@
         }
       }
     },
+    "/projects/results": {
+      "get": {
+        "operationId": "getProjectsResults",
+        "summary": "List completed project results, newest first",
+        "tags": [
+          "projects"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "all",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectResults"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/projects/{id}": {
       "get": {
         "operationId": "getProjectsById",
@@ -21432,6 +21489,114 @@
         ],
         "additionalProperties": false
       },
+      "ProjectResult": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "completedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "elapsedMs": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "activeMs": {
+            "type": "number"
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "calls": {
+                "type": "number",
+                "description": "Model calls: one agent loop each, which may make several requests"
+              },
+              "requests": {
+                "type": "number",
+                "description": "Requests sent to the model: the steps of those calls"
+              },
+              "inputTokens": {
+                "type": "number"
+              },
+              "outputTokens": {
+                "type": "number"
+              },
+              "cachedTokens": {
+                "type": "number"
+              },
+              "cost": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "calls",
+              "requests",
+              "inputTokens",
+              "outputTokens",
+              "cachedTokens",
+              "cost"
+            ],
+            "additionalProperties": false
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "backend": {
+                  "type": "string"
+                },
+                "model": {
+                  "type": "string"
+                },
+                "unpricedCalls": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "backend",
+                "model",
+                "unpricedCalls"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "completedAt",
+          "elapsedMs",
+          "activeMs",
+          "totals",
+          "models"
+        ],
+        "additionalProperties": false
+      },
+      "ProjectResults": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectResult"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
       "Provider": {
         "type": "object",
         "properties": {
@@ -22852,7 +23017,7 @@
                 "type": "object",
                 "properties": {
                   "folder": {
-                    "description": "Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in the office's own folder or a project's. Unset, no backups are made.",
+                    "description": "Where backups go: a folder that is there already, such as one on another disk or a cloud drive. Not in or around the office's own folder or a project's. Unset, no backups are made.",
                     "type": "string",
                     "minLength": 1
                   },

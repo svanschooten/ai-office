@@ -450,7 +450,7 @@ privacy:
   text_rule: anywhere             # which models may get the text of a new project: anywhere, private or local
 
 backups:                          # one each day, once there is a folder for them
-  # folder: /mnt/backup/ai-office # there already, such as on another disk; not in the office's folder or a project's
+  # folder: /mnt/backup/ai-office # there already, such as on another disk; not in or around the office's folder or a project's
   keep: spread                    # one for each of the last 7 days and 12 months, and each year; or last, or custom
   last: 7                         # with last: how many
   days: 7                         # with custom: for how many days one each, and so on

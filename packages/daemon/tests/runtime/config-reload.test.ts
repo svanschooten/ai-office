@@ -499,6 +499,16 @@ execution:
         expect(error.details[0].message).toContain('the text of all projects');
         expect((await set(folder, '?confirm=backups.folder')).status).toBe(200);
         expect(config.global.backups.folder).toBe(folder);
+        // From then on no project may be there, nor around it
+        for (const rootDirectory of [folder, path.dirname(folder)]) {
+          const project = await api('/api/v1/projects', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ description: 'x', rootDirectory }),
+          });
+          expect(project.status).toBe(400);
+          expect(await project.text()).toContain('AI.Office data folder');
+        }
       } finally {
         fs.rmdirSync(folder);
       }
