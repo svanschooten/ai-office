@@ -1,5 +1,5 @@
 /** Calls of tools that ask (ADR-033): nothing goes out but what you saw. */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -361,6 +361,196 @@ describe('a tool that asks', () => {
     });
     expect(await service.calls.list()).toHaveLength(6);
     expect(await service.waitingCalls('w1')).toEqual(Array(5).fill('T1'));
+  });
+
+  describe.each([
+    { era: 'on the stream of the call', modern: false },
+    { era: 'before a new request', modern: true },
+  ])('when the service asks the user $era', ({ modern }) => {
+    const settled = async (id: string, state: string) =>
+      vi.waitFor(async () =>
+        expect((await service.calls.get(id)).state).toBe(state)
+      );
+    const CONFIRM = {
+      message: 'Add "Dentist" to your calendar?\nKey: ' + KEY,
+      requestedSchema: { type: 'object', properties: {} },
+    };
+    beforeEach(() => {
+      mcp.modern = modern;
+      mcp.question = CONFIRM;
+      mcp.answer = (_name, said) =>
+        (said as { action: string }).action === 'accept'
+          ? 'Added'
+          : {
+              result: {
+                content: [{ type: 'text', text: 'Not confirmed' }],
+                isError: true,
+                ...(modern ? { resultType: 'complete' } : {}),
+              },
+            };
+    });
+
+    it('puts its question to the user, and goes on only after a yes', async () => {
+      const id = await ask();
+      const call = await service.calls.allow(id, {});
+      expect(call).toMatchObject({
+        state: 'asks',
+        question: {
+          text: 'Add "Dentist" to your calendar?\nKey: [key]',
+          fields: [],
+        },
+      });
+      expect(mcp.said).toEqual([]);
+      expect(told).toEqual([]);
+      expect(await service.waitingCalls('w1')).toEqual(['T1']);
+      const message = await question(id);
+      expect(message.status).toBe('awaiting_user');
+      expect(message.subject).toBe('github asks you to confirm a call');
+      expect(message.markdown).toContain('Add "Dentist" to your calendar?');
+      expect(message.markdown).toContain(`connection answer ${id} yes`);
+
+      expect(await service.calls.answer(id, { yes: true })).toMatchObject({
+        state: 'sent',
+        question: undefined,
+      });
+      expect(mcp.said).toEqual([{ action: 'accept', content: {} }]);
+      expect(told).toHaveLength(1);
+      expect(told[0]!.markdown).toContain('they said yes');
+      expect(told[0]!.markdown).toContain('Added');
+      expect((await question(id)).status).toBe('completed');
+      await expect(service.calls.answer(id, { yes: true })).rejects.toThrow(
+        'asks nothing now'
+      );
+      expect(events.map(e => (e.data as { what?: string }).what)).toEqual(
+        expect.arrayContaining(['allowed', 'asks', 'confirmed', 'sent'])
+      );
+      expect(JSON.stringify(events)).not.toContain('Dentist');
+    });
+
+    it('passes on a no', async () => {
+      const id = await ask();
+      await service.calls.allow(id, {});
+      expect(await service.calls.answer(id, { yes: false })).toMatchObject({
+        state: 'failed',
+        note: 'you said no to its question',
+      });
+      expect(mcp.said).toEqual([{ action: 'decline' }]);
+      expect(told[0]!.markdown).toContain('they said no');
+    });
+
+    it('takes one answer, and only one that fits', async () => {
+      mcp.question = {
+        message: 'Which one?',
+        requestedSchema: {
+          type: 'object',
+          properties: {
+            calendar: {
+              type: 'string',
+              title: 'Calendar',
+              oneOf: [
+                { const: 'a', title: 'Work' },
+                { const: 'b', title: 'Home' },
+              ],
+            },
+            guests: { type: 'integer', minimum: 0 },
+          },
+          required: ['calendar'],
+        },
+      };
+      const id = await ask();
+      const { question: asked } = await service.calls.allow(id, {});
+      expect(asked!.fields).toEqual([
+        {
+          name: 'calendar',
+          label: 'Calendar',
+          kind: 'choice',
+          options: [
+            { value: 'a', label: 'Work' },
+            { value: 'b', label: 'Home' },
+          ],
+          required: true,
+        },
+        { name: 'guests', label: 'guests', kind: 'number', required: false },
+      ]);
+      const answer = (values: Record<string, string | number>) =>
+        service.calls.answer(id, { yes: true, values });
+      await expect(answer({})).rejects.toThrow('calendar is needed');
+      await expect(answer({ calendar: 'c' })).rejects.toThrow('calendar');
+      await expect(answer({ calendar: 'a', guests: 1.5 })).rejects.toThrow(
+        'guests'
+      );
+      await expect(answer({ calendar: 'a', more: 1 })).rejects.toThrow(
+        'more is not asked for'
+      );
+      const both = await Promise.allSettled([
+        answer({ calendar: 'b' }),
+        answer({ calendar: 'a' }),
+      ]);
+      expect(both.map(r => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(mcp.said).toHaveLength(1);
+    });
+
+    it('asks the user also for a tool that does not ask, and frees the worker', async () => {
+      await service.setTools('github', [
+        { name: 'issue_write', on: true, ask: false },
+      ]);
+      const turn = new AbortController();
+      const answer = await service.call(
+        worker,
+        'github__issue_write',
+        { title: 'Bug' },
+        turn.signal
+      );
+      expect(answer).toMatchObject({
+        message: expect.stringContaining('wants the user to confirm'),
+      });
+      // Its turn ends; the question stays
+      turn.abort();
+      const { id, state } = await waiting();
+      expect(state).toBe('asks');
+      expect((await question(id)).status).toBe('awaiting_user');
+      expect(await service.calls.answer(id, { yes: true })).toMatchObject({
+        state: 'sent',
+      });
+      expect(told[0]!.markdown).toContain('Added');
+    });
+
+    it('says no for a project that ended', async () => {
+      const id = await ask();
+      await service.calls.allow(id, {});
+      await service.calls.close(() => true, 'the project has ended');
+      await settled(id, 'failed');
+      expect(mcp.said).toEqual([{ action: 'cancel' }]);
+      expect((await service.calls.get(id)).note).toBe('the project has ended');
+    });
+
+    it('does not pass on a question that is too long to read', async () => {
+      mcp.question = { ...CONFIRM, message: 'x'.repeat(6000) };
+      const id = await ask();
+      expect(await service.calls.allow(id, {})).toMatchObject({
+        state: 'failed',
+      });
+      expect(mcp.said).toEqual([{ action: 'cancel' }]);
+    });
+  });
+
+  it('is unknown when the office stopped with a question open', async () => {
+    mcp.question = {
+      message: 'Sure?',
+      requestedSchema: { type: 'object', properties: {} },
+    };
+    const id = await ask();
+    await service.calls.allow(id, {});
+    const again = start();
+    await again.calls.recover();
+    expect(await again.calls.get(id)).toMatchObject({
+      state: 'unknown',
+      question: undefined,
+    });
+    await expect(again.calls.answer(id, { yes: true })).rejects.toThrow(
+      'asks nothing now'
+    );
+    expect((await question(id)).status).toBe('completed');
   });
 
   it('goes with its project', async () => {

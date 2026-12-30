@@ -21,6 +21,17 @@ const CALL = {
   createdAt: '2026-12-30T10:00:00.000Z',
   updatedAt: '2026-12-30T10:00:00.000Z',
 };
+const ASKS = {
+  state: 'asks',
+  question: {
+    text: 'Add it\u202e?\nIt can be undone.',
+    fields: [
+      { name: 'guests', label: 'Guests', kind: 'number', required: true },
+      { name: 'mail', label: 'Mail them', kind: 'yes-no', required: false },
+    ],
+    until: '2026-12-30T10:10:00.000Z',
+  },
+};
 const tool = (name: string, more: object = {}) => ({
   name,
   description: `Does ${name}`,
@@ -50,19 +61,26 @@ describe('connection calls in the CLI', () => {
   let api: StubApi;
   let waiting: object[];
   let state: string;
+  let asks: boolean;
 
   beforeEach(async () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-calls-'));
     waiting = [CALL];
     state = 'waiting';
+    asks = false;
     api = await stubApi(route => {
       if (route === 'GET /connection-calls') {
         return { body: { items: waiting } };
       }
       if (route === 'GET /connection-calls/call-1') {
-        return { body: { ...CALL, state } };
+        return { body: { ...CALL, state, ...(state === 'asks' ? ASKS : {}) } };
       }
       if (route === 'POST /connection-calls/call-1/allow') {
+        return {
+          body: asks ? { ...CALL, ...ASKS } : { ...CALL, state: 'sent' },
+        };
+      }
+      if (route === 'POST /connection-calls/call-1/answer') {
         return { body: { ...CALL, state: 'sent' } };
       }
       if (route === 'POST /connection-calls/call-1/refuse') {
@@ -87,6 +105,48 @@ describe('connection calls in the CLI', () => {
       ...(ask === undefined ? {} : { ask }),
     });
   const posted = () => api.asked.filter(a => !a.startsWith('GET'));
+
+  it('shows what the service asks after an approval, and how to answer', async () => {
+    asks = true;
+    const { code, out } = await cli(['approve', 'call-1', '--yes']);
+    expect(code).toBe(EXIT.ok);
+    expect(out).toContain('github asks you, in its own words:');
+    expect(out).not.toContain('\u202e');
+    expect(out).toContain('It can be undone.');
+    expect(out).toContain('mail: Mail them (may be left out)');
+    expect(out).toContain('answer call-1 yes --set guests=<number>');
+  });
+
+  it('answers with values of the right kind, or with no', async () => {
+    state = 'asks';
+    const yes = await cli([
+      'answer',
+      'call-1',
+      'yes',
+      '--set',
+      'guests=2',
+      'mail=no',
+    ]);
+    expect(yes.out).toContain('Sent.');
+    await cli(['answer', 'call-1', 'no']);
+    expect(posted()).toEqual([
+      'POST /connection-calls/call-1/answer {"yes":true,"values":{"guests":2,"mail":false}}',
+      'POST /connection-calls/call-1/answer {"yes":false}',
+    ]);
+  });
+
+  it('sends no answer that is wrong, or that nothing asks for', async () => {
+    state = 'asks';
+    for (const pair of ['guests=two', 'mail=maybe', 'other=1', 'guests']) {
+      const { code } = await cli(['answer', 'call-1', 'yes', '--set', pair]);
+      expect(code, pair).not.toBe(EXIT.ok);
+    }
+    state = 'sent';
+    expect((await cli(['answer', 'call-1', 'yes'])).err).toContain(
+      'asks nothing now'
+    );
+    expect(posted()).toEqual([]);
+  });
 
   it('lists what waits, or says that nothing does', async () => {
     const { code, out } = await cli(['calls']);

@@ -1,7 +1,8 @@
 /**
  * Calls of tools that ask (ADR-033). The office keeps each one, shows the
  * user all of it, and sends exactly that once they allow it. A call is sent
- * at most once: what may have arrived is never tried again.
+ * at most once: what may have arrived is never tried again. When the service
+ * asks something of its own before it does it, the user answers that too.
  */
 import {
   CONNECTION_SERVICES,
@@ -11,11 +12,13 @@ import {
   type ConnectionCallService,
   type ConnectionCallState,
   type QuestionValue,
+  type ServiceQuestion,
 } from '@svanschooten/ai-office-core/connections';
 import {
   ConflictError,
   NotFoundError,
   UpstreamError,
+  ValidationError,
   errorMessage,
 } from '@svanschooten/ai-office-core/errors';
 import {
@@ -41,16 +44,52 @@ import type {
 } from '../store/repositories/connections';
 import { toTool } from './connection-tool';
 import type {
+  AskedQuestion,
   CallResult,
   Connections,
   ConnectionUser,
   OfferedTool,
   OfficeAnswer,
+  UserAnswer,
 } from './connections';
 import type { UserNotice } from './user-notices';
 
 /** More than a person reads through; nothing this large is asked. */
 const MAX_ARGUMENTS = 50_000;
+/** How long the user has for a question of a service, which waits for it. */
+export const QUESTION_MS = 10 * 60_000;
+
+/** A call on its way to the service, as long as this office runs. */
+interface Flow {
+  /** It ended; rejects only when nothing was sent. */
+  done: Promise<void>;
+  /** The service asked something. */
+  asked: { promise: Promise<void>; resolve: () => void };
+  /** Set while its question is open. */
+  open?:
+    | { check: AskedQuestion['check']; give: (answer: UserAnswer) => void }
+    | undefined;
+  questions: number;
+  /** Why the service got no yes, for the user and for the worker. */
+  no?: { note: string; told: string } | undefined;
+}
+
+const UNSETTLED: readonly ConnectionCallState[] = [
+  'waiting',
+  'sending',
+  'asks',
+];
+
+const NO = {
+  denied: {
+    note: 'you said no to its question',
+    told: "The service asked the user to confirm it, and they said no. Don't ask for it again unless they want it.",
+  },
+  late: {
+    note: 'its question got no answer in 10 minutes',
+    told: 'The service asked the user to confirm it, and they did not answer in time.',
+  },
+};
 
 /** A worker, as far as a call of it needs one. */
 export interface CallingWorker {
@@ -83,19 +122,41 @@ const plain = (text: string): string =>
   text.replace(/[\s`\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ').trim();
 
 /** A code block that nothing in `text` can close. */
-function fenced(text: string): string {
+function fenced(text: string, language = 'json'): string {
   const longest = Math.max(
     2,
     ...Array.from(text.matchAll(/`+/g), m => m[0].length)
   );
   const fence = '`'.repeat(longest + 1);
-  return `${fence}json\n${text}\n${fence}`;
+  return `${fence}${language}\n${text}\n${fence}`;
 }
 
 const nameOf = ({
   connection,
   tool,
 }: Pick<CallRecord, 'connection' | 'tool'>) => `${connection}/${plain(tool)}`;
+
+function signalled(): Flow['asked'] {
+  let resolve = () => {};
+  const promise = new Promise<void>(done => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+function newFlow(): Flow {
+  return {
+    done: Promise.resolve(),
+    asked: signalled(),
+    questions: 0,
+  };
+}
+
+const shownQuestion = ({ text, fields }: AskedQuestion): ServiceQuestion => ({
+  text,
+  fields,
+  until: new Date(Date.now() + QUESTION_MS).toISOString(),
+});
 
 /** Which call a message to its worker is about. */
 const whichCall = (call: CallRecord): string => {
@@ -104,7 +165,21 @@ const whichCall = (call: CallRecord): string => {
   return `your call of ${nameOf(call)} with ${wrapExternal(shown, 'worker')}`;
 };
 
+/** A question as lines of text, with every character in sight. */
+const asText = ({ text, fields }: ServiceQuestion): string =>
+  [
+    ...text.split('\n'),
+    ...fields.map(
+      f =>
+        `- ${f.name}: ${f.label}${f.hint === undefined ? '' : ` (${f.hint})`}${f.options === undefined ? '' : ` [${f.options.map(o => o.value).join(', ')}]`}${f.required ? '' : ', may be left out'}`
+    ),
+  ]
+    .map(line => visibleJson(line).slice(1, -1).replaceAll('\\"', '"'))
+    .join('\n');
+
 export class ConnectionCalls implements ConnectionCallService {
+  private readonly flows = new Map<string, Flow>();
+
   constructor(
     private readonly deps: CallDeps & {
       connections: ConnectionRepository;
@@ -129,26 +204,7 @@ export class ConnectionCalls implements ConnectionCallService {
         message: `Nothing was sent: the user has to see all of this call before it goes, and it is too large for that. Send less at a time.`,
       };
     }
-    const worker = await this.deps.worker(user.workerId);
-    const at = new Date().toISOString();
-    const call: CallRecord = {
-      id: newId(),
-      projectId: user.projectId!,
-      workerId: user.workerId,
-      workerName: worker?.name ?? user.workerId,
-      taskId: user.taskId,
-      connection,
-      tool: definition.name,
-      version: toTool({
-        name: definition.name,
-        offered: definition,
-        enabled: true,
-      }).version,
-      arguments: sent,
-      state: 'waiting',
-      createdAt: at,
-      updatedAt: at,
-    };
+    const call = await this.made(user, { connection, definition }, sent);
     const question = await this.questionOf(call);
     const { outcome } = await this.store.open(call, MAX_OPEN_CALLS, question);
     if (outcome === 'twice') {
@@ -167,6 +223,72 @@ export class ConnectionCalls implements ConnectionCallService {
     return {
       message:
         "Nothing was sent yet: the user has to allow this call, and has been asked. Don't call it again; the outcome comes to you as a message, so end your turn or go on with other work.",
+    };
+  }
+
+  /** Send a call that doesn't ask; it still waits when the service asks. */
+  async direct(
+    user: ConnectionUser,
+    tool: OfferedTool,
+    record: ConnectionRecord,
+    args: Record<string, unknown>,
+    signal?: AbortSignal
+  ): Promise<CallResult | OfficeAnswer> {
+    const flow = newFlow();
+    // Once the user is asked, the call no longer ends with the turn
+    const turn = new AbortController();
+    const stop = () => turn.abort(signal?.reason);
+    if (signal?.aborted === true) stop();
+    signal?.addEventListener('abort', stop);
+    let call: CallRecord | undefined;
+    const sending = this.office.send(
+      record,
+      tool.definition,
+      args,
+      { projectId: user.projectId!, workerId: user.workerId },
+      {
+        signal: turn.signal,
+        ask: async question => {
+          if (call !== undefined) return this.put(call, flow, question);
+          const made: CallRecord = {
+            ...(await this.made(user, tool, canonicalJson(args))),
+            state: 'asks',
+            question: shownQuestion(question),
+          };
+          const message = await this.questionOf(made);
+          const { outcome } = await this.store.open(
+            made,
+            MAX_OPEN_CALLS,
+            message
+          );
+          if (outcome !== 'opened') return { action: 'cancel' };
+          call = made;
+          signal?.removeEventListener('abort', stop);
+          this.flows.set(made.id, flow);
+          this.deps.asked(message);
+          await this.record(made, 'asks', 'system');
+          return this.wait(made, flow, question);
+        },
+      }
+    );
+    try {
+      const result = await Promise.race([
+        sending,
+        flow.asked.promise.then(() => undefined),
+      ]);
+      if (result !== undefined) return result;
+    } finally {
+      signal?.removeEventListener('abort', stop);
+    }
+    const waits = call!;
+    flow.done = sending.then(
+      result => this.arrived(waits, flow, result),
+      () => this.lost(waits, 'the connection broke after sending began')
+    );
+    this.follow(waits.id, flow);
+    return {
+      message:
+        "The service wants the user to confirm this call before it does it, and they have been asked. Don't call it again; the outcome comes to you as a message, so end your turn or go on with other work.",
     };
   }
 
@@ -196,37 +318,41 @@ export class ConnectionCalls implements ConnectionCallService {
       throw new ConflictError('This call was answered already');
     }
     await this.record(call, 'allowed', 'user', remember);
-    let began = false;
-    let result: CallResult;
-    try {
-      result = await this.office.send(
-        record,
-        definition,
-        JSON.parse(call.arguments) as Record<string, unknown>,
-        call,
-        undefined,
-        () => {
-          began = true;
-        }
+    const flow = newFlow();
+    this.flows.set(id, flow);
+    flow.done = this.deliver(call, flow, record, definition).then(async () => {
+      // Last: the worker hears of its call also when this fails
+      if (remember === true) await this.remember(call, true);
+    });
+    this.follow(id, flow);
+    return this.next(id, flow);
+  }
+
+  async answer(
+    id: string,
+    {
+      yes,
+      values = {},
+    }: { yes: boolean; values?: Record<string, QuestionValue> | undefined }
+  ): Promise<ConnectionCall> {
+    const call = await this.found(id);
+    const flow = this.flows.get(id);
+    if (call.state !== 'asks' || flow?.open === undefined) {
+      throw new ConflictError(
+        `The service asks nothing now: this call is ${call.state}`
       );
-    } catch (error) {
-      if (!began) {
-        await this.store.move(id, 'sending', 'waiting');
-        throw new UpstreamError(
-          `Nothing was sent: ${errorMessage(error)}. The call still waits.`
-        );
-      }
-      await this.lost(call, 'the connection broke after sending began');
-      return this.get(id);
     }
-    await this.settle(call, result.ok ? 'sent' : 'failed');
-    await this.tell(
-      call,
-      `The user allowed ${whichCall(call)}, and the office sent it. ${result.ok ? 'The service answered:' : 'The service says that it failed:'}\n\n${wrapExternal(result.text || '(no result)', 'connection', call.connection)}`
+    const problem = yes ? flow.open.check(values) : undefined;
+    if (problem !== undefined) throw new ValidationError('values', problem);
+    const taken = await this.reply(
+      id,
+      flow,
+      yes ? { action: 'accept', content: values } : { action: 'decline' },
+      yes ? undefined : NO.denied
     );
-    // Last: the worker hears of its call also when this fails
-    if (remember === true) await this.remember(call, true);
-    return this.get(id);
+    if (!taken) throw new ConflictError('This question was answered already');
+    await this.record(call, yes ? 'confirmed' : 'denied', 'user');
+    return this.next(id, flow);
   }
 
   async refuse(
@@ -256,13 +382,6 @@ export class ConnectionCalls implements ConnectionCallService {
     return this.get(id);
   }
 
-  async answer(
-    _id: string,
-    _answer: { yes: boolean; values?: Record<string, QuestionValue> | undefined }
-  ): Promise<ConnectionCall> {
-    throw new ConflictError('The service asks nothing now');
-  }
-
   /** Close the waiting calls that can't be sent any more. */
   async close(
     which: (call: CallRecord) => boolean,
@@ -270,15 +389,20 @@ export class ConnectionCalls implements ConnectionCallService {
     tellWorker = true
   ): Promise<void> {
     for (const call of await this.store.unsettled()) {
-      if (call.state !== 'waiting' || !which(call)) continue;
-      await this.drop(call, why, tellWorker);
+      if (!which(call)) continue;
+      if (call.state === 'waiting') await this.drop(call, why, tellWorker);
+      const flow = this.flows.get(call.id);
+      if (call.state === 'asks' && flow !== undefined) {
+        const no = { note: why, told: `Nobody confirmed it: ${why}.` };
+        await this.reply(call.id, flow, { action: 'cancel' }, no);
+      }
     }
   }
 
   /** Before the office takes calls: one that was on its way may have arrived. */
   async recover(): Promise<void> {
     for (const call of await this.store.unsettled()) {
-      if (call.state === 'sending') {
+      if (call.state !== 'waiting') {
         await this.lost(call, 'the office stopped while it was being sent');
       }
     }
@@ -299,10 +423,169 @@ export class ConnectionCalls implements ConnectionCallService {
   async sweep(): Promise<void> {
     for (const { id } of await this.deps.questions()) {
       const state = (await this.store.get(id))?.state;
-      if (state !== 'waiting' && state !== 'sending') {
+      if (state === undefined || !UNSETTLED.includes(state)) {
         await this.deps.answered(id);
       }
     }
+  }
+
+  private async made(
+    user: ConnectionUser,
+    { connection, definition }: Pick<OfferedTool, 'connection' | 'definition'>,
+    sent: string
+  ): Promise<CallRecord> {
+    const worker = await this.deps.worker(user.workerId);
+    const at = new Date().toISOString();
+    return {
+      id: newId(),
+      projectId: user.projectId!,
+      workerId: user.workerId,
+      workerName: worker?.name ?? user.workerId,
+      taskId: user.taskId,
+      connection,
+      tool: definition.name,
+      version: toTool({
+        name: definition.name,
+        offered: definition,
+        enabled: true,
+      }).version,
+      arguments: sent,
+      state: 'waiting',
+      createdAt: at,
+      updatedAt: at,
+    };
+  }
+
+  /** Until the call ends, or the service asks the next thing. */
+  private async next(id: string, flow: Flow): Promise<ConnectionCall> {
+    await Promise.race([flow.done, flow.asked.promise]);
+    return this.get(id);
+  }
+
+  private follow(id: string, flow: Flow): void {
+    void flow.done
+      .catch((error: unknown) =>
+        Logger.warn('A call to a connection ended badly', {
+          callId: id,
+          error: errorMessage(error),
+        })
+      )
+      .finally(() => this.flows.delete(id));
+  }
+
+  private async deliver(
+    call: CallRecord,
+    flow: Flow,
+    record: ConnectionRecord,
+    definition: OfferedTool['definition']
+  ): Promise<void> {
+    let began = false;
+    let result: CallResult;
+    try {
+      result = await this.office.send(
+        record,
+        definition,
+        JSON.parse(call.arguments) as Record<string, unknown>,
+        call,
+        {
+          sending: () => {
+            began = true;
+          },
+          ask: question => this.put(call, flow, question),
+        }
+      );
+    } catch (error) {
+      if (!began) {
+        await this.store.move(call.id, 'sending', 'waiting');
+        throw new UpstreamError(
+          `Nothing was sent: ${errorMessage(error)}. The call still waits.`
+        );
+      }
+      return this.lost(call, 'the connection broke after sending began');
+    }
+    await this.arrived(call, flow, result, 'The user allowed');
+  }
+
+  /** The service answered. */
+  private async arrived(
+    call: CallRecord,
+    { questions, no }: Flow,
+    { ok, text }: CallResult,
+    allowed?: string
+  ): Promise<void> {
+    await this.settle(call, ok ? 'sent' : 'failed', no?.note);
+    const confirmed =
+      questions === 0
+        ? []
+        : [
+            no?.told ??
+              'The service asked the user to confirm it, and they said yes.',
+          ];
+    await this.tell(
+      call,
+      [
+        allowed === undefined
+          ? `This is about ${whichCall(call)}.`
+          : `${allowed} ${whichCall(call)}, and the office sent it.`,
+        ...confirmed,
+        `${ok ? 'The service answered:' : 'The service says that it failed:'}\n\n${wrapExternal(text || '(no result)', 'connection', call.connection)}`,
+      ].join(' ')
+    );
+  }
+
+  /** Put a question of the service to the user, with the call it is about. */
+  private async put(
+    call: CallRecord,
+    flow: Flow,
+    question: AskedQuestion
+  ): Promise<UserAnswer> {
+    const shown = shownQuestion(question);
+    const message = await this.questionOf({ ...call, question: shown });
+    if (!(await this.store.asks(call.id, shown, message))) {
+      return { action: 'cancel' };
+    }
+    this.deps.asked(message);
+    await this.record(call, 'asks', 'system');
+    return this.wait(call, flow, question);
+  }
+
+  private wait(
+    { id }: CallRecord,
+    flow: Flow,
+    { check }: AskedQuestion
+  ): Promise<UserAnswer> {
+    flow.questions += 1;
+    return new Promise(resolve => {
+      const late = setTimeout(
+        () => void this.reply(id, flow, { action: 'cancel' }, NO.late),
+        QUESTION_MS
+      );
+      late.unref();
+      flow.open = {
+        check,
+        give: answer => {
+          clearTimeout(late);
+          resolve(answer);
+        },
+      };
+      flow.asked.resolve();
+    });
+  }
+
+  /** Answer the service; false when another answer was first. */
+  private async reply(
+    id: string,
+    flow: Flow,
+    answer: UserAnswer,
+    no?: Flow['no']
+  ): Promise<boolean> {
+    if (!(await this.store.move(id, 'asks', 'sending'))) return false;
+    const { open } = flow;
+    flow.open = undefined;
+    flow.no = no;
+    flow.asked = signalled();
+    open?.give(answer);
+    return true;
   }
 
   private async found(id: string): Promise<CallRecord> {
@@ -420,7 +703,9 @@ export class ConnectionCalls implements ConnectionCallService {
     state: Extract<ConnectionCallState, 'sent' | 'failed' | 'unknown'>,
     why?: string
   ): Promise<void> {
-    await this.store.move(call.id, 'sending', state, why);
+    if (!(await this.store.move(call.id, 'sending', state, why))) {
+      await this.store.move(call.id, 'asks', state, why);
+    }
     await this.deps.answered(call.id);
     await this.record(call, state, 'system');
   }
@@ -502,24 +787,41 @@ export class ConnectionCalls implements ConnectionCallService {
         record !== undefined &&
         new URL(s.url).origin === new URL(record.url).origin
     )?.[1].name;
+    const { question } = call;
+    const asks = question !== undefined;
     return {
       id: call.id,
       from: `worker:${call.workerId}`,
       to: 'user',
       intent: 'request',
-      subject: `A call to ${nameOf(call)} waits for you`,
+      subject: asks
+        ? `${plain(call.connection)} asks you to confirm a call`
+        : `A call to ${nameOf(call)} waits for you`,
       markdown: [
-        `${plain(call.workerName)} wants to use a tool that asks you first. Nothing has been sent.`,
+        ...(asks
+          ? [
+              `The service has a call of ${plain(call.workerName)}, and asks you this before it does it. These are its own words:`,
+              fenced(asText(question), 'text'),
+            ]
+          : [
+              `${plain(call.workerName)} wants to use a tool that asks you first. Nothing has been sent.`,
+            ]),
         [
           `- Service: ${service === undefined ? '' : `${service}, `}connection \`${call.connection}\` at ${plain(record?.url ?? '')}`,
           `- Tool: \`${plain(call.tool)}\``,
           `- Worker: ${plain(call.workerName)} (${call.workerId})`,
           `- Project: ${plain(project?.name ?? call.projectId)} (${call.projectId})`,
         ].join('\n'),
-        'All that will be sent:',
+        asks ? 'What was sent:' : 'All that will be sent:',
         fenced(visibleJson(JSON.parse(call.arguments))),
-        `Allow this call with \`ai-office connection approve ${call.id}\`, or refuse it with \`ai-office connection refuse ${call.id} "why"\`.`,
-        'With `--remember` your answer counts for this tool from now on. Allowed: later calls go out without asking, unseen, in every project with this connection. Refused: the tool is turned off.',
+        ...(asks
+          ? [
+              `Answer with \`ai-office connection answer ${call.id} yes\` or \`no\`, before ${question.until}. Without an answer the office says no.`,
+            ]
+          : [
+              `Allow this call with \`ai-office connection approve ${call.id}\`, or refuse it with \`ai-office connection refuse ${call.id} "why"\`.`,
+              'With `--remember` your answer counts for this tool from now on. Allowed: later calls go out without asking, unseen, in every project with this connection. Refused: the tool is turned off.',
+            ]),
       ].join('\n\n'),
       projectId: call.projectId,
       createdAt: call.createdAt,

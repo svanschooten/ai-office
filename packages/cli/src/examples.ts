@@ -353,6 +353,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office connection approve <id> --remember',
   ],
   'connection refuse': ['ai-office connection refuse <id> "not this week"'],
+  'connection answer': ['ai-office connection answer <id> yes'],
   'connection off': ['ai-office connection off github issue_read'],
   'connection key': ['ai-office connection key github --api-key -'],
   'connection check': ['ai-office connection check github'],

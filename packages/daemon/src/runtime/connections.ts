@@ -9,6 +9,8 @@ import type {
   NewConnection,
   Outgoing,
   ProjectConnections,
+  QuestionField,
+  QuestionValue,
   ToolChoice,
   ToolDefinition,
 } from '@svanschooten/ai-office-core/connections';
@@ -58,9 +60,25 @@ export interface McpCaller {
     args: Record<string, unknown>,
     signal?: AbortSignal,
     /** Called once the arguments may reach the server. */
-    sending?: () => void
+    sending?: () => void,
+    /** Puts a question of the server to the user; without it none is asked. */
+    ask?: AskUser
   ): Promise<CallResult>;
 }
+
+/** A question as it goes to the user, and what is wrong with an answer. */
+export interface AskedQuestion {
+  text: string;
+  fields: QuestionField[];
+  check: (values: Record<string, QuestionValue>) => string | undefined;
+}
+
+export type UserAnswer =
+  | { action: 'accept'; content: Record<string, QuestionValue> }
+  /** `cancel`: nobody answered. */
+  | { action: 'decline' | 'cancel' };
+
+export type AskUser = (question: AskedQuestion) => Promise<UserAnswer>;
 
 /** How long a list of tools is trusted before a call looks again. */
 const FRESH_MS = 60 * 60_000;
@@ -439,13 +457,8 @@ export class Connections
     try {
       if (await this.freshen(record)) tool = await this.usable(user, toolId);
       if (tool.ask) return await this.calls.ask(user, tool, args);
-      const result = await this.send(
-        record,
-        tool.definition,
-        args,
-        { projectId: user.projectId!, workerId: user.workerId },
-        signal
-      );
+      const result = await this.calls.direct(user, tool, record, args, signal);
+      if ('message' in result) return result;
       return result.ok
         ? result.text || '(no result)'
         : `The tool says it failed: ${result.text}`;
@@ -491,8 +504,15 @@ export class Connections
     definition: ToolDefinition,
     args: Record<string, unknown>,
     { projectId, workerId }: { projectId: string; workerId: string },
-    signal?: AbortSignal,
-    sending?: () => void
+    {
+      signal,
+      sending,
+      ask,
+    }: {
+      signal?: AbortSignal | undefined;
+      sending?: () => void;
+      ask?: AskUser;
+    }
   ): Promise<CallResult> {
     try {
       const server = await this.serverOf(record);
@@ -508,7 +528,8 @@ export class Connections
         definition,
         args,
         signal,
-        sending
+        sending,
+        ask
       );
       await this.works(record);
       return result;

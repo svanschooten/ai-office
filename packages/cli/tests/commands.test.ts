@@ -156,6 +156,7 @@ describe('the command set', () => {
         'call',
         'approve',
         'refuse',
+        'answer',
         'off',
         'key',
         'check',

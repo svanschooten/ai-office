@@ -3498,6 +3498,7 @@ Commands:
   call <id>                          Show a call of a tool, with all that it sends
   approve [options] <id>             Send a call that waits, exactly as shown
   refuse [options] <id> [why]        Refuse a call that waits; nothing is sent
+  answer [options] <id> <yes|no>     Answer what a service asks you before it does a call
   off <name> <tools...>              Turn tools off, at once and for every project
   key [options] <name>               Give a connection another key, which is tried first
   check <name>                       Try a connection, and see whether its tools changed
@@ -3677,6 +3678,25 @@ Options:
 
 Examples:
   $ ai-office connection refuse <id> "not this week"
+```
+
+## ai-office connection answer
+
+```text
+Usage: ai-office connection answer [options] <id> <yes|no>
+
+Answer what a service asks you before it does a call
+
+Arguments:
+  id                     The call: see ai-office connection calls
+  yes|no                 Whether it may go on (choices: "yes", "no")
+
+Options:
+  --set <name=value...>  What it asks for, as connection call shows it
+  -h, --help             display help for command
+
+Examples:
+  $ ai-office connection answer <id> yes
 ```
 
 ## ai-office connection off

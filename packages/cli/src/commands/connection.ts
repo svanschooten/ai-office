@@ -1,4 +1,4 @@
-import { Command, Option } from 'commander';
+import { Argument, Command, Option } from 'commander';
 import * as yaml from 'yaml';
 import chalk from 'chalk';
 import type {
@@ -6,13 +6,19 @@ import type {
   McpConnection as Connection,
   McpTool as ConnectionTool,
   Outgoing,
+  PostConnectionCallsByIdAnswerBody,
   ProjectConnections,
+  ServiceQuestion,
 } from '@svanschooten/ai-office-contract';
 import {
   CONNECTION_SERVICES,
   CONNECTION_SERVICE_IDS,
   visibleJson,
 } from '@svanschooten/ai-office-core/connections';
+import {
+  ConflictError,
+  ValidationError,
+} from '@svanschooten/ai-office-core/errors';
 import type { Outcome, Runner } from '../action';
 import { allPages } from '../api/client';
 import type { CommandContext } from '../context';
@@ -426,6 +432,36 @@ function describeCall(call: ConnectionCall): string[] {
     `Asked: ${new Date(call.createdAt).toLocaleString()}`,
     call.state === 'waiting' ? 'It will send:' : 'Its arguments:',
     ...visibleJson(call.arguments).split('\n'),
+    ...(call.question === undefined
+      ? []
+      : ['', ...describeQuestion(call, call.question)]),
+  ];
+}
+
+/** The service's question in its own words, and how to answer it. */
+function describeQuestion(
+  { id, connection }: ConnectionCall,
+  { text, fields, until }: ServiceQuestion
+): string[] {
+  const values = fields
+    .filter(f => f.required)
+    .map(f => ` --set ${printable(f.name)}=<${f.kind}>`);
+  return [
+    chalk.bold(`${printable(connection)} asks you, in its own words:`),
+    ...text.split('\n').map(line => `  ${printable(line)}`),
+    ...fields.flatMap(f => [
+      `  ${printable(f.name)}: ${printable(f.label)}${f.required ? '' : ' (may be left out)'}`,
+      ...(f.hint === undefined ? [] : [`    ${printable(f.hint)}`]),
+      ...(f.options ?? []).map(
+        o => `    ${printable(o.value)}: ${printable(o.label)}`
+      ),
+      ...(f.usual === undefined
+        ? []
+        : [`    It suggests: ${printable(String(f.usual))}`]),
+    ]),
+    `Answer before ${new Date(until).toLocaleTimeString()}, or the office says no:`,
+    `  ai-office connection answer ${id} yes${values.join('')}`,
+    `  ai-office connection answer ${id} no`,
   ];
 }
 
@@ -451,6 +487,68 @@ async function calls(context: CommandContext): Promise<Outcome> {
       }))
     ),
   };
+}
+
+function outcomeOf(call: ConnectionCall): string {
+  if (call.question !== undefined) {
+    return describeQuestion(call, call.question).join('\n');
+  }
+  const note = call.note === undefined ? '' : ` (${printable(call.note)})`;
+  return `${OUTCOMES[call.state] ?? call.state}${note}`;
+}
+
+type Values = NonNullable<PostConnectionCallsByIdAnswerBody['values']>;
+
+/** `name=value`, as the kind of its field; a list is given more than once. */
+function valuesOf(given: string[], { fields }: ServiceQuestion): Values {
+  const values: Values = {};
+  for (const pair of given) {
+    const at = pair.indexOf('=');
+    const name = pair.slice(0, at);
+    const text = pair.slice(at + 1);
+    const field = fields.find(f => f.name === name);
+    if (at < 1 || field === undefined) {
+      throw new ValidationError(
+        '--set',
+        `use name=value, with one of: ${fields.map(f => printable(f.name)).join(', ') || '(nothing is asked for)'}`
+      );
+    }
+    if (field.kind === 'number') {
+      if (text.trim() === '' || !Number.isFinite(Number(text))) {
+        throw new ValidationError('--set', `${printable(name)} is a number`);
+      }
+      values[name] = Number(text);
+    } else if (field.kind === 'yes-no') {
+      if (text !== 'yes' && text !== 'no') {
+        throw new ValidationError('--set', `${printable(name)} is yes or no`);
+      }
+      values[name] = text === 'yes';
+    } else if (field.kind === 'choices') {
+      const before = values[name];
+      values[name] = [...(Array.isArray(before) ? before : []), text];
+    } else values[name] = text;
+  }
+  return values;
+}
+
+async function answer(
+  context: CommandContext,
+  id: string,
+  said: string,
+  { set = [] }: { set?: string[] }
+): Promise<Outcome> {
+  const yes = said === 'yes';
+  const { question, state } = await context.client.getConnectionCallsById(id);
+  if (question === undefined) {
+    throw new ConflictError(
+      `The service asks nothing now: this call is ${state}`
+    );
+  }
+  const data = await context.client.postConnectionCallsByIdAnswer(id, {
+    yes,
+    ...(yes ? { values: valuesOf(set, question) } : {}),
+  });
+  return { data, text: outcomeOf(data) };
 }
 
 async function call(context: CommandContext, id: string): Promise<Outcome> {
@@ -493,7 +591,7 @@ async function approve(
       const data = await context.client.postConnectionCallsByIdAllow(id, {
         remember,
       });
-      return { data, text: OUTCOMES[data.state] ?? data.state };
+      return { data, text: outcomeOf(data) };
     }
   );
 }
@@ -594,6 +692,19 @@ export function registerConnectionCommands(program: Command, run: Runner) {
     .argument('[why]', 'A word for the worker on why')
     .option('--remember', 'Also turn the tool off, for every project')
     .action(run.action(refuse));
+
+  connection
+    .command('answer')
+    .description('Answer what a service asks you before it does a call')
+    .argument('<id>', CALL)
+    .addArgument(
+      new Argument('<yes|no>', 'Whether it may go on').choices(['yes', 'no'])
+    )
+    .option(
+      '--set <name=value...>',
+      'What it asks for, as connection call shows it'
+    )
+    .action(run.action(answer));
 
   connection
     .command('off')
