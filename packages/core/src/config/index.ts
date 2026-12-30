@@ -141,7 +141,7 @@ function proxies(value: boolean | string | string[] | undefined): string[] {
 }
 
 /** The user's `ceo.yaml`, else the bundled one. */
-function ceoFile(paths: OfficePaths): string {
+export function ceoFile(paths: OfficePaths): string {
   const own = path.join(paths.positionsDir, 'ceo.yaml');
   return fs.existsSync(own)
     ? own
