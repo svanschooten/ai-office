@@ -28,9 +28,14 @@ import type {
 } from '../../store/repositories/phones';
 import { encryptFor, OfficeKey, type BrowserKeys } from './web-push';
 
-/** The push services of Chrome and Edge, Firefox, Apple and Windows. */
+/**
+ * The push services of Chrome and Edge, Firefox, Apple and Windows. The second
+ * is for a Chrome that isn't the stable one, such as its beta:
+ * https://github.com/chromium/chromium/blob/main/components/push_messaging/push_messaging_utils.cc
+ */
 export const PUSH_SERVICES = [
   'fcm.googleapis.com',
+  'jmt17.google.com',
   '*.push.services.mozilla.com',
   '*.push.apple.com',
   '*.notify.windows.com',

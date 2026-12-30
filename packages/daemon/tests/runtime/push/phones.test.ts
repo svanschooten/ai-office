@@ -62,7 +62,7 @@ beforeEach(async () => {
     }),
     post,
     gatherMs: 5,
-    retryMs: [5, 5],
+    retryMs: [60, 60],
   });
   server = new HttpServer(
     testApiDeps({
@@ -203,6 +203,7 @@ it('takes the address of a known push service only, and real keys', async () => 
     'https://fcm.googleapis.com:8443/x',
     'https://me:you@fcm.googleapis.com/x',
     'https://fcm.googleapis.com.evil.example/x',
+    'https://www.google.com/x',
     'https://evilpush.apple.com/x',
     'https://192.168.1.1/x',
     'https://localhost/x',
@@ -217,6 +218,7 @@ it('takes the address of a known push service only, and real keys', async () => 
     (await phone.turnOn(ENDPOINT, { p256dh: 'AAAA', auth: 'AAAA' })).status
   ).toBe(400);
   for (const host of [
+    'jmt17.google.com',
     'updates.push.services.mozilla.com',
     'web.push.apple.com',
     'wns2-by3p.notify.windows.com',
@@ -272,9 +274,25 @@ it('tries again when the push service can not be reached, not when it refuses', 
   expect(warn).not.toHaveBeenCalled();
   post.mockResolvedValue(403);
   await news(item('two'));
-  await new Promise(resolve => setTimeout(resolve, 30));
+  await new Promise(resolve => setTimeout(resolve, 150));
   expect(post).toHaveBeenCalledTimes(4);
   expect(await phones.list()).toHaveLength(1);
+});
+
+it('gives up on trying again once it is signed out, or the office stops', async () => {
+  post.mockResolvedValue(503);
+  const phone = await browser();
+  await phone.turnOn();
+  await news(item('one'));
+  await admin('DELETE', `/auth/sessions/${phone.session.id}`);
+  await new Promise(resolve => setTimeout(resolve, 200));
+  expect(post).toHaveBeenCalledTimes(1);
+
+  await (await browser()).turnOn();
+  await news(item('two'));
+  phones.close();
+  await new Promise(resolve => setTimeout(resolve, 200));
+  expect(post).toHaveBeenCalledTimes(2);
 });
 
 it('is listed, tested and removed by an admin, and the address is never shown', async () => {
