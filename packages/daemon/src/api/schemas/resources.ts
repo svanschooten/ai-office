@@ -323,6 +323,8 @@ export const DesktopResource = z
     editors: z.array(z.object({ id: z.enum(EDITOR_IDS), name: z.string() })),
     /** The one used unless another is asked for. */
     editor: z.enum(EDITOR_IDS).optional(),
+    /** Whether the browser that asks is on that computer, and so may. */
+    here: z.boolean(),
   })
   .meta({ id: 'Desktop' });
 
@@ -1280,6 +1282,8 @@ export const BrowserSessionResource = z
     token: z.string(),
     tokenId: z.string(),
     remembered: z.boolean(),
+    /** Whether it is on the office's own computer, and may open files there. */
+    onComputer: z.boolean(),
     /** Whether it is the one that asks. */
     current: z.boolean(),
     createdAt: z.string(),

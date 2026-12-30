@@ -3,10 +3,12 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import { ContextStore } from '@svanschooten/ai-office-core/contexts';
 import { Outcome, Runner } from '../action';
-import { openBrowser } from '../browser';
+import { browserCommand, openBrowser } from '../browser';
 import { CommandContext } from '../context';
 import { UsageError } from '../errors';
+import { UnreachableError } from '../api/client';
 import { startWeb } from '../web-server';
+import { desktopProof } from './file';
 import { startOffice, stayWith } from './office';
 
 const START_WAIT_MS = 20_000;
@@ -69,6 +71,20 @@ interface OpenOptions {
   stay?: boolean;
 }
 
+/**
+ * Lets the browser that opens here open files here too. Without it the page
+ * works all the same, as for a token that may not.
+ */
+async function proofFor(context: CommandContext): Promise<string | undefined> {
+  if (!context.client.isLocal) return undefined;
+  try {
+    return await desktopProof(context);
+  } catch (error) {
+    if (error instanceof UnreachableError) throw error;
+    return undefined;
+  }
+}
+
 async function open(
   context: CommandContext,
   options: OpenOptions
@@ -90,16 +106,26 @@ async function open(
     other !== undefined && !client.isLocal
       ? other
       : await webUrl(context).then(own => other ?? own);
-  const { code, expiresIn } = await client.postAuthSignInLink({
-    remember: options.remember === true,
-  });
-  // After the #, which browsers send to no server and so ends up in no log
-  const link = `${url.replace(/\/$/, '')}/sign-in#code=${code}`;
+  const makeLink = async (proof?: string) => {
+    const { code, expiresIn } = await client.postAuthSignInLink({
+      remember: options.remember === true,
+      proof,
+    });
+    // After the #, which browsers send to no server and so ends up in no log
+    return {
+      link: `${url.replace(/\/$/, '')}/sign-in#code=${code}`,
+      expiresIn,
+    };
+  };
 
   const opened =
     options.print !== true &&
     !context.json &&
-    (await openBrowser(link, environment.env));
+    browserCommand(process.platform, environment.env) !== undefined &&
+    (await openBrowser(
+      (await makeLink(await proofFor(context))).link,
+      environment.env
+    ));
   if (options.stay === true) {
     // Nobody may be there to read a link
     if (!opened) throw new UsageError('No browser could be opened');
@@ -115,6 +141,8 @@ async function open(
       ],
     };
   }
+  // Another one: this may be opened anywhere, so it says nothing of where
+  const { link, expiresIn } = await makeLink();
   context.notice(
     [
       `This link signs you in once, within ${expiresIn} seconds. Give it to nobody.`,

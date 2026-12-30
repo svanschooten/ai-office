@@ -45,6 +45,8 @@ export interface BrowserSession {
   client?: string | undefined;
   /** Whether it lasts for as long as it is used. */
   remembered: boolean;
+  /** Whether it is on the office's own computer, and so may open files there. */
+  onComputer: boolean;
   createdAt: string;
   lastUsedAt: string;
   expiresAt: string;

@@ -40,7 +40,7 @@ export class Authenticator {
   /** A session's ticket ends the stream it opens with that session. */
   readonly tickets: Grants<Grant & { sessionId?: string | undefined }>;
   /** The codes in sign-in links. */
-  readonly links: Grants<Grant & { remember: boolean }>;
+  readonly links: Grants<Grant & { remember: boolean; onComputer: boolean }>;
   private readonly failures: FailureLimiter;
   private readonly known: KnownCredentials;
   /** Connections whose permissions already say who they are. */

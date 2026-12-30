@@ -748,6 +748,66 @@
             }
           }
         }
+      },
+      "patch": {
+        "operationId": "patchAuthSession",
+        "summary": "Say whether this browser is on the office's own computer, and so may open files there",
+        "tags": [
+          "auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "onComputer": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "onComputer"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/auth/sessions": {
@@ -909,6 +969,12 @@
                 "properties": {
                   "remember": {
                     "type": "boolean"
+                  },
+                  "proof": {
+                    "description": "What `POST /desktop/proof` wrote in the office's home, if the browser is opened on the office's own computer. It may then open files there.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
                   }
                 },
                 "additionalProperties": false
@@ -5312,7 +5378,7 @@
                     "maxLength": 4096
                   },
                   "proof": {
-                    "description": "What `POST /desktop/proof` wrote in the office's home. Without it the request is refused.",
+                    "description": "What `POST /desktop/proof` wrote in the office's home. Without it only a browser that is marked as being on the office's computer may.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
@@ -5416,7 +5482,7 @@
                     ]
                   },
                   "proof": {
-                    "description": "What `POST /desktop/proof` wrote in the office's home. Without it the request is refused.",
+                    "description": "What `POST /desktop/proof` wrote in the office's home. Without it only a browser that is marked as being on the office's computer may.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
@@ -5531,7 +5597,7 @@
                     ]
                   },
                   "proof": {
-                    "description": "What `POST /desktop/proof` wrote in the office's home. Without it the request is refused.",
+                    "description": "What `POST /desktop/proof` wrote in the office's home. Without it only a browser that is marked as being on the office's computer may.",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 200
@@ -13034,6 +13100,9 @@
           "remembered": {
             "type": "boolean"
           },
+          "onComputer": {
+            "type": "boolean"
+          },
           "current": {
             "type": "boolean"
           },
@@ -13053,6 +13122,7 @@
           "token",
           "tokenId",
           "remembered",
+          "onComputer",
           "current",
           "createdAt",
           "lastUsedAt",
@@ -13269,11 +13339,15 @@
               "textedit",
               "notepad"
             ]
+          },
+          "here": {
+            "type": "boolean"
           }
         },
         "required": [
           "available",
-          "editors"
+          "editors",
+          "here"
         ],
         "additionalProperties": false
       },

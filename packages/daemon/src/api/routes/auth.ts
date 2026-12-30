@@ -20,7 +20,7 @@ import {
   Success,
   TokenResource,
 } from '../schemas/resources';
-import { IdParams, done, requireProject } from './common';
+import { DesktopProof, IdParams, done, requireProject } from './common';
 import type { ApiDeps } from './deps';
 
 const sessionCookie = (value: string, maxAge: number) =>
@@ -73,6 +73,7 @@ export function authRoutes(deps: ApiDeps): Route[] {
           );
         }
         let remember = body.remember === true;
+        let onComputer = false;
         const principal = await deps.auth.check(
           request.address,
           code === undefined ? 'token' : 'link',
@@ -81,6 +82,7 @@ export function authRoutes(deps: ApiDeps): Route[] {
             if (code === undefined) return deps.auth.tokens.verify(secret);
             const grant = deps.auth.links.take(code);
             remember = grant?.remember === true;
+            onComputer = grant?.onComputer === true;
             return grant === undefined
               ? undefined
               : deps.auth.tokens.live(grant.tokenId);
@@ -89,7 +91,7 @@ export function authRoutes(deps: ApiDeps): Route[] {
         identify(principal);
         const { secret: session } = await deps.auth.sessions.start(
           principal.tokenId,
-          { client: request.headers['user-agent'], remember }
+          { client: request.headers['user-agent'], remember, onComputer }
         );
         // The daemon ends it when unused; the cookie only has to last
         const cookieAge = remember ? MAX_REMEMBERED_SECONDS : SESSION_SECONDS;
@@ -112,6 +114,26 @@ export function authRoutes(deps: ApiDeps): Route[] {
         const session = cookie(request.headers, SESSION_COOKIE);
         if (session !== undefined) await deps.auth.sessions.end(session);
         setHeader('Set-Cookie', sessionCookie('', 0));
+        return done;
+      },
+    }),
+    route({
+      method: 'patch',
+      path: '/auth/session',
+      summary:
+        "Say whether this browser is on the office's own computer, and so may open files there",
+      tag,
+      access: 'admin',
+      body: z.strictObject({ onComputer: z.boolean() }),
+      response: Success,
+      handler: async ({ body, principal: { via, sessionId } }) => {
+        if (via !== 'session' || sessionId === undefined) {
+          throw new ApiError(
+            'forbidden',
+            'Only a browser can say this of itself'
+          );
+        }
+        await deps.auth.sessions.setOnComputer(sessionId, body.onComputer);
         return done;
       },
     }),
@@ -166,6 +188,9 @@ export function authRoutes(deps: ApiDeps): Route[] {
       body: z.strictObject({
         /** Whether the browser it signs in stays so while it is used. */
         remember: z.boolean().optional(),
+        proof: DesktopProof.describe(
+          "What `POST /desktop/proof` wrote in the office's home, if the browser is opened on the office's own computer. It may then open files there."
+        ),
       }),
       status: 201,
       response: z.object({ code: z.string(), expiresIn: z.number() }),
@@ -177,10 +202,14 @@ export function authRoutes(deps: ApiDeps): Route[] {
             'Only a token can make a sign-in link: send `Authorization: Bearer <token>`'
           );
         }
+        if (body.proof !== undefined) {
+          deps.desktopProofs.require(body.proof, principal.tokenId);
+        }
         return {
           code: deps.auth.links.issue({
             tokenId: principal.tokenId,
             remember: body.remember === true,
+            onComputer: body.proof !== undefined,
           }),
           expiresIn: LINK_SECONDS,
         };

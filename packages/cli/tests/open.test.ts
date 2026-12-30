@@ -25,7 +25,9 @@ beforeEach(async () => {
       ? { body: { status: 'ok' } }
       : route === 'POST /auth/sign-in-link'
         ? { status: 201, body: { code: 'c0de', expiresIn: 60 } }
-        : { status: 404, body: { error: { code: 'not_found', message: '' } } }
+        : route === 'POST /desktop/proof'
+          ? { status: 201, body: { expiresIn: 30 } }
+          : { status: 404, body: { error: { code: 'not_found', message: '' } } }
   );
 });
 afterEach(async () => {
@@ -57,6 +59,22 @@ describe.skipIf(process.platform !== 'linux')('open', () => {
     expect(seen()).toBe(LINK);
     expect(out).toContain(`Opened ${WEB}`);
     expect(out).not.toContain('c0de');
+  });
+
+  it('shows the office that its browser is on this computer', async () => {
+    fs.writeFileSync(path.join(home, 'desktop-proof'), 'pr00f\n');
+    const { PATH } = opener('xdg-open', 3);
+    await open([], { PATH, DISPLAY: ':0' });
+    // It didn't open, and the link that is printed can be opened anywhere
+    expect(api.asked.filter(a => a.startsWith('POST'))).toEqual([
+      'POST /desktop/proof',
+      'POST /auth/sign-in-link {"remember":false,"proof":"pr00f"}',
+      'POST /auth/sign-in-link {"remember":false}',
+    ]);
+    api.asked.length = 0;
+    await open(['--print'], { PATH, DISPLAY: ':0' });
+    await open([], { PATH, DISPLAY: ':0', SSH_TTY: '/dev/pts/1' });
+    expect(api.asked.join()).not.toContain('proof');
   });
 
   it("opens Windows's browser from WSL", async () => {

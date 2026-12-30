@@ -5,6 +5,7 @@ import { keys } from '@/api/keys';
 import { useBrowserSessions } from '@/api/settings';
 import ActionDialog from '@/components/ActionDialog.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
+import OnThisComputer from '@/components/OnThisComputer.vue';
 import RelTime from '@/components/RelTime.vue';
 import { dateTime } from '@/lib/format';
 import { useQueryClient } from '@tanstack/vue-query';
@@ -40,6 +41,7 @@ async function end(id: string) {
               {{ s.browser }}
               <span v-if="s.current" class="badge tone-accent">this one</span>
               <span v-if="s.remembered" class="badge tone-muted">remembered</span>
+              <span v-if="s.onComputer" class="badge tone-muted" title="It may open files on the office's own computer">opens files</span>
             </td>
             <td>{{ s.token }}</td>
             <td><RelTime :at="s.createdAt" /></td>
@@ -60,6 +62,7 @@ async function end(id: string) {
       </table>
     </div>
     <p v-if="sessions.data.value?.length === 0" class="empty">No browser is signed in.</p>
+    <OnThisComputer />
   </section>
 </template>
 

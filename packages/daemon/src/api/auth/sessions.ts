@@ -32,7 +32,12 @@ export class Sessions {
     {
       client,
       remember = false,
-    }: { client?: string | undefined; remember?: boolean | undefined } = {}
+      onComputer = false,
+    }: {
+      client?: string | undefined;
+      remember?: boolean | undefined;
+      onComputer?: boolean | undefined;
+    } = {}
   ): Promise<BrowserSession & { secret: string }> {
     const now = this.now();
     const at = new Date(now).toISOString();
@@ -45,6 +50,7 @@ export class Sessions {
       // Whoever signs in chooses it, and a terminal may show it
       client: client?.replace(/[^\x20-\x7e]/g, '?').slice(0, MAX_CLIENT),
       remembered: remember,
+      onComputer,
       createdAt: at,
       lastUsedAt: at,
       expiresAt: remember
@@ -68,6 +74,16 @@ export class Sessions {
   async lasts(id: string): Promise<boolean> {
     const found = await this.repository.get(id);
     return found !== undefined && this.isLive(found);
+  }
+
+  /** Whether the session with this id is on the office's own computer. */
+  async isOnComputer(id: string): Promise<boolean> {
+    const found = await this.repository.get(id);
+    return found !== undefined && this.isLive(found) && found.onComputer;
+  }
+
+  setOnComputer(id: string, onComputer: boolean): Promise<void> {
+    return this.repository.setOnComputer(id, onComputer);
   }
 
   /** Those that still last; the token of one may have ended. */

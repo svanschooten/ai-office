@@ -13,6 +13,7 @@ function describeSession(session: BrowserSession): string {
     session.id,
     session.browser,
     `token ${session.token}`,
+    ...(session.onComputer ? ["on the office's computer"] : []),
     `since ${at(session.createdAt)}`,
     `last used ${at(session.lastUsedAt)}`,
     `${session.remembered ? 'remembered until' : 'until'} ${at(session.expiresAt)}`,

@@ -28,7 +28,11 @@ beforeEach(async () => {
       ceo: {
         projects: { getProject: () => ({ id: 'p1', rootDirectory: '/site' }) },
       } as never,
-      desktop: { show, edit } as never,
+      desktop: {
+        show,
+        edit,
+        state: async () => ({ available: true, editors: [] }),
+      } as never,
       desktopProofs: new DesktopProofs(home, () => now),
     }),
     {}
@@ -123,4 +127,83 @@ it('takes no program or path of the caller', async () => {
     200
   );
   expect(show).toHaveBeenCalledWith('/site', undefined);
+});
+
+/** Sign a browser in; what it can then ask. */
+async function browser(by: object) {
+  const login = await fetch(`${url}/auth/session`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(by),
+  });
+  expect(login.status).toBe(201);
+  const headers = {
+    cookie: login.headers.get('set-cookie')!.split(';')[0]!,
+    'x-requested-with': 'test',
+    'content-type': 'application/json',
+  };
+  const ask = async (method: string, at: string, body?: object) => {
+    const answer = await fetch(`${url}${at}`, {
+      method,
+      headers,
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    return { status: answer.status, body: (await answer.json()) as any };
+  };
+  return {
+    ask,
+    here: async () => (await ask('GET', '/desktop')).body.here as boolean,
+    open: async () =>
+      (await ask('POST', '/projects/p1/files/edit', { path: 'a.md' })).status,
+  };
+}
+const link = async (body: object) => {
+  const answer = await post('/auth/sign-in-link', body);
+  return {
+    status: answer.status,
+    code: (JSON.parse(answer.text) as { code?: string }).code!,
+  };
+};
+
+it('lets a browser open files that a link with a proof signed in', async () => {
+  const marked = await browser({
+    code: (await link({ proof: await proof() })).code,
+  });
+  expect(await marked.here()).toBe(true);
+  expect(await marked.open()).toBe(200);
+  expect(await marked.open()).toBe(200);
+
+  // As through a tunnel: the same address and the same rights
+  const others = [
+    await browser({ code: (await link({})).code }),
+    await browser({ token: secrets.admin }),
+  ];
+  for (const other of others) {
+    expect(await other.here()).toBe(false);
+    expect(await other.open()).toBe(403);
+  }
+  expect((await link({ proof: 'guess' })).status).toBe(403);
+  expect(edit).toHaveBeenCalledTimes(2);
+});
+
+it('lets a browser say so itself, and take it back', async () => {
+  const mine = await browser({ token: secrets.admin });
+  const say = (who: typeof mine, onComputer: boolean) =>
+    who.ask('PATCH', '/auth/session', { onComputer });
+  expect((await say(mine, true)).status).toBe(200);
+  expect(await mine.open()).toBe(200);
+  const listed = await mine.ask('GET', '/auth/sessions');
+  expect(listed.body.items).toMatchObject([{ onComputer: true }]);
+  await say(mine, false);
+  expect(await mine.open()).toBe(403);
+
+  const approver = await browser({ token: secrets.approver });
+  expect((await say(approver, true)).status).toBe(403);
+  // A token is no browser
+  const answer = await fetch(`${url}/auth/session`, {
+    method: 'PATCH',
+    headers: { ...bearer(secrets.admin), 'content-type': 'application/json' },
+    body: '{"onComputer":true}',
+  });
+  expect(answer.status).toBe(403);
 });

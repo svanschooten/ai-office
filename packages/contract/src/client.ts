@@ -217,6 +217,7 @@ export type BrowserSession = {
   token: string;
   tokenId: string;
   remembered: boolean;
+  onComputer: boolean;
   current: boolean;
   createdAt: string;
   lastUsedAt: string;
@@ -296,6 +297,7 @@ export type Desktop = {
     | 'textedit'
     | 'notepad'
     | undefined;
+  here: boolean;
 };
 
 export type Diagnosis = {
@@ -1719,6 +1721,12 @@ export type PostAuthSessionResponse = {
 
 export type DeleteAuthSessionResponse = Success;
 
+export type PatchAuthSessionBody = {
+  onComputer: boolean;
+};
+
+export type PatchAuthSessionResponse = Success;
+
 export type GetAuthSessionsQuery = {
   cursor?: string | undefined;
   limit?: number | undefined;
@@ -1733,6 +1741,8 @@ export type DeleteAuthSessionsByIdResponse = Success;
 
 export type PostAuthSignInLinkBody = {
   remember?: boolean | undefined;
+  /** What `POST /desktop/proof` wrote in the office's home, if the browser is opened on the office's own computer. It may then open files there. */
+  proof?: string | undefined;
 };
 
 export type PostAuthSignInLinkResponse = {
@@ -2101,7 +2111,7 @@ export type PostDesktopProofResponse = {
 
 export type PostProjectsByIdFilesShowBody = {
   path?: string | undefined;
-  /** What `POST /desktop/proof` wrote in the office's home. Without it the request is refused. */
+  /** What `POST /desktop/proof` wrote in the office's home. Without it only a browser that is marked as being on the office's computer may. */
   proof?: string | undefined;
 };
 
@@ -2125,7 +2135,7 @@ export type PostProjectsByIdFilesEditBody = {
     | 'textedit'
     | 'notepad'
     | undefined;
-  /** What `POST /desktop/proof` wrote in the office's home. Without it the request is refused. */
+  /** What `POST /desktop/proof` wrote in the office's home. Without it only a browser that is marked as being on the office's computer may. */
   proof?: string | undefined;
 };
 
@@ -2151,7 +2161,7 @@ export type PostProjectsByIdChangesEditBody = {
     | 'textedit'
     | 'notepad'
     | undefined;
-  /** What `POST /desktop/proof` wrote in the office's home. Without it the request is refused. */
+  /** What `POST /desktop/proof` wrote in the office's home. Without it only a browser that is marked as being on the office's computer may. */
   proof?: string | undefined;
 };
 
@@ -3111,6 +3121,18 @@ export abstract class ApiClient extends ApiTransport {
     options: RequestOptions = {}
   ): Promise<DeleteAuthSessionResponse> {
     return this.request('DELETE', `/auth/session`, {
+      ...options,
+      route: '/auth/session',
+    });
+  }
+
+  /** Say whether this browser is on the office's own computer, and so may open files there */
+  patchAuthSession(
+    body: PatchAuthSessionBody,
+    options: RequestOptions = {}
+  ): Promise<PatchAuthSessionResponse> {
+    return this.request('PATCH', `/auth/session`, {
+      body,
       ...options,
       route: '/auth/session',
     });
