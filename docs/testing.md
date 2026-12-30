@@ -60,6 +60,8 @@ A rule without `after_tool` never answers the step that follows a tool result.
 
 `tests/docs/roadmap.test.ts` fails on a link, in any Markdown file, to a file or heading that isn't in the repository.
 
+A pull request that changes only documents runs a short job in CI, `docs`, and not the full tests. A test that reads a document belongs in it: add it to `npm run test:docs`.
+
 ### When a document gets long
 
 On a pull request, CI warns when a change makes a document longer than its number of words in `scripts/docs-size.json`. It never fails. The same on your computer, compared with `origin/master`: `npm run check:docs-size`.

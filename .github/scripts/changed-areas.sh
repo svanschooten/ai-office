@@ -3,9 +3,11 @@
 # lines for $GITHUB_OUTPUT, so that CI runs only what is relevant.
 #
 #   node  the daemon, the CLI and what they share: packages/, scripts/, tests/,
-#         the root build and test configuration, the Dockerfile and docs/, the
-#         web UI's server, which the CLI starts, and every Markdown file,
-#         whose links and length are checked
+#         the root build and test configuration, the Dockerfile, and the web
+#         UI's server, which the CLI starts
+#   docs  what people read: docs/, skills/, the Markdown in design/ and at the
+#         root, and the README of each package. Not other Markdown, such as the
+#         templates in packages/core: the office works with those
 #   web   clients/web (the web UI), the contract it builds on and the design
 #         tokens it takes its styles from
 #   results  benchmarks/, the benchmark results others share
@@ -22,9 +24,13 @@ else
   changed="$(git diff --name-only "$(git merge-base "$base" HEAD)" HEAD)"
 fi
 
-matches() { grep -Eq "$1" <<<"$changed"; }
+documents='^(docs/|skills/|design/[^/]+\.md$|[^/]+\.md$|(packages/[^/]+|clients/web)/README\.md$)'
+code="$(grep -Ev "$documents" <<<"$changed" || true)"
+
+matches() { grep -Eq "$1" <<<"$code"; }
 
 node=false
+docs=false
 web=false
 results=false
 if [ "$event" = pull_request ] && matches '^benchmarks/'; then
@@ -32,9 +38,13 @@ if [ "$event" = pull_request ] && matches '^benchmarks/'; then
 fi
 if [ "$changed" = "*" ] || matches '^\.github/(workflows|scripts)/'; then
   node=true
+  docs=true
   web=true
 else
-  if matches '^(packages/|clients/web/(server/|package\.json$)|scripts/|tests/|docs/|package(-lock)?\.json$|tsconfig.*\.json$|vitest.*\.ts$|eslint\.config\.mjs$|\.prettierrc|\.fallowrc|Dockerfile$|\.dockerignore$|.*\.md$)'; then
+  if grep -Eq "$documents" <<<"$changed"; then
+    docs=true
+  fi
+  if matches '^(packages/|clients/web/(server/|package\.json$)|scripts/|tests/|package(-lock)?\.json$|tsconfig.*\.json$|vitest.*\.ts$|eslint\.config\.mjs$|\.prettierrc|\.fallowrc|Dockerfile$|\.dockerignore$)'; then
     node=true
   fi
   # The web UI builds on the contract package
@@ -44,5 +54,6 @@ else
 fi
 
 echo "node=$node"
+echo "docs=$docs"
 echo "web=$web"
 echo "results=$results"

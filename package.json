@@ -23,6 +23,7 @@
     "test:clean": "rm -rf test-data coverage",
     "test:watch": "vitest --watch",
     "test:coverage": "vitest --coverage",
+    "test:docs": "vitest run tests/docs tests/packages.test.ts packages/core/tests/config/docs-examples.test.ts packages/daemon/tests/api/stream.test.ts",
     "test:e2e": "npm run build && vitest --config vitest.e2e.config.ts",
     "test:smoke": "npm run build && vitest --config vitest.smoke.config.ts",
     "eval": "npm run build && vitest --config vitest.eval.config.ts",

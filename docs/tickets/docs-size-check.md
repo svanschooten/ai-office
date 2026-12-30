@@ -26,8 +26,9 @@ Decided along the way:
 - Only a document that the change made longer gets a warning. Otherwise every pull request
   would warn about what somebody else wrote.
 - `docs/benchmarks.md` is generated too, and changelogs grow by nature: both are left out.
-- A change to any Markdown file now runs the job with these checks. Before, one to `design/`,
-  `skills/` or `clients/web/README.md` didn't.
+- A change to only documents runs a short job in CI, `docs`, in place of the full tests
+  (2026-12-30). It has the checks that read them: length, links, commands, examples, the
+  references, the tutorial and the skill.
 
 It comes after the [first cleanup](docs-cleanup.md), so that the numbers start from short
 documents. A script measures length; whether a text is still of use is for the cleanup.
