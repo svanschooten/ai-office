@@ -31,7 +31,7 @@ M = []
 def m(id, file, old, new, count=1):
     M.append((id, file, old, new, count))
 G='packages/core/src/fs-guard.ts'
-m('010 prefix containment', G, "  const rel = path.relative(root, target);\n  return (", "  const rel = path.relative(root, target);\n  return target.startsWith(root) || (")
+m('010 prefix containment', 'packages/core/src/git-folders.ts', "  const rel = path.relative(folder, target);\n  return (", "  const rel = path.relative(folder, target);\n  return target.startsWith(folder) || (")
 m('010 no symlink resolution', G, "  const real = realpathLenient(target);", "  const real = target;")
 m('010 dangling symlink', G, "      if (isDangling) {", "      if (isDangling && false) {")
 m('010 hard link', G, "if (stat.nlink > 1) {", "if (stat.nlink > 99) {")
@@ -54,6 +54,10 @@ m('012 leftover containers kept', 'packages/daemon/src/runtime/execution/service
 m('012 no limit on protected paths', 'packages/daemon/src/runtime/execution/protected-paths.ts', "if (found.length > MAX_MOUNTS || pathBytes > MAX_MOUNTED_PATH_BYTES) {", "if (false) {")
 # Code can take the right to read a folder away, and open its files by name
 m('010 unreadable folder skipped', 'packages/daemon/src/runtime/execution/protected-paths.ts', "if (error.code === 'ENOENT') return;", "return;")
+m('010 git folder of another name writable', G, "if (isInGitFolder(fs.realpathSync(root), target)) {", "if (false) {")
+m('010 git folder of another name writable in the sandbox', 'packages/daemon/src/runtime/execution/protected-paths.ts', "      mountLate(inProject.split(path.sep).join('/'), mode);\n", "")
+m('010 linked secrets readable', 'packages/daemon/src/runtime/execution/protected-paths.ts', "  for (const rel of toHide) mountLate(rel, 'hidden');\n", "")
+m('010 link named .git let through', 'packages/daemon/src/runtime/execution/protected-paths.ts', "      refuseLink(rel);\n", "")
 m('010 position forbidden paths', G, "      ...(policy.forbiddenPaths ?? []),\n", "")
 m('010 extensions', G, "if (!allowed.includes(path.extname(real).toLowerCase())) {", "if (false) {")
 m('010 write size', G, "  if (bytes > maxFile) {", "  if (false) {")
