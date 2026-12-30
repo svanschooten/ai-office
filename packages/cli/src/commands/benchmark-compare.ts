@@ -48,7 +48,7 @@ async function compare(
   }
   const { name, what } = BENCHMARK_TEST_INFO[pair.test];
   const lines = [chalk.bold(name), what];
-  if (save !== undefined) await saveBoth(context, pair, save);
+  const short = save === undefined ? [] : await saveBoth(context, pair, save);
   for (const side of SIDES) {
     lines.push('', chalk.bold(side.toUpperCase()));
     if (save !== undefined) {
@@ -69,8 +69,10 @@ async function compare(
         chalk.dim(`  ${printable(file.path)}`),
         ...text.slice(0, MAX_LINES).map(line => `  ${line}`.trimEnd())
       );
-      if (text.length > MAX_LINES || cut === true) {
-        lines.push(chalk.dim('  … the rest with --save'));
+      if (text.length > MAX_LINES) {
+        lines.push(chalk.dim('  … more with --save'));
+      } else if (cut === true) {
+        lines.push(chalk.dim('  … only the start of this file is shown'));
       }
     }
   }
@@ -78,18 +80,24 @@ async function compare(
     data: pair,
     text: [
       ...lines,
+      ...(short.length === 0
+        ? []
+        : ['', 'Too large, so only the start of these was saved:']),
+      ...short.map(file => `  ${printable(file)}`),
       '',
       `Which is better? ai-office benchmark verdict ${pair.id} <${VERDICTS.join('|')}>`,
     ],
   };
 }
 
+/** Says of which files it saved only the start. */
 async function saveBoth(
   { client }: CommandContext,
   pair: { id: string; a: { path: string }[]; b: { path: string }[] },
   folder: string
-): Promise<void> {
+): Promise<string[]> {
   const root = path.resolve(folder);
+  const short: string[] = [];
   if (fs.existsSync(root) && fs.readdirSync(root).length > 0) {
     throw new UsageError(`${root} is not empty: give a new folder`);
   }
@@ -102,14 +110,17 @@ async function saveBoth(
       if (!to.startsWith(below + path.sep)) {
         throw new Error(`Not a file name: ${printable(file.path)}`);
       }
-      const { kind, content } = await client.getBenchmarkComparisonsByIdFile(
-        pair.id,
-        { side, path: file.path }
-      );
+      const { kind, content, cut } =
+        await client.getBenchmarkComparisonsByIdFile(pair.id, {
+          side,
+          path: file.path,
+        });
+      if (cut === true) short.push(to);
       fs.mkdirSync(path.dirname(to), { recursive: true });
       fs.writeFileSync(to, content, kind === 'picture' ? 'base64' : 'utf8');
     }
   }
+  return short;
 }
 
 async function verdict(
