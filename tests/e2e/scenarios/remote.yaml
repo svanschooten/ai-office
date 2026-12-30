@@ -54,3 +54,14 @@ rules:
     times: 4
     reply:
       latency_ms: 600000
+  # A small job that sends twice through a connection, which asks
+  - name: greet
+    agent: capable assistant
+    match: Greet the team
+    times: 1
+    reply:
+      tools:
+        - name: desk__send
+          args: { text: Hello }
+        - name: desk__send
+          args: { text: Goodbye }

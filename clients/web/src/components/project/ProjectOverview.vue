@@ -12,11 +12,13 @@ import StaffRequestCard from '@/components/StaffRequestCard.vue';
 import ProjectMemory from '@/components/memory/ProjectMemory.vue';
 import BudgetForm from '@/components/project/BudgetForm.vue';
 import JobHelp from '@/components/project/JobHelp.vue';
+import ConnectionCallCard from '@/components/connections/ConnectionCallCard.vue';
 import PlanPanel from '@/components/project/PlanPanel.vue';
 import ProjectCheckpoints from '@/components/project/ProjectCheckpoints.vue';
 import ProjectResult from '@/components/project/ProjectResult.vue';
 import ProjectQuestions from '@/components/project/ProjectQuestions.vue';
 import TeamProposalPanel from '@/components/project/TeamProposalPanel.vue';
+import { useCallCards } from '@/lib/connection-calls';
 import { cost, tokens } from '@/lib/format';
 import { PLANNED } from '@/lib/states';
 import { nameIn, type Teammate } from '@/lib/team';
@@ -31,6 +33,7 @@ const props = defineProps<{
 
 const staff = usePendingStaff(() => props.project.id);
 const usage = useUsage(() => props.project.id);
+const calls = useCallCards(call => call.projectId === props.project.id);
 const nameOf = (worker: string) => nameIn(props.team, worker);
 </script>
 
@@ -44,6 +47,7 @@ const nameOf = (worker: string) => nameIn(props.team, worker);
       <JobHelp v-if="project.kind === 'job'" class="panel" :project="project" stopped />
       <TeamProposalPanel v-if="project.status === 'proposed'" :project-id="project.id" />
       <StaffRequestCard v-for="request in staff.data.value ?? []" :key="request.id" :request="request" />
+      <ConnectionCallCard v-for="id in calls.ids.value" :id="id" :key="id" hideable @hide="calls.hide(id)" />
       <ProjectCheckpoints v-if="project.kind !== 'job' && project.status !== 'awaiting_plan_approval'" :project="project" />
       <PlanPanel
         v-if="project.kind !== 'job' && PLANNED.includes(project.status)"

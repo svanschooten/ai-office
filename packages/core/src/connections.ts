@@ -4,6 +4,21 @@
  */
 import type { TextRule } from './text-rule';
 
+/** Where the user makes a Google client of their own, in one page. */
+export const GOOGLE_SETUP_URL =
+  'https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=desktop&isAgent=true';
+
+/** One that signs in with Google in place of taking a key. */
+const google = (name: string, url: string) =>
+  ({
+    name,
+    url,
+    auth: 'google',
+    env: '',
+    keysUrl: GOOGLE_SETUP_URL,
+    keyAdvice: 'You sign in with Google, with a client of your own.',
+  }) as const;
+
 /** Services the office knows the address of. */
 export const CONNECTION_SERVICES = {
   github: {
@@ -28,6 +43,11 @@ export const CONNECTION_SERVICES = {
     keyAdvice:
       'Make a fine-grained token with "MCP tool: Execute" and only the rights it needs: to read, unless you want it to send. GitLab refuses the older kind here.',
   },
+  gmail: google('Gmail', 'https://gmailmcp.googleapis.com/mcp/v1'),
+  'google-calendar': google(
+    'Google Calendar',
+    'https://calendarmcp.googleapis.com/mcp/v1'
+  ),
 } as const;
 export const CONNECTION_SERVICE_IDS = Object.keys(
   CONNECTION_SERVICES
@@ -77,7 +97,9 @@ export interface Connection {
   url: string;
   /** Its address may be of this computer or the local network. */
   local: boolean;
-  keySource: 'env' | 'secret' | 'none';
+  keySource: 'env' | 'secret' | 'sign-in' | 'none';
+  /** Signed in with Google: whether it may also send and change. */
+  sending?: boolean | undefined;
   /** The variable its key is read from. */
   keyEnv?: string | undefined;
   /** What went wrong the last time, until it works again. */
@@ -143,6 +165,37 @@ export interface Outgoing {
   target: string;
   /** The arguments of a call, as they were sent. */
   sent?: Record<string, unknown> | undefined;
+}
+
+/** Start a sign-in with Google: for a new connection, or one again. */
+export interface SignInStart {
+  id: string;
+  /** For a new connection; left out to sign in again. */
+  service?: ConnectionServiceId | undefined;
+  /** Also send and change; else what it had, or only read. */
+  sending?: boolean | undefined;
+  /** The user's Google client; left out when the office has it. */
+  clientId?: string | undefined;
+  clientSecret?: string | undefined;
+}
+
+export interface SignInState {
+  id: string;
+  state: 'waiting' | 'done' | 'failed';
+  /** Why it failed, for the user. */
+  problem?: string | undefined;
+  /** Rights that were asked and not given. */
+  missing?: string[] | undefined;
+}
+
+export interface SignInService {
+  /** The address at Google to open. */
+  start(sign: SignInStart): Promise<{ id: string; address: string }>;
+  status(id: string): SignInState;
+  /** With the address of the page that didn't load. */
+  finish(id: string, address: string): Promise<SignInState>;
+  hasClient(): boolean;
+  forgetClient(): void;
 }
 
 /** Most calls of one worker that can wait for the user. */

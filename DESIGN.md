@@ -2029,6 +2029,9 @@ tools is untrusted, and that a client should show the user what it sends.
   out of errors and logs.
 - Signing in with a browser (OAuth) is for services that take no key. The office then keeps
   the token the same way, and asks for no more rights than the tools that are on need.
+  With Google all tools are still off when you sign in, so you say then whether it may only
+  read, the default, or also send and change. You make the Google client yourself; the office
+  has none of its own. It listens on `127.0.0.1` for the answer, only while you sign in.
 - Give a key that can only read, where the service has those. It is the one limit that holds
   whatever the office or the model does wrong, and the office says so when you add one.
 

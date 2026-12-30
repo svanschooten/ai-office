@@ -61,6 +61,10 @@ import { findSearchKey } from '@svanschooten/ai-office-core/config/web-search';
 import { WebSearch } from './tools/web-search';
 import { mcpClient } from './tools/mcp-client';
 import { Connections, type McpCaller } from './runtime/connections';
+import { GoogleApi } from './runtime/google/api';
+import { googlePost } from './tools/google-post';
+import { SignInKeeper } from './runtime/google/keeper';
+import { GoogleSignIn } from './runtime/google/sign-in';
 import { CEOWorker } from './agents/ceo/agent';
 import { liveSettingsOf } from './agents/worker/spawner';
 import type { ExecutionService } from './runtime/execution/service';
@@ -101,6 +105,8 @@ export interface CreateOfficeOptions {
   execution?: ExecutionService;
   /** Talks to the servers of connections. */
   mcpClient?: McpCaller;
+  /** Talks to Google for sign-ins; only for tests, never a setting. */
+  google?: GoogleApi;
   messageBus?: MessageBus;
   models?: ModelResolver;
   /**
@@ -330,7 +336,17 @@ export function createOffice(
       ),
     onWorking: () => closeNotices('webSearch'),
   });
+  const tellConnection = (
+    notice: UserNotice & { metadata: { connection: string } }
+  ) => void notifyUserUnlessOpen(database.messages, notice, 'connection');
+  const google = options.google ?? new GoogleApi(googlePost);
+  const signInKeeper = new SignInKeeper({
+    secrets: config.secrets,
+    google,
+    notify: tellConnection,
+  });
   const connections = new Connections({
+    signIns: signInKeeper,
     store: database.connections,
     secrets: config.secrets,
     client: options.mcpClient ?? mcpClient,
@@ -350,8 +366,7 @@ export function createOffice(
         ]),
       ].sort();
     },
-    notify: notice =>
-      void notifyUserUnlessOpen(database.messages, notice, 'connection'),
+    notify: tellConnection,
     settled: id => void closeNotices('connection', id),
     calls: {
       store: database.connectionCalls,
@@ -411,6 +426,12 @@ export function createOffice(
     } else if (event.type === 'project.deleted') {
       await connections.calls.sweep();
     }
+  });
+  const signIns = new GoogleSignIn({
+    secrets: config.secrets,
+    google,
+    keeper: signInKeeper,
+    connections,
   });
   const ceo = new CEOWorker({
     office,
@@ -769,6 +790,7 @@ export function createOffice(
       ['close the scheduler', () => scheduler.close()],
       ['remove endpoint.json', () => removeEndpoint(paths.home, process.pid)],
       ['close the API', () => api.close()],
+      ['stop waiting for sign-ins', () => signIns.close()],
       ['close the office', () => office.close()],
       ['close the embeddings', () => embeddings.close?.()],
       ['close the model calls', () => modelCalls.close()],
@@ -828,6 +850,7 @@ export function createOffice(
       messageTemplates,
       settings: reloader,
       connections,
+      signIns,
       webSearch,
       secrets: config.secrets,
       keyVariablesFile: paths.keyVariablesFile,

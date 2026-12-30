@@ -3509,6 +3509,10 @@ Commands:
                                      also in a sandbox
   log <project>                      Show what workers sent to connections and the web
                                      since the project had a connection
+  sign-in [options] <name>           Sign in with Google again; its tools and projects
+                                     stay
+  forget-google                      Forget your Google client; connections that are there
+                                     go on
 
 Examples:
   $ ai-office connection add github --api-key -
@@ -3522,24 +3526,32 @@ Usage: ai-office connection add [options] <name>
 Add a service and read its tools, which are all off
 
 Arguments:
-  name                  github, gitlab, or a name of your own with --url
+  name                      github, gitlab, gmail, google-calendar, or a name of your own
+                            with --url
 
 Options:
-  --url <address>       The address of an MCP server
-  --local               Allow an address of the office's computer or your own network
-  --sending             For github: with the tools that send too
-  --api-key <key>       The key, kept in secrets.yaml for your user alone; - reads it from
-                        stdin, which keeps it out of your shell history
-  --api-key-env <name>  Or the environment variable the daemon reads the key from; one
-                        that isn't the service's own must be listed in
-                        config/api-key-variables.txt where the daemon runs
-  -h, --help            display help for command
+  --url <address>           The address of an MCP server
+  --local                   Allow an address of the office's computer or your own network
+  --api-key <key>           The key, kept in secrets.yaml for your user alone; - reads it
+                            from stdin, which keeps it out of your shell history
+  --api-key-env <name>      Or the environment variable the daemon reads the key from; one
+                            that isn't the service's own must be listed in
+                            config/api-key-variables.txt where the daemon runs
+  --client-id <id>          Google: the ID of your own client
+  --client-secret <secret>  Google: its secret; - reads it from stdin, which keeps it out
+                            of your shell history
+  --sending                 For github, gmail and google-calendar: also with what sends
+                            and changes
+  --no-wait                 Google: show the address and don't wait
+  -h, --help                display help for command
 
 Examples:
   $ ai-office connection add github --api-key -
   $ ai-office connection add github --sending --api-key -
   $ ai-office connection add gitlab --api-key-env GITLAB_TOKEN
   $ ai-office connection add notes --url http://192.168.1.20:8080/mcp --local
+  $ ai-office connection add gmail
+  $ ai-office connection add google-calendar --sending
 ```
 
 ## ai-office connection list
@@ -3830,6 +3842,44 @@ Options:
 
 Examples:
   $ ai-office connection log <id>
+```
+
+## ai-office connection sign-in
+
+```text
+Usage: ai-office connection sign-in [options] <name>
+
+Sign in with Google again; its tools and projects stay
+
+Arguments:
+  name                      The connection
+
+Options:
+  --address <address>       Finish with the address of the page that didn't load
+  --client-id <id>          Google: the ID of your own client
+  --client-secret <secret>  Google: its secret; - reads it from stdin, which keeps it out
+                            of your shell history
+  --sending                 For github, gmail and google-calendar: also with what sends
+                            and changes
+  --no-wait                 Google: show the address and don't wait
+  -h, --help                display help for command
+
+Examples:
+  $ ai-office connection sign-in gmail
+```
+
+## ai-office connection forget-google
+
+```text
+Usage: ai-office connection forget-google [options]
+
+Forget your Google client; connections that are there go on
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office connection forget-google
 ```
 
 ## ai-office token

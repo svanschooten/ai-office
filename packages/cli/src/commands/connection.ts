@@ -19,6 +19,14 @@ import type { CommandContext } from '../context';
 import { UsageError } from '../errors';
 import { excerpt, printable, printableText, table } from '../format';
 import { describeGrants } from './outside';
+import {
+  addSignedIn,
+  addedText,
+  readers,
+  registerSignInCommands,
+  signInOptions,
+  type SignInOptions,
+} from './connection-sign-in';
 
 interface KeyOptions {
   apiKey?: string;
@@ -66,10 +74,6 @@ const withKey = (command: Command) =>
 
 const isOn = (tool: ConnectionTool) => tool.state === 'on';
 
-/** The tools that say they read, to turn on together. */
-const readers = ({ tools }: Connection) =>
-  tools.filter(t => t.claim === 'reads' && t.state !== 'gone' && !isOn(t));
-
 /** All of the schema: a model reads each text in it, and any can steer it. */
 function argumentsOf({
   inputSchema,
@@ -105,17 +109,19 @@ export function describeTool(tool: ConnectionTool): string[] {
   ];
 }
 
-const keyText = ({ keySource, keyEnv }: Connection) =>
-  keySource === 'none'
-    ? 'no key'
-    : keySource === 'env'
-      ? `key from $${keyEnv ?? ''}`
-      : 'key from secrets.yaml';
+const keyText = ({ keySource, keyEnv, sending }: Connection) =>
+  keySource === 'sign-in'
+    ? `signed in with Google${sending === true ? ', may send and change' : ''}`
+    : keySource === 'none'
+      ? 'no key'
+      : keySource === 'env'
+        ? `key from $${keyEnv ?? ''}`
+        : 'key from secrets.yaml';
 
-async function add(
+export async function add(
   context: CommandContext,
   id: string,
-  options: KeyOptions & { url?: string; local?: boolean; sending?: boolean }
+  options: KeyOptions & { url?: string; local?: boolean } & SignInOptions
 ): Promise<Outcome> {
   const service = CONNECTION_SERVICE_IDS.find(s => s === id);
   if (options.url === undefined && service === undefined) {
@@ -132,6 +138,14 @@ async function add(
     options.url === undefined && service !== undefined
       ? CONNECTION_SERVICES[service]
       : undefined;
+  if (known !== undefined && 'auth' in known) {
+    if (options.apiKey !== undefined || options.apiKeyEnv !== undefined) {
+      throw new UsageError(
+        `${known.name} takes no key: you sign in. Run: ai-office connection add ${id}`
+      );
+    }
+    return addSignedIn(context, id, options);
+  }
   if (
     known !== undefined &&
     options.apiKey === undefined &&
@@ -148,19 +162,7 @@ async function add(
     local: options.local,
     ...(await keyOf(context, options)),
   });
-  const reading = readers(data).length;
-  return {
-    data,
-    text: [
-      chalk.green(
-        `Added ${data.id}: ${data.tools.length} tools, all off. ${reading} of them say they only read.`
-      ),
-      `Look at them with: ai-office connection show ${data.id}`,
-      `Turn on what you want with: ai-office connection allow ${data.id} <tool>...`,
-      'Then give it to a project with: ai-office connection give <project> ' +
-        data.id,
-    ],
-  };
+  return { data, text: addedText(data) };
 }
 
 async function list(context: CommandContext): Promise<Outcome> {
@@ -385,6 +387,35 @@ async function log(context: CommandContext, project: string): Promise<Outcome> {
   };
 }
 
+async function removeConnection(
+  context: CommandContext,
+  id: string
+): Promise<Outcome> {
+  const { keySource } = await context.client.getConnectionsById(id);
+  const data = await context.client.deleteConnectionsById(id);
+  if (keySource !== 'sign-in') {
+    return {
+      data,
+      text: chalk.green(
+        `Removed ${id}. Withdraw the key at the service too, if nothing else uses it.`
+      ),
+    };
+  }
+  const left = await allPages(query => context.client.getConnections(query));
+  return {
+    data,
+    text: [
+      chalk.green(`Removed ${id}.`),
+      'You can withdraw its access at https://myaccount.google.com/connections',
+      ...(left.some(c => c.keySource === 'sign-in')
+        ? []
+        : [
+            'The office still has your Google client. To forget it: ai-office connection forget-google',
+          ]),
+    ],
+  };
+}
+
 /** All that a call sends, with nothing hidden in it. */
 function describeCall(call: ConnectionCall): string[] {
   return [
@@ -495,20 +526,21 @@ export function registerConnectionCommands(program: Command, run: Runner) {
       'Let workers use a service such as GitHub, through MCP: tools you turn on, in projects you choose'
     );
 
-  withKey(
-    connection
-      .command('add')
-      .description('Add a service and read its tools, which are all off')
-      .argument(
-        '<name>',
-        `${CONNECTION_SERVICE_IDS.join(', ')}, or a name of your own with --url`
-      )
-      .option('--url <address>', 'The address of an MCP server')
-      .option(
-        '--local',
-        "Allow an address of the office's computer or your own network"
-      )
-      .option('--sending', 'For github: with the tools that send too')
+  signInOptions(
+    withKey(
+      connection
+        .command('add')
+        .description('Add a service and read its tools, which are all off')
+        .argument(
+          '<name>',
+          `${CONNECTION_SERVICE_IDS.join(', ')}, or a name of your own with --url`
+        )
+        .option('--url <address>', 'The address of an MCP server')
+        .option(
+          '--local',
+          "Allow an address of the office's computer or your own network"
+        )
+    )
   ).action(run.action(add));
 
   connection
@@ -589,14 +621,8 @@ export function registerConnectionCommands(program: Command, run: Runner) {
     .argument('<name>', ID)
     .action(
       run.action((context: CommandContext, id: string) =>
-        context.ifConfirmed(
-          `remove the connection ${id} and its key`,
-          async () => ({
-            data: await context.client.deleteConnectionsById(id),
-            text: chalk.green(
-              `Removed ${id}. Withdraw the key at the service too, if nothing else uses it.`
-            ),
-          })
+        context.ifConfirmed(`remove the connection ${id} and its key`, () =>
+          removeConnection(context, id)
         )
       )
     );
@@ -680,4 +706,6 @@ export function registerConnectionCommands(program: Command, run: Runner) {
     )
     .argument('<project>', PROJECT)
     .action(run.action(log));
+
+  registerSignInCommands(connection, run);
 }

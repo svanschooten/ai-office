@@ -344,6 +344,12 @@ The office sends exactly what you saw, once, and the worker gets the answer. Wit
 
 **In the web UI** you add a connection and turn on its tools in **Settings, Tools**, and in the building at the workbench in the engine room. A project's page and its floor sign show under *From outside* what it has, let you change that, and list what went out. The forms for a new project, a small job and a routine have the same choice.
 
+### A call in the web UI and the building
+
+- **What a tool may do** is set under **Settings, Tools**: press **Tools** on the connection, and choose *Off*, *Ask first* or *Allowed* for each. **All tools at once** sets them together, but never turns on one that changed since you agreed: read that one and set it by itself. Choosing *Allowed* for a tool that doesn't say it only reads asks you to confirm it.
+- **GitHub** is added with only reading, unless you choose **Also tools that send** in the form.
+- **A call that waits** is a card in the **Inbox**, on its project's page, and in the building in your tray, in the mail room and in the chat with the worker. It has everything that will be sent; when that is long, scroll in its box. Press **Allow this call**, or **Refuse** and say why if you like. **Remember for this tool** does what `--remember` does, and takes the scope `admin`. There is no reply to write and nothing to dismiss: the card goes when you put it away after your answer, or when you leave the page.
+
 - **What a service says is not trusted.** What a tool answers is marked as from outside, like a web page. It can still fool a model, so think of who can write there: anyone can open an issue in a public repository.
 - **What workers read goes to the models they run on.** `ai-office connection project <project>` shows which backends those are.
 - **The web is on beside it.** So a worker that was fooled can put what it read in an address it opens. `ai-office connection log <project>` shows every call, address and search since the project had a connection. What code does in a sandbox with a network isn't in there. `ai-office connection web <project> off` turns the web off for a project, also in the sandbox.
@@ -351,10 +357,35 @@ The office sends exactly what you saw, once, and the worker gets the answer. Wit
 - **At most 20 tools** for one project: each costs tokens in every call, and a small model loses its way.
 - **When it fails three times in a row,** it is left alone for five minutes and your inbox says why. Give another key with `ai-office connection key github --api-key -`.
 - **GitLab** works the same, with `connection add gitlab`. Its key has to be a fine-grained token with *MCP tool: Execute*. For your own GitLab, use a name of your own and `--url https://<address>/api/v4/mcp`.
-- **Any other MCP server** with an address works with a name of your own and `--url`. One on your own network needs `--local`. The office doesn't start servers itself, and services where you sign in with a browser, such as Gmail, don't work yet.
+- **Any other MCP server** with an address works with a name of your own and `--url`. One on your own network needs `--local`. The office doesn't start servers itself. For Gmail and Google Calendar you sign in with Google ([how](#gmail-and-google-calendar)); other services where you sign in with a browser don't work yet.
 - **Project managers** and the CEO never have a connection.
 
 In the API these are at `/api/v1/connections` and `/api/v1/projects/<id>/connections`. Adding one or turning on tools takes the scope `admin`, giving one to a project `approve`.
+
+### Gmail and Google Calendar
+
+These take no key: you sign in with Google. In the web UI, choose *Add a connection* and then *Gmail* or *Google Calendar*; it walks you through the steps below. In the terminal:
+
+```bash
+ai-office connection add gmail
+ai-office connection add google-calendar
+```
+
+**1. Make your own Google client.** Google wants to know which app asks. It is free, only for your own account, and you do it once for both. Open [Google's setup page](https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=desktop&isAgent=true), choose or create a project, and give the client a name such as *AI Office*. Leave *Desktop app* and *Use this client for an AI-powered agent* as they are, agree to the policy and press *Continue*.
+
+**2. Give the office the client ID and secret** that Google shows. The ID ends in `.apps.googleusercontent.com`. They are kept in `secrets.yaml`, readable by you alone, and never shown again. In the terminal, `--client-id <id> --client-secret -` reads the secret from stdin.
+
+**3. Choose what it may do.** By default it can only read. *Read, send and change* (`--sending`) adds writing drafts and sending mail, or adding, changing and deleting appointments. It never asks to delete or label mail. Each call asks you first, unless you say otherwise. Google can ask for an approval of its own for some actions, such as sending mail; the office can't pass that on yet, so these may fail.
+
+**4. Sign in.** Open the address the office shows. Google may warn that it hasn't verified the app: it is your own client, so press *Advanced* and then *Go to …*. Leave the boxes ticked.
+
+After that, turn on tools and give the connection to a project, as above.
+
+**When the browser is on another computer,** such as your phone, or a laptop that reaches the office over SSH, the page Google sends you to can't load: it is on the office's own computer. Copy its whole address from the top of the browser (it starts with `http://127.0.0.1`) and paste it where the office asks, or run `ai-office connection sign-in <name> --address "<address>"` within 10 minutes. `--no-wait` shows the address and returns at once.
+
+**When Google ends the sign-in,** your inbox asks you to sign in again: press *Sign in again* on the connection, or run `ai-office connection sign-in <name>`. Its tools and projects stay. Google ends each sign-in after 7 days while the project is in *Testing*; you find that under [Audience](https://console.cloud.google.com/auth/audience), where you can publish it.
+
+**To stop,** remove the connection. The office withdraws its access at Google where it can; while another connection uses the same project at Google, it only forgets its own sign-in, as withdrawing would end both. You can always withdraw access yourself at [myaccount.google.com/connections](https://myaccount.google.com/connections). `ai-office connection forget-google` forgets your client ID and secret.
 
 ## What the office remembers of you
 

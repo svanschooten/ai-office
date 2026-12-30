@@ -303,6 +303,8 @@ describe('secrets', () => {
     expect(unanswered.sort()).toEqual([
       '/backends/:id/models',
       '/connection-calls/:id',
+      // Only while someone signs in
+      '/connections/sign-in/:id',
       '/projects/:id/commits/push',
       '/staff-requests/:id',
       '/ws',
@@ -430,6 +432,8 @@ const BODIES: Record<string, Record<string, unknown>> = {
   'post /memory/proposals/:id/approve': {},
   'post /routines/:id/resume': {},
   'post /connections': { id: 'x', url: 'https://example.com/mcp' },
+  'post /connections/sign-in': { id: 'x', service: 'gmail' },
+  'post /connections/sign-in/:id/finish': { address: 'x' },
   'patch /connections/:id': { api_key: 'x' },
   'put /connections/:id/tools': { tools: [{ name: 'x', on: false }] },
   'post /connection-calls/:id/allow': {},

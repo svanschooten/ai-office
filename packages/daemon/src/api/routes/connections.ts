@@ -230,6 +230,9 @@ export function connectionRoutes(deps: ApiDeps): Route[] {
           const service = CONNECTION_SERVICES[id];
           const { name, url, env, keysUrl, keyAdvice } = service;
           return {
+            ...('auth' in service
+              ? { sign_in: service.auth, client_set: deps.signIns.hasClient() }
+              : {}),
             can_send: 'sendingUrl' in service,
             ...('sendingKeyAdvice' in service
               ? { sending_key_advice: service.sendingKeyAdvice }
@@ -256,6 +259,13 @@ export function connectionRoutes(deps: ApiDeps): Route[] {
       status: 201,
       response: ConnectionResource,
       handler: ({ body }) => {
+        const known = body.service && CONNECTION_SERVICES[body.service];
+        if (known && 'auth' in known) {
+          throw new ValidationError(
+            'service',
+            `${known.name} signs in with Google: use POST /connections/sign-in`
+          );
+        }
         const url = body.url ?? serviceUrl(body.service!, body.sending);
         const { username, password } = new URL(url);
         if (username !== '' || password !== '') {

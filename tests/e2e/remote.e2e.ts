@@ -637,12 +637,71 @@ describe('the CLI against a remote office', () => {
       });
       expect(await cli('connection', 'log', id)).toEqual([]);
       await cli('connection', 'take', id, 'desk');
+      await cli('project', 'cancel', id);
+
+      // What sends waits for the user, and only what is allowed goes out
+      await cli('connection', 'allow', 'desk', 'send', '--yes');
+      const greeting = path.join(office.work, 'greeting');
+      fs.mkdirSync(greeting);
+      const job = await cli(
+        ...['job', 'start', 'Greet the team', '--dir', greeting],
+        ...['--connection', 'desk']
+      );
+      const waiting = await vi.waitFor(
+        async () => {
+          const all = await cli('connection', 'calls');
+          expect(all).toHaveLength(2);
+          return all as { id: string; arguments: { text: string } }[];
+        },
+        { timeout: 60_000, interval: 1000 }
+      );
+      expect(mcp.calls).toEqual([]);
+      const saying = (text: string) =>
+        waiting.find(c => c.arguments.text === text)!.id;
+      await cli(
+        'connection',
+        'refuse',
+        saying('Goodbye'),
+        'Too early',
+        '--yes'
+      );
+      await cli('connection', 'approve', saying('Hello'), '--yes');
+      expect(await cli('connection', 'call', saying('Hello'))).toMatchObject({
+        state: 'sent',
+      });
+      expect(mcp.calls).toEqual([
+        { name: 'send', arguments: { text: 'Hello' } },
+      ]);
+      expect(await cli('project', 'workers', job.id)).toMatchObject([
+        { position: 'assistant' },
+      ]);
+      await cli('project', 'cancel', job.id);
       await cli('connection', 'remove', 'desk', '--yes');
       expect(await cli('connection', 'list')).toEqual([]);
-      await cli('project', 'cancel', id);
     } finally {
       await mcp.close();
     }
+  });
+
+  it('starts signing in with Google, and tells it nothing', async () => {
+    const { address } = await cli(
+      ...['connection', 'add', 'gmail', '--no-wait'],
+      ...['--client-id', 'e2e.apps.googleusercontent.com'],
+      ...['--client-secret', 'e2e-client-secret']
+    );
+    expect(address).toContain('https://accounts.google.com/');
+    expect(address).not.toContain('e2e-client-secret');
+    // Refused by its state, so Google is never asked
+    const other = 'http://127.0.0.1:9/google-sign-in?state=other&code=x';
+    const finish = ['connection', 'sign-in', 'gmail', '--address', other];
+    note(finish);
+    const refused = await office.runCli(finish, laptop, remote);
+    expect(refused.code).not.toBe(0);
+    expect(refused.err).toContain('from another sign-in');
+    const secrets = path.join(office.home, 'config', 'secrets.yaml');
+    expect(fs.readFileSync(secrets, 'utf8')).toContain('e2e-client-secret');
+    await cli('connection', 'forget-google', '--yes');
+    expect(fs.readFileSync(secrets, 'utf8')).not.toContain('e2e-client-secret');
   });
 
   it('manages tokens and the audit log', async () => {

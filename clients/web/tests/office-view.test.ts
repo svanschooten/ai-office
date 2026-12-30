@@ -104,6 +104,7 @@ vi.mock('@/api/queries', () => ({
   useOutside: () => ({ data: ref({ connections: [], web: true, backends: [] }), error: ref(null) }),
   useConnections: () => ({ data: ref([]), error: ref(null) }),
   useOutgoing: () => ({ data: ref([]), error: ref(null) }),
+  useConnectionCalls: () => ({ data: ref([]), isPending: ref(false), error: ref(null) }),
   useSnapshot: () => ({ data: office, error: ref(null) }),
   useTeam: (id: () => string) => computed(() => withPast(office.value?.workers.filter(w => w.projectId === id()) ?? [], [])),
   CHAT_CAP: 100,

@@ -157,6 +157,10 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /projects/{id}/connections` | What a project has from outside | `read` |  |
 | `PUT /projects/{id}/connections` | Give a project these connections and no other, from the next turn of its workers on | `approve` | `connections` `web` |
 | `GET /projects/{id}/outgoing` | What workers sent to connections and the web since the project had a connection, the newest first | `read` | `?cursor?` `?limit?` |
+| `POST /connections/sign-in` | Start signing in with Google; open the address that comes back | `admin` | `id` `service?` `sending?` `client_id?` `client_secret?` |
+| `GET /connections/sign-in/{id}` | How a sign-in is going | `admin` |  |
+| `POST /connections/sign-in/{id}/finish` | Finish with the address Google sent you to, when its page didn't load | `admin` | `address` |
+| `DELETE /google-client` | Forget your Google client; connections that are there go on | `admin` |  |
 
 ## desktop
 
