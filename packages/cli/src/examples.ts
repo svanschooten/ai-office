@@ -279,6 +279,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'position list': ['ai-office position list --project <id>'],
   'position show': ['ai-office position show coder'],
   'position new': ['ai-office position new reviewer --from coder'],
+  'position allow-network': ['ai-office position allow-network tester'],
   'position validate': ['ai-office position validate ./reviewer.yaml'],
   playbook: ['ai-office playbook list'],
   'playbook list': ['ai-office playbook list --project <id>'],
@@ -463,6 +464,15 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office benchmark run --tests quick --background',
     'ai-office benchmark run --resume <id>',
   ],
+  'benchmark compare': [
+    'ai-office benchmark compare',
+    'ai-office benchmark compare website --save ./compared',
+  ],
+  'benchmark verdict': [
+    'ai-office benchmark verdict <id> a',
+    'ai-office benchmark verdict <id> neither',
+  ],
+  'benchmark verdicts': ['ai-office benchmark verdicts'],
   'benchmark share': ['ai-office benchmark share <id>'],
   'benchmark status': [
     'ai-office benchmark status',

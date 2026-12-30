@@ -40,7 +40,11 @@ function describeSlot(slot: TeamSlot): string {
   const variables = Object.entries(slot.variables)
     .map(([k, v]) => `${k}=${v}`)
     .join(', ');
-  const network = slot.network === undefined ? '' : '  [opens the network]';
+  const network = {
+    none: '',
+    egress: '  [opens the internet]',
+    own_network: '  [asks for the internet and your own network]',
+  }[slot.network ?? 'none'];
   return `${slot.slot_id}  ${slot.template_id}  ${slot.backend}/${slot.model}${variables === '' ? '' : `  {${variables}}`}${network}`;
 }
 

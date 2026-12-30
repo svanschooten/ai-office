@@ -55,6 +55,7 @@ import type {
   ExecutionService,
   ExecutionStatus,
 } from '../../runtime/execution/service';
+import type { OwnNetwork } from '../../runtime/execution/own-network';
 import type {
   RoomLimits,
   RoomStatus,
@@ -854,6 +855,17 @@ export class CEOWorker extends BaseAgent {
   /** Take over this office's sandboxes, also those a crash left running. */
   claimSandboxes(officeId: string): void {
     this.spawner.getExecutionService().claim(officeId);
+  }
+
+  /** The positions the user lets reach their own network. */
+  get ownNetwork(): OwnNetwork {
+    return this.spawner.getExecutionService().ownNetwork;
+  }
+
+  /** Why code can't be given the internet only, if there is a runner. */
+  async internetOnlyProblem(): Promise<string | undefined> {
+    const runner = await this.spawner.getExecutionService().runner();
+    return runner?.internetOnlyProblem?.();
   }
 
   /**

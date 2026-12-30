@@ -4,6 +4,7 @@ import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useBenchmarks } from '@/api/queries';
 import BenchmarkCompare from '@/components/benchmarks/BenchmarkCompare.vue';
+import BenchmarkJudge from '@/components/benchmarks/BenchmarkJudge.vue';
 import BenchmarkRuns from '@/components/benchmarks/BenchmarkRuns.vue';
 import BenchmarkShare from '@/components/benchmarks/BenchmarkShare.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
@@ -26,6 +27,8 @@ const share = (on: boolean) => run(() => api.patchSettings({ benchmarks: { share
   </div>
 
   <BenchmarkCompare v-if="benchmarks.data.value" v-model:view="view" :results="benchmarks.data.value.results" />
+
+  <BenchmarkJudge />
 
   <BenchmarkShare v-if="benchmarks.data.value" :results="benchmarks.data.value.results" />
 

@@ -28,12 +28,15 @@ export interface PositionCatalog {
   release?(projectRoot: string): void;
 }
 
+/** The internet only, or the user's own network too (ADR-038). */
+export type OpenNetwork = 'egress' | 'own_network';
+
 /**
  * What a template opens of the sandbox, whatever `config.yaml` says: the
  * network, and the images its tools and checks run in.
  */
 export function sandboxOf(config: PositionConfig): {
-  network?: 'egress';
+  network?: OpenNetwork;
   images?: string[];
 } {
   const named = [
@@ -41,24 +44,24 @@ export function sandboxOf(config: PositionConfig): {
     config.execution?.browser_image,
     ...(config.checks ?? []).map(check => check.image),
   ].filter(image => image !== undefined);
+  const network = config.execution?.network ?? 'none';
   return {
-    ...(config.execution?.network === 'egress' ? { network: 'egress' } : {}),
+    ...(network === 'none' ? {} : { network }),
     ...(named.length === 0 ? {} : { images: [...new Set(named)] }),
   };
 }
 
 /**
- * Whether code its workers run can reach the network, whatever `config.yaml`
- * says: it asks for it and has a tool that runs code.
+ * What code its workers run can reach, whatever `config.yaml` says: the
+ * network it asks for, if it has a tool that runs code.
  */
-export function opensNetwork(config: PositionConfig): boolean {
+export function opensNetwork(config: PositionConfig): OpenNetwork | undefined {
   const allowed: readonly string[] = config.tools?.allowed ?? [];
-  return (
-    config.execution?.network === 'egress' &&
-    TOOL_CATALOG.some(
-      tool => tool.category === 'execution' && allowed.includes(tool.id)
-    )
-  );
+  return TOOL_CATALOG.some(
+    tool => tool.category === 'execution' && allowed.includes(tool.id)
+  )
+    ? sandboxOf(config).network
+    : undefined;
 }
 
 /** The version of a template: the same content, the same version. */

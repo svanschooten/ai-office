@@ -139,7 +139,7 @@ describe('PositionEditor', () => {
 
   it('edits the sandbox, warns of an open network, and follows the text', async () => {
     const { view, field, text, button, source } = await open();
-    const warning = 'This position opens the network';
+    const warning = 'This position opens the internet';
     expect(view.text()).not.toContain(warning);
     await field('execution-network').setValue('egress');
     await field('execution-image').setValue('python:3.13-slim');
@@ -158,6 +158,26 @@ describe('PositionEditor', () => {
     await source().setValue('id: [');
     await button('Form').trigger('click');
     expect(view.text()).toContain("can't be read as a template");
+  });
+
+  it('asks before a position reaches your own network', async () => {
+    putPositionsById.mockRejectedValueOnce(
+      new ApiRequestError('agree', 409, 'confirmation_required', [
+        { path: 'execution.network', message: 'It can reach your router.' },
+      ])
+    );
+    const { view, field, button } = await open();
+    await field('execution-network').setValue('own_network');
+    expect(view.text()).toContain('The internet and your own network');
+    await button('Save').trigger('click');
+    await flushPromises();
+    expect(document.body.textContent).toContain('It can reach your router.');
+    const agree = [...document.querySelectorAll('button')].find(b =>
+      b.textContent?.includes('Agree and save')
+    );
+    agree!.click();
+    await flushPromises();
+    expect(putPositionsById.mock.lastCall?.[2]).toEqual({ confirm: 'execution.network' });
   });
 
   it('shows what the daemon finds wrong at its field', async () => {

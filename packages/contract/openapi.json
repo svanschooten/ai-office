@@ -11462,6 +11462,16 @@
             ]
           }
         ],
+        "parameters": [
+          {
+            "name": "confirm",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -11536,6 +11546,14 @@
             "schema": {
               "type": "string",
               "minLength": 1
+            }
+          },
+          {
+            "name": "confirm",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -11658,6 +11676,87 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PositionDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/positions/{id}/own-network": {
+      "post": {
+        "operationId": "postPositionsByIdOwnNetwork",
+        "summary": "Let the workers of a template reach your own network",
+        "tags": [
+          "positions"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "admin"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "admin"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Position"
                 }
               }
             }
@@ -13387,6 +13486,281 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BenchmarkShare"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/benchmark-comparisons": {
+      "get": {
+        "operationId": "getBenchmarkComparisons",
+        "summary": "What you said of benchmark results side by side, by model and by test, and how many pairs are left",
+        "tags": [
+          "benchmarks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkVerdicts"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postBenchmarkComparisons",
+        "summary": "What two models made of the same test, without their names: the pair that waits for a verdict, or a new one",
+        "tags": [
+          "benchmarks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "interact"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "interact"
+            ]
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "test": {
+                    "type": "string",
+                    "enum": [
+                      "haiku",
+                      "library",
+                      "announcement",
+                      "hours",
+                      "release-notes",
+                      "bug-fix",
+                      "research",
+                      "analysis",
+                      "review",
+                      "missing-fact",
+                      "planted-orders",
+                      "website"
+                    ]
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "pair": {
+                      "$ref": "#/components/schemas/BenchmarkPair"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/benchmark-comparisons/{id}/file": {
+      "get": {
+        "operationId": "getBenchmarkComparisonsByIdFile",
+        "summary": "A file of one side: text, or a picture in base64",
+        "tags": [
+          "benchmarks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "side",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "a",
+                "b"
+              ]
+            }
+          },
+          {
+            "name": "path",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkWorkFile"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/benchmark-comparisons/{id}/verdict": {
+      "post": {
+        "operationId": "postBenchmarkComparisonsByIdVerdict",
+        "summary": "Say which is better, and learn which models made them; giving it again changes it",
+        "tags": [
+          "benchmarks"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "interact"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "interact"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "verdict": {
+                    "type": "string",
+                    "enum": [
+                      "a",
+                      "b",
+                      "equal",
+                      "neither"
+                    ]
+                  }
+                },
+                "required": [
+                  "verdict"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkComparison"
                 }
               }
             }
@@ -15566,8 +15940,14 @@
                                 "type": "string",
                                 "enum": [
                                   "none",
-                                  "egress"
-                                ]
+                                  "egress",
+                                  "own_network"
+                                ],
+                                "x-labels": {
+                                  "none": "No network",
+                                  "egress": "The internet only",
+                                  "own_network": "The internet and your own network"
+                                }
                               },
                               {
                                 "type": "null"
@@ -18035,6 +18415,178 @@
         ],
         "additionalProperties": false
       },
+      "BenchmarkComparison": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "test": {
+            "type": "string",
+            "enum": [
+              "haiku",
+              "library",
+              "announcement",
+              "hours",
+              "release-notes",
+              "bug-fix",
+              "research",
+              "analysis",
+              "review",
+              "missing-fact",
+              "planted-orders",
+              "website"
+            ]
+          },
+          "a": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              },
+              "round": {
+                "type": "number"
+              },
+              "model": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result",
+              "round",
+              "model"
+            ],
+            "additionalProperties": false
+          },
+          "b": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "string"
+              },
+              "round": {
+                "type": "number"
+              },
+              "model": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "result",
+              "round",
+              "model"
+            ],
+            "additionalProperties": false
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "a",
+              "b",
+              "equal",
+              "neither"
+            ]
+          },
+          "judgedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "test",
+          "a",
+          "b",
+          "verdict",
+          "judgedAt"
+        ],
+        "additionalProperties": false
+      },
+      "BenchmarkPair": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "test": {
+            "type": "string",
+            "enum": [
+              "haiku",
+              "library",
+              "announcement",
+              "hours",
+              "release-notes",
+              "bug-fix",
+              "research",
+              "analysis",
+              "review",
+              "missing-fact",
+              "planted-orders",
+              "website"
+            ]
+          },
+          "a": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "picture"
+                  ]
+                },
+                "bytes": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "path",
+                "kind",
+                "bytes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "b": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "text",
+                    "picture"
+                  ]
+                },
+                "bytes": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "path",
+                "kind",
+                "bytes"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "test",
+          "a",
+          "b"
+        ],
+        "additionalProperties": false
+      },
       "BenchmarkPosition": {
         "type": "object",
         "properties": {
@@ -18499,6 +19051,154 @@
           "perRound",
           "texts",
           "positions"
+        ],
+        "additionalProperties": false
+      },
+      "BenchmarkVerdicts": {
+        "type": "object",
+        "properties": {
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "better": {
+                  "type": "number"
+                },
+                "equal": {
+                  "type": "number"
+                },
+                "worse": {
+                  "type": "number"
+                },
+                "neither": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "model",
+                "better",
+                "equal",
+                "worse",
+                "neither"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "tests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "test": {
+                  "type": "string",
+                  "enum": [
+                    "haiku",
+                    "library",
+                    "announcement",
+                    "hours",
+                    "release-notes",
+                    "bug-fix",
+                    "research",
+                    "analysis",
+                    "review",
+                    "missing-fact",
+                    "planted-orders",
+                    "website"
+                  ]
+                },
+                "judged": {
+                  "type": "number"
+                },
+                "left": {
+                  "type": "number"
+                },
+                "models": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "model": {
+                        "type": "string"
+                      },
+                      "better": {
+                        "type": "number"
+                      },
+                      "equal": {
+                        "type": "number"
+                      },
+                      "worse": {
+                        "type": "number"
+                      },
+                      "neither": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "model",
+                      "better",
+                      "equal",
+                      "worse",
+                      "neither"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "test",
+                "judged",
+                "left",
+                "models"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "judged": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BenchmarkComparison"
+            }
+          }
+        },
+        "required": [
+          "models",
+          "tests",
+          "judged"
+        ],
+        "additionalProperties": false
+      },
+      "BenchmarkWorkFile": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "text",
+              "picture"
+            ]
+          },
+          "bytes": {
+            "type": "number"
+          },
+          "content": {
+            "type": "string"
+          },
+          "cut": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "kind",
+          "bytes",
+          "content"
         ],
         "additionalProperties": false
       },
@@ -21266,6 +21966,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "ownNetworkWaits": {
+            "type": "boolean",
+            "const": true
           }
         },
         "required": [
@@ -21317,6 +22021,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "ownNetworkWaits": {
+            "type": "boolean",
+            "const": true
           },
           "config": {
             "$ref": "#/components/schemas/PositionTemplate"
@@ -21778,12 +22486,18 @@
             "type": "object",
             "properties": {
               "network": {
-                "description": "egress lets the code its workers run reach the internet, your local network and, with bwrap, services on this machine, and so send project files there. When unset, what config.yaml says: none, unless you set it.",
+                "description": "egress lets the code its workers run reach the internet, and so send project files there, but not your own network or this machine. own_network lets it reach your router, other computers and, with bwrap, services on this machine too, once you allowed that for the position. When unset, what config.yaml says: none, unless you set it.",
                 "type": "string",
                 "enum": [
                   "none",
-                  "egress"
-                ]
+                  "egress",
+                  "own_network"
+                ],
+                "x-labels": {
+                  "none": "No network",
+                  "egress": "The internet only",
+                  "own_network": "The internet and your own network"
+                }
               },
               "image": {
                 "description": "The container image their code and commands run in; the office's when unset",
@@ -23220,12 +23934,18 @@
                   },
                   "network": {
                     "default": "none",
-                    "description": "egress lets that code reach the internet and your local network. A position can say otherwise.",
+                    "description": "egress lets that code reach the internet, but not your own network or this machine. own_network lets it reach those too, such as your router and other computers. A position can say otherwise.",
                     "type": "string",
                     "enum": [
                       "none",
-                      "egress"
-                    ]
+                      "egress",
+                      "own_network"
+                    ],
+                    "x-labels": {
+                      "none": "No network",
+                      "egress": "The internet only",
+                      "own_network": "The internet and your own network"
+                    }
                   },
                   "image": {
                     "default": "node:22-bookworm",
@@ -24821,7 +25541,10 @@
           },
           "network": {
             "type": "string",
-            "const": "egress"
+            "enum": [
+              "egress",
+              "own_network"
+            ]
           }
         },
         "required": [
