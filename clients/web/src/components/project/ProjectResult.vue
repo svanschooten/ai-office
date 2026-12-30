@@ -2,7 +2,7 @@
 /** Accepts the result of a completed project, or asks for a change in it. Shows only for such a project. */
 import type { Project } from '@svanschooten/ai-office-contract';
 import { Check, PackageCheck, PackageOpen, PenLine } from '@lucide/vue';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import ErrorNote from '@/components/ErrorNote.vue';
@@ -15,6 +15,14 @@ const props = defineProps<{ project: Pick<Project, 'id' | 'name' | 'status' | 'a
 
 const open = ref(false);
 const text = ref('');
+// What is typed is for one project, also when a page goes on to show another
+watch(
+  () => props.project.id,
+  () => {
+    open.value = false;
+    text.value = '';
+  }
+);
 const { busy, error, run } = useAction();
 const accept = () => {
   const { id } = props.project;

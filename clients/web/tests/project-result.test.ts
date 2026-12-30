@@ -58,6 +58,23 @@ describe('the result of a project', () => {
     expect(button('Ask for a change')).toBeDefined();
   });
 
+  it('keeps what was typed for its own project only', async () => {
+    const { view, button } = open();
+    await button('Ask for a change')!.trigger('click');
+    await flushPromises();
+    await type('textarea', 'Words for the shop');
+    // The same project again, as an event refreshes it
+    await view.setProps({ project: { ...PROJECT, updatedAt: '2026-01-04' } });
+    expect(dialog().querySelector('textarea')!.value).toBe('Words for the shop');
+
+    await view.setProps({ project: { ...PROJECT, id: 'p2', name: 'Blog' } });
+    await flushPromises();
+    expect(document.querySelector('.dialog')).toBeNull();
+    await button('Ask for a change')!.trigger('click');
+    await flushPromises();
+    expect(dialog().querySelector('textarea')!.value).toBe('');
+  });
+
   it('is left alone by a token that may only read', () => {
     scopes.clear();
     expect(open().view.findAll('button')).toHaveLength(0);
@@ -72,7 +89,7 @@ describe('the result of a project', () => {
     expect(submit().disabled).toBe(true);
     await type('textarea', ' Make it blue ');
     await type('input[inputmode=decimal]', '-1');
-    expect(dialog().textContent).toContain('Dollars: give a number above 0.');
+    expect(dialog().textContent).toContain('Dollars: give a number above 0, such as 0.5.');
     expect(submit().disabled).toBe(true);
     await type('input[inputmode=decimal]', '0.5');
     expect(dialog().textContent).not.toContain('there is none');
@@ -116,6 +133,7 @@ it('puts what was not accepted yet first, then the latest', () => {
 it('reads a limit as it was typed', () => {
   expect(limitOf(' ', true)).toEqual({});
   expect(limitOf('1e3', true)).toEqual({ value: 1000 });
-  expect(limitOf('1.5', true).problem).toContain('whole');
+  for (const text of ['1.5', '20.000', '20,000']) expect(limitOf(text, true).problem).toContain('whole');
+  expect(limitOf('0,5', false).problem).toContain('0.5');
   expect(limitOf('x', false).problem).toContain('above 0');
 });

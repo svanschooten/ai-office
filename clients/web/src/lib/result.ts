@@ -25,8 +25,10 @@ export const withoutMore = (usage: Usage | undefined): string =>
 /** A limit as typed: nothing when left empty, or what is wrong with it. */
 export function limitOf(text: string, whole: boolean): { value?: number; problem?: string } {
   if (text.trim() === '') return {};
+  // 20.000 can be twenty thousand to who types it, and twenty here
+  if (whole && /[.,]/.test(text)) return { problem: 'give a whole number, without a point or comma.' };
   const value = Number(text);
-  if (!(value > 0) || !Number.isFinite(value)) return { problem: 'give a number above 0.' };
+  if (!(value > 0) || !Number.isFinite(value)) return { problem: `give a number above 0${whole ? '' : ', such as 0.5'}.` };
   if (whole && !Number.isSafeInteger(value)) return { problem: 'give a whole number.' };
   return { value };
 }
