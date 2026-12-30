@@ -70,20 +70,22 @@ If the office runs as a service, stop that instead: `systemctl --user stop ai-of
 
 It reads the whole backup before it changes anything, and asks you to confirm. Then the office starts, without the web UI: `ai-office start --web` starts that again.
 
+With a service, the office now runs outside it. Hand it back once you have looked: `ai-office stop`, then `systemctl --user start ai-office.service ai-office-web.service`.
+
 **On a new computer**, [install the office](../../README.md#quick-start) first, in the version of the backup or a newer one. Then give the backup's whole path, such as `/mnt/backup/ai-office/ai-office-….db.gz`.
 
 There the earlier backups count as those of another office, so the office leaves them alone. Delete the ones you no longer need yourself.
 
 ### What to do after it
 
-Nothing goes on by itself. The office puts a list of what to look at in your inbox:
+No project or routine goes on by itself. The office puts a list of what to look at in your inbox:
 
 - **Enter the keys** that are missing, and sign in with Google again. A key that is still there is used only for the address it was given for.
 - **Sign in again** on your other devices, with a new token. If they reached the office directly, it now listens only on its own computer. Make a token with `ai-office token create`, then set `server.host` again ([more](../deployment.md)).
 - **Look at the projects** that were at work, and resume them. Their files may be newer than the backup.
 - **Resume the routines** you want.
 - Tools of connections ask you first again. Text rules, and what the office remembers of you, are those of the day of the backup, also what you changed or removed since.
-- Messages to the CEO that waited when the backup was made are handled now.
+- Messages to the CEO that waited when the backup was made are answered now, also if that was done before. The list says how many.
 
 ### Go back
 
