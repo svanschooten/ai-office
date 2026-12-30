@@ -485,6 +485,17 @@ describe('which daemon the CLI talks to', () => {
     expect(() => resolveTarget({ home })).toThrow('contexts.yaml');
   });
 
+  it('leaves no token behind in the file from before cli.yaml', () => {
+    const former = path.join(home, 'contexts.yaml');
+    fs.writeFileSync(
+      former,
+      'contexts:\n  old:\n    url: https://old.example\n    token: made-up\n'
+    );
+    new ContextStore(home).remove('old');
+    expect(fs.existsSync(former)).toBe(false);
+    expect(resolveTarget({ home }).local).toBe(true);
+  });
+
   it('looks up a token that a context only refers to', () => {
     const file = path.join(home, 'token');
     fs.writeFileSync(file, 'from-file\n');

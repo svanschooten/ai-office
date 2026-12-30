@@ -267,6 +267,95 @@ describe('MessageService', () => {
       ]);
     });
 
+    describe('from a worker', () => {
+      const ada = 'worker:worker-ada-1' as const;
+      const note = (id: string, to: string, from: string = ada) =>
+        serviceFor(db).send(
+          msg(id, { from: from as never, to: to as never, intent: 'inform' })
+        );
+
+      it.each([
+        'worker:worker-cy-4',
+        'worker:Cy',
+        'worker:tester',
+        'position:tester@p2',
+        'pm:p2',
+        'project:p2',
+      ])('stays in its project: %s', async to => {
+        await db.workers.saveConfig(
+          worker('worker-pat-5', 'Pat', {
+            position: 'project-manager',
+            current_project: 'p2',
+          }),
+          'idle'
+        );
+        const refused = note('m1', to);
+        await expect(refused).rejects.toThrow(UnknownAddressError);
+        // It hears whom it can write to, and nobody else's name
+        await expect(refused).rejects.toThrow(
+          /only to the workers of your own project: Bob \(coder, 'worker-bob-2'\), Pia .*'ceo'.*ask_user/
+        );
+        for (const id of ['worker-cy-4', 'worker-pat-5']) {
+          expect(await db.messages.mailbox(`worker:${id}`)).toEqual([]);
+        }
+        expect(await db.messages.mailbox('ceo')).toEqual([]);
+        // The CEO and the user reach them as before
+        expect(
+          await serviceFor(db).send(msg('m2', { to: to as never }))
+        ).not.toHaveLength(0);
+      });
+
+      it('reaches its team, its manager, the CEO and the user', async () => {
+        const to = async (id: string, address: string) =>
+          (await note(id, address)).map(m => m.to);
+        expect(await to('a', 'worker:bob')).toEqual(['worker:worker-bob-2']);
+        expect(await to('b', 'pm:p1')).toEqual(['worker:worker-pm-3']);
+        expect(await to('c', 'ceo')).toEqual(['ceo']);
+        expect(await to('d', 'user')).toEqual(['user']);
+        expect(await to('e', ada)).toEqual([ada]);
+      });
+
+      it('means the one of its own project where two have a name', async () => {
+        await db.workers.saveConfig(
+          worker('worker-bob-6', 'Bob', { current_project: 'p2' }),
+          'idle'
+        );
+        const [toOld] = await note('a', 'worker:Bob');
+        expect(toOld?.to).toBe('worker:worker-bob-2');
+        const [toNew] = await note('b', 'worker:Bob', 'worker:worker-cy-4');
+        expect(toNew?.to).toBe('worker:worker-bob-6');
+      });
+
+      it('goes by the project it is in now', async () => {
+        await db.workers.saveConfig(
+          worker('worker-ada-1', 'Ada', { current_project: 'p2' })
+        );
+        await expect(note('a', 'worker:bob')).rejects.toThrow('your project');
+        expect(await note('b', 'worker:cy')).toHaveLength(1);
+      });
+
+      it('reaches no worker without a project of its own', async () => {
+        for (const [id, name] of [
+          ['worker-ida-7', 'Ida'],
+          ['worker-ian-8', 'Ian'],
+        ] as const) {
+          await db.workers.saveConfig(
+            worker(id, name, { current_project: undefined }),
+            'idle'
+          );
+        }
+        const ida = 'worker:worker-ida-7';
+        for (const to of ['worker:ian', 'worker:bob', 'position:coder@p1']) {
+          await expect(note('a', to, ida)).rejects.toThrow('only to the CEO');
+        }
+        await expect(note('b', 'worker:bob', 'worker:gone')).rejects.toThrow(
+          UnknownAddressError
+        );
+        expect(await note('c', 'ceo', ida)).toHaveLength(1);
+        await expect(note('d', 'worker:ida')).rejects.toThrow('your own');
+      });
+    });
+
     it('records a project message that reaches nobody', async () => {
       const service = serviceFor(db);
       // The CEO writing to a project with no workers yet

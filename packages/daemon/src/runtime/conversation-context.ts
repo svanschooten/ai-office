@@ -39,6 +39,8 @@ export interface ConversationContextOptions {
   cacheHistory?: boolean | undefined;
   /** Without it, older messages are simply left out. */
   summarize?: Summarize | undefined;
+  /** The project whose text a prompt may mention from another thread. */
+  project?: (() => string | undefined) | undefined;
 }
 
 export const DEFAULT_MAX_SUMMARY_CHARS = 4000;
@@ -91,7 +93,8 @@ export class ConversationContext {
       : await this.conversations.latestElsewhere(
           workerId,
           threadId,
-          OTHER_THREADS
+          OTHER_THREADS,
+          this.options.project?.()
         );
     const maxEntryChars = this.options.maxEntryChars ?? DEFAULT_MAX_ENTRY_CHARS;
     return buildContext(summary?.summary, recent, input, {

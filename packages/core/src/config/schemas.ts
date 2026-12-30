@@ -407,6 +407,24 @@ export const GitConfigSchema = z.object({
 const SchedulerConfigSchema = z.object({
   /** Most turns running at once, over all agents. */
   max_parallel_turns: z.number().int().positive().optional().default(8),
+  /** Also of one turn, that runs several commands at once. */
+  max_sandboxes: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      'Most sandboxes running at once on this PC, over all projects. Another command waits until one ends. As many as `max_parallel_turns` when unset.'
+    ),
+  min_free_memory_mb: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .default(512)
+    .describe(
+      'Memory of this PC, in MB, that stays free: another sandbox waits as long as it could take more than that leaves (`execution.memory_mb`). One can always run. 0 turns it off.'
+    ),
 });
 
 // Retrying model calls (see src/runtime/model-call.ts)

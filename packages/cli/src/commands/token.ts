@@ -113,6 +113,13 @@ export function registerTokenCommands(program: Command, run: Runner) {
         const found = tokens.find(t => t.id === id);
         if (found === undefined) throw new NotFoundError('Token', id);
         context.print(describeToken(found));
+        if (found.bootstrap) {
+          context.print(
+            chalk.yellow(
+              "The CLI on the office's own machine uses it: to get in again there, delete ~/.ai-office/credentials and restart the office."
+            )
+          );
+        }
         return context.ifConfirmed(`revoke token ${found.name}`, async () => ({
           data: await context.client.deleteTokensById(id),
           text: chalk.green(`Token ${id} revoked.`),

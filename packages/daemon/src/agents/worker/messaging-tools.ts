@@ -160,7 +160,7 @@ function notifyWorkerTool(ctx: MessagingToolsContext) {
   return createTool({
     id: 'notify_worker',
     description:
-      'Send a non-blocking status update to another worker. Use this ONLY when you complete a task or have essential info to share. Do NOT expect a response.',
+      'Send a non-blocking status update to another worker of your project, your project manager ("pm") or the CEO ("ceo"). Use this ONLY when you complete a task or have essential info to share. Do NOT expect a response.',
     inputSchema: z.object({
       workerId: z.string().describe('ID of the worker to notify'),
       message: z.string().describe('Message for the worker'),
@@ -178,12 +178,18 @@ function notifyWorkerTool(ctx: MessagingToolsContext) {
       }
       ctx.lastNotes.set(toAddress, said);
 
-      await ctx.post({
-        to: toAddress,
-        intent: 'inform',
-        subject: 'Note',
-        markdown: text,
-      });
+      try {
+        await ctx.post({
+          to: toAddress,
+          intent: 'inform',
+          subject: 'Note',
+          markdown: text,
+        });
+      } catch (error) {
+        // Not sent: it may be tried again
+        ctx.lastNotes.delete(toAddress);
+        throw error;
+      }
 
       return { success: true };
     },
