@@ -5,6 +5,7 @@ import {
   QUAD9,
   hostTool,
   internetOnlyRules,
+  ownContainer,
   ownNameServer,
   problemOf,
 } from './internet-only';
@@ -300,8 +301,35 @@ export class ContainerRunner implements ExecutionRunner {
   }
 
   /**
+   * The image, and mounts, that give a container the programs for the rules.
+   * Those of this computer, in an empty image; an office in a container can't
+   * mount its own, so there it is the office's image, which has them.
+   */
+  private async ruleImage(
+    must: (args: string[], stdin?: string) => Promise<string>
+  ): Promise<{ image: string; mounts: string[] }> {
+    const self = ownContainer();
+    if (self !== undefined) {
+      const image = await must(['inspect', '--format', '{{.Image}}', self]);
+      return { image: image.trim(), mounts: [] };
+    }
+    const empty = await this.engine(['image', 'inspect', EMPTY_IMAGE]);
+    if (empty.exitCode !== 0)
+      await must(['import', '-', EMPTY_IMAGE], EMPTY_TAR);
+    const libraries = ['/lib', '/lib64'].filter(dir => fs.existsSync(dir));
+    return {
+      image: EMPTY_IMAGE,
+      mounts: ['/usr', ...libraries].flatMap(dir => [
+        '--mount',
+        `type=bind,source=${fs.realpathSync(dir)},target=${dir},readonly`,
+      ]),
+    };
+  }
+
+  /**
    * Start the container whose network a sandbox joins, and set the rules in
-   * it. It has this computer's programs, read-only, and nothing of a project.
+   * it. It has programs of this computer or the office, read-only, and nothing
+   * of a project.
    * A sandbox has no rights over the network, nor sees this container.
    */
   private async openInternetOnly(
@@ -312,15 +340,11 @@ export class ContainerRunner implements ExecutionRunner {
     const nameServer = this.nameServer();
     const must = async (args: string[], stdin?: string) => {
       const done = await this.engine(args, stdin);
-      if (done.exitCode === 0) return;
+      if (done.exitCode === 0) return done.stdout;
       const why = done.stderr.trim().split('\n').pop() ?? '';
       throw new InternetOnlyError(`${this.kind} said: ${why}`);
     };
-    const empty = await this.engine(['image', 'inspect', EMPTY_IMAGE]);
-    if (empty.exitCode !== 0)
-      await must(['import', '-', EMPTY_IMAGE], EMPTY_TAR);
-
-    const libraries = ['/lib', '/lib64'].filter(dir => fs.existsSync(dir));
+    const { image, mounts } = await this.ruleImage(must);
     const seconds = Math.ceil((timeoutMs + NETWORK_MARGIN_MS) / 1000);
     await must([
       ...['run', '--detach', '--rm', '--name', holder, '--label', this.label],
@@ -329,17 +353,14 @@ export class ContainerRunner implements ExecutionRunner {
       ...['--security-opt', 'no-new-privileges'],
       ...['--memory', '64m', '--pids-limit', '16'],
       ...['--dns', nameServer ?? QUAD9, '--dns-search', '.'],
-      ...['/usr', ...libraries].flatMap(dir => [
-        '--mount',
-        `type=bind,source=${fs.realpathSync(dir)},target=${dir},readonly`,
-      ]),
-      ...['--entrypoint', sleep, EMPTY_IMAGE, String(seconds)],
+      ...['--user', '0:0', '--no-healthcheck', ...mounts],
+      ...['--entrypoint', sleep, image, String(seconds)],
     ]);
     await must(['exec', holder, nft, internetOnlyRules(nameServer)]);
   }
 
   private async closeNetwork(holder: string): Promise<void> {
-    const gone = await this.engine(['rm', '--force', holder]);
+    const gone = await this.engine(['rm', '--force', '--volumes', holder]);
     if (gone.exitCode !== 0 && !/no such container/i.test(gone.stderr)) {
       Logger.warn('Could not remove the container of a network', {
         container: holder,

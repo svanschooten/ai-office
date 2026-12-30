@@ -10,11 +10,15 @@ import {
   hostTool,
   internetOnlyRules,
   openInternetOnly,
+  ownContainer,
   ownNameServer,
   problemOf,
   socketFilter,
 } from '../../../src/runtime/execution/internet-only';
-import { withYes } from '../../../src/runtime/execution/own-network';
+import {
+  OwnNetwork,
+  withYes,
+} from '../../../src/runtime/execution/own-network';
 import type { ExecutionRunner } from '../../../src/runtime/execution/types';
 import {
   TEST_IMAGE,
@@ -57,6 +61,30 @@ describe('the rules of the internet only', () => {
       /Nothing ran.*nftables.*own_network/
     );
     expect(socketFilter('mips')).toBeUndefined();
+  });
+});
+
+it('keeps a yes from when only versions were saved', async () => {
+  const yes = new OwnNetwork();
+  await yes.load({ get: async () => '["v1",["v2","tester"]]', set: vi.fn() });
+  expect(['v1', 'v2', 'v3'].map(v => yes.has(v))).toEqual([true, true, false]);
+});
+
+describe('an office in a container', () => {
+  it('finds which one it is in', () => {
+    const dir = tempDir('own-container');
+    try {
+      const id = 'ab'.repeat(32);
+      const file = `${dir}/mountinfo`;
+      fs.writeFileSync(
+        file,
+        `1 2 8:1 /docker/containers/${id}/hostname /etc/hostname rw - ext4 /dev/sda rw\n`
+      );
+      expect(ownContainer(file, file)).toBe(id);
+      expect(ownContainer(file, `${dir}/none`)).toBeUndefined();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

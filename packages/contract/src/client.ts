@@ -3277,6 +3277,12 @@ export type PostPositionsByIdOwnNetworkQuery = {
 
 export type PostPositionsByIdOwnNetworkResponse = Position;
 
+export type DeletePositionsByIdOwnNetworkQuery = {
+  project?: string | undefined;
+};
+
+export type DeletePositionsByIdOwnNetworkResponse = Position;
+
 export type GetPlaybooksQuery = {
   cursor?: string | undefined;
   limit?: number | undefined;
@@ -5810,6 +5816,19 @@ export abstract class ApiClient extends ApiTransport {
       'POST',
       `/positions/${encodeURIComponent(id)}/own-network`,
       { body, query, ...options, route: '/positions/{id}/own-network' }
+    );
+  }
+
+  /** Take back that the workers of a template may reach your own network, also in its earlier versions */
+  deletePositionsByIdOwnNetwork(
+    id: string,
+    query: DeletePositionsByIdOwnNetworkQuery = {},
+    options: RequestOptions = {}
+  ): Promise<DeletePositionsByIdOwnNetworkResponse> {
+    return this.request(
+      'DELETE',
+      `/positions/${encodeURIComponent(id)}/own-network`,
+      { query, ...options, route: '/positions/{id}/own-network' }
     );
   }
 

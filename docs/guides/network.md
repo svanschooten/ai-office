@@ -48,3 +48,18 @@ ai-office position allow-network <id>
 ```
 
 Until then, no program with a network runs for that position.
+
+To take the yes back, press **Take back your yes** at the position in the web UI or the building, or:
+
+```bash
+ai-office position allow-network <id> --withdraw
+```
+
+That goes for its earlier versions too, which workers hired before may still have. It counts from the next program; one that runs now goes on.
+
+## With the office in a container
+
+`egress` works from the office's own image, over the Docker socket you give it: `nft` is in the image, and the office's container needs no other rights. Two things differ, as the office only sees its container's network:
+
+- It doesn't know the addresses of the computer around it. Private ones are always refused, but if that computer has a **public** address, as a rented server does, programs can reach what it serves there.
+- With Quad9 off, it asks the name server that Docker gave the container. In a Docker network of your own that is `127.0.0.11`, which a sandbox can't reach, so then nothing runs.

@@ -2459,16 +2459,17 @@ Usage: ai-office position [options] [command]
 Work with position templates
 
 Options:
-  -h, --help           display help for command
+  -h, --help                    display help for command
 
 Commands:
-  list                 List the templates to hire from (--project adds a project's own)
-  show <id>            Show a position template
-  new [options] <id>   Create a template of your own from an existing one
-  allow-network <id>   Let a position that asks for it reach your own network (--project
-                       for a project's own)
-  validate [paths...]  Validate position templates (schema, tool allowlist and tool
-                       settings)
+  list                          List the templates to hire from (--project adds a
+                                project's own)
+  show <id>                     Show a position template
+  new [options] <id>            Create a template of your own from an existing one
+  allow-network [options] <id>  Let a position that asks for it reach your own network
+                                (--project for a project's own)
+  validate [paths...]           Validate position templates (schema, tool allowlist and
+                                tool settings)
 
 Examples:
   $ ai-office position list
@@ -2535,10 +2536,12 @@ Arguments:
   id          Position id
 
 Options:
+  --withdraw  Take that back, also for its earlier versions
   -h, --help  display help for command
 
 Examples:
   $ ai-office position allow-network tester
+  $ ai-office position allow-network tester --withdraw
 ```
 
 ## ai-office position validate

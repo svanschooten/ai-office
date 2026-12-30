@@ -192,6 +192,19 @@ export function hostTool(name: string, dirs?: string[]): string {
   return found;
 }
 
+/** The container the office itself runs in, by id; undefined outside one. */
+export function ownContainer(
+  mounts = '/proc/self/mountinfo',
+  mark = '/.dockerenv'
+): string | undefined {
+  if (!fs.existsSync(mark)) return undefined;
+  // Docker mounts a few files of its own there, from the container's folder
+  const found = /\/containers\/([0-9a-f]{64})\/hostname /.exec(
+    fs.readFileSync(mounts, 'utf8')
+  );
+  return found?.[1] ?? os.hostname();
+}
+
 /** `AF_VSOCK`: straight to the host of a virtual machine, past any network. */
 const AF_VSOCK = 40;
 const EPERM = 1;

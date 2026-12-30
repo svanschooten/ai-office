@@ -59,7 +59,7 @@ offices that had it as they were. The office says so once after the upgrade, in 
   `ai-office position allow-network`. That goes for files changed by hand and those in a
   project's folder too, which may have come with a repository. Without it, nothing with a
   network runs for that position. A later version of the office's template that was allowed,
-  saved by a client, keeps the yes.
+  saved by a client, keeps the yes. You can take a yes back, for all versions at once.
 
 **What `egress` refuses**
 
@@ -87,14 +87,16 @@ bubblewrap without `slirp4netns`. The office never takes something wider instead
 
 - Code with a network can send project files to anyone, in web requests or in the names it
   looks up. This is about what it can reach, not what it can tell.
-- Whoever looks up the names sees which ones that code asks for. A network that blocks other resolvers leaves it
-  without names, unless Quad9 is off.
+- Whoever looks up the names sees which ones that code asks for. A network that
+  blocks other resolvers leaves it without names, unless Quad9 is off.
 - Your router also has a public address, which the office doesn't know. What the router shows
   there, to somebody inside, stays within reach. The same goes for a port it forwards.
 - A company network with public addresses, reached through a VPN, looks like the internet,
   unless this computer has an address in it.
 - `own_network` with bubblewrap allows sockets to a virtual machine's host, as it does this
   computer. On processors other than x86 and ARM of 64 bits, `none` does too.
+- An office in a container sets the rules with its own image, and doesn't see the public
+  addresses of the computer around it.
 
 **Accepted**
 

@@ -229,6 +229,10 @@ describe('the CLI against a remote office', () => {
     expect(await cli('position', 'allow-network', 'reviewer')).toEqual({
       allowed: true,
     });
+    await cli('position', 'allow-network', 'reviewer', '--withdraw');
+    expect(await cli('position', 'show', 'reviewer')).toMatchObject({
+      ownNetworkWaits: true,
+    });
     await cli('position', 'validate');
     await cli('playbook', 'list');
     await cli('playbook', 'show', 'write-tests');
