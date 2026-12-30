@@ -162,8 +162,21 @@ What a background daemon prints before it can log, such as a crash while startin
 | disk space | Less than 1 GB (warn) or 200 MB (fail) is free |
 | database | Migrations are pending, or the schema is newer than this build |
 | database integrity | SQLite's quick check finds `office.db` damaged (fail), or it can't be checked, such as when it is locked (warn). The check changes nothing. For damage: `ai-office stop` (or stop the service, if the office runs as one), move `office.db` aside with its `-wal` and `-shm` files, and put back those of a [backup](#upgrading). Without one, the next start makes an empty office |
+| projects standing still | Nothing, when a project stands still. It names the projects that are paused or wait for you, each with the command that gets it going again ([below](#projects-that-stand-still)), and warns only when the office's records can't be read. The check changes nothing |
 
 It exits with 1 if anything fails. With this machine's daemon not running, it checks the installation all the same.
+
+### Projects that stand still
+
+When you come back after a week, `projects standing still` says why nothing happens. It names each project that is paused, with the reason the office recorded (you paused it, it used up its budget, it lost its project manager, its folder is in the office's data folder, or the office stopped unexpectedly), and each that waits for you: to approve its team or its plan, to answer a question, or at a checkpoint. Each line has the project's name, since when it stands still if the office knows that, and the command that gets it going again, as the doctor prints them:
+
+```text
+OK   projects standing still: 2 projects stand still
+  Order form (since 2026-12-20): it used up its budget, and is paused. Raise its budget first: ai-office project budget <id> --cost <dollars>. Then resume it: ai-office project resume <id>
+  Website (since 2026-12-22): it waits for your approval of its team. ai-office approve team <id>
+```
+
+At most five projects are listed, then how many more stand still. Projects that are completed, archived or cancelled are left out. A project that used up its budget has to get a higher budget first: `ai-office project budget <id>` with the option of the limit that ran out, `--tokens <n>` for its tokens, `--cost <dollars>` for its cost or `--worker-tokens <n>` for the tokens of each worker in it, as in the example, where the cost of Order form ran out. When the office's records don't say which limit ran out, the line names all three. `ai-office project resume <id>` is refused until then. Waiting for you is normal, so it is no failure: the check shows OK and never makes the doctor exit with 1.
 
 ### A project that reaches the office's folder
 
