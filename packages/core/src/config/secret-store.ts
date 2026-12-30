@@ -72,9 +72,16 @@ export class SecretStore {
   private signIns: Record<string, GoogleSignInKeys> = {};
   /** When the file was read, to pick up a change made by hand. */
   private readAt: number | undefined;
+  private wrong: string | undefined;
 
   constructor(readonly filePath: string) {
     this.load();
+  }
+
+  /** What is wrong with the file, so that the keys read before stay in use. */
+  problem(): string | undefined {
+    this.refresh();
+    return this.wrong;
   }
 
   /** The stored key of a backend, if any. */
@@ -223,6 +230,7 @@ export class SecretStore {
       this.google = undefined;
       this.signIns = {};
       this.readAt = undefined;
+      this.wrong = undefined;
       return;
     }
     this.readAt = stat.mtimeMs;
@@ -240,16 +248,16 @@ export class SecretStore {
       }
       this.set(parsed.data);
     } catch (error) {
+      this.wrong = yamlProblem(error);
       Logger.error(
         `Could not read ${this.filePath}; keeping the keys read before`,
-        {
-          error: yamlProblem(error),
-        }
+        { error: this.wrong }
       );
     }
   }
 
   private set(data: z.output<typeof SecretsSchema>): void {
+    this.wrong = undefined;
     const keysOf = (section: Section) =>
       Object.fromEntries(
         Object.entries(data[section]).map(([id, { api_key }]) => [id, api_key])
