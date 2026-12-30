@@ -70,7 +70,7 @@ export function registerMemoryCommands(program: Command, run: Runner) {
 
   memory
     .command('remove')
-    .description('Have the office forget something; its text is not kept')
+    .description('Have the office forget something, and erase its text')
     .argument('<id>', ID)
     .action(
       run.action(async (context: CommandContext, id: string) => {

@@ -224,7 +224,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /memory` | The facts the office remembers of you, oldest first | `read` |  |
 | `POST /memory` | Have the office remember a fact; agents get it from their next turn on | `approve` | `text` |
 | `PATCH /memory/{id}` | Change a fact | `approve` | `text` |
-| `DELETE /memory/{id}` | Remove a fact; its text is not kept, also not in the event log | `approve` |  |
+| `DELETE /memory/{id}` | Remove a fact, and erase its text | `approve` |  |
 
 ## benchmarks
 

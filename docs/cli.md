@@ -2589,7 +2589,7 @@ Commands:
   list              List what the office remembers of you
   add <fact>        Have the office remember something, for all your projects
   edit <id> <fact>  Change what the office remembers
-  remove <id>       Have the office forget something; its text is not kept
+  remove <id>       Have the office forget something, and erase its text
 
 Examples:
   $ ai-office memory add "I write British English"
@@ -2650,7 +2650,7 @@ Examples:
 ```text
 Usage: ai-office memory remove [options] <id>
 
-Have the office forget something; its text is not kept
+Have the office forget something, and erase its text
 
 Arguments:
   id          The fact, such as M1: see ai-office memory list

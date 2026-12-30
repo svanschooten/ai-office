@@ -138,6 +138,29 @@ describe('what the office remembers of the user', { timeout: 30_000 }, () => {
     expect(JSON.stringify(all)).not.toContain('British');
   });
 
+  it('leaves no text in the files of the office', async () => {
+    const home = path.join(base, 'office');
+    const found = (text: string) =>
+      fs
+        .readdirSync(home, { recursive: true, encoding: 'utf8' })
+        .filter(file => {
+          const full = path.join(home, file);
+          return (
+            fs.statSync(full).isFile() && fs.readFileSync(full).includes(text)
+          );
+        });
+    const { id } = await memory().add('Remembered at first');
+    for (let i = 0; i < 9; i++)
+      await memory().add(`${i} ${'other '.repeat(40)}`);
+    expect(found('Remembered at first')).not.toEqual([]);
+    await memory().edit(id, 'Remembered instead');
+    expect(found('Remembered at first')).toEqual([]);
+    await memory().remove(id);
+    expect(found('Remembered instead')).toEqual([]);
+    await app.stop();
+    expect(found('Remembered')).toEqual([]);
+  });
+
   it('goes to the CEO and to a worker, and not when left out', async () => {
     await memory().add(FACT);
     const submit = (name: string, withoutMemory?: boolean) =>
@@ -160,6 +183,32 @@ describe('what the office remembers of the user', { timeout: 30_000 }, () => {
     const quiet = await job('two', { withoutMemory: true });
     await eventually(() => expect(turns.length).toBeGreaterThan(0));
     expect(app.office.getProject(quiet.id)?.withoutMemory).toBe(true);
+  });
+
+  it('sends no removed fact when a worker can not be set up again', async () => {
+    const { id } = await memory().add(FACT);
+    script = [
+      call('task_start', { task_id: 'T1' }),
+      call('task_block', { task_id: 'T1', reason: 'Which year?' }),
+    ];
+    const { id: project } = await job('sums');
+    const [worker] = await eventually(() => {
+      const all = [...app.office.getActiveWorkers().values()];
+      expect(turns.length).toBeGreaterThan(1);
+      expect(app.ceo.getStatus().scheduler.running).toEqual([]);
+      return all;
+    });
+    await memory().remove(id);
+    turns.length = 0;
+
+    // A template that fails: it goes on from the old one, without the fact
+    const good = worker!.getPosition();
+    const bad = { ...good, system_prompt: 'Bad {{#x}} prompt' };
+    await worker!.reload(bad, 'bad');
+    script = [call('task_block', { task_id: 'T1', reason: 'Which month?' })];
+    await app.ceo.jobs.goOn(project, { note: 'The last' });
+    await eventually(() => expect(turns.length).toBeGreaterThan(0));
+    expect(turns.some(t => t.includes(FACT))).toBe(false);
   });
 
   it('follows a change from the next turn on, and is stored in no message', async () => {

@@ -106,12 +106,21 @@ export class WorkerChanges {
 
   /** Build the model agent with these tools, and remember with what. */
   async build(toolIds: readonly ToolId[]): Promise<void> {
+    const { built } = this;
+    const { memory } = this.now;
     this.now.memory = await this.memory();
     this.built = {
       toolIds,
       messageRevision: this.host.messageTemplates().revision,
     };
-    await this.host.buildAgent(toolIds);
+    try {
+      await this.host.buildAgent(toolIds);
+    } catch (error) {
+      // The agent is still the one of before, so what differs is seen again
+      this.built = built;
+      this.now.memory = memory;
+      throw error;
+    }
   }
 
   private async memory(): Promise<string> {
@@ -122,7 +131,8 @@ export class WorkerChanges {
 
   /**
    * What the office remembers changed. No fallback: a fact that the user
-   * removed goes to no model again.
+   * removed goes to no model again, so without a new agent there is no turn.
+   * Last, for the agent that the other changes left.
    */
   private async applyMemory(): Promise<void> {
     if (this.built === undefined) return;
@@ -320,7 +330,6 @@ export class WorkerChanges {
       this.settingsRebuild = false;
     } catch (error) {
       // The tools stay as they were; the next turn tries again
-      this.built = { ...built };
       Logger.warn(`Worker ${this.now.config.name} kept its tools and prompt`, {
         workerId: this.now.config.id,
         error: errorMessage(error),
@@ -344,7 +353,6 @@ export class WorkerChanges {
       await this.build(built.toolIds);
     } catch (error) {
       // The tools stay as they were; the next turn tries again
-      this.built = { ...built };
       Logger.warn(`Worker ${this.now.config.name} kept its message tools`, {
         workerId: this.now.config.id,
         error: errorMessage(error),

@@ -60,7 +60,7 @@ export function memoryRoutes(deps: ApiDeps): Route[] {
     route({
       method: 'delete',
       path: '/memory/:id',
-      summary: 'Remove a fact; its text is not kept, also not in the event log',
+      summary: 'Remove a fact, and erase its text',
       tag,
       access: 'approve',
       params: Params,

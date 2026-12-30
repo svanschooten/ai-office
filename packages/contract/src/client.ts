@@ -4866,7 +4866,7 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** Remove a fact; its text is not kept, also not in the event log */
+  /** Remove a fact, and erase its text */
   deleteMemoryById(
     id: string,
     options: RequestOptions = {}

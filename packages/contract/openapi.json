@@ -10349,7 +10349,7 @@
       },
       "delete": {
         "operationId": "deleteMemoryById",
-        "summary": "Remove a fact; its text is not kept, also not in the event log",
+        "summary": "Remove a fact, and erase its text",
         "tags": [
           "Memory"
         ],

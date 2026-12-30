@@ -2062,9 +2062,9 @@ goes to every model that works for you, some of them on other people's computers
 - They are in the office's database, not in its settings or in a project's folder. What
   copies settings or a folder, such as a benchmark with your own configuration or a commit,
   doesn't take them along.
-- You can read, change and remove each. A removed fact is gone from the list and from what
-  agents get, and the event log says only that it changed, never what it said. This differs
-  from lessons, whose text the log keeps.
+- You can read, change and remove each. The text of a removed fact is overwritten in the
+  database file, and the event log says only that it changed, never what it said. This
+  differs from lessons, whose text the log keeps. A backup you made before still has it.
 - No agent has a tool to read or change them. Reading needs the scope `read`, changing
   `approve`, and a token limited to some projects can do neither.
 
@@ -2073,7 +2073,8 @@ goes to every model that works for you, some of them on other people's computers
 - The CEO when it analyses a project, and each worker of a project or small job, its manager
   too. They come with the instructions, as they are your words and not material from outside
   (ADR-024), and are not stored with messages. A change counts from the next turn, also for
-  workers hired before.
+  workers hired before. A worker whose instructions can't be made again takes no turn, so a
+  removed fact doesn't go out once more.
 - What you say about a project goes first. The instructions also say not to put anything
   about you in files, messages or web searches unless the work asks for it. That is a
   request to a model, not a lock, and any tool that reaches the outside sends its arguments
