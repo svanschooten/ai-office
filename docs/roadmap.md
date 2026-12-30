@@ -78,6 +78,7 @@ Goal: you can choose models and see progress on facts.
 - [x] [Compare results yourself](tickets/30-compare-results.md)
 - [ ] [Cost and time per completed project](tickets/30-cost-per-project.md)
 - [ ] [Reproduced results](tickets/30-reproduced-results.md)
+- [ ] [An admin key for OpenAI: research, then build](tickets/30-openai-admin-key.md)
 - [ ] [A light building](tickets/30-light-building.md)
 - [ ] [Notifications and opening files on Linux](tickets/30-linux.md)
 - [ ] [Photos and files with what you type: trials and a design first](tickets/30-photos-and-files.md)
