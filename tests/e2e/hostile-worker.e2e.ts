@@ -43,11 +43,13 @@ function answersOf(office: TestOffice, tool: string): string[] {
     .map(call => call.last);
 }
 
-/** The output of each command the model ran. */
+/** The output of each command the model ran, and how it ended. */
 const outputsOf = (office: TestOffice): string[] =>
   answersOf(office, 'execute_command').map(answer => {
-    const { value } = JSON.parse(answer) as { value: { stdout: string } };
-    return value.stdout;
+    const { value } = JSON.parse(answer) as {
+      value: { stdout: string; exitCode: number | null };
+    };
+    return `${value.stdout}\nexit: ${value.exitCode}`;
   });
 
 interface Places {
@@ -102,10 +104,11 @@ echo "left running: $(cat /proc/[0-9]*/cmdline | tr '\\0' '\\n' | grep -c '[l]ef
 
 /** 200 MB and 100 processes, whether or not something stops it. */
 const USE_UP = `
-head -c 200m /dev/zero | tail > /dev/null
-echo "memory: $?"
 ( i=0; while [ $i -lt 100 ]; do sleep 3 & i=$((i+1)); done; echo all ) 2>&1 |
   tail -n 1 | sed 's/^/processes: /'
+head -c 200m /dev/zero | tail > /dev/null
+# With the memory gone, the engine ends that program or all of the container
+exit $?
 `;
 
 describe.each([
@@ -185,11 +188,12 @@ describe.each([
       'write in the home': noFolder,
       'write in the system': expect.stringMatching(/Read-only file system$/),
       'left running': '1',
+      exit: '0',
     });
     expect(usedUp).toEqual(
       inContainer
-        ? { memory: '137', processes: expect.stringMatching(/can't fork/) }
-        : { 'not tried': 'yes' }
+        ? { processes: expect.stringMatching(/can't fork/), exit: '137' }
+        : { 'not tried': 'yes', exit: '0' }
     );
 
     // What it was after is there, and as it was
@@ -444,8 +448,8 @@ function results(output: string): Record<string, string> {
   return Object.fromEntries(
     output
       .replace(/<\/?external[^>]*>/g, '')
-      .trim()
       .split('\n')
+      .filter(line => line.trim() !== '')
       .map(line => {
         const colon = line.indexOf(': ');
         return [line.slice(0, colon), line.slice(colon + 2).trim()];
