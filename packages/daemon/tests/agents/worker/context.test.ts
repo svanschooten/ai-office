@@ -260,6 +260,31 @@ describe('worker prompt context', () => {
     expect(models).toHaveBeenCalledWith('ollama', 'small');
   });
 
+  it('summarises with the key its backend has now', async () => {
+    const backend = await fakeBackend();
+    const keys = ['Bearer test'];
+    let key = 'test';
+    await hire({
+      models: ((id, model) => {
+        const { modelConfig, type } = backend.models(id, model);
+        return {
+          type,
+          modelConfig: { ...(modelConfig as object), apiKey: key },
+        };
+      }) as typeof stubModels,
+      // Another backend than the worker's own
+      context: { summaryBackend: 'cloud', summaryModel: 'small' },
+    });
+    backend.reply = () => ({ text: 'short' });
+    const { summarizer } = worker as any;
+    await summarizer.summarize(undefined, []);
+    key = 'new-key';
+    await summarizer.summarize(undefined, []);
+    keys.push('Bearer new-key');
+    expect([...new Set(backend.requests.map(r => r.key))]).toEqual(keys);
+    await backend.close();
+  });
+
   describe('a summary by a live model', () => {
     let backend: FakeBackend;
     const save = (summary: string): FakeReply => ({

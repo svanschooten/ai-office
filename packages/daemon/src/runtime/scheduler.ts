@@ -21,11 +21,11 @@ import type { BudgetService } from './budget-service';
 import { TextRules } from './text-rules';
 import { TurnInterrupted } from './interrupts';
 import type { TurnAgent, TurnRunner } from './turn-runner';
-import { turnSlot, type TurnSlot } from './turn-slot';
+import { turnSlot, type SandboxWaitReason, type TurnSlot } from './turn-slot';
 import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
 /** Why a running turn stands still. */
-export type TurnWaitReason = 'sandbox' | 'capacity';
+export type TurnWaitReason = SandboxWaitReason | 'capacity';
 
 /** An agent as the scheduler sees it. */
 export interface ScheduledAgent extends TurnAgent {
@@ -47,8 +47,8 @@ export interface ScheduledAgent extends TurnAgent {
   /** It has input but no slot (or got one, or lost the input). */
   setCapacityWait?(waiting: boolean): Promise<void>;
   /**
-   * Its running turn stands still, for another `sandbox` of its project or
-   * for a slot (`capacity`), or works on.
+   * Its running turn stands still, for another `sandbox` of its project, for
+   * `room` on this PC or for a slot (`capacity`), or works on.
    */
   setTurnWait?(reason: TurnWaitReason | undefined): Promise<void>;
   /** Called once it was idle for the configured time. */
@@ -107,8 +107,8 @@ export interface EventSource {
 interface SlotState {
   /** Waits, from their start until the turn has its slot back for them. */
   away: number;
-  /** Waits for a sandbox now. */
-  sandbox: number;
+  /** What it waits for now before a sandbox can start; the first is told. */
+  sandbox: { reason: SandboxWaitReason }[];
   /** Tells the agent, one after the other; undefined if it never had to. */
   told: Promise<void> | undefined;
 }
@@ -157,6 +157,8 @@ export class Scheduler {
   private readonly served = new Map<string, number>();
   private serveCount = 0;
   private readonly limiters: BackendLimiters;
+  /** How often each backend's config changed. */
+  private readonly changes = new Map<string, number>();
   /** Backends that can't be used; their agents get no turns. */
   readonly faults: BackendFaults;
   /** Turns that want their slot back; they go before new ones. */
@@ -207,11 +209,17 @@ export class Scheduler {
 
   /** A backend's config changed: apply its limits and settings. */
   backendChanged(backendId: string): void {
+    this.changes.set(backendId, this.changesOf(backendId) + 1);
     this.limiters.reconfigure(backendId);
     for (const { agent } of this.entries.values()) {
       if (agent.backendId === backendId) agent.refreshModel?.();
     }
     this.wake();
+  }
+
+  /** Tells whether a backend changed since: its key may be another. */
+  changesOf(backendId: string): number {
+    return this.changes.get(backendId) ?? 0;
   }
 
   /** Apply changed settings. */
@@ -643,7 +651,7 @@ export class Scheduler {
     const { agent, runner } = entry;
     const abort = new AbortController();
     entry.abort = abort;
-    const slot: SlotState = { away: 0, sandbox: 0, told: undefined };
+    const slot: SlotState = { away: 0, sandbox: [], told: undefined };
     entry.slot = slot;
     // Checked again just before the input is claimed: the project may have
     // been paused or queued, or the turn stopped, since it was considered
@@ -736,18 +744,26 @@ export class Scheduler {
       });
 
     return {
-      waitForSandbox: () => {
+      waitForSandbox: (reason = 'sandbox') => {
         slot.away++;
-        if (++slot.sandbox === 1) tell('sandbox');
+        const wait = { reason };
+        const change = (make: () => void) => {
+          const before = slot.sandbox[0]?.reason;
+          make();
+          const now = slot.sandbox[0]?.reason;
+          if (now !== before) tell(now);
+        };
+        change(() => slot.sandbox.push(wait));
         permit?.suspend();
         this.wake();
         let waiting = true;
         const over = () => {
           if (!waiting) return;
           waiting = false;
-          if (--slot.sandbox === 0) tell(undefined);
+          change(() => slot.sandbox.splice(slot.sandbox.indexOf(wait), 1));
         };
         return {
+          on: next => change(() => (wait.reason = next)),
           over,
           rejoin: async signal => {
             over();

@@ -124,3 +124,49 @@ describe.skipIf(!dockerWithImage())('checks a manager left out', () => {
     await office.inboxItem('Project Completed');
   }, 180_000);
 });
+
+describe.skipIf(!dockerWithImage())('checks of two projects', () => {
+  let office: TestOffice;
+  afterAll(() => office?.destroy());
+
+  it('run one after the other when the PC has room for one', async () => {
+    office = await TestOffice.create({
+      scenario: ['happy.yaml', 'second-project.yaml'],
+      config: {
+        execution: { runner: 'docker', image: TEST_IMAGE },
+        scheduler: { max_sandboxes: 1 },
+      },
+      timeoutMs: 60_000,
+    });
+    const projects = [];
+    let shown = '';
+    for (const name of ['Blog', 'News']) {
+      const project = await office.createProject(name, 'Write a post', {});
+      fs.writeFileSync(
+        path.join(project.root, '.ai-office/checks.yaml'),
+        "checks:\n  - { id: go, command: 'until [ -e go ]; do sleep 0.2; done' }\n"
+      );
+      projects.push(project);
+      await office.cli('approve', 'team', project.id);
+      await office.status(project.id, 'awaiting_plan_approval');
+      await office.cli('approve', 'plan', project.id);
+    }
+    await office.until(
+      async () =>
+        (shown = (await office.asWritten(['worker', 'list'])).out).includes(
+          'waiting: room'
+        ),
+      'a worker that waits for room',
+      () => shown
+    );
+    expect((await office.asWritten(['status'])).out).toContain(
+      'Sandboxes running: 1 of 1, waiting for room on this PC: 1'
+    );
+
+    for (const { root } of projects)
+      fs.writeFileSync(path.join(root, 'go'), '');
+    for (const { id } of projects) await office.completed(id);
+    const events = await office.events();
+    expect(matching(events, 'turn.finished', { ok: false })).toEqual([]);
+  }, 180_000);
+});

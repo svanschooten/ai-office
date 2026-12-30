@@ -1,5 +1,5 @@
 /** `backend connect`, against a daemon and a model server. */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'fs';
 import * as http from 'http';
 import type { AddressInfo } from 'net';
@@ -113,6 +113,33 @@ describe('backend connect', () => {
     expect((await connect(['--url', url, '--no-api-key'])).code).toBe(EXIT.ok);
     expect(secrets()).not.toContain('a-secret-key');
     expect(keys.at(-1)).toBeUndefined();
+  });
+
+  it('says when a variable goes before the key, and can drop it', async () => {
+    vi.stubEnv('MADE_UP_KEY', 'from-the-environment');
+    fs.writeFileSync(
+      path.join(home, 'config', 'api-key-variables.txt'),
+      'MADE_UP_KEY\n'
+    );
+    await connect(['--url', url, '--api-key-env', 'MADE_UP_KEY']);
+    const update = (...args: string[]) =>
+      runCli(['backend', 'update', 'mine', ...args], { home });
+
+    const stored = await update('--api-key', 'a-new-key');
+    expect(stored.out).toContain('still uses the key in $MADE_UP_KEY');
+    expect((await update('--clear-api-key')).out).toContain('$MADE_UP_KEY');
+
+    const both = await update(
+      ...['--api-key-env', 'MADE_UP_KEY', '--clear-api-key-env']
+    );
+    expect(both.code).toBe(EXIT.usage);
+    const dropped = await update(
+      ...['--api-key', 'a-new-key', '--clear-api-key-env']
+    );
+    expect(dropped.out).not.toContain('MADE_UP_KEY');
+    await runCli(['backend', 'test', 'mine'], { home });
+    expect(keys.at(-1)).toBe('Bearer a-new-key');
+    vi.unstubAllEnvs();
   });
 
   it('takes the key only one way', async () => {

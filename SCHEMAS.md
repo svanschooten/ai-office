@@ -61,7 +61,7 @@ backends:
 | Field | Meaning |
 |---|---|
 | `type` | `ollama`, `openai`, `anthropic` or `openai-compatible` (`fake` is [for tests](docs/testing.md#the-fake-backend)) |
-| `url` | The endpoint. Needed for `openai-compatible` (LM Studio: `http://<host>:1234/v1`); Ollama defaults to `http://localhost:11434` |
+| `url` | The endpoint. Needed for `openai-compatible` (LM Studio: `http://<host>:1234/v1`); Ollama defaults to `http://localhost:11434`. The office follows no redirect from it |
 | `api_key_env` | Name of the environment variable holding the key (preferred; wins over `api_key`) |
 | `api_key` | A literal key, stored in plain text (`doctor` warns). `openai` and `anthropic` need one of the two |
 | `timeout` | Milliseconds, for listing and testing models (default 30000) |
@@ -424,6 +424,8 @@ turns:
 
 scheduler:
   max_parallel_turns: 8
+  # max_sandboxes: 4              # at once on this PC; as many as max_parallel_turns when unset
+  min_free_memory_mb: 512         # stays free before another sandbox starts; 0 for off
 
 shutdown:
   timeout_seconds: 30             # how long stopping waits for running turns
@@ -544,6 +546,8 @@ An agent runs one turn at a time: its current task plus a batch of mail (`mail_b
 - **Questions**: a worker that asks another (`ask_worker`) ends its turn and waits. The reply, or after `reply_timeout_seconds` a timeout notice, wakes it with the task it asked for.
 
 `scheduler.max_parallel_turns` caps the turns running at once, fairly across projects and by priority within one. Limits per backend are set in [`backends.yaml`](#backends). An agent with work but no free slot is `waiting` for `capacity`. Code of two workers can't always run in one project at the same time: a worker that has to wait for another's sandbox is `waiting` for `sandbox`, and gives its turn, and its place on its backend, to others until its command has run (see `ai-office worker list` or `ai-office status`).
+
+Two limits keep the sandboxes from taking over your PC. They hold for the whole office and apply at once. `scheduler.max_sandboxes` is how many run at the same time. `scheduler.min_free_memory_mb` is how much memory stays free: another sandbox starts only if that much would be left after it took its `execution.memory_mb`. One that just started counts with all of its memory for 10 seconds. A worker that has to wait is `waiting` for `room`. It gives its turn to others, uses no tokens, and the time limit of its command starts only with the command. Who came first goes first. One sandbox may always run, however little memory is free, so nothing waits for ever. Where free memory can't be read, such as on a Mac, only the number counts.
 
 ### Budgets
 
