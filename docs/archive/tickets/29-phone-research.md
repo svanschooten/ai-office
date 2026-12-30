@@ -1,6 +1,6 @@
 # Research: as easy as Claude Code on a phone
 
-Phase 29. [Roadmap](../roadmap.md)
+Phase 29. [Roadmap](../../roadmap.md)
 
 **Research: [as easy as Claude Code on a phone](#design).**
 Files and images with what you type, and steering the office from Claude Code. It ends
@@ -32,7 +32,7 @@ project or job, as jobs can share one.
 
 - Workers read only the project's folder, so `read_file` and the sandbox work as they are. The
   office adds the paths to your text. Workers can't change the files, as with their notes.
-- They stay out of save points and out of the [commits](../decisions/035-your-own-git.md) the
+- They stay out of save points and out of the [commits](../../decisions/035-your-own-git.md) the
   office makes: a photo of yours shouldn't end up in a repository. What belongs in the result, such
   as a logo, a worker copies.
 - The office's own folder was the other choice. Workers can't read there, so each would need a
@@ -45,7 +45,7 @@ new project has none yet. One that isn't used is deleted after a day.
 **What it takes.** Text, and PNG, JPEG, GIF or WebP, by the first bytes and not the name.
 
 - At most 10 files at a time and 10 MB each, which is the most `read_file` reads.
-- An image that is [too large to look at](../../SCHEMAS.md#images), above 3,750 kB or 8,000 pixels
+- An image that is [too large to look at](../../../SCHEMAS.md#images), above 3,750 kB or 8,000 pixels
   a side, is refused at once and not when a worker opens it.
 - The web UI makes a photo smaller first, to 2,000 pixels on its long side. That also takes out
   where it was taken. The CLI sends a file as it is, and says so.
@@ -54,15 +54,15 @@ new project has none yet. One that isn't used is deleted after a day.
 **What the CEO gets.** Now it gets only your text. With this, in the analysis of a project:
 
 - the name, kind and size of each file, and the start of each text: 10 kB of one, 30 kB together;
-- the images, at most 5, if [its model can see them](../../SCHEMAS.md#images);
+- the images, at most 5, if [its model can see them](../../../SCHEMAS.md#images);
 - otherwise that there are images it can't see: it shouldn't guess or ask what is in them, but
   plan for a worker who can see them. The page says so before you send, and also when no model of
   the office can. Having another model describe them is left out: that is one more call, and its
   mistakes become the plan.
 
-What is in a file is marked as [material](../decisions/024-marking-untrusted-content.md). The CEO's
+What is in a file is marked as [material](../../decisions/024-marking-untrusted-content.md). The CEO's
 instructions don't have the line about that yet, as it read no files. The project's
-[rule for its text](../decisions/036-where-a-projects-text-may-go.md) holds for files too, since it
+[rule for its text](../../decisions/036-where-a-projects-text-may-go.md) holds for files too, since it
 is checked at each call. The page says which models may get them.
 
 **What it costs.** Keeping them, nothing. A photo of 2000 x 1500 pixels is
@@ -94,7 +94,7 @@ rules.
 
 - **Nothing now.** The browser's own is no better than the keyboard on privacy, and is one more
   thing to keep working.
-- **If it isn't enough,** the model on the PC is [the one to build](later-talking.md). On the
+- **If it isn't enough,** the model on the PC is [the one to build](../../tickets/later-talking.md). On the
   processor, as the card's 8 GB are for your models. The library that the office already uses for
   its wiki search [runs such models](https://huggingface.co/docs/transformers.js/index) too, so it
   may need no other program. How fast and how good it is on your PC has to be tried first.
@@ -104,7 +104,7 @@ rules.
 ### Steering the office from Claude Code
 
 **It works now.** Claude Code runs on the PC with
-[the skill and a token of its own](../assistants.md), and
+[the skill and a token of its own](../../assistants.md), and
 [Remote Control](https://code.claude.com/docs/en/remote-control) puts that session in the Claude
 app. It needs a Claude subscription, only connects outwards, and can notify your phone. Three things
 are missing:

@@ -1,6 +1,6 @@
 # A hostile worker
 
-Phase 28. [Roadmap](../roadmap.md)
+Phase 28. [Roadmap](../../roadmap.md)
 
 **A hostile worker:** a suite in which a scripted model attacks a whole office, with a
 real sandbox, in CI.

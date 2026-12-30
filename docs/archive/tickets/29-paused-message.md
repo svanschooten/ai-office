@@ -1,6 +1,6 @@
 # Say why a project is paused, with a way there
 
-Phase 29. [Roadmap](../roadmap.md)
+Phase 29. [Roadmap](../../roadmap.md)
 
 Seen by the owner on their phone: the inbox says that a project is paused and which command
 resumes it, also when its budget ran out and resuming alone doesn't help.
