@@ -17,6 +17,7 @@ import { Logger } from '@svanschooten/ai-office-core/logger';
 import type { Address } from '@svanschooten/ai-office-core/message';
 import { BackendLimiters, Permit } from './backend-limiter';
 import { BackendFault, BackendFaults } from './backend-faults';
+import type { BackendWait, BackendWaits } from './backend-waits';
 import type { RetryPolicy } from './model-call';
 import type { BudgetService } from './budget-service';
 import { TextRules } from './text-rules';
@@ -68,6 +69,8 @@ export interface SchedulerOptions {
   limiters?: BackendLimiters | undefined;
   /** Backends that can't be used; their agents get no turns. */
   faults?: BackendFaults | undefined;
+  /** Backends that can't be reached; their agents wait. */
+  waits?: BackendWaits | undefined;
   /** Meters model calls and holds them to budgets. */
   budgets?: BudgetService | undefined;
   /** Which models may get a project's text; any without it. */
@@ -131,6 +134,8 @@ interface Entry {
   waitingForCapacity: boolean;
   /** Whether it was told its backend can't be used. */
   faulted: boolean;
+  /** It has input, but its backend can't be reached. */
+  held: boolean;
   removed: boolean;
 }
 
@@ -147,6 +152,8 @@ export interface SchedulerSnapshot {
   backends: Record<string, number>;
   /** Backends that can't be used, and why. */
   faults: BackendFault[];
+  /** Backends that can't be reached, and are waited for. */
+  unreachable: BackendWait[];
 }
 
 interface Candidate {
@@ -179,11 +186,17 @@ export class Scheduler {
     this.limiters = options.limiters ?? new BackendLimiters();
     this.faults = options.faults ?? new BackendFaults();
     this.unsubscribe.push(this.limiters.onRelease(() => this.wake()));
+    options.waits?.onBack(() => this.wake());
   }
 
   /** The limiter every model call goes through. */
   get backends(): BackendLimiters {
     return this.limiters;
+  }
+
+  /** Backends that can't be reached. */
+  get waits(): BackendWaits | undefined {
+    return this.options.waits;
   }
 
   /** Which models may get a project's text. */
@@ -207,6 +220,7 @@ export class Scheduler {
    */
   resumeBackend(backendId: string): boolean {
     const resumed = this.faults.clear(backendId);
+    this.waits?.lookNow(backendId);
     this.wake();
     return resumed;
   }
@@ -215,6 +229,7 @@ export class Scheduler {
   backendChanged(backendId: string): void {
     this.changes.set(backendId, this.changesOf(backendId) + 1);
     this.limiters.reconfigure(backendId);
+    this.waits?.lookNow(backendId);
     for (const { agent } of this.entries.values()) {
       if (agent.backendId === backendId) agent.refreshModel?.();
     }
@@ -274,6 +289,7 @@ export class Scheduler {
       activeAt: now,
       waitingForCapacity: false,
       faulted: false,
+      held: false,
       removed: false,
     });
     this.wake();
@@ -373,6 +389,13 @@ export class Scheduler {
     this.pumping = this.pump();
   }
 
+  /** Whether somebody of a project has input for a backend that is away. */
+  waitsForBackend(projectId: string): boolean {
+    return Array.from(this.entries.values()).some(
+      e => e.held && e.agent.eventScope().projectId === projectId
+    );
+  }
+
   /** Whether a turn of `address` is running. */
   isBusy(address: string): boolean {
     return this.entries.get(address)?.running !== undefined;
@@ -417,6 +440,7 @@ export class Scheduler {
         .map(e => e.agent.address),
       backends: this.limiters.usage(),
       faults: this.faults.list(),
+      unreachable: this.waits?.list() ?? [],
     };
   }
 
@@ -445,7 +469,14 @@ export class Scheduler {
   }
 
   private isFaulted({ backendId, modelId }: ScheduledAgent): boolean {
-    return backendId !== undefined && this.faults.blocks(backendId, modelId);
+    return (
+      backendId !== undefined &&
+      (this.faults.blocks(backendId, modelId) || this.isAway(backendId))
+    );
+  }
+
+  private isAway(backendId: string | undefined): boolean {
+    return backendId !== undefined && this.waits?.has(backendId) === true;
   }
 
   private async pump(): Promise<void> {
@@ -563,6 +594,7 @@ export class Scheduler {
     mayHaveWork = true
   ): Promise<Candidate | undefined> {
     const { agent, runner } = entry;
+    entry.held = false;
     if (!agent.isRunning()) return undefined;
     const faulted = this.isFaulted(agent);
     // Told again while faulted: someone may have resumed it meanwhile
@@ -572,6 +604,11 @@ export class Scheduler {
     }
     if (faulted) {
       entry.waitingForCapacity = false;
+      entry.held =
+        mayHaveWork &&
+        this.isAway(agent.backendId) &&
+        this.admission(entry) === 'run' &&
+        (await runner.peek(agent)) !== undefined;
       return undefined;
     }
     if ((await agent.isPaused?.()) === true) {

@@ -9,6 +9,9 @@
 
 ### Added
 
+- **Waiting for a model server:** when a server or the network is away, the agents that use it wait, without using up attempts or blocking tasks. You get one notice per backend, and the work goes on by itself.
+- **Resume all at once:** `ai-office project resume --all`, or a button in the web UI and the building, resumes the projects that a stop or crash of the office paused.
+- **The inbox says why a project is paused** and what helps; in the web UI and the building it links to the project.
 - **Internet without your own network,** for the programs that workers run: they can fetch packages and pages, and whatever a model tries, your home network stays out of reach. See [the guide](docs/guides/network.md).
 - **Who looks up names** for programs with the internet only: Quad9, or with `ai-office office quad9 off` this computer's own name server. It is also in the settings of the web UI and the building. See [the difference](docs/guides/network.md#who-looks-up-names).
 - **Take back a yes for your own network:** `ai-office position allow-network <id> --withdraw`, or the button at the position in the web UI and the building.
@@ -21,6 +24,7 @@
   - Stopping the office while it starts now stops it in order.
   - A web search or the shared benchmark results no longer hang when the other side never finishes its answer.
 - **The web UI on your phone:** add it to your home screen, and turn on **Tell me on this phone** behind the bell to be told while it is closed, of the same things as in the browser. It needs an https address, such as the one of Tailscale Serve. The push service of the browser, such as Google's, passes a notification on and can't read it. `ai-office notifications phone` lists the phones, tests one and removes it, and signing a phone out ends its notifications. See [On your phone](docs/deployment.md#on-your-phone).
+- **File tools check the file they really opened**, also for protected files, on Linux and in WSL. What a link named `.env` leads to in the project stays closed to them, as it is to code in the sandbox.
 - **What credit is left:** `ai-office backend credit` shows per backend what is left at its provider, and when that was read. The web UI and the building show it with the backends, read it again every 5 minutes while you look, and have a button to read it now ([the guide](docs/guides/credit.md)). Venice tells it with the key you gave, and OpenRouter usually does. Anthropic and OpenAI don't tell what is left: there the office says why, what an admin key would tell and could do, and where you see your credit yourself. It never asks for such a key.
 - **The threat model:** [one page](docs/threat-model.md) that says per threat what the office promises, what keeps it and which test proves it, and what it does not promise.
 - **Backups in the browser:** turn them on, make one and look in one under Settings → Health, and in the building's control panel.

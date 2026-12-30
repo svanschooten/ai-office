@@ -3,7 +3,7 @@
  * the tray is, whether a lamp is on. Pure.
  */
 import type { Backend, Notes, OfficeStatus, Playbook, Position, Project, Routine, Task, Usage } from '@svanschooten/ai-office-contract';
-import { faultOf } from '@/lib/backends';
+import { faultOf, waitOf } from '@/lib/backends';
 import { ENDED } from '@/lib/states';
 import { projectLevel, shareOf, tightest, type Level } from '@/lib/budget';
 import { projectName, type Person } from './model';
@@ -214,11 +214,12 @@ export const RACK_FRAMES = ['rack', 'rack-busy', 'rack-down'];
 export function racksOf(backends: readonly Backend[], status: OfficeStatus | undefined): Hung[] {
   const racks = backends.map(({ id }): Hung => {
     const fault = faultOf(status, id);
+    const away = waitOf(status, id) !== undefined;
     const busy = (status?.scheduler.backends[id] ?? 0) > 0;
     return {
       opens: `racks:${id}`,
-      name: fault === undefined ? id : `${id}: ${fault.failure.reason}`,
-      frame: fault !== undefined ? 'rack-down' : busy ? 'rack-busy' : 'rack',
+      name: fault !== undefined ? `${id}: ${fault.failure.reason}` : away ? `${id}: can’t be reached, waiting for it` : id,
+      frame: fault !== undefined || away ? 'rack-down' : busy ? 'rack-busy' : 'rack',
     };
   });
   return fitting('racks', racks, r => r.frame === 'rack-down');

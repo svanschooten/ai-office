@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** A message in the inbox: what it says, what helps with it, and answering or dismissing it. */
 import type { InboxItem, Project } from '@svanschooten/ai-office-contract';
-import { Paperclip, PlugZap, RotateCw, Search, Send, X, type LucideIcon } from '@lucide/vue';
+import { FolderOpen, Paperclip, PlugZap, RotateCw, Search, Send, X, type LucideIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import { api, may } from '@/api/client';
 import { chatsOf, keys } from '@/api/keys';
@@ -12,6 +12,7 @@ import RelTime from '@/components/RelTime.vue';
 import { useAction } from '@/lib/action';
 import { answers } from '@/lib/drafts';
 import { canAnswer, isMessage, senderOf } from '@/lib/inbox';
+import { pausedBecause, PAUSE_HELPS } from '@/lib/states';
 
 const props = defineProps<{
   item: InboxItem;
@@ -19,7 +20,20 @@ const props = defineProps<{
   project: string | undefined;
   /** The small job it is about, if it is about one. */
   job?: Project | undefined;
+  /** Its project, if that is paused. */
+  stopped?: Project | undefined;
 }>();
+
+/** In place of the office's words, which name commands: why it is paused, and where to go on. */
+const paused = computed(() => {
+  const project = props.item.action === 'go_on_project' ? props.stopped : undefined;
+  if (project === undefined) return undefined;
+  const why = pausedBecause(project) ?? 'you paused it';
+  return {
+    text: `${props.project} is paused, because ${why}.`,
+    ...(PAUSE_HELPS[project.pauseReason ?? 'user'] ?? PAUSE_HELPS['user']!),
+  };
+});
 
 /** Where what it asks for is done. */
 const HELPS: Partial<Record<NonNullable<InboxItem['action']>, { to: string; label: string; icon: LucideIcon }>> = {
@@ -57,7 +71,13 @@ async function dismiss() {
       <span class="grow" />
       <RelTime :at="item.createdAt" />
     </header>
-    <MarkdownText :source="item.text" />
+    <template v-if="paused">
+      <p>{{ paused.text }} {{ paused.hint }}</p>
+      <div class="row">
+        <RouterLink class="button primary" :to="`/projects/${item.projectId}`"><FolderOpen aria-hidden="true" />{{ paused.label }}</RouterLink>
+      </div>
+    </template>
+    <MarkdownText v-else :source="item.text" />
     <div v-if="help" class="row">
       <RouterLink class="button primary" :to="help.to"><component :is="help.icon" aria-hidden="true" />{{ help.label }}</RouterLink>
     </div>

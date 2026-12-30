@@ -170,6 +170,13 @@ describe('office status', () => {
           standing: [{}],
           waiting: [{}, {}],
           faults: [{ backend: 'claude', failure: { reason: 'auth' } }],
+          unreachable: [
+            {
+              backend: 'lmstudio',
+              since: '2026-12-30T10:00:00.000Z',
+              error: 'connect ECONNREFUSED',
+            },
+          ],
           queuedProjects: ['p-2'],
         },
         sandboxes: {
@@ -192,6 +199,9 @@ describe('office status', () => {
     );
     expect(out).toContain("Backend claude can't be used (auth)");
     expect(out).toContain('ai-office backend resume claude');
+    expect(out).toMatch(
+      /Waiting for backend lmstudio, which can't be reached since .*2026.* \(connect ECONNREFUSED\)/
+    );
     expect(out).toContain('Queued for a team slot: p-2');
   });
 
@@ -204,6 +214,67 @@ describe('office status', () => {
     const { code, out } = await cli('status');
     expect(code).toBe(EXIT.ok);
     expect(out).toBe('Daemon is running and responsive.\n');
+  });
+});
+
+describe('project resume --all', () => {
+  const project = (id: string, pauseReason?: string, status = 'paused') => ({
+    id,
+    name: `Name ${id}`,
+    status,
+    ...(pauseReason === undefined ? {} : { pauseReason }),
+  });
+  const resumed = () =>
+    api.asked.filter(a => a.startsWith('POST')).map(a => a.split('/')[2]);
+
+  it('resumes only what a stop of the office paused, and says why the rest stays', async () => {
+    answers['GET /projects'] = {
+      body: {
+        items: [
+          project('a', 'recovered_after_crash'),
+          project('b', 'recovered_after_crash'),
+          project('c', 'recovered_after_crash'),
+          project('mine'),
+          project('poor', 'budget'),
+          project('old', 'restored'),
+          project('busy', undefined, 'executing'),
+        ],
+      },
+    };
+    answers['POST /projects/a/resume'] = { body: {} };
+    answers['POST /projects/b/resume'] = {
+      status: 409,
+      body: { error: { code: 'conflict', message: 'Over its budget' } },
+    };
+    answers['POST /projects/c/resume'] = { body: {} };
+
+    const refused = await cli('project', 'resume', '--all', '--json');
+    expect(refused.err).toContain('Pass --yes to resume 3 projects');
+    expect(resumed()).toEqual([]);
+
+    const { code, out } = await cli('project', 'resume', '--all', '--yes');
+    expect(resumed()).toEqual(['a', 'b', 'c']);
+    expect(code).toBe(EXIT.conflict);
+    expect(out).toContain('Resumed: Name a (a).');
+    expect(out).toContain('Not resumed: Name b (b): Over its budget');
+    expect(out).toContain('Resumed: Name c (c).');
+    expect(out).toContain('Name mine (mine), as you paused it.');
+    expect(out).toContain('Name poor (poor), as its budget ran out.');
+    expect(out).toContain('(old), as the office was restored from a backup.');
+    expect(out).not.toContain('busy');
+  });
+
+  it('asks nothing when there is nothing to resume, and takes no project', async () => {
+    answers['GET /projects'] = {
+      body: { items: [project('mine')] },
+    };
+    const { code, out } = await cli('project', 'resume', '--all');
+    expect(code).toBe(EXIT.ok);
+    expect(out).toContain('No project was paused by a stop or crash');
+    expect((await cli('project', 'resume', 'mine', '--all')).err).toContain(
+      'Give either a project or --all'
+    );
+    expect(resumed()).toEqual([]);
   });
 });
 

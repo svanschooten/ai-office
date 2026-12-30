@@ -1269,6 +1269,25 @@ describe('task board', () => {
       }
     });
 
+    it('does not count the time that a backend was away', async () => {
+      let away = true;
+      const waiting = new StallMonitor({
+        ...(monitor as any).deps,
+        waitsForBackend: () => away,
+      });
+      const pass = async (minutes: number) => {
+        now += minutes * MINUTE;
+        await waiting.check();
+      };
+      await pass(60);
+      await pass(60);
+      away = false;
+      await pass(5);
+      expect(await pings()).toBe(0);
+      await pass(6);
+      expect(await pings()).toBe(1);
+    });
+
     it('asks the manager once, then tells the user once', async () => {
       await after(5);
       expect(await pings()).toBe(0);

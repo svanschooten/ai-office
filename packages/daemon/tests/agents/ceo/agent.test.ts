@@ -459,6 +459,43 @@ describe('CEOWorker', () => {
     expect(resumeItem?.text).toContain('was interrupted');
   });
 
+  it.each([
+    ['budget', 'it used up its budget', 'ai-office project budget'],
+    [
+      'recovered_after_crash',
+      'the office stopped unexpectedly',
+      'Check its work, then resume it',
+    ],
+  ] as const)(
+    'says in the inbox why a project is paused (%s), and what helps',
+    async (pauseReason, why, helps) => {
+      await agent.start();
+      const at = new Date().toISOString();
+      await agent.office.addProject({
+        id: 'p-paused',
+        name: 'Atlas',
+        description: 'Test project',
+        rootDirectory: tmpRoot,
+        status: 'paused',
+        pauseReason,
+        createdAt: at,
+        updatedAt: at,
+      });
+
+      const item = (await agent.inbox.listInbox()).find(
+        i => i.id === 'resume-p-paused'
+      );
+
+      const [first, ...rest] = item!.text.split('\n');
+      // The first line is what the building shows: no command in it
+      expect(first).toContain(why);
+      expect(first).not.toContain('ai-office');
+      expect(rest.join('\n')).toContain(helps);
+      expect(rest.join('\n')).toContain('ai-office project cancel p-paused');
+      expect(item!.action).toBe('go_on_project');
+    }
+  );
+
   it('should recover workers during project resumption', async () => {
     await agent.start();
 

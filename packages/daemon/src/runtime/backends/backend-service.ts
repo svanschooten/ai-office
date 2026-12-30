@@ -31,6 +31,9 @@ export interface ResolvedModel {
   seesImages?: boolean | undefined;
 }
 
+/** How long a look at a server may take. */
+const ANSWER_MS = 10_000;
+
 const INVALID_KEY = 'Authentication failed: Invalid API key';
 const NO_KEY = 'Authentication failed: it wants an API key, and has none';
 /** What a server answers without one; 402 where a call can be paid apart. */
@@ -188,6 +191,28 @@ export class BackendService {
         cache_write_per_mtok: times(usual.cache_write_per_mtok),
       },
     };
+  }
+
+  /**
+   * Whether a server answers at all, whatever it says. Sends no key and runs
+   * no model, so it costs nothing.
+   */
+  async answers(id: BackendId, signal: AbortSignal): Promise<boolean> {
+    const config = this.backends.get(id);
+    // Nothing to wait for: a call says what is wrong
+    if (config === undefined || config.type === 'fake') return true;
+    const url = serverUrl(config);
+    try {
+      const response = await fetchWithoutRedirects(url)(
+        config.type === 'ollama' ? `${url}/api/tags` : `${url}/models`,
+        { signal: AbortSignal.any([signal, AbortSignal.timeout(ANSWER_MS)]) }
+      );
+      await response.body?.cancel().catch(() => undefined);
+      // Above 501 something in between says that the server is not there
+      return response.status < 502;
+    } catch (error) {
+      return codeOf(error) === REDIRECT_CODE;
+    }
   }
 
   /** Check that a backend answers: it must list its models and take the key. */

@@ -33,6 +33,35 @@ describe('BackendService', () => {
     expect(() => service.getBackend('non-existent')).toThrow(NotFoundError);
   });
 
+  it.each([
+    ['a list of models', () => new Response('{}'), true],
+    ['a refused key', () => new Response('', { status: 401 }), true],
+    ['trouble of its own', () => new Response('', { status: 500 }), true],
+    [
+      'a gateway without a server',
+      () => new Response('', { status: 502 }),
+      false,
+    ],
+    [
+      'no connection',
+      () => Promise.reject(new TypeError('fetch failed')),
+      false,
+    ],
+  ])('knows from %s whether a server answers', async (_, reply, answers) => {
+    registry.register('b', {
+      type: 'openai-compatible',
+      url: 'http://pc:1234/v1',
+      api_key: 'sk-secret',
+    });
+    vi.mocked(fetch).mockImplementation(async () => reply());
+    const { signal } = new AbortController();
+    expect(await service.answers('b', signal)).toBe(answers);
+    const [url, init] = vi.mocked(fetch).mock.calls[0]!;
+    expect(url).toBe('http://pc:1234/v1/models');
+    expect(JSON.stringify(init)).not.toContain('sk-secret');
+    expect(await service.answers('removed', signal)).toBe(true);
+  });
+
   describe('discoverModels', () => {
     it('should discover Ollama models', async () => {
       registry.register('ollama', {

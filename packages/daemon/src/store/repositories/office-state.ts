@@ -26,6 +26,8 @@ const COMES_ALONG: Readonly<Record<string, boolean>> = {
   // Would go on by itself with the files or the workers of a project
   restoring: false,
   'to-project': false,
+  // Which model servers were away then, and what waited for them
+  backend_waits: false,
   // A yes, which may have been withdrawn since
   own_network_allowed: false,
 };

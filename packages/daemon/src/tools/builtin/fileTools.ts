@@ -6,10 +6,12 @@ import { AIOfficeError } from '@svanschooten/ai-office-core/errors';
 import {
   FsPolicy,
   assertWriteAllowed,
+  listFolderGuarded,
   readBytesGuarded,
   readFileGuarded,
   resolveInside,
   writeFileGuarded,
+  assertNotHiddenByLink,
   assertNotOfficeWritten,
 } from '@svanschooten/ai-office-core/fs-guard';
 import { imageType, readImage } from '@svanschooten/ai-office-core/images';
@@ -115,6 +117,7 @@ export const createReadFileTool = (
         policy: effective,
         checkExtension: true,
       });
+      await assertNotHiddenByLink(rootDirectory, fullPath, effective);
       const bytes = readBytesGuarded(rootDirectory, fullPath, effective);
       if (imageType(bytes) !== undefined) {
         return {
@@ -168,6 +171,7 @@ export const createWriteFileTool = (
         policy: effective,
         checkExtension: true,
       });
+      await assertNotHiddenByLink(rootDirectory, fullPath, effective);
       assertNotOfficeWritten(rootDirectory, fullPath);
       const content = withoutNumbers(filePath, given);
       const append = mode === 'append';
@@ -185,7 +189,10 @@ export const createWriteFileTool = (
         append || existingBytes === 0
           ? undefined
           : lineCount(rootDirectory, fullPath, effective);
-      writeFileGuarded(rootDirectory, fullPath, content, { append });
+      writeFileGuarded(rootDirectory, fullPath, content, {
+        append,
+        policy: effective,
+      });
       const notes = [
         ...(replaced === undefined
           ? []
@@ -249,10 +256,15 @@ export const createListFilesTool = (
         notFoundMessage: `Directory not found: ${resolvedPath}`,
         policy: effective,
       });
+      await assertNotHiddenByLink(rootDirectory, fullPath, effective);
       if (!fs.statSync(fullPath).isDirectory()) {
         throw new Error(`Not a directory: ${resolvedPath}`);
       }
-      const files = fs.readdirSync(fullPath).filter(name => {
+      const files = listFolderGuarded(
+        rootDirectory,
+        fullPath,
+        effective
+      ).filter(name => {
         try {
           resolveInside(rootDirectory, path.join(fullPath, name), {
             policy: effective,

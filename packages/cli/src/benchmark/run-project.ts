@@ -330,7 +330,14 @@ export function watchModels(
       void office
         .api()
         .getOfficeStatus({})
-        .then(({ scheduler: { faults } }) => {
+        .then(({ scheduler: { faults, unreachable } }) => {
+          const [away] = unreachable;
+          if (
+            away !== undefined &&
+            Date.now() - Date.parse(away.since) > AWAY_MS
+          ) {
+            reject(new Unusable(`the server can't be reached: ${away.error}`));
+          }
           const [fault] = faults;
           if (fault === undefined) return;
           reject(
@@ -346,6 +353,9 @@ export function watchModels(
   unusable.catch(() => undefined);
   return { unusable, stop: () => clearInterval(timer) };
 }
+
+/** How long a server may be away: a restart of it is no reason to stop. */
+const AWAY_MS = 2 * 60_000;
 
 const REASONS: Record<string, string> = {
   auth: 'the server refused the API key, or got none',

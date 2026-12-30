@@ -557,6 +557,20 @@ execution: { network: egress, image: other/image }
     expect(inPlace()).toEqual(before);
   });
 
+  it('leaves out what a crash paused when all of those are resumed', async () => {
+    const crashed = await tampered(db =>
+      db.execute(
+        "UPDATE projects SET status = 'paused', paused_from = 'executing', pause_reason = 'recovered_after_crash' WHERE id = 'busy'"
+      )
+    );
+    await restoreBackup(crashed, deps);
+    expect(
+      await rows(
+        "SELECT paused_from, pause_reason FROM projects WHERE id = 'busy'"
+      )
+    ).toEqual([{ paused_from: 'executing', pause_reason: 'restored' }]);
+  });
+
   it('restores into an empty office, and says which keys to enter', async () => {
     const home = path.join(work, 'other');
     const other = loadOfficeConfig({ home, env: {} });
