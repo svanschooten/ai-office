@@ -92,5 +92,19 @@ export function jobRoutes(deps: ApiDeps): Route[] {
         return jobs.toProject(params.id);
       },
     }),
+    route({
+      method: 'post',
+      path: '/projects/:id/to-job',
+      summary: 'Do a project as a small job, instead of with the proposed team',
+      tag,
+      access: 'approve',
+      forProjects: ({ params }) => params.id,
+      params: IdParams,
+      response: ProjectResource,
+      handler: ({ params }) => {
+        requireProject(deps, params.id);
+        return jobs.fromProject(params.id);
+      },
+    }),
   ];
 }

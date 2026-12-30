@@ -304,7 +304,8 @@ export class CEOWorker extends BaseAgent {
         (await this.board.checkpoints.brief(projectId)),
       this.beforeStep,
       () => deps.globalConfig.max_workers_per_team,
-      project => this.memory.briefFor(project)
+      project => this.memory.briefFor(project),
+      id => this.jobs.mayPropose(id)
     );
     this.projects = new ProjectLifecycle(this.context, this.projectManager);
     this.jobs = new SmallJobs(this.context, this.projects);

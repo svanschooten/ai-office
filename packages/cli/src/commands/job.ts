@@ -181,4 +181,27 @@ export function registerJobCommands(program: Command, run: Runner) {
         };
       })
     );
+
+  job
+    .command('from-project')
+    .description(
+      'Have one worker do a project whose team is proposed, without that team'
+    )
+    .argument('[project]', 'Project ID (default: the current folder)')
+    .action(
+      run.action(async (context: CommandContext, given?: string) => {
+        const id = await context.requireProject(given);
+        const project = await context.client.getProjectsById(id);
+        context.info(
+          `"${project.name ?? id}" is then done by one worker, without a team or a plan. Nobody checks the work but you.`
+        );
+        return context.ifConfirmed('do it as a small job', async () => ({
+          data: await context.client.postProjectsByIdToJob(id),
+          text: [
+            chalk.green(`One worker is on it now: ${id}`),
+            `The result, or a question, comes in your inbox: ai-office inbox list. Follow it with: ai-office project show ${id}`,
+          ],
+        }));
+      })
+    );
 }

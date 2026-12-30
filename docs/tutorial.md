@@ -197,7 +197,7 @@ ai-office stop
 ## Next
 
 - [Small jobs](operations.md#small-jobs): have one worker do something, without a team or a plan.
-- [Routines](operations.md#routines): have a small job or a project done at set times.
+- [Routines](operations.md#routines): have a small job or a project done at set times, from *Routines* in the web UI or the CLI.
 - [Position templates](../SCHEMAS.md#position-templates): hire your own kinds of worker.
 - [Running the daemon](operations.md) and [reaching it from another machine](deployment.md).
 - [CLI reference](cli.md).

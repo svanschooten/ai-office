@@ -2,7 +2,7 @@
  * What the things on the floors show of the office: how full
  * the tray is, whether a lamp is on. Pure.
  */
-import type { Backend, Notes, OfficeStatus, Playbook, Position, Project, Task, Usage } from '@svanschooten/ai-office-contract';
+import type { Backend, Notes, OfficeStatus, Playbook, Position, Project, Routine, Task, Usage } from '@svanschooten/ai-office-contract';
 import { faultOf } from '@/lib/backends';
 import { ENDED } from '@/lib/states';
 import { projectLevel, shareOf, tightest, type Level } from '@/lib/budget';
@@ -21,6 +21,8 @@ export interface Signs {
   plaques: number;
   /** Those not accepted yet: parcels on the delivery table. */
   delivered?: number;
+  /** The routines on the lobby's calendar: `stopped` when one waits for the user. */
+  routines?: 'none' | 'on' | 'stopped';
   /** One per project, on the wall in accounting. */
   meters?: readonly Meter[];
   /** One per position, in the cabinets of HR. */
@@ -220,6 +222,10 @@ export function racksOf(backends: readonly Backend[], status: OfficeStatus | und
   return fitting('racks', racks, r => r.frame === 'rack-down');
 }
 
+/** What the calendar shows of the routines. */
+export const calendarOf = (routines: readonly Routine[]): NonNullable<Signs['routines']> =>
+  routines.some(r => r.status === 'stopped') ? 'stopped' : routines.some(r => r.status === 'on') ? 'on' : 'none';
+
 /** A card per request, as far as they fit on the board. */
 const CARDS = 6;
 
@@ -228,13 +234,14 @@ const PARCELS = 3;
 
 /** The frame of each thing that changes, by the frame its map names. */
 export function framesOf(signs: Signs | undefined): ReadonlyMap<string, string> {
-  const { tray = 0, thinking = false, note = false, undeliverable = 0, requests = 0, unready = false, proposals = 0, delivered = 0, sign = 'sign-go-none' } = signs ?? {};
+  const { tray = 0, thinking = false, note = false, undeliverable = 0, requests = 0, unready = false, proposals = 0, delivered = 0, routines = 'none', sign = 'sign-go-none' } = signs ?? {};
   return new Map([
     ['tray', tray === 0 ? 'tray' : `tray-${tray === 1 ? 1 : tray < 5 ? 2 : 3}`],
     ['pinboard', requests === 0 ? 'pinboard' : `pinboard-${Math.min(requests, CARDS)}`],
     ['lessons', proposals > 0 ? 'lessons-new' : 'lessons'],
     ['bench', unready ? 'bench-note' : 'bench'],
     ['delivery', delivered === 0 ? 'delivery' : `delivery-${Math.min(delivered, PARCELS)}`],
+    ['calendar', routines === 'none' ? 'calendar' : `calendar-${routines}`],
     ['lamp', thinking ? 'lamp-on' : 'lamp'],
     ['reception', note ? 'reception-note' : 'reception'],
     ['sign-go-none', sign],

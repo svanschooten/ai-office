@@ -29,7 +29,11 @@ import {
 } from '@svanschooten/ai-office-core/lifecycle';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { trustedOfficeFiles } from '@svanschooten/ai-office-core/config/office-files';
-import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
+import {
+  ParsedDocument,
+  ProjectDocument,
+} from '@svanschooten/ai-office-core/project-document';
+import { answersBrief } from '@svanschooten/ai-office-core/project-questions';
 import {
   answerTo,
   askedOf,
@@ -71,7 +75,7 @@ import {
   type CeoContext,
   type ProjectSteps,
 } from './context';
-import type { ProjectManager } from './project-manager';
+import { DOCUMENT_SECTIONS, type ProjectManager } from './project-manager';
 
 export class ProjectLifecycle implements ProjectService, ProjectSteps {
   constructor(
@@ -431,6 +435,79 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     throw new ConflictError(
       `${other.name ?? other.id} (${other.id}) is ${other.status} in ${other.rootDirectory}. Wait until it is done, or cancel it first.`
     );
+  }
+
+  /** Whether a project can be done as a small job in its folder. */
+  requireFolderForJob({ id, rootDirectory }: Project): void {
+    requireDirectory(rootDirectory);
+    this.requireNotNested(rootDirectory, id);
+    this.requireNobodyAtWork(rootDirectory, 'job', id);
+  }
+
+  /**
+   * What is left of a project that goes on as a small job: the proposed team,
+   * and a document that still tells of it. Can be done again.
+   */
+  async leaveProposal(project: Project): Promise<void> {
+    const { teamId } = project;
+    if (teamId === undefined) return;
+    await this.disbandTeam(project);
+    await this.ctx.office.deleteTeam(teamId);
+    // The user may have written in it, so it stays
+    await new ProjectDocument(project.rootDirectory)
+      .update(doc => {
+        doc.setStatus('done as a small job');
+        doc.set(
+          'Team Proposal',
+          'One worker does this as a small job, without a team.'
+        );
+      })
+      .catch((error: unknown) => {
+        Logger.warn(`Could not update the document of job ${project.id}`, {
+          error: errorMessage(error),
+        });
+      });
+    project.teamId = undefined;
+    await this.ctx.persistProject(project.id);
+  }
+
+  /**
+   * What the user wants, for a worker who doesn't read the project document:
+   * the description as it is there now, what else they wrote, and what they
+   * answered.
+   */
+  async briefOf(project: Project): Promise<string> {
+    const text = await new ProjectDocument(project.rootDirectory).readLatest();
+    const document = new ParsedDocument(text ?? '');
+    // Headings in the description are sections of the document
+    const given = new ParsedDocument(`## Description\n${project.description}`);
+    const byCeo = new ParsedDocument(`## Details\n${project.details ?? ''}`);
+    const now = document.get('Description') ?? '';
+    const edited = now !== '' && now !== given.get('Description');
+    const added = document
+      .sections()
+      .filter(
+        ({ name, key, body }) =>
+          body !== '' &&
+          !DOCUMENT_SECTIONS.has(key) &&
+          body !== byCeo.get(name) &&
+          (edited || body !== given.get(name))
+      )
+      .map(({ name, body }) => `## ${name}\n${body}`);
+    const details = document.get('Details') ?? '';
+    const answers = document.get('Answers') ?? '';
+    return [
+      edited ? now : project.description,
+      ...added,
+      // The CEO wrote these, unless the user changed them since
+      details === '' || details === byCeo.get('Details')
+        ? ''
+        : `Details:\n${details}`,
+      answersBrief(project),
+      answers === '' ? '' : `The user also answered:\n${answers}`,
+    ]
+      .filter(part => part !== '')
+      .join('\n\n');
   }
 
   /** A project or small job that isn't done in this folder, or around it. */

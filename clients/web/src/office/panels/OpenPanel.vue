@@ -14,6 +14,7 @@ import AuditLog from '@/components/AuditLog.vue';
 import InboxList from '@/components/InboxList.vue';
 import NewProjectForm from '@/components/NewProjectForm.vue';
 import BenchmarkResults from '@/components/benchmarks/BenchmarkResults.vue';
+import RoutineBook from '@/components/routines/RoutineBook.vue';
 import LessonBook from '@/components/lessons/LessonBook.vue';
 import BackendsPanel from '@/components/settings/BackendsPanel.vue';
 import ToolsPanel from '@/components/settings/ToolsPanel.vue';
@@ -135,6 +136,7 @@ onBeforeUnmount(() => {
         <AuditLog v-if="may('admin')" />
         <p v-else class="empty">The audit log takes a token with the <code>admin</code> scope.</p>
       </template>
+      <RoutineBook v-else-if="opened.id === 'calendar'" />
       <DeliveryPanel v-else-if="opened.id === 'delivery'" :projects="results" @goto="emit('goto', $event)" />
       <PlaquesPanel v-else-if="opened.id === 'plaques'" :projects="completed" @go="emit('goto', { floor: $event })" />
       <InboxList v-else-if="opened.id === 'tray'" inside @decide="emit('goto', { floor: projectFloorId($event), thing: 'plan' })" />

@@ -33,6 +33,8 @@ export interface TeamProposal extends ProposalState {
   teamId: TeamId;
   status: string;
   project_managers: number;
+  /** The CEO thinks one worker can do it, as a small job; the user chooses. */
+  smallJob?: true | undefined;
 }
 
 const slotId = z.string().min(1);

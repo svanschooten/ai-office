@@ -498,6 +498,9 @@ describe('the CLI against a remote office', () => {
     expect(await cli('job', 'list')).toMatchObject([{ id, kind: 'job' }]);
     await cli('job', 'continue', id, 'Leave out the drafts');
     expect((await cli('job', 'to-project', id)).kind).toBeUndefined();
+    // And back, before its team is hired
+    await office.status(id, 'proposed');
+    expect((await cli('job', 'from-project', id, '--yes')).kind).toBe('job');
     await cli('project', 'cancel', id);
   });
 

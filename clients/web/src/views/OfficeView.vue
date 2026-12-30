@@ -113,7 +113,7 @@ const { away, unread, read } = useAway(() => snapshot.data.value?.projects ?? []
 watch(() => opened.value?.id, id => {
   if (id === 'note') read();
 });
-const { signs, hung, undeliverable, proposals, delivered, archived } = useFloorSigns(building, floor, unread);
+const { signs, hung, undeliverable, proposals, delivered, stopped, archived } = useFloorSigns(building, floor, unread);
 /** The lobby's lights go out when the daemon is gone, and nobody works in a penthouse the token doesn't show. */
 const dark = computed(() =>
   floor.value?.kind === 'lobby' ? live.status === 'offline' : floor.value?.kind === 'penthouse' && floor.value.people.length === 0
@@ -299,7 +299,7 @@ watch(
       </footer>
       <OpenPanel v-if="opened && floor" :key="`${opened.kind} ${opened.id}`" :opened="opened" :building="building" :away="away" :person="someone?.person" :archived="archived" :project="opened.kind === 'person' ? someone?.project : floor.project" :left="onRight" @goto="goTo" @close="chosen = undefined" />
     </div>
-    <FloorPanel :building="building" :floor="floor" :opened="opened" :note="unread" :undeliverable="undeliverable" :proposals="proposals" :delivered="delivered" @open="chosen = $event" @goto="goTo" @point="pointed = $event" />
+    <FloorPanel :building="building" :floor="floor" :opened="opened" :note="unread" :undeliverable="undeliverable" :proposals="proposals" :delivered="delivered" :stopped="stopped" @open="chosen = $event" @goto="goTo" @point="pointed = $event" />
   </div>
   <div v-else class="page">
     <ErrorNote :error="snapshot.error.value" />

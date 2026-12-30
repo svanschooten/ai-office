@@ -6,12 +6,12 @@ import type { WebSearch } from '@svanschooten/ai-office-contract';
 import { computed, type Ref } from 'vue';
 import { may } from '@/api/client';
 import { waits } from '@/lib/result';
-import { useLessonProposals, useNotesOf, usePositions, useSnapshot, useStatus, useTasksOf, useUsages } from '@/api/queries';
+import { useLessonProposals, useNotesOf, usePositions, useRoutines, useSnapshot, useStatus, useTasksOf, useUsages } from '@/api/queries';
 import { useBackends, usePlaybooks, useWebSearch } from '@/api/settings';
 import { useBin } from './bin';
 import { projectsOf, type Building, type Floor } from './model';
 import { aboutRoom, type RoomKind } from './rooms';
-import { archivedOf, benchesOf, bindersOf, booksOf, cratesOf, drawersOf, metersOf, racksOf, signOf, type Signs } from './signs';
+import { archivedOf, benchesOf, bindersOf, booksOf, calendarOf, cratesOf, drawersOf, metersOf, racksOf, signOf, type Signs } from './signs';
 
 /** A service without its key finds nothing either. */
 const canSearch = ({ service, key_source }: WebSearch) => service !== null && key_source !== 'none';
@@ -30,6 +30,11 @@ export function useFloorSigns(
 
   const inLobby = on('lobby');
   const { fresh: undeliverable } = useBin(() => inLobby.value);
+
+  const planned = useRoutines(inLobby);
+  const routines = computed(() => planned.data.value ?? []);
+  /** Those the office stopped: they wait for the user. */
+  const stopped = computed(() => routines.value.filter(r => r.status === 'stopped').length);
 
   // Accounting's meters, and the sign of a project's floor
   const metered = projectsOn('accounting');
@@ -79,6 +84,7 @@ export function useFloorSigns(
       undeliverable: undeliverable.value,
       plaques: floors.filter(f => f.project?.status === 'completed').length,
       delivered: delivered.value,
+      routines: calendarOf(routines.value),
       meters: meters.value,
       ...(here.value === undefined ? {} : { sign: signOf(here.value, usages.value.get(here.value.id)) }),
       drawers: drawers.value,
@@ -96,5 +102,5 @@ export function useFloorSigns(
   const hung = computed(() =>
     [meters, drawers, crates, racks, benches, books, binders].flatMap(row => row.value.map(({ opens, name }) => ({ opens, name })))
   );
-  return { signs, hung, undeliverable, proposals, delivered, archived };
+  return { signs, hung, undeliverable, proposals, delivered, stopped, archived };
 }

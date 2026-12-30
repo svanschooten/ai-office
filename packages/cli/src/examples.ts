@@ -65,6 +65,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office job continue <id> --cost 0.50',
   ],
   'job to-project': ['ai-office job to-project <id>'],
+  'job from-project': ['ai-office job from-project <id>'],
   routine: [
     'ai-office routine add "Sum up what changed in this folder in weekly.md" --every monday --at 08:00',
   ],
