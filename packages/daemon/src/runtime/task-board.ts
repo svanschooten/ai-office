@@ -385,7 +385,11 @@ export class TaskBoardService implements TaskBoard {
           'system',
           {
             subject: `The user asks for a change: ${task.title}`,
-            markdown: changeAsked(task.id, change),
+            markdown: changeAsked(
+              task.id,
+              change,
+              await this.team.members(projectId)
+            ),
             metadata: { taskId: task.id },
           },
           'delegate'
