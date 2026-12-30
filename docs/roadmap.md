@@ -31,7 +31,7 @@ archive.
 Goal: you and the agents find what you need without reading everything.
 
 - [ ] [Clean up the documents](tickets/docs-cleanup.md)
-- [ ] [A warning when a document gets long](tickets/docs-size-check.md)
+- [x] [A warning when a document gets long](tickets/docs-size-check.md)
 
 ## Phase 27: Backup and restore
 
