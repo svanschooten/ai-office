@@ -62,6 +62,33 @@ describe('Database migrations', () => {
     await second.close();
   });
 
+  it('gets smaller without the vector index of before, and keeps the rest', async () => {
+    const file = tmpFile();
+    const before = await Database.open(file, MIGRATIONS.slice(0, 39));
+    const vector = `[${Array.from({ length: 384 }, (_, i) => i / 384).join()}]`;
+    for (let i = 0; i < 40; i++) {
+      await before.execute({
+        sql: `INSERT INTO doc_chunks (scope, path, chunk, heading, text, hash, embedding, updated_at)
+              VALUES ('/a', 'x.md', ?, '', ?, 'h', vector32(?), 'now')`,
+        args: [i, `text ${i}`, vector],
+      });
+    }
+    await before.close();
+    const size = fs.statSync(file).size;
+
+    const db = await Database.open(file);
+    const rows = await db.execute('SELECT count(*) AS n FROM doc_chunks');
+    expect(rows.rows[0]!['n']).toBe(40);
+    const whole = await db.execute('PRAGMA integrity_check');
+    expect(whole.rows[0]!['integrity_check']).toBe('ok');
+    const index = await db.execute(
+      "SELECT name FROM sqlite_master WHERE name LIKE 'doc_chunks_vector%'"
+    );
+    expect(index.rows).toEqual([]);
+    await db.close();
+    expect(fs.statSync(file).size).toBeLessThan(size / 2);
+  });
+
   it('reads what is committed without waiting for a transaction', async () => {
     const db = await Database.open(tmpFile());
     const versions = async () =>

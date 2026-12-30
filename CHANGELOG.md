@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Backups:** once you choose a folder with `ai-office backup folder`, the office makes a backup each day while it runs, checks it, and keeps the ones you want. Your keys are never in it. Before a new version changes the database, the office makes one copy by itself.
+- **A smaller database:** the first start removes a search index that was hardly ever used. In an office with 13 projects the database went from 570 to 35 MB. The copy from before the upgrade has the old size, until the next upgrade.
 - **Results of finished projects:** `ai-office project results` compares them by time, time at work, cost, tokens and models.
 - **What stands still:** `ai-office office doctor` names the projects that are paused or wait for you, since when, why, and the command that gets each going again.
 - **Starting with a missing backend:** `ai-office start` now says that the backend of your CEO isn't set up, which file to change and how. For other settings that name one that isn't there, the log and `ai-office office doctor` say which.

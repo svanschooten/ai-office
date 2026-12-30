@@ -83,7 +83,7 @@ describe('Backups', () => {
     expect(fs.readdirSync(folder!)).toEqual([backup.name]);
   });
 
-  it('has every table, index and trigger but those of the search index', async () => {
+  it('has every table, index and trigger', async () => {
     const { name } = await backups.make();
     const all = `SELECT type, name FROM sqlite_master
                  WHERE name NOT LIKE 'sqlite_%' ORDER BY type, name`;
@@ -99,9 +99,6 @@ describe('Backups', () => {
       'table backup_files',
     ]);
     expect(live.filter(each => !copied.includes(each))).toEqual([
-      'index doc_chunks_vector',
-      'index doc_chunks_vector_shadow_idx',
-      'table doc_chunks_vector_shadow',
       'table libsql_vector_meta_shadow',
     ]);
   });

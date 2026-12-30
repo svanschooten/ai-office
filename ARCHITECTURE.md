@@ -185,7 +185,7 @@ Everything lives in `~/.ai-office/`: configuration (`config/`), your templates (
 | `conversations`, `conversation_summaries` | Worker history |
 | `usage` | Every metered model call |
 | `events` | The audit log |
-| `doc_files`, `doc_chunks` | The wiki index: sections with `F32_BLOB` embeddings and a vector index |
+| `doc_files`, `doc_chunks` | The wiki index: sections with `F32_BLOB` embeddings, compared one by one |
 | `api_tokens` | Hashes of access tokens |
 | `office_state` | Facts about the office, such as whether it stopped cleanly |
 

@@ -1,8 +1,7 @@
 /**
  * A copy of the office's database for a backup (ADR-037), made while the
- * office runs. `VACUUM INTO` copies the search index over documents too, which
- * is most of the file and comes out damaged. This copies the tables, and
- * leaves out what is made again.
+ * office runs: table by table, so that the office can go on in between, and so
+ * that what is left out was never in the file.
  */
 import { createClient, type InValue, type Row } from '@libsql/client';
 import * as path from 'path';
@@ -26,15 +25,10 @@ const quoted = (name: string) => `"${name.replaceAll('"', '""')}"`;
 /** Let the office do something else: a statement keeps its thread busy. */
 const breathe = () => new Promise(resolve => setImmediate(resolve));
 
-/** What SQLite and the vector index keep for themselves. */
+/** What SQLite keeps for itself, and libSQL did for an index of before. */
 function isOwn(row: Row): boolean {
   const name = str(row, 'name');
-  return (
-    name.startsWith('sqlite_') ||
-    name === 'libsql_vector_meta_shadow' ||
-    str(row, 'tbl_name').endsWith('_vector_shadow') ||
-    /libsql_vector_idx/i.test(str(row, 'sql'))
-  );
+  return name.startsWith('sqlite_') || name === 'libsql_vector_meta_shadow';
 }
 
 /**
