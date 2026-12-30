@@ -209,7 +209,21 @@ describe('the CLI against a remote office', () => {
     await cli('web-search', 'disconnect');
     await cli('position', 'list');
     await cli('position', 'show', 'writer');
-    await cli('position', 'new', 'reviewer', '--from', 'writer');
+    const { file } = await cli<{ file: string }>(
+      'position',
+      ...['new', 'reviewer', '--from', 'writer']
+    );
+    fs.appendFileSync(file, '\nexecution:\n  network: own_network\n');
+    await vi.waitFor(
+      async () =>
+        expect(await cli('position', 'show', 'reviewer')).toMatchObject({
+          ownNetworkWaits: true,
+        }),
+      { timeout: 20_000, interval: 500 }
+    );
+    expect(await cli('position', 'allow-network', 'reviewer')).toEqual({
+      allowed: true,
+    });
     await cli('position', 'validate');
     await cli('playbook', 'list');
     await cli('playbook', 'show', 'write-tests');
