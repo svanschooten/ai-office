@@ -37,7 +37,7 @@ Goal: you and the agents find what you need without reading everything.
 
 Goal: a broken disk or a bad upgrade costs you a day at most.
 
-- [ ] [Backup: decide what is in it](tickets/27-backup-decisions.md)
+- [x] [Backup: decide what is in it](tickets/27-backup-decisions.md)
 - [ ] [Make, list and check a backup](tickets/27-backup-make.md)
 - [ ] [Backups by themselves](tickets/27-backup-by-itself.md)
 - [ ] [Restore a backup](tickets/27-restore.md)

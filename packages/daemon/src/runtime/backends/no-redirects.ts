@@ -1,9 +1,8 @@
 import { ModelRouterLanguageModel } from '@mastra/core/llm';
 
 /**
- * Requests to a backend go to the address the owner set and no other. A
- * redirect would take the text of a project, and some keys, to a server that
- * nobody chose, past the rule on where that text may go.
+ * Requests to a backend go to the address the owner set and no other: the rule
+ * on where a project's text may go counts for that address.
  */
 
 /** Code of the error, so that a call isn't tried again. */

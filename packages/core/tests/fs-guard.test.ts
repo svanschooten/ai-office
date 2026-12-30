@@ -291,6 +291,88 @@ describe('fs-guard', () => {
       ).toEqual({ content: 'kept' });
     });
 
+    describe('git folders', () => {
+      const git = (cwd: string, ...args: string[]) =>
+        execFileSync('git', args, { cwd, encoding: 'utf8', stdio: 'pipe' });
+      const at = (rel: string) => path.join(root, rel);
+      const write = (file: string, mode?: 'append') =>
+        createWriteFileTool(root).execute({ path: file, content: 'x', mode });
+      const refused = async (...files: string[]) => {
+        for (const file of files) {
+          await expect(write(file), file).rejects.toThrow('git folder');
+          await expect(write(file, 'append'), file).rejects.toThrow(
+            'git folder'
+          );
+        }
+      };
+      const addWorktree = (bare: string, folder: string) => {
+        const tree = git(bare, 'mktree').trim();
+        const author = ['-c', 'user.name=t', '-c', 'user.email=t@example.com'];
+        const commit = git(bare, ...author, 'commit-tree', '-m', 'x', tree);
+        git(bare, 'worktree', 'add', '-q', folder, commit.trim());
+      };
+
+      it('writes in none that .git links to, and reads it', async () => {
+        git(root, 'init', '-q', '--bare', 'store/repo');
+        fs.symlinkSync('store/repo', at('.git'));
+        await refused(
+          '.git/config',
+          '.git/hooks/new',
+          'store/repo/config',
+          'store/repo/new/file'
+        );
+        await expect(
+          createReadFileTool(root).execute({ path: 'store/repo/HEAD' })
+        ).resolves.toBeDefined();
+        await write('store/notes.txt');
+        await write('src/a.txt');
+      });
+
+      it('writes in none that .git leads to and that git has yet to fill', async () => {
+        fs.mkdirSync(at('sub/named'), { recursive: true });
+        fs.symlinkSync('empty', at('.git'));
+        fs.mkdirSync(at('empty'));
+        fs.writeFileSync(at('sub/.git'), 'gitdir: named\n');
+        await refused('empty/config', 'sub/named/config', 'sub/named/a/b');
+        fs.writeFileSync(at('sub/named/commondir'), '../common\n');
+        await refused('sub/common/config');
+        await write('sub/other.txt');
+      });
+
+      it('does not change the file that a link named .git leads to', async () => {
+        fs.writeFileSync(at('where'), `gitdir: ${outside}\n`);
+        fs.symlinkSync('where', at('.git'));
+        await refused('where');
+      });
+
+      it('writes in a worktree, not in the git folder beside it', async () => {
+        git(root, 'init', '-q', '--bare', '.bare');
+        addWorktree(at('.bare'), '../main');
+        await refused('.bare/config', '.bare/worktrees/main/gitdir');
+        await write('main/src/a.txt');
+      });
+
+      it('writes in a worktree in the git folder, not in the rest of it', async () => {
+        git(root, 'init', '-q', '--bare', '.');
+        await refused('config', 'hooks/new', 'src/a.txt');
+        addWorktree(root, 'main');
+        await refused('config', 'hooks/new', 'worktrees/main/commondir');
+        await write('main/src/a.txt');
+      });
+
+      it('writes in a usual repository and its submodules', async () => {
+        git(root, 'init', '-q');
+        git(root, 'init', '-q', '--bare', '.git/modules/lib');
+        fs.mkdirSync(at('lib'));
+        fs.writeFileSync(at('lib/.git'), 'gitdir: ../.git/modules/lib\n');
+        await write('src/a.txt');
+        await write('lib/a.txt');
+        await expect(write('.git/modules/lib/config')).rejects.toThrow(
+          'Access denied'
+        );
+      });
+    });
+
     it('write_file creates files in new folders', async () => {
       await createWriteFileTool(root).execute({
         path: 'a/b/c.txt',

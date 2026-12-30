@@ -122,7 +122,7 @@ ai-office inbox reply <id> "Make it cheerful."
 
 When the plan is submitted, review it. It is also the Plan section of `.ai-office/project.md`.
 
-The plan may propose one or two [checkpoints](operations.md#checkpoints): moments when the work waits until you have looked. Approving the plan keeps them. `ai-office checkpoint drop` takes one away, and `ai-office checkpoint add` adds your own.
+The plan may propose one or two [checkpoints](guides/checkpoints.md): moments when the work waits until you have looked. Approving the plan keeps them. `ai-office checkpoint drop` takes one away, and `ai-office checkpoint add` adds your own.
 
 ```bash
 ai-office approve plan
@@ -160,7 +160,7 @@ When the work reaches a checkpoint, it arrives in your inbox. `ai-office checkpo
 
 **In the browser:** the same is under **Inbox**, with *See what changed*, *Approve* and *Ask for a change*.
 
-If the work took a wrong turn, the office can take the files and the tasks back to an earlier [save point](operations.md#save-points):
+If the work took a wrong turn, the office can take the files and the tasks back to an earlier [save point](guides/save-points.md):
 
 ```bash
 ai-office save-point list
@@ -190,7 +190,7 @@ To have something changed, say what: the team goes on with it.
 ai-office project change "Make the title larger"
 ```
 
-If the folder is in a git repository of yours, `ai-office git commit` puts the work on a branch there. You see the files and the message first ([more](operations.md#your-own-git)).
+If the folder is in a git repository of yours, `ai-office git commit` puts the work on a branch there. You see the files and the message first ([more](guides/git.md)).
 
 If it is as you want it, accept and archive it:
 
@@ -228,9 +228,9 @@ ai-office stop
 
 ## Next
 
-- [Small jobs](operations.md#small-jobs), [routines](operations.md#routines) and [checkpoints](operations.md#checkpoints), with everything they can do.
-- [Connections](operations.md#connections): let workers use GitHub, your mail or your calendar. [Your own git](operations.md#your-own-git): put the work on a branch there.
-- [Where the text of a project may go](operations.md#where-the-text-of-a-project-may-go): keep it on your own models.
+- [Small jobs](guides/small-jobs.md), [routines](guides/routines.md) and [checkpoints](guides/checkpoints.md), with everything they can do.
+- [Connections](guides/connections.md): let workers use GitHub, your mail or your calendar. [Your own git](guides/git.md): put the work on a branch there.
+- [Where the text of a project may go](guides/text-rule.md): keep it on your own models.
 - [Position templates](../SCHEMAS.md#position-templates): hire your own kinds of worker.
 - [Running the daemon](operations.md) and [reaching it from another machine](deployment.md).
 - [CLI reference](cli.md).
