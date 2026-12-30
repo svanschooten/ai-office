@@ -12,6 +12,7 @@ import {
   type BenchmarkEra,
   type BenchmarkTest as TestId,
 } from '@svanschooten/ai-office-core/benchmarks';
+import { madeBy } from '@svanschooten/ai-office-core/benchmark-comparisons';
 import { NotFoundError } from '@svanschooten/ai-office-core/errors';
 import type {
   Benchmark,
@@ -24,6 +25,7 @@ import type { Outcome, Runner } from '../action';
 import type { CommandContext } from '../context';
 import { UsageError } from '../errors';
 import { table } from '../format';
+import { registerCompareCommands } from './benchmark-compare';
 
 const ERAS: Record<BenchmarkEra, string> = {
   current: 'With the tests as they are now',
@@ -58,13 +60,7 @@ const times = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 const day = (time: string) => time.slice(0, 10);
 
-/** What did the tests: a model, or in a swap a model and another. */
-function modelsOf({ model, own, swap }: Benchmark): string {
-  const base = own ? `own office (${model})` : model;
-  return swap === undefined
-    ? base
-    : `${base}, with ${swap.model} as ${swap.position}`;
-}
+const modelsOf = (result: Benchmark): string => madeBy(result);
 
 function ranOn({ runs, server, hardware }: Benchmark): string {
   const on =
@@ -736,4 +732,6 @@ export function registerBenchmarkCommands(program: Command, run: Runner) {
       "Share them, once you agree, with GitHub's command gh and the account it is signed in with"
     )
     .action(run.action(share));
+
+  registerCompareCommands(benchmark, run);
 }

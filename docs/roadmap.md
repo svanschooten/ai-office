@@ -73,7 +73,7 @@ Goal: you can choose models and see progress on facts.
 
 - [ ] [Swaps between a small and a cloud model](tickets/30-swaps.md)
 - [ ] [Advice on models per position](tickets/30-model-advice.md)
-- [ ] [Compare results yourself](tickets/30-compare-results.md)
+- [x] [Compare results yourself](tickets/30-compare-results.md)
 - [ ] [Cost and time per completed project](tickets/30-cost-per-project.md)
 - [ ] [Reproduced results](tickets/30-reproduced-results.md)
 - [ ] [A light building](tickets/30-light-building.md)

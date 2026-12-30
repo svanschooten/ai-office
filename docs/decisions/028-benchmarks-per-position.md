@@ -74,6 +74,16 @@ one of changed ones. The full plan is in
 - The user reads the file and opens the pull request. Nothing is sent by
   itself.
 
+**Comparing results yourself** (2026-12-30)
+
+- No model judges the quality of work. The user sees what two models made of the
+  same version of a test, and says A, B, equal, or neither is good enough.
+- The API names the models only after the verdict, so that no client can show
+  them before. Which is A is by chance.
+- A run keeps the text files a team made, up to 5 MB per project. The team wrote
+  them, so links aren't followed, and a page is shown as pictures, never run.
+- Verdicts stay in the office and aren't shared: they are one person's taste.
+
 **How shared results reach an office** (2026-12-29)
 
 - The repository is the source, one file per run. A workflow of `master`
