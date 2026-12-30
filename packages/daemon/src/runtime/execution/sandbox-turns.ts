@@ -2,7 +2,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { findProtectedPaths, type ProtectedPath } from './protected-paths';
-import { turnSlot, type TurnWait } from '../turn-slot';
+import { turnSlot, type SandboxWaitReason, type TurnWait } from '../turn-slot';
+import type { SandboxRoom } from './sandbox-room';
 import type { RunResult } from './types';
 
 /*
@@ -116,17 +117,20 @@ function mountsOf(workspace: string, paths: ProtectedPath[]): string {
 
 /**
  * Give `use` the protected paths of `workspace` once no other sandbox of the
- * project can change what they stand for. The turn ends with `use`, so nothing
- * of the run may outlive that.
+ * project can change what they stand for, and there is `room` on this PC. The
+ * turn ends with `use`, so nothing of the run may outlive that.
  */
 export async function withProtectedPaths(
   workspace: string,
   extraPatterns: readonly string[] | undefined,
   signal: AbortSignal | undefined,
-  use: (paths: ProtectedPath[]) => Promise<RunResult>
+  use: (paths: ProtectedPath[]) => Promise<RunResult>,
+  room?: SandboxRoom
 ): Promise<RunResult> {
   const turn: Turn = { workspace, mounts: '', alone: false };
+  const place = room?.place();
   let waitedSince: number | undefined;
+  let waitsFor: SandboxWaitReason | undefined;
   /** The office's turn lets others work while this waits. */
   let away: TurnWait | undefined;
   let result: RunResult;
@@ -137,31 +141,41 @@ export async function withProtectedPaths(
     turn.mounts = mountsOf(workspace, paths);
     return paths;
   };
+  const standStill = (reason: SandboxWaitReason) => {
+    waitedSince ??= Date.now();
+    if (waitsFor === reason) return;
+    waitsFor = reason;
+    if (away === undefined) {
+      away = turnSlot.getStore()?.waitForSandbox(reason);
+    } else {
+      away.on(reason);
+    }
+    Logger.info(
+      reason === 'room'
+        ? 'Sandbox: waiting for room on this PC'
+        : 'Sandbox: waiting for other runs in the project',
+      { workspace }
+    );
+  };
   const queue = async () => {
     if (!waiting.includes(turn)) waiting.push(turn);
     // What it mounts may have changed, so others may go now
     wakeNext();
     if (!blocked(turn)) return;
-    if (waitedSince === undefined) {
-      waitedSince = Date.now();
-      away = turnSlot.getStore()?.waitForSandbox();
-      Logger.info('Sandbox: waiting for other runs in the project', {
-        workspace,
-      });
-    }
+    standStill('sandbox');
     await sleep(turn, signal);
   };
 
-  try {
-    let paths: ProtectedPath[] | undefined;
-    for (let searched = 0; paths === undefined; searched++) {
+  let searched = 0;
+  /** The paths, once nothing of the project stands in its way. */
+  const takeTurn = async (): Promise<ProtectedPath[]> => {
+    for (; ; searched++) {
       signal?.throwIfAborted();
-      if (searched === MAX_SEARCHES) {
+      if (searched >= MAX_SEARCHES) {
         turn.alone = true;
         while (blocked(turn)) await queue();
         admit(turn);
-        paths = await search();
-        break;
+        return search();
       }
       const seen = new Set(running);
       searches.add(seen);
@@ -176,10 +190,28 @@ export async function withProtectedPaths(
       const stale = [...seen].some(other => clash(turn, other));
       if (!stale && !blocked(turn)) {
         admit(turn);
-        paths = found;
-      } else {
-        await queue();
+        return found;
       }
+      await queue();
+    }
+  };
+
+  try {
+    let paths = await takeTurn();
+    // Only with its turn in the project, so none holds room it can't use yet
+    while (
+      place !== undefined &&
+      (await room!.take(place, signal, () => standStill('room')))
+    ) {
+      // The project may have changed while it waited
+      const before = turn.mounts;
+      paths = await search();
+      if (turn.alone || turn.mounts === before) break;
+      // By one beside it, perhaps: from the start, but not back in the line
+      room!.leave(place);
+      leave(turn);
+      searched++;
+      paths = await takeTurn();
     }
 
     if (waitedSince !== undefined) {
@@ -192,6 +224,7 @@ export async function withProtectedPaths(
       result.stderr += `\nThe sandbox had ${paths.length} protected paths to mount first, and that counts against the timeout`;
     }
   } finally {
+    if (place !== undefined) room!.leave(place);
     leave(turn);
     // After the command: the next one needn't wait for this turn's slot
     const since = Date.now();

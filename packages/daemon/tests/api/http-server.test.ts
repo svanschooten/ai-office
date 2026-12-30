@@ -61,6 +61,14 @@ describe('HttpServer', () => {
       faults: [],
       queuedProjects: [],
     },
+    sandboxes: {
+      running: 0,
+      waiting: 0,
+      maxSandboxes: 8,
+      freeMemoryMb: null,
+      neededMemoryMb: 1024,
+      lacks: null,
+    },
     ceo: {
       name: 'Chief Executive Officer',
       backend: 'lmstudio',
