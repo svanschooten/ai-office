@@ -4,9 +4,15 @@
 
 ## 0.7.1 (2026-12-30)
 
-Fixes that keep projects and your git safer, and one for the web UI on a phone. Update if you have 0.7.0.
+Fixes that keep your projects apart and your git safer, and three small additions. Update if you have 0.7.0.
 
 Stop the office, run `npm install -g @svanschooten/ai-office@latest`, and start it again. The database stays as it is, so 0.7.0 can still open it.
+
+### Added
+
+- **Results of finished projects:** `ai-office project results` compares them by time, time at work, cost, tokens and models.
+- **What stands still:** `ai-office office doctor` names the projects that are paused or wait for you, since when, why, and the command that gets each going again.
+- **Starting with a missing backend:** `ai-office start` now says that the backend of your CEO isn't set up, which file to change and how. For other settings that name one that isn't there, the log and `ai-office office doctor` say which.
 
 ### Fixed
 
