@@ -14,6 +14,7 @@ import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-data
 import { ExecutionService } from '@svanschooten/ai-office-daemon/runtime/execution/service';
 import { EXIT } from '../src/errors';
 import { EXAMPLES } from '../src/examples';
+import { ApiClient } from '../src/api/client';
 import { buildCli } from '../src/program';
 import { stubEmbedder } from '../../../tests/helpers/office';
 import { eventually } from '../../../tests/helpers/eventually';
@@ -492,10 +493,10 @@ describe('working with a project', () => {
   it('starts a project with your default, or without', async () => {
     // Its folder holds those of the new ones
     await json('project', 'delete', projectId);
-    const { globalConfig } = app.ceo as unknown as {
-      globalConfig: { checkpoints: { default: string[] } };
-    };
-    globalConfig.checkpoints.default = ['result', 'cost=3'];
+    // As a user does: what is only in memory goes with the next reload
+    await new ApiClient({ home }).patchSettings({
+      checkpoints: { default: ['result', 'cost=3'] },
+    });
     const start = async (name: string, ...more: string[]) => {
       const dir = path.join(root, name);
       fs.mkdirSync(dir);
