@@ -89,6 +89,8 @@ export class CallMeter {
 interface CallContext {
   model: { backend: string; id: string };
   projectId: string | undefined;
+  /** More projects whose text is in the call. */
+  reads: () => readonly string[];
   turnId: string | undefined;
   enforceBudget: boolean | undefined;
 }
@@ -366,6 +368,7 @@ export abstract class BaseAgent implements ScheduledAgent {
     const context: CallContext = {
       model,
       projectId: options.projectId ?? this.eventScope().projectId,
+      reads: () => (options.background === true ? [] : this.readsOf()),
       turnId: options.background === true ? undefined : this.turnId,
       enforceBudget: options.enforceBudget,
     };
@@ -451,20 +454,27 @@ export abstract class BaseAgent implements ScheduledAgent {
     });
   }
 
-  /** Throws when this model may not get the text of the call's project. */
-  private async checkTextRule({ model, projectId }: CallContext) {
+  /** Throws when this model may not get the text of a project in the call. */
+  private async checkTextRule({ model, projectId, reads }: CallContext) {
     const { textRules } = this.scheduler;
-    try {
-      textRules.check(
-        textRules.ruleOf(projectId),
-        model.backend,
-        model.id,
-        `the model of ${this.label}`
-      );
-    } catch (error) {
-      if (projectId !== undefined) await this.textRefused(projectId);
-      throw error;
+    for (const id of new Set([projectId, ...reads()])) {
+      try {
+        textRules.check(
+          textRules.ruleOf(id),
+          model.backend,
+          model.id,
+          `the model of ${this.label}`
+        );
+      } catch (error) {
+        if (id !== undefined) await this.textRefused(id);
+        throw error;
+      }
     }
+  }
+
+  /** The projects whose text the running turn's calls hold. */
+  protected readsOf(): readonly string[] {
+    return [];
   }
 
   /** Told that a call was not made because of its project's rule. */
