@@ -88,9 +88,10 @@ export class OfficeDatabase {
    */
   constructor(
     file: string,
-    private readonly options: OfficeDatabaseOptions = {}
+    private readonly options: OfficeDatabaseOptions = {},
+    access: { readOnly?: boolean } = {}
   ) {
-    this.db = new Database(file);
+    this.db = new Database(file, access);
     this.projects = new ProjectRepository(this.db);
     this.teams = new TeamRepository(this.db);
     this.workers = new WorkerRepository(this.db);
@@ -122,11 +123,14 @@ export class OfficeDatabase {
    * Open an existing office.db to read it, without migrating or importing:
    * for tools such as `events verify` that may run next to the daemon.
    */
-  static openExisting(file: string): OfficeDatabase {
+  static openExisting(
+    file: string,
+    access: { readOnly?: boolean } = {}
+  ): OfficeDatabase {
     if (!fs.existsSync(file)) {
       throw new DatabaseError(`No office database at ${file}`);
     }
-    return new OfficeDatabase(file);
+    return new OfficeDatabase(file, {}, access);
   }
 
   /** Bring the schema up to date. Safe to call more than once. */

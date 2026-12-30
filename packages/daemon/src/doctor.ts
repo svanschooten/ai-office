@@ -38,6 +38,7 @@ import {
   isCaseInsensitive,
 } from './runtime/folder-case';
 import { MIGRATIONS } from './store/migrations';
+import { Database } from './store/database';
 import { cannotImport, OfficeDatabase } from './store/office-database';
 import { errorMessage } from '@svanschooten/ai-office-core/errors';
 
@@ -368,6 +369,48 @@ async function checkMigrations(
   }
 }
 
+/** How many of SQLite's remarks are shown: one fault can give hundreds. */
+const REMARKS = 3;
+
+const damaged = (file: string, remarks: string[]): Check =>
+  fail(
+    'database integrity',
+    `The database is damaged. SQLite says: ${remarks.slice(0, REMARKS).join('; ')}${remarks.length > REMARKS ? '; and more' : ''}. Stop the office (ai-office stop, or its service if it runs as one) and move ${file} aside, with its -wal and -shm files if there are any. Then put back those of a backup. Without one, the next start makes an empty office: what the old one knew of projects, the inbox and tokens is gone, the project folders stay`
+  );
+
+const unchecked = (error: unknown): Check =>
+  warn('database integrity', `Could not be checked: ${errorMessage(error)}`);
+
+/**
+ * SQLite's own check, on a connection of its own that can't write: a running
+ * office does not wait for it.
+ */
+async function checkIntegrity(file: string): Promise<Check> {
+  let db: Database | undefined;
+  try {
+    // SQLite opens a folder to read it, and then calls it damaged
+    if (!fs.statSync(file).isFile()) return unchecked(new Error('Not a file'));
+    db = new Database(file, { readOnly: true });
+    await db.execute('PRAGMA busy_timeout=5000');
+    // One more than shown, to know that there are more
+    const { rows } = await db.execute(`PRAGMA quick_check(${REMARKS + 1})`);
+    const remarks = rows
+      .flatMap(row => String(row['quick_check']).split('\n'))
+      .filter(line => !line.startsWith('***'));
+    return remarks.length === 1 && remarks[0] === 'ok'
+      ? ok('database integrity', 'Not damaged')
+      : damaged(file, remarks);
+  } catch (error) {
+    // Too damaged to be examined, unlike locked or unreadable
+    const { code = '' } = error as { code?: string };
+    return /^SQLITE_(CORRUPT|NOTADB)/.test(code)
+      ? damaged(file, [errorMessage(error)])
+      : unchecked(error);
+  } finally {
+    await db?.close();
+  }
+}
+
 /**
  * Settings that are accepted but change nothing, set as if they would. Most
  * are kept so that older files stay valid.
@@ -623,10 +666,16 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
   if (unknown !== undefined) checks.push(warn('unknown fields', unknown));
 
   const file = config?.paths.officeDb ?? path.join(home, 'office.db');
-  const own =
-    options.database === undefined && fs.existsSync(file)
-      ? OfficeDatabase.openExisting(file)
-      : undefined;
+  let own: OfficeDatabase | undefined;
+  let unopened: unknown;
+  if (options.database === undefined && fs.existsSync(file)) {
+    try {
+      // The doctor only looks: it must leave the file and its log as they are
+      own = OfficeDatabase.openExisting(file, { readOnly: true });
+    } catch (error) {
+      unopened = error;
+    }
+  }
   const database = options.database ?? own;
   try {
     if (config !== undefined) {
@@ -642,11 +691,25 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
     checks.push(
       ...checkPermissions(home, config, secretsWasOpen),
       freeSpace(home),
-      await checkSavePoints(),
-      await checkMigrations(
-        database,
-        config?.paths.oldDb ?? path.join(home, 'ceo.db')
-      ),
+      await checkSavePoints()
+    );
+    if (unopened !== undefined) {
+      checks.push(
+        fail('database', `Can't be read: ${errorMessage(unopened)}`),
+        unchecked(unopened)
+      );
+    } else {
+      checks.push(
+        await checkMigrations(
+          database,
+          config?.paths.oldDb ?? path.join(home, 'ceo.db')
+        )
+      );
+    }
+    if (database !== undefined) {
+      checks.push(await checkIntegrity(database.db.file));
+    }
+    checks.push(
       ...(config === undefined
         ? []
         : [await checkPositionNetwork(config, database)]),
