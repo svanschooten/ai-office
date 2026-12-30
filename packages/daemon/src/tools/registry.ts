@@ -42,6 +42,7 @@ export type WorkerBoundToolId =
   | 'escalate'
   | 'request_staff'
   | 'project_complete'
+  | 'checkpoint_propose'
   | 'checkpoint_place'
   | 'task_create'
   | 'task_assign'
@@ -161,6 +162,7 @@ export const TOOL_FACTORIES: Record<ToolId, ToolFactory> = {
   escalate: ctx => ctx.workerTools.escalate(),
   request_staff: ctx => ctx.workerTools.request_staff(),
   project_complete: ctx => ctx.workerTools.project_complete(),
+  checkpoint_propose: ctx => ctx.workerTools.checkpoint_propose(),
   checkpoint_place: ctx => ctx.workerTools.checkpoint_place(),
   task_create: ctx => ctx.workerTools.task_create(),
   task_assign: ctx => ctx.workerTools.task_assign(),

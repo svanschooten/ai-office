@@ -5,7 +5,9 @@ import {
   AIOfficeError,
   ConflictError,
   UnprocessableError,
+  errorMessage,
 } from '@svanschooten/ai-office-core/errors';
+import { checkpointOf } from '@svanschooten/ai-office-core/checkpoints';
 import { allPages } from '../api/client';
 import { Outcome, Runner } from '../action';
 import { CommandContext } from '../context';
@@ -20,22 +22,12 @@ export const WHEN =
   'design, milestones, result, cost=<dollars>, or when it comes in your own words';
 
 /** What the user typed for when one comes. */
-export function checkpointOf(when: string) {
-  const said = when.trim();
-  const word = said.toLowerCase();
-  if (word === 'design' || word === 'milestones' || word === 'result') {
-    return { kind: word } as const;
+export function typedCheckpoint(when: string) {
+  try {
+    return checkpointOf(when);
+  } catch (error) {
+    throw new UsageError(`${errorMessage(error)}. Say when: ${WHEN}`);
   }
-  const cost = /^cost\s*=\s*\$?(.*)$/.exec(word);
-  if (cost !== null) {
-    const amount = Number(cost[1]);
-    if (!(amount > 0) || !Number.isFinite(amount)) {
-      throw new UsageError('Say how many dollars, such as cost=5');
-    }
-    return { kind: 'cost', amount } as const;
-  }
-  if (said === '') throw new UsageError(`Say when it comes: ${WHEN}`);
-  return { kind: 'own', text: said } as const;
 }
 
 const ids = (value: string): string[] =>
@@ -43,6 +35,8 @@ const ids = (value: string): string[] =>
 
 function state({ status, after, kind }: Checkpoint): string {
   switch (status) {
+    case 'proposed':
+      return 'proposed with the plan';
     case 'open':
       return kind === 'cost' || kind === 'result'
         ? 'not reached'
@@ -54,6 +48,33 @@ function state({ status, after, kind }: Checkpoint): string {
     case 'passed':
       return 'passed';
   }
+}
+
+/** Those the plan proposes, to decide on with it. */
+export async function proposedLines(
+  context: CommandContext,
+  projectId: string
+): Promise<string[]> {
+  const found = await all(context, projectId);
+  const line = (c: Checkpoint) =>
+    `  ${c.id}  ${printable(c.text)}${c.reason === undefined ? '' : `\n      ${printable(c.reason)}`}`;
+  const proposed = found.filter(c => c.status === 'proposed');
+  const yours = found.filter(
+    c => c.status !== 'proposed' && c.status !== 'passed'
+  );
+  return [
+    ...(yours.length === 0
+      ? []
+      : [chalk.bold('Your checkpoints'), ...yours.map(line), '']),
+    ...(proposed.length === 0
+      ? []
+      : [
+          chalk.bold('Checkpoints it proposes, where the work waits for you'),
+          ...proposed.map(line),
+          `Approving the plan keeps them. Before that, drop one with: ai-office checkpoint drop ${proposed[0]!.id} --project ${projectId}`,
+          '',
+        ]),
+  ];
 }
 
 const all = (context: CommandContext, projectId: string) =>
@@ -136,6 +157,9 @@ async function describe(context: CommandContext, checkpoint: Checkpoint) {
   const lines = [
     chalk.bold(`${id}: ${printable(text)}`),
     `State: ${state(checkpoint)}`,
+    ...(checkpoint.reason === undefined
+      ? []
+      : [`Proposed because: ${printable(checkpoint.reason)}`]),
     ...(after.length === 0 ? [] : [`Tasks for it: ${after.join(', ')}`]),
     ...(cancelled.length === 0
       ? []
@@ -185,7 +209,7 @@ async function add(
 ): Promise<Outcome> {
   const data = await context.client.postProjectsByIdCheckpoints(
     await context.requireProject(),
-    { ...checkpointOf(when), approval: notify !== true }
+    { ...typedCheckpoint(when), approval: notify !== true }
   );
   return {
     data,

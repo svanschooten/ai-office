@@ -257,7 +257,8 @@ export type Checkpoint = {
   text: string;
   amount?: number | undefined;
   approval: boolean;
-  status: 'open' | 'placed' | 'waiting' | 'passed';
+  reason?: string | undefined;
+  status: 'proposed' | 'open' | 'placed' | 'waiting' | 'passed';
   after: Array<string>;
   meanwhile: Array<string>;
   holds: Array<string>;
@@ -896,6 +897,7 @@ export type PositionTemplate = {
               | 'escalate'
               | 'request_staff'
               | 'project_complete'
+              | 'checkpoint_propose'
               | 'checkpoint_place'
               | 'task_create'
               | 'task_assign'
@@ -1032,6 +1034,7 @@ export type Project = {
     | undefined;
   budget?: ProjectBudget | undefined;
   draftLessons?: boolean | undefined;
+  maxCheckpoints?: number | undefined;
   acceptedAt?: string | undefined;
   createdAt: string;
   updatedAt: string;
@@ -1285,6 +1288,10 @@ export type Settings = {
     };
     stall: {
       minutes: number;
+    };
+    checkpoints: {
+      max_proposed: number;
+      default: Array<string>;
     };
     lessons: {
       enabled: boolean;
@@ -1813,6 +1820,7 @@ export type PostProjectsBody = {
         approval?: boolean | undefined;
       }>
     | undefined;
+  maxCheckpoints?: number | undefined;
 };
 
 export type PostProjectsResponse = {
@@ -1828,6 +1836,7 @@ export type PatchProjectsByIdBody = {
   rootDirectory?: string | undefined;
   acceptOfficeFiles?: boolean | undefined;
   draftLessons?: boolean | null | undefined;
+  maxCheckpoints?: number | null | undefined;
 };
 
 export type PatchProjectsByIdResponse = Project;
@@ -2777,6 +2786,13 @@ export type PatchSettingsBody = {
   stall?:
     | {
         minutes?: number | null | undefined;
+      }
+    | null
+    | undefined;
+  checkpoints?:
+    | {
+        max_proposed?: number | null | undefined;
+        default?: Array<string> | null | undefined;
       }
     | null
     | undefined;

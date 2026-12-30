@@ -288,7 +288,7 @@ export class TeamHiring implements HiringService, HiringSteps {
         },
         this.ctx.messageTemplates,
         lead.getPosition().messages
-      )}${await this.ctx.board.checkpoints.brief(project.id, true)}`,
+      )}${await this.ctx.board.checkpoints.brief(project.id, true)}${this.ctx.board.checkpoints.proposeBrief(project.id)}`,
       projectId: project.id,
       metadata: { projectId: project.id, teamMembers: members },
       priority: MessagePriority.HIGH,

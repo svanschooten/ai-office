@@ -80,7 +80,9 @@ export function holds(
   const hold = (task: Known, by: Checkpoint) =>
     held.set(task.id, [...(held.get(task.id) ?? []), by.id]);
   const open = tasks.filter(t => !isClosed(t));
-  const active = checkpoints.filter(c => c.approval && c.status !== 'passed');
+  const active = checkpoints.filter(
+    c => c.approval && c.status !== 'passed' && c.status !== 'proposed'
+  );
   for (const checkpoint of active) {
     const all =
       (isPlaced(checkpoint.kind) && checkpoint.status === 'open') ||

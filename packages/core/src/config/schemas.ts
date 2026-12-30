@@ -7,6 +7,7 @@
 import { NOTIFICATION_KINDS, NOTIFICATION_WAYS } from '../notifications';
 import { z } from 'zod';
 import { PlaybookIdSchema } from './playbooks';
+import { checkpointOf } from '../checkpoints';
 import { NO_CHECKS } from '../checks';
 import { TOOL_CATALOG, TOOL_IDS, type ToolMeta } from '../tool-catalog';
 import { POSITION_ROLES } from '../roles';
@@ -231,6 +232,35 @@ const BenchmarksConfigSchema = z.object({
     .describe(
       'Show the benchmark results that others shared. The office fetches them from the website of AI.Office when someone opens the benchmarks, at most once a day, and sends nothing about you or your office.'
     ),
+});
+
+/** Refuses what no project could start with. */
+function isCheckpointList(list: readonly string[]): boolean {
+  try {
+    const all = list.map(when => JSON.stringify(checkpointOf(when)));
+    return new Set(all).size === all.length;
+  } catch {
+    return false;
+  }
+}
+
+// Where you want to look before the work goes on (see checkpoints.ts)
+const CheckpointsConfigSchema = z.object({
+  /**
+   * The most checkpoints a plan may propose, for you to keep or drop when you
+   * approve it; 0 for none. A project can have its own number.
+   */
+  max_proposed: z.number().int().min(0).max(20).optional().default(2),
+  /**
+   * What each new project starts with: `design`, `milestones`, `result`,
+   * `cost=5` (in dollars), or in your own words.
+   */
+  default: z
+    .array(z.string().min(1).max(1000))
+    .max(20)
+    .refine(isCheckpointList, 'has one twice, or a cost without an amount')
+    .optional()
+    .default([]),
 });
 
 // What earlier reviews taught (see config/lessons.ts)
@@ -789,6 +819,7 @@ export const GlobalConfigSchema = z.object({
   scheduler: SchedulerConfigSchema.prefault({}),
   shutdown: ShutdownConfigSchema.prefault({}),
   stall: StallConfigSchema.prefault({}),
+  checkpoints: CheckpointsConfigSchema.prefault({}),
   lessons: LessonsConfigSchema.prefault({}),
   notifications: NotificationsConfigSchema.prefault({}),
   benchmarks: BenchmarksConfigSchema.prefault({}),

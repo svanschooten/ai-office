@@ -1867,6 +1867,11 @@
                       ],
                       "additionalProperties": false
                     }
+                  },
+                  "maxCheckpoints": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 20
                   }
                 },
                 "required": [
@@ -2036,6 +2041,18 @@
                     "type": [
                       "boolean",
                       "null"
+                    ]
+                  },
+                  "maxCheckpoints": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 20
+                      },
+                      {
+                        "type": "null"
+                      }
                     ]
                   }
                 },
@@ -11441,6 +11458,47 @@
                       }
                     ]
                   },
+                  "checkpoints": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "max_proposed": {
+                            "anyOf": [
+                              {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 20
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "default": {
+                            "anyOf": [
+                              {
+                                "maxItems": 20,
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 1000
+                                }
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "lessons": {
                     "anyOf": [
                       {
@@ -13359,9 +13417,13 @@
           "approval": {
             "type": "boolean"
           },
+          "reason": {
+            "type": "string"
+          },
           "status": {
             "type": "string",
             "enum": [
+              "proposed",
               "open",
               "placed",
               "waiting",
@@ -15411,6 +15473,12 @@
                     "granted": "project_manager"
                   },
                   {
+                    "value": "checkpoint_propose",
+                    "description": "Propose moments in the plan where you look at the work",
+                    "group": "project",
+                    "granted": "project_manager"
+                  },
+                  {
                     "value": "checkpoint_place",
                     "description": "Say which tasks a checkpoint of yours is for",
                     "group": "project",
@@ -15491,6 +15559,7 @@
                     "escalate",
                     "request_staff",
                     "project_complete",
+                    "checkpoint_propose",
                     "checkpoint_place",
                     "task_create",
                     "task_assign",
@@ -15850,6 +15919,11 @@
           },
           "draftLessons": {
             "type": "boolean"
+          },
+          "maxCheckpoints": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           },
           "acceptedAt": {
             "type": "string"
@@ -16895,6 +16969,32 @@
                 ],
                 "additionalProperties": false
               },
+              "checkpoints": {
+                "type": "object",
+                "properties": {
+                  "max_proposed": {
+                    "default": 2,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 20
+                  },
+                  "default": {
+                    "default": [],
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1000
+                    }
+                  }
+                },
+                "required": [
+                  "max_proposed",
+                  "default"
+                ],
+                "additionalProperties": false
+              },
               "lessons": {
                 "type": "object",
                 "properties": {
@@ -17273,6 +17373,7 @@
               "scheduler",
               "shutdown",
               "stall",
+              "checkpoints",
               "lessons",
               "notifications",
               "benchmarks",

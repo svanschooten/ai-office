@@ -86,6 +86,10 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office project answer 2 - < answer.md',
   ],
   'project dismiss': ['ai-office project dismiss 3'],
+  'project checkpoints': [
+    'ai-office project checkpoints 4',
+    'ai-office project checkpoints default',
+  ],
   'project lessons': ['ai-office project lessons on'],
   'project budget': ['ai-office project budget --tokens 2000000 --cost 5'],
   approve: ['ai-office approve team', 'ai-office approve plan'],

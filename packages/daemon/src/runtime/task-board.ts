@@ -77,6 +77,8 @@ export interface TaskBoardDeps {
   messageBus: MessageBus;
   events: EventSink;
   project: (id: ProjectId) => Project | undefined;
+  /** The most checkpoints a plan may propose; none when unset. */
+  maxProposed?: (() => number) | undefined;
   /** Runs the checks of a task that is handed in; without it, none do. */
   checks?: TaskChecks | undefined;
   /** The lessons for a position (ADR-025), sent along with its tasks. */

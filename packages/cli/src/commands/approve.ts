@@ -2,6 +2,7 @@
  * `approve` and `reject`: each names what it answers, shows it and asks before
  * doing it.
  */
+import { proposedLines } from './checkpoint';
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { StaffRequest } from '../api/client';
@@ -59,6 +60,9 @@ async function showPlan(context: CommandContext, projectId: string) {
   );
   context.print(shown.empty ? '(the plan in project.md is empty)' : shown.plan);
   context.print();
+  for (const line of await proposedLines(context, projectId)) {
+    context.print(line);
+  }
   return { etag: version.seen.etag, plan: shown.version, empty: shown.empty };
 }
 

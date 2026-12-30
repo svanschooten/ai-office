@@ -114,6 +114,45 @@ export function createTaskTools(ctx: TaskToolsContext) {
   };
 
   return {
+    checkpoint_propose: () =>
+      createTool({
+        id: 'checkpoint_propose',
+        description:
+          'Propose checkpoints with your plan: moments where the user looks at the work before it goes on. The user keeps, changes or drops them when approving the plan. Calling it again replaces what you proposed.',
+        inputSchema: z.object({
+          checkpoints: z.array(
+            z.object({
+              when: z
+                .string()
+                .min(1)
+                .max(1000)
+                .describe(
+                  "'design', 'milestones' (each of them), 'result', or when it comes in a few words, such as 'the outline of the report is ready'"
+                ),
+              reason: z
+                .string()
+                .min(1)
+                .max(1000)
+                .describe('What the user will look at, and why then'),
+            })
+          ),
+        }),
+        outputSchema: answer,
+        execute: async ({ checkpoints: proposed }) => {
+          const { board, actor } = use();
+          if (board.checkpoints === undefined) {
+            throw new AIOfficeError('This project has no checkpoints');
+          }
+          const made = await board.checkpoints.propose(actor, proposed);
+          return {
+            result:
+              made.length === 0
+                ? 'You propose no checkpoints.'
+                : `Proposed: ${made.map(c => `${c.id} (${c.text})`).join(', ')}. The user sees them with the plan.`,
+          };
+        },
+      }),
+
     checkpoint_place: () =>
       createTool({
         id: 'checkpoint_place',

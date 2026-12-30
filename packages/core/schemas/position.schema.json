@@ -179,6 +179,12 @@
               "granted": "project_manager"
             },
             {
+              "value": "checkpoint_propose",
+              "description": "Propose moments in the plan where you look at the work",
+              "group": "project",
+              "granted": "project_manager"
+            },
+            {
               "value": "checkpoint_place",
               "description": "Say which tasks a checkpoint of yours is for",
               "group": "project",
@@ -259,6 +265,7 @@
               "escalate",
               "request_staff",
               "project_complete",
+              "checkpoint_propose",
               "checkpoint_place",
               "task_create",
               "task_assign",
