@@ -4,7 +4,8 @@ As of 2026-12-29. Phases 0 to 16 are done, and so is phase 20, but for trying
 [notifications](#notifications) on two more systems. 0.5.0 is released, with both. Now the
 rest of the [benchmarks](#shared-benchmarks-research-and-design) is built, phases 17 to 19.
 After that come phases 21 to 25: [seeing and changing results, checkpoints you choose,
-and small jobs](#after-done-research-and-design). What may still follow is
+small jobs, routines, connections and memory](#after-done-research-and-design), all
+released together as 0.6.0. What may still follow is
 under
 [Optional, for later](#optional-for-later). Every item below ships as its own
 pull request.
@@ -38,9 +39,9 @@ flowchart LR
   P --> V(("20 · Notifications,<br/>0.5.0 release"))
   V --> W["21 · Results<br/>and changes"]
   W --> X["22 · Checkpoints<br/>you choose"]
-  X --> Y(("23 · Small jobs,<br/>0.6.0 release"))
+  X --> Y["23 · Small jobs"]
   Y --> Z["24 · Routines"]
-  Z --> AA(("25 · Connections, memory,<br/>0.7.0 release"))
+  Z --> AA(("25 · Connections, memory,<br/>0.6.0 release"))
 ```
 
 What is in each floor of the office building is in
@@ -1393,14 +1394,13 @@ Goal: involved where you want to be, and nowhere else.
 - [ ] **Your default** for new projects as a setting; it starts empty.
 - [ ] They notify you, and show the changes since the one before.
 
-## Phase 23: Small jobs, and release 0.6.0
+## Phase 23: Small jobs
 
 [Design](#small-jobs).
 
 - [ ] **One worker, no team or plan:** a command in the CLI, then in the web UI and at
       the front desk of the building. The budget is a setting.
 - [ ] A job that is too large offers to become a project.
-- [ ] Release 0.6.0: documentation, tutorial, website, versions, changelog, npm.
 
 ## Phase 24: Routines
 
@@ -1410,7 +1410,7 @@ Goal: involved where you want to be, and nowhere else.
       building: add, pause, run now, and the history with results and costs.
 - [ ] A budget per run, one run at a time, and what happens after a missed or failed one.
 
-## Phase 25: Connections and memory, and release 0.7.0
+## Phase 25: Connections and memory, and release 0.6.0
 
 [Design](#connections-and-memory).
 
@@ -1420,7 +1420,8 @@ Goal: involved where you want to be, and nowhere else.
 - [ ] **Memory:** facts to approve, change and delete, in the CLI and the clients.
 - [ ] **A rule per project** for where its text may go, with Venice tried as a backend.
 - [ ] A test that a benchmark run gets no connections and no memory.
-- [ ] Release 0.7.0: documentation, website, versions, changelog, npm.
+- [ ] Release 0.6.0, with all of phases 17 to 25: documentation, tutorial, website, versions,
+      changelog, npm.
 
 ## Optional, for later
 
