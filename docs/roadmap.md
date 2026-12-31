@@ -71,6 +71,7 @@ Goal: you can choose models and see progress on facts.
 - [ ] [An estimate of cost and time with the plan](tickets/32-project-estimate.md)
 - [ ] [Reproduced results](tickets/32-reproduced-results.md)
 - [ ] [An admin key for OpenAI: research, then build](tickets/32-openai-admin-key.md)
+- [ ] [People who work on the empty floors](tickets/32-people-on-floors.md)
 - [ ] [Release 1.1.0](tickets/32-release-1.1.0.md)
 
 ## Optional, for later
@@ -84,7 +85,7 @@ Not planned; picked up only when there is a wish for it.
 - [ ] [The building on a tablet](tickets/later-building-on-tablet.md)
 - [ ] [A password or passkey, and a desktop app](tickets/later-password-or-app.md)
 - [ ] [Chatter between projects that run at the same time](tickets/later-chatter.md)
-- [ ] [People who work on the empty floors](tickets/later-people-on-floors.md)
+- [ ] [Chat with the people on the floors](tickets/later-chat-on-floors.md)
 - [ ] [Rumours in the building](tickets/later-rumours.md)
 
 ## Decided
