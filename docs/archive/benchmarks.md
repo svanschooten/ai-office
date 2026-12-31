@@ -242,7 +242,7 @@ need none: they start with the results that are there.
 
 - [x] **Base runs** of the full set, three rounds each: Claude Haiku 5.5, GPT-6 Luna,
       DeepSeek V4.1 Flash, GLM 5.3 Flash, and Qwen3.5 4B on a GTX 1070 (2026-12-30).
-- **Swaps** between the 4B model and a cloud model went to phase 30.
+- **Swaps** between the 4B model and a cloud model went to phase 32.
 - [x] **By test and by model** in the web UI, with the filters, and the same on the
       building's benchmark board. Your own runs are shown from the start, with a badge;
       swaps, offices of others and earlier results are added by a filter (2026-12-29).
@@ -259,4 +259,4 @@ need none: they start with the results that are there.
 - [x] **CI for shared results:** only new files in the right format, within a limit on
       size, and no two the same. They are in `benchmarks/`, apart from the project's own.
 - [x] A guide for sharing, and for how to read the results.
-- **Advice per position** went to phase 30, as it needs those swaps.
+- **Advice per position** went to phase 32, as it needs those swaps.
