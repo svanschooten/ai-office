@@ -11,13 +11,15 @@ import { BuildingScene } from './building-scene';
 import type { Seating } from '../seats';
 import { FloorScene, mapOf } from './floor-scene';
 import { Wheel } from '../wheel';
+import { applyDrawLess, renderingOptions } from './rendering';
+import { pauseWhenHidden } from './visibility';
 import type { GameState, Reports, View } from './state';
 
 export type { LabelPlace, View } from './state';
 
 export interface GameOptions extends Reports {
   theme: ThemeName;
-  still: boolean;
+  drawLess: boolean;
   view: View;
   /** Who had which place before. */
   seats: ReadonlyMap<string, Seating>;
@@ -33,7 +35,7 @@ export interface OfficeGame {
   /** Show what just happened on the floor shown. */
   react(reaction: Reaction): void;
   setTheme(theme: ThemeName): void;
-  setStill(still: boolean): void;
+  setDrawLess(drawLess: boolean): void;
   destroy(): void;
 }
 
@@ -44,7 +46,7 @@ const sceneOf = (state: GameState) =>
 export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame {
   const state: GameState = {
     theme: options.theme,
-    still: options.still,
+    still: options.drawLess,
     view: options.view,
     report: options,
     wheel: new Wheel(),
@@ -86,6 +88,7 @@ export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame
     parent,
     backgroundColor: PALETTES[options.theme].background,
     pixelArt: true,
+    fps: renderingOptions(options.drawLess, parent.clientWidth, parent.clientHeight).fps,
     banner: false,
     audio: { noAudio: true },
     // The page's CSP allows images from itself and data: URLs, not the
@@ -99,6 +102,7 @@ export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame
     // The first starts by itself
     scene: [boot, building, floor],
   });
+  const stopVisibility = pauseWhenHidden(document, game);
   return {
     show: view => {
       state.view = view;
@@ -120,10 +124,14 @@ export function startGame(parent: HTMLElement, options: GameOptions): OfficeGame
         scene.refresh();
       }
     },
-    setStill: still => {
-      state.still = still;
-      if (ready && floor.sys.isActive()) floor.refresh();
+    setDrawLess: drawLess => {
+      state.still = drawLess;
+      applyDrawLess(game.loop, drawLess);
+      if (ready && floor.sys.isActive()) floor.setStill(drawLess);
     },
-    destroy: () => game.destroy(true),
+    destroy: () => {
+      stopVisibility();
+      game.destroy(true);
+    },
   };
 }

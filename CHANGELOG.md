@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+
+- **A building that draws less:** the switch “Draw less” beside its view options lowers it from 60 to 15 frames per second and stops movement that is only for show, which leaves more of your computer for a local model. In a hidden tab the building draws nothing.
+
 ### Fixed
 
 - **The top bar** no longer says “bootstrap”, the name of the office's own token. Tokens you named yourself still show there.
