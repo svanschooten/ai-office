@@ -21,8 +21,8 @@ After that come phases 21 to 24: [seeing and changing results, checkpoints you c
 small jobs and routines](phases-20-to-26.md#after-done-research-and-design), released together as 0.6.0.
 Phases 25 and 26, connections, memory and your own git, are for 0.7.0. Then
 [two releases lead to 1.0.0](review-for-1.0.0.md#towards-100-review-and-design): 0.8.0 is about safety,
-backups and the PC it runs on (phases 27 to 29), and 0.9.0 about knowing how well it works
-(phase 30). 1.0.0 itself brings nothing new (phase 31). What may still follow is under
+backups and the PC it runs on (phases 27 to 29), and 0.9.0 about the last features and the full audit
+(phase 30). 1.0.0 itself brings nothing new (phase 31), and 1.1.0 is about which model fits which work (phase 32). What may still follow is under
 [Optional, for later](../roadmap.md#optional-for-later). Every item below ships as its own
 pull request.
 
