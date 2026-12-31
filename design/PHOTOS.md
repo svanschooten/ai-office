@@ -1,6 +1,6 @@
 # Photos and files with what you type: the design
 
-Phase 30. [Ticket](../docs/tickets/30-photos-and-files.md), after the [research](../docs/tickets/29-phone-research.md#design).
+Phase 30. [Ticket](../docs/tickets/30-photos-and-files.md), after the [research](../docs/archive/tickets/29-phone-research.md#design).
 **Decided by the owner on 2026-12-31. Nothing is built yet.**
 
 ![Three pages on a phone: a small job with a photo, an answer whose model can't see images, and a photo shared from Android](photos-and-files.png)

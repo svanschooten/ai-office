@@ -68,7 +68,7 @@ First from the CLI, then from the web UI and the building; a phone last.
   the normal version.
 - **A phone** needs more: most mobile browsers
   [refuse the simple way](https://developer.mozilla.org/en-US/docs/Web/API/Notification/Notification).
-  See [the web UI on your phone](../tickets/29-phone-app.md).
+  See [the web UI on your phone](tickets/29-phone-app.md).
 
 ### Results and changes
 

@@ -6,6 +6,7 @@ What is done, kept as it was written. What comes next is in the [roadmap](../roa
 - [Phases 10 to 14](phases-10-to-14.md): easier to start and reach, 0.4.0
 - [Phases 15 to 19](benchmarks.md): shared benchmarks
 - [Phases 20 to 26](phases-20-to-26.md): notifications, results and changes, checkpoints, small jobs, routines, connections, memory and your own git, 0.5.0 to 0.7.0
+- [Phases 27 to 29](phases-27-to-29.md): backups, the threat model and the audit, the PC it runs on, your phone, 0.8.0
 - [The changelog up to 0.5.0](changelog.md): what each version before 0.6.0 brought
 - [The review for 1.0.0](review-for-1.0.0.md): where phases 27 to 31 come from
 

@@ -1,7 +1,7 @@
 /**
  * What credit is left at the provider of a backend. Asked with the key the
  * office has, at the backend's own address, and only when somebody looks.
- * What each provider tells is in docs/tickets/29-credit-left.md.
+ * What each provider tells is in docs/archive/tickets/29-credit-left.md.
  */
 import { z } from 'zod';
 import { NotFoundError } from '@svanschooten/ai-office-core/errors';
