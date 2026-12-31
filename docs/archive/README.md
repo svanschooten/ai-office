@@ -9,6 +9,7 @@ What is done, kept as it was written. What comes next is in the [roadmap](../roa
 - [Phases 27 to 29](phases-27-to-29.md): backups, the threat model and the audit, the PC it runs on, your phone, 0.8.0
 - [The changelog up to 0.5.0](changelog.md): what each version before 0.6.0 brought
 - [The review for 1.0.0](review-for-1.0.0.md): where phases 27 to 31 come from
+- [A review of 0.8.0](review-of-0.8.0.md): what was found, what is on the roadmap for it, and what wasn't so
 
 When all of a phase is done, its tickets move to `tickets/` here.
 
