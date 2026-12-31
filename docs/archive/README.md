@@ -63,8 +63,9 @@ flowchart LR
   AB --> AD["28 · Boundaries<br/>and the audit"]
   AC --> AE(("29 · The PC it runs on,<br/>0.8.0 release"))
   AD --> AE
-  AE --> AF(("30 · How well it works,<br/>0.9.0 release"))
+  AE --> AF(("30 · The last features and the audit,<br/>0.9.0 release"))
   AF --> AG(("31 · 1.0.0 release"))
+  AG --> AH(("32 · Which model for which work,<br/>1.1.0 release"))
 ```
 
 What is in each floor of the office building is in

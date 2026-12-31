@@ -33,15 +33,11 @@ Goal: you and the agents find what you need without reading everything.
 - [ ] [Clean up the documents](tickets/docs-cleanup.md)
 - [x] [A warning when a document gets long](tickets/docs-size-check.md)
 
-## Phase 30: How well it works, and release 0.9.0
+## Phase 30: The last features, the full audit, and release 0.9.0
 
-Goal: you can choose models and see progress on facts.
+Goal: all that 1.0.0 will hold is in it, and was looked at for safety.
 
-- [ ] [Swaps between a small and a cloud model](tickets/30-swaps.md)
-- [ ] [Advice on models per position](tickets/30-model-advice.md)
 - [x] [Compare results yourself](tickets/30-compare-results.md)
-- [ ] [Cost and time per completed project](tickets/30-cost-per-project.md)
-- [ ] [Reproduced results](tickets/30-reproduced-results.md)
 - [ ] [An admin key for OpenAI: research, then build](tickets/30-openai-admin-key.md)
 - [ ] [A light building](tickets/30-light-building.md)
 - [ ] [Notifications and opening files on Linux](tickets/30-linux.md)
@@ -65,6 +61,16 @@ Goal: a version you can rely on. Nothing new. [What it means](tickets/31-release
 - [ ] [A round of checks on a Mac](tickets/31-mac.md)
 - [ ] [Read all documentation once](tickets/31-read-documentation.md)
 - [ ] [Release 1.0.0](tickets/31-release-1.0.0.md)
+
+## Phase 32: Which model for which work, and release 1.1.0
+
+Goal: you can choose models and see progress on facts.
+
+- [ ] [Swaps between a small and a cloud model](tickets/32-swaps.md)
+- [ ] [Advice on models per position](tickets/32-model-advice.md)
+- [ ] [Cost and time per completed project](tickets/32-cost-per-project.md)
+- [ ] [Reproduced results](tickets/32-reproduced-results.md)
+- [ ] [Release 1.1.0](tickets/32-release-1.1.0.md)
 
 ## Optional, for later
 
