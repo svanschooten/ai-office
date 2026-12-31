@@ -69,6 +69,7 @@ Goal: you can choose models and see progress on facts.
 - [ ] [Swaps between a small and a cloud model](tickets/32-swaps.md)
 - [ ] [Advice on models per position](tickets/32-model-advice.md)
 - [ ] [Cost and time per completed project](tickets/32-cost-per-project.md)
+- [ ] [An estimate of cost and time with the plan](tickets/32-project-estimate.md)
 - [ ] [Reproduced results](tickets/32-reproduced-results.md)
 - [ ] [Release 1.1.0](tickets/32-release-1.1.0.md)
 
@@ -83,6 +84,7 @@ Not planned; picked up only when there is a wish for it.
 - [ ] [The building on a tablet](tickets/later-building-on-tablet.md)
 - [ ] [A password or passkey, and a desktop app](tickets/later-password-or-app.md)
 - [ ] [Chatter between projects that run at the same time](tickets/later-chatter.md)
+- [ ] [People who work on the empty floors](tickets/later-people-on-floors.md)
 - [ ] [Rumours in the building](tickets/later-rumours.md)
 
 ## Decided
