@@ -29,7 +29,7 @@
     "helmet": "^9.0.0",
     "selfsigned": "^5.5.0",
     "undici": "^8.14.1",
-    "ws": "^8.23.0",
+    "ws": "^8.23.2",
     "yaml": "^2.5.0",
     "zod": "^4.6.6",
     "@svanschooten/ai-office-core": "0.8.0"
