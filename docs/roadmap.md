@@ -46,6 +46,7 @@ Goal: all that 1.0.0 will hold is in it, and was looked at for safety.
 - [ ] [Photos and files, in the web UI and the building](tickets/30-photos-web.md)
 - [ ] [Share a photo with the office on Android](tickets/30-photos-share.md)
 - [ ] [What a new office starts with](tickets/30-defaults.md)
+- [ ] [Your own MCP server, easier to add](tickets/30-own-mcp-servers.md)
 - [ ] [Small faults](tickets/30-small-faults.md)
 - [ ] [Proof that the tests notice](tickets/30-proof-of-tests.md)
 - [ ] [Limits for every sandbox](tickets/30-sandbox-limits.md)
@@ -79,6 +80,7 @@ Goal: you can choose models and see progress on facts.
 - [ ] [An admin key for OpenAI: research, then build](tickets/32-openai-admin-key.md)
 - [ ] [A small benchmark before each release](tickets/32-benchmark-before-release.md)
 - [ ] [Better tools for files](tickets/32-file-tools.md)
+- [ ] [MCP servers that the office runs itself](tickets/32-mcp-servers-here.md)
 - [ ] [People who work on the empty floors](tickets/32-people-on-floors.md)
 - [ ] [Release 1.1.0](tickets/32-release-1.1.0.md)
 
