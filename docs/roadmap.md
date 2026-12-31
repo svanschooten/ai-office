@@ -38,7 +38,6 @@ Goal: you and the agents find what you need without reading everything.
 Goal: all that 1.0.0 will hold is in it, and was looked at for safety.
 
 - [x] [Compare results yourself](tickets/30-compare-results.md)
-- [ ] [An admin key for OpenAI: research, then build](tickets/30-openai-admin-key.md)
 - [ ] [A light building](tickets/30-light-building.md)
 - [ ] [Notifications and opening files on Linux](tickets/30-linux.md)
 - [ ] [Choose per kind how you are told](tickets/30-notifications-per-kind.md)
@@ -71,6 +70,7 @@ Goal: you can choose models and see progress on facts.
 - [ ] [Cost and time per completed project](tickets/32-cost-per-project.md)
 - [ ] [An estimate of cost and time with the plan](tickets/32-project-estimate.md)
 - [ ] [Reproduced results](tickets/32-reproduced-results.md)
+- [ ] [An admin key for OpenAI: research, then build](tickets/32-openai-admin-key.md)
 - [ ] [Release 1.1.0](tickets/32-release-1.1.0.md)
 
 ## Optional, for later

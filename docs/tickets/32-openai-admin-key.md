@@ -1,6 +1,6 @@
 # An admin key for OpenAI, next to the normal one
 
-Phase 30. [Roadmap](../roadmap.md)
+Phase 32. [Roadmap](../roadmap.md)
 
 **What you spent at OpenAI,** with two keys for that backend (2026-12-31): the normal
 API key that calls the models, and an optional admin key that only reads the costs. They
@@ -11,6 +11,9 @@ This replaces, for OpenAI, what was decided with what credit is left, in phase 2
 is no place to give such a key. For Anthropic that stays: the office links to its page.
 
 ## Research first
+
+Try it with a real admin key before anything is built: whether it works at all is not known. The
+owner makes the key, and withdraws it after the trial.
 
 What OpenAI's guides didn't say on 2026-12-31. Write the answers here before building:
 
