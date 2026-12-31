@@ -73,7 +73,7 @@ export interface Reports {
 
 export interface GameState {
   theme: ThemeName;
-  /** Figures stand still, for `prefers-reduced-motion`. */
+  /** Figures stand still: the user chose to draw less, or their system asks for less motion. */
   still: boolean;
   view: View;
   readonly report: Reports;

@@ -3,12 +3,27 @@
  * with the menu folded away (theatre), or all of it (fullscreen). The first
  * two are remembered per browser; a page can't open in fullscreen by itself.
  */
-import { computed, reactive } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { remember, remembered } from '@/lib/storage';
 
 export type Room = 'normal' | 'theatre' | 'fullscreen';
 
 const KEY = 'aio.office.view';
+const LESS_KEY = 'aio.office.draw-less';
+const savedLess = remembered(LESS_KEY);
+let lessChoice: boolean | undefined = savedLess === 'on' ? true : savedLess === 'off' ? false : undefined;
+const motion = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-reduced-motion: reduce)') : undefined;
+/** Fewer frames and no movement for show. As the system asks for less motion, until the user chooses. */
+export const drawLess = ref(lessChoice ?? motion?.matches ?? false);
+motion?.addEventListener('change', () => {
+  if (lessChoice === undefined) drawLess.value = motion.matches;
+});
+/** An explicit choice takes precedence over the system preference. */
+export function setDrawLess(on: boolean): void {
+  lessChoice = on;
+  drawLess.value = on;
+  remember(LESS_KEY, on ? 'on' : 'off');
+}
 
 const state = reactive({
   /** Whether the building is on screen: elsewhere the app looks as always. */

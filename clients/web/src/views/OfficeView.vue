@@ -24,7 +24,7 @@ import type { LabelPlace, OfficeGame, View } from '@/office/game';
 import { useHappenings } from '@/office/happenings';
 import { text, useKeyboard } from '@/office/keyboard';
 import { buildingOf, floorById, nextFloor, personById, workOf } from '@/office/model';
-import { leaveFullscreen, room, shell, showBuilding } from '@/office/view-options';
+import { leaveFullscreen, drawLess, room, shell, showBuilding } from '@/office/view-options';
 import { themeName } from '@/office/palette';
 import OpenPanel from '@/office/panels/OpenPanel.vue';
 import { readSeats, writeSeats } from '@/office/seats';
@@ -42,7 +42,6 @@ const stage = ref<HTMLElement | null>(null);
 const failed = ref<string | null>(null);
 const wide = window.matchMedia('(min-width: 1024px)');
 const isWide = ref(wide.matches);
-const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let game: OfficeGame | undefined;
 
 const { resting, outside } = useBreaks();
@@ -193,7 +192,7 @@ async function start(element: HTMLElement) {
     if (stage.value !== element) return;
     game = startGame(element, {
       theme: themeName(theme.style, theme.mode),
-      still: motion.matches,
+      drawLess: drawLess.value,
       view: view.value,
       seats: readSeats(remembered(SEATS)),
       base: `${import.meta.env.BASE_URL}office/`,
@@ -232,15 +231,12 @@ function stop() {
 }
 
 const onWide = () => (isWide.value = wide.matches);
-const onMotion = () => game?.setStill(motion.matches);
 
 onMounted(() => {
   wide.addEventListener('change', onWide);
-  motion.addEventListener('change', onMotion);
 });
 onBeforeUnmount(() => {
   wide.removeEventListener('change', onWide);
-  motion.removeEventListener('change', onMotion);
   stop();
 });
 let hide: (() => void) | undefined;
@@ -253,6 +249,7 @@ watch(stage, element => {
   if (element !== null) void start(element);
 });
 watch(view, now => game?.show(now));
+watch(drawLess, now => game?.setDrawLess(now));
 watch(
   () => floor.value?.id,
   () => {
