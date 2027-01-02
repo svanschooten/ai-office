@@ -27,8 +27,12 @@ const env = { ...process.env, AI_OFFICE_HOME: home, AI_OFFICE_DAEMON: '' };
 const freePort = () => 20000 + Math.floor(Math.random() * 20000);
 
 /** Start the server; resolves once it listens, rejects if it exits first. */
-function start(args: string[]): Promise<ChildProcess> {
-  const child = spawn(process.execPath, [serveScript, ...args], { env });
+function start(
+  args: string[],
+  script = serveScript,
+  nodeArgs: string[] = []
+): Promise<ChildProcess> {
+  const child = spawn(process.execPath, [...nodeArgs, script, ...args], { env });
   return new Promise((resolve, reject) => {
     child.stdout?.once('data', () => resolve(child));
     child.once('exit', code => reject(new Error(`exited with ${code}`)));
@@ -316,3 +320,76 @@ function hasOpenssl(): boolean {
     return false;
   }
 }
+
+// A copy of the server with a build of its own, to break that build
+describe('serve.mjs, when it cannot read a file', () => {
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'aio-web-copy-'));
+  const index = path.join(copy, 'dist', 'index.html');
+  const page = '<div id="app"></div>';
+  let broken: ChildProcess;
+  let url: string;
+
+  beforeAll(async () => {
+    fs.mkdirSync(path.join(copy, 'server'));
+    fs.mkdirSync(path.join(copy, 'dist'));
+    fs.copyFileSync(serveScript, path.join(copy, 'server', 'serve.mjs'));
+    fs.writeFileSync(index, page);
+    fs.writeFileSync(path.join(copy, 'dist', 'half.js'), 'x'.repeat(200_000));
+    // Makes reading half.js fail after its first part
+    const preload = path.join(copy, 'preload.cjs');
+    fs.writeFileSync(
+      preload,
+      `const fs = require('node:fs');
+       const real = fs.createReadStream;
+       fs.createReadStream = (file, options) => {
+         const stream = real(file, options);
+         if (String(file).endsWith('half.js')) {
+           stream.once('data', () => stream.destroy(new Error('the disk gave up')));
+         }
+         return stream;
+       };
+       require('node:module').syncBuiltinESMExports();`
+    );
+    const port = freePort();
+    url = `http://127.0.0.1:${port}`;
+    broken = await start(
+      ['--port', String(port), '--daemon', 'http://127.0.0.1:1'],
+      path.join(copy, 'server', 'serve.mjs'),
+      ['--require', preload]
+    );
+  });
+
+  afterAll(() => {
+    broken?.kill();
+    fs.rmSync(copy, { recursive: true, force: true });
+  });
+
+  it('answers with an error while the file is gone, and goes on', async () => {
+    fs.renameSync(index, `${index}.away`);
+    expect((await get(`${url}/`)).status).toBe(500);
+    fs.renameSync(`${index}.away`, index);
+    expect((await get(`${url}/`)).body).toBe(page);
+  });
+
+  // Root reads everything
+  it.skipIf(process.getuid?.() === 0)('answers with an error for a file it may not read', async () => {
+    fs.chmodSync(index, 0);
+    expect((await get(`${url}/`)).status).toBe(500);
+    fs.chmodSync(index, 0o600);
+    expect((await get(`${url}/`)).body).toBe(page);
+  });
+
+  it('cuts the answer off when reading fails half way, and goes on', async () => {
+    const ended = await new Promise<string>(resolve => {
+      http
+        .get(`${url}/half.js`, res => {
+          res.resume();
+          res.on('error', () => resolve('cut off'));
+          res.on('end', () => resolve(res.complete ? 'ended' : 'cut off'));
+        })
+        .on('error', () => resolve('cut off'));
+    });
+    expect(ended).toBe('cut off');
+    expect((await get(`${url}/`)).body).toBe(page);
+  });
+});

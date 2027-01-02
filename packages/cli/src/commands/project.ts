@@ -135,6 +135,41 @@ async function submit(
   };
 }
 
+async function unhide(
+  context: CommandContext,
+  file: string,
+  id: string | undefined
+): Promise<Outcome> {
+  const projectId = await context.requireProject(id);
+  const { files } = await context.client.getProjectsByIdHidden(projectId);
+  const found =
+    files.find(one => one.target === file) ??
+    files.find(one => one.link === file);
+  if (found === undefined) {
+    throw new UsageError(
+      `${file} is not on the list: see ai-office project hidden ${projectId}`
+    );
+  }
+  const name = printable(found.target);
+  context.info(
+    `${name} is hidden because ${printable(found.link)} led to it, and may hold keys. Workers of project ${projectId} can then read and change it, and what they read goes to their model.`
+  );
+  return context.ifConfirmed(
+    `let the workers read ${name} again`,
+    async () => {
+      const rest = await context.client.deleteProjectsByIdHidden(projectId, {
+        target: found.target,
+      });
+      return {
+        data: rest.files,
+        text: chalk.green(
+          `${name} is off the list. If a link with a hidden name still leads to it, it stays hidden.`
+        ),
+      };
+    }
+  );
+}
+
 /** Give a project the folder that its user moved or copied it to. */
 async function move(
   context: CommandContext,
@@ -605,6 +640,39 @@ export function registerProjectCommands(program: Command, run: Runner) {
     .argument('<folder>', "The folder, on the daemon's machine")
     .argument('[id]', ID_ARGUMENT)
     .action(run.action(move));
+
+  project
+    .command('hidden')
+    .description(
+      'The files that stay hidden from workers because a link with a hidden name, such as .env, led to them'
+    )
+    .argument('[id]', ID_ARGUMENT)
+    .action(
+      run.action(async (context: CommandContext, id: string | undefined) => {
+        const { files } = await context.client.getProjectsByIdHidden(
+          await context.requireProject(id)
+        );
+        return {
+          data: files,
+          text:
+            files.length === 0
+              ? 'No file is hidden for a link that led to it.'
+              : files.map(
+                  ({ link, target }) =>
+                    `${printable(target)} (link: ${printable(link)})`
+                ),
+        };
+      })
+    );
+
+  project
+    .command('unhide')
+    .description(
+      'Let workers read and change such a file again; remove the link to it first'
+    )
+    .argument('<file>', 'The file, or the link, as `project hidden` names it')
+    .argument('[id]', ID_ARGUMENT)
+    .action(run.action(unhide));
 
   project
     .command('workers')

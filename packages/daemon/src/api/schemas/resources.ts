@@ -1956,6 +1956,20 @@ export const BrowserSessionResource = z
   })
   .meta({ id: 'BrowserSession' });
 
+export const HiddenFilesResource = z
+  .object({
+    files: z.array(
+      z.object({
+        /** The link that led to it, and what the name of the link matched. */
+        link: z.string(),
+        pattern: z.string(),
+        /** The file or folder that stays hidden, relative to the project. */
+        target: z.string(),
+      })
+    ),
+  })
+  .meta({ id: 'HiddenFiles' });
+
 export const Success = z
   .object({ success: z.literal(true) })
   .meta({ id: 'Success' });

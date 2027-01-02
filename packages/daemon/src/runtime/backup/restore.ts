@@ -53,6 +53,7 @@ import {
 import { notifyUser } from '../user-notices';
 import { About } from './backups';
 import { isOfficeFile } from './files';
+import { differsFromNow, type Differs } from './differs';
 import { reachOf, type Reach } from './reach';
 import { restoredRisks } from './settings-risks';
 import { unpackBackup } from './unpack';
@@ -128,7 +129,7 @@ export function refuseHalfRestored(home: string): void {
 }
 
 /** What is in a backup, for the user to agree to. */
-export interface RestorePlan extends Reach {
+export interface RestorePlan extends Reach, Differs {
   file: string;
   madeAt: string;
   /** The version of the office that made it. */
@@ -495,6 +496,7 @@ async function prepare(
         global.execution,
         staging
       ),
+      ...(await differsFromNow(files, copy, paths, fresh)),
       connections: moreConnections(
         await connectionsIn(copy),
         await knownConnections(paths)
