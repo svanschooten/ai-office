@@ -110,8 +110,26 @@ In the web UI and the building, choose *Add a connection* and then *Your own MCP
 - **The address** is where the server answers over HTTP. Most end in `/mcp`. An older kind that ends in `/sse` doesn't work.
 - **On your own network,** say so: `--local`, or the box in the form. Without it the office refuses an address of your network, and one that starts with `http://`. On the internet it has to be `https://`, as your key could be read on the way.
 - **`127.0.0.1` is the computer the office runs on.** In WSL that is usually not the Windows around it. To reach a server in Windows, use the address that `ip route show default` prints after *via*, or the one Windows has on your network. The server then has to listen on that address too, and the Windows firewall has to let it through. In a container, `127.0.0.1` is the container itself.
-- **A server without an address** is a program that an AI tool starts itself. The office doesn't start servers.
+- **A server without an address** is a program that an AI tool starts itself. The office doesn't start servers, but [a bridge](#a-server-without-an-address) gives one an address.
 - **What its tools do, they do where the server runs,** outside the sandbox of the office. One that runs code in a program such as Blender or Godot runs it on your computer, with your rights. Keep such a tool on *ask first*, and read the code before you allow a call.
+
+### A server without an address
+
+Its own guide then gives a command, such as `npx -y @coding-solo/godot-mcp`, and no address. [Supergateway](https://github.com/supercorp-ai/supergateway) is a program by others that runs such a command and gives it an address. It needs Node.js. Keep it running in a terminal of its own:
+
+```bash
+npx -y supergateway@4.5.0 --stdio "npx -y @coding-solo/godot-mcp@0.1.1" --outputTransport streamableHttp --port 8000 --host 127.0.0.1
+```
+
+```bash
+ai-office connection add godot --url http://127.0.0.1:8000/mcp --local
+```
+
+- **Leave `--host 127.0.0.1` in.** Without it the bridge listens on your whole network, and whoever reaches it can use the server.
+- **Name the version,** as here. Without it, `npx` can fetch another one the next time, which then runs on your computer.
+- **Each call starts the program anew,** which takes a second or more. What it remembers between two calls is lost, so a tool such as one that reads the output of a game started by an earlier call has nothing to read.
+- **What was tried:** Supergateway 4.5.0 with `@coding-solo/godot-mcp` 0.1.1 and with `uvx blender-mcp`. The office read their tools and called one of each, without Godot or Blender running.
+- None of these tools says whether it only reads, so each asks you first. `execute_blender_code` of `blender-mcp` runs any code it is given: keep it that way.
 
 ## Gmail and Google Calendar
 

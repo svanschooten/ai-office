@@ -142,7 +142,7 @@ async function save() {
         <code>127.0.0.1</code> is the computer the office runs on. If that is WSL, it is usually not the Windows around it.
       </p>
       <p class="muted small">
-        A server without an address is a program that an AI tool starts itself. The office can't start one.
+        A server without an address is a program that an AI tool starts itself. The office can't start one; the guide on connections shows how a bridge gives it an address.
       </p>
     </template>
 

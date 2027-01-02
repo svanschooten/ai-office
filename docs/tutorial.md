@@ -226,17 +226,17 @@ A connection gives workers the tools of a service. Start with a ready-made one. 
 ai-office connection add github --api-key -
 ```
 
-Its tools are all off. Turn on those that only read, and give the connection to a project:
+Its tools are all off. Turn on two that only read, and have a small job use them, once the one above is done. `--no-web` keeps its worker off the web, so what it reads stays off it too:
 
 ```bash
-ai-office connection allow github --reading
+ai-office connection allow github issue_read list_issues
 ```
 
 ```bash
-ai-office connection give <project> github
+ai-office job start "Sum up the issues of this week" --connection github --no-web
 ```
 
-A tool that sends something asks you first, in your inbox. An MCP server of your own goes the same way, with its address ([the guide](guides/connections.md#your-own-mcp-server)).
+A project gets one with `--connection github` too, or later with `ai-office connection give`. A tool that sends something asks you first, in your inbox. An MCP server of your own goes the same way, with its address ([the guide](guides/connections.md#your-own-mcp-server)).
 
 **In the browser:** **Settings**, **Tools**, *Add a connection*. A project has them under *From outside*.
 
