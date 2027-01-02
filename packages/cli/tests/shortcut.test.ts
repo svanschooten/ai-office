@@ -194,11 +194,12 @@ describe('staying', () => {
   it.skipIf(process.platform === 'win32')(
     'is done by one on a Mac too, also after one was killed',
     async () => {
-      vi.stubEnv('TMPDIR', home);
+      // Short, as a Mac takes no long path for a socket
+      const tmp = fs.mkdtempSync('/tmp/stay-');
+      vi.stubEnv('TMPDIR', tmp);
       const { platform } = process;
       Object.defineProperty(process, 'platform', { value: 'darwin' });
-      const held = () =>
-        fs.readdirSync(home).filter(name => name.startsWith('ai-office-stay-'));
+      const held = () => fs.readdirSync(tmp);
       const stop = new AbortController();
       try {
         const first = stay(home, async () => true, stop.signal, quick);
@@ -214,7 +215,7 @@ describe('staying', () => {
         // A killed process leaves its socket, with nobody behind it
         spawnSync(process.execPath, [
           '-e',
-          `require('net').createServer().listen(${JSON.stringify(path.join(home, name!))}, () => process.kill(process.pid, 'SIGKILL'))`,
+          `require('net').createServer().listen(${JSON.stringify(path.join(tmp, name!))}, () => process.kill(process.pid, 'SIGKILL'))`,
         ]);
         expect(held()).toHaveLength(1);
         expect(await stay(home, async () => false, never, quick)).toBe(
@@ -224,6 +225,7 @@ describe('staying', () => {
         stop.abort();
         Object.defineProperty(process, 'platform', { value: platform });
         vi.unstubAllEnvs();
+        fs.rmSync(tmp, { recursive: true, force: true });
       }
     }
   );

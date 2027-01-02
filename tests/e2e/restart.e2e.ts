@@ -66,11 +66,11 @@ describe('a restart', () => {
 
   it('starts with a file that does not load, and says so', async () => {
     await office.cli('office', 'stop');
-    fs.writeFileSync(file, 'names_file: "private" oops\n');
+    fs.writeFileSync(file, 'names_file: "confidential" oops\n');
     const started = await office.cli<{ warning: string }>('office', 'start');
     expect(started.warning).toContain('config.yaml');
     // The line may hold a secret, and the inbox shows this
-    expect(started.warning).not.toContain('private');
+    expect(started.warning).not.toContain('confidential');
     expect(await open()).toHaveLength(1);
     // Still in the folder it last logged to
     expect(
