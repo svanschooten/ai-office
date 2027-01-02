@@ -45,9 +45,13 @@ export const DEFAULT_FORBIDDEN_PATHS = [
 
 /**
  * Readable, but written only by the office's own tools: each worker's notes
- * (`.ai-office/notes/<worker>.md`) only grow, through its `write_note`.
+ * (`.ai-office/notes/<worker>.md`) only grow, through its `write_note`, and
+ * what the user attached (`.ai-office/attachments/`) stays as it was sent.
  */
-const OFFICE_WRITTEN_PATHS = atAnyDepth(['.ai-office/notes/']);
+const OFFICE_WRITTEN_PATHS = atAnyDepth([
+  '.ai-office/notes/',
+  '.ai-office/attachments/',
+]);
 
 export const DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024;
 
@@ -403,7 +407,9 @@ export function assertNotOfficeWritten(root: string, real: string): void {
   const hit = OFFICE_WRITTEN_PATHS.find(p => matchesForbidden(rel, p));
   if (hit !== undefined) {
     throw new FsGuardError(
-      `Path is written only by the office (${hit}); add to your own notes with write_note`
+      hit.includes('attachments')
+        ? `Path is written only by the office (${hit}): what the user attached can be read, not changed. Write a copy elsewhere`
+        : `Path is written only by the office (${hit}); add to your own notes with write_note`
     );
   }
 }

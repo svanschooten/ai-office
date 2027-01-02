@@ -4,6 +4,7 @@
  * git runs: no hooks, no filters, no configuration but what is given here.
  * The project's own `.git` is never touched.
  */
+import { ATTACHMENTS_DIR } from '@svanschooten/ai-office-core/attachments';
 import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -68,6 +69,9 @@ const ATTRIBUTES =
   '* -text -eol -ident -filter -working-tree-encoding !diff !merge\n';
 /** Not walked through: a project without a `.gitignore` can have thousands. */
 const EXCLUDE = 'node_modules/\n';
+/** In the project's folder, or in one within it. */
+const isAttached = (file: string) =>
+  `/${file.toLowerCase()}`.includes(`/${ATTACHMENTS_DIR}/`);
 /** Names the repositories that were in the project at the first save. */
 const REPOSITORIES = 'repositories.json';
 
@@ -322,8 +326,10 @@ export class SavedFolder {
           options
         )
       );
-    const found = await list(false);
-    const hidden = await list(true);
+    // What the user attached is no work of the project, whatever the rules in
+    // it say
+    const found = (await list(false)).filter(file => !isAttached(file));
+    const hidden = (await list(true)).filter(file => !isAttached(file));
     const known = path.join(this.repository, REPOSITORIES);
     if (!fs.existsSync(known)) {
       const first = found.filter(file => file.endsWith('/'));
@@ -347,9 +353,10 @@ export class SavedFolder {
       };
       const listed = await list(false, options);
       for (const file of await list(true, options)) {
-        hidden.push(`${next}${file}`);
+        if (!isAttached(`${next}${file}`)) hidden.push(`${next}${file}`);
       }
       for (const file of listed) {
+        if (isAttached(`${next}${file}`)) continue;
         (file.endsWith('/') ? later : within).push(`${next}${file}`);
       }
       if (files.length + within.length > this.limits.files) break;
