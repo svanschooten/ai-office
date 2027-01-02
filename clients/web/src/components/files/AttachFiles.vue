@@ -5,10 +5,9 @@
  * in that form is taken too.
  */
 import { Camera, File as FileIcon, Image, Paperclip, RotateCw, X } from '@lucide/vue';
-import { useQuery } from '@tanstack/vue-query';
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue';
-import { api } from '@/api/client';
-import { addFiles, holding, size, takeOff, upload, type Chosen, type SentWith, type Tray } from '@/lib/attachments';
+import { addFiles, size, takeOff, upload, type Chosen, type SentWith, type Tray } from '@/lib/attachments';
+import BeforeSending from './BeforeSending.vue';
 
 const props = defineProps<{ tray: Tray; sent: SentWith; /** While the form is sending. */ disabled?: boolean }>();
 
@@ -64,28 +63,6 @@ onBeforeUnmount(() => {
 });
 
 const items = computed(() => props.tray.items);
-const pictures = computed(() => items.value.filter(item => item.image).length);
-
-const viewers = useQuery({
-  queryKey: computed(() => ['upload-models', { ...props.sent }]),
-  queryFn: ({ signal }) => {
-    const { for: as, project, position, backend, model } = props.sent;
-    return api.getUploadsModels(
-      {
-        for: as,
-        ...(project === undefined ? {} : { project }),
-        ...(position ? { position } : {}),
-        ...(backend && model ? { backend, model } : {}),
-      },
-      { signal }
-    );
-  },
-  enabled: computed(() => items.value.length > 0),
-});
-const models = computed(() => viewers.data.value?.items ?? []);
-const blind = computed(() => (pictures.value === 0 ? [] : models.value.filter(m => !m.sees)));
-const names = (list: readonly { who: string; model: string }[]) => list.map(m => `${m.who} (${m.model})`).join(', ');
-
 const state = (item: Chosen) =>
   item.status === 'uploading' ? `Uploading, ${Math.round(item.progress * 100)}%` : item.status === 'failed' ? 'Not sent' : 'Ready';
 /** Said aloud as files come and go. */
@@ -108,7 +85,7 @@ const summary = computed(() => {
       <button type="button" class="button small" :disabled="disabled" @click="files?.click()">
         <Paperclip aria-hidden="true" />Files
       </button>
-      <span v-if="!touch" class="muted hint">or drop or paste them here</span>
+      <span v-if="!touch" class="muted drop-hint">or drop or paste them here</span>
     </div>
     <input ref="camera" type="file" accept="image/*" capture="environment" hidden data-pick="camera" @change="picked" />
     <input ref="photos" type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden data-pick="photos" @change="picked" />
@@ -136,24 +113,14 @@ const summary = computed(() => {
 
     <p class="sr-only" role="status">{{ summary }}</p>
     <p v-if="tray.note" class="warning" role="alert">{{ tray.note }}</p>
-    <div v-if="items.length" class="before muted">
-      <p v-if="models.length">Goes to: {{ names(models) }}.</p>
-      <p v-if="blind.length" class="warning" role="alert">
-        {{ names(blind) }} can't see images, so won't see {{ pictures === 1 ? 'the picture' : 'the pictures' }}.
-      </p>
-      <p v-if="pictures">Your photo keeps its size, the place is taken out, models look at a smaller copy.</p>
-      <p>Files are in no backup.</p>
-      <p v-if="holding(tray)">
-        {{ items.some(i => i.status === 'failed') ? 'To send, try the failed file again or take it off.' : 'Sending waits until the files are in.' }}
-      </p>
-    </div>
+    <BeforeSending v-if="items.length" :tray="tray" :sent="sent" />
   </div>
 </template>
 
 <style scoped>
 .attach { display: grid; gap: var(--space-2); min-width: 0; border: 1px dashed transparent; border-radius: var(--radius); }
 .attach.dragging { border-color: var(--accent-fg); }
-.hint { font-size: 12px; }
+.drop-hint { font-size: 12px; }
 .chosen { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 li {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: 6px;
@@ -164,7 +131,6 @@ li {
 .about { flex: 1 1 140px; min-width: 0; display: grid; font-size: 12px; overflow-wrap: anywhere; }
 .about progress { width: 100%; }
 p { margin: 0; }
-.before { display: grid; gap: 2px; font-size: 12px; overflow-wrap: anywhere; }
 .problem { color: var(--danger-fg); }
 .warning { color: var(--warn-fg); font-size: 12px; }
 .off svg { width: 16px; height: 16px; }
