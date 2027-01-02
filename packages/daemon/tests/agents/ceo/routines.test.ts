@@ -12,6 +12,7 @@ import { OfficeNotifications } from '../../../src/agents/ceo/notifications';
 import { Routines } from '../../../src/agents/ceo/routines';
 import { createOffice, type OfficeApp } from '../../../src/composition';
 import { ExecutionService } from '../../../src/runtime/execution/service';
+import { aboutTheDisk } from '../../../../../tests/helpers/disk';
 import { stubEmbedder } from '../../../../../tests/helpers/office';
 import { eventually } from '../../../../../tests/helpers/eventually';
 import {
@@ -129,7 +130,7 @@ describe('routines', { timeout: 30_000 }, () => {
         routines
       ).read()
     ).items
-      .filter(n => n.projectId === id)
+      .filter(n => n.projectId === id && !aboutTheDisk(n.text))
       .map(n => n.text);
   const newest = async () => (await routines.runs('R1'))[0]!;
 

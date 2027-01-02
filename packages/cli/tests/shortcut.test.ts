@@ -1,6 +1,6 @@
 /** `office shortcut`, the script it leaves in WSL, and staying with an office. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { execFile } from 'child_process';
+import { execFile, spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -137,7 +137,7 @@ describe.skipIf(process.platform !== 'linux')('office shortcut', () => {
   });
 });
 
-describe.skipIf(process.platform !== 'linux')('staying', () => {
+describe('staying', () => {
   const never = new AbortController().signal;
   const quick = { pollMs: 5, goneMs: 100 };
 
@@ -190,4 +190,43 @@ describe.skipIf(process.platform !== 'linux')('staying', () => {
     expect(await first).toBe('stopped');
     expect(await stay(home, async () => false, never, quick)).toBe('stopped');
   });
+
+  it.skipIf(process.platform === 'win32')(
+    'is done by one on a Mac too, also after one was killed',
+    async () => {
+      // Short, as a Mac takes no long path for a socket
+      const tmp = fs.mkdtempSync('/tmp/stay-');
+      vi.stubEnv('TMPDIR', tmp);
+      const { platform } = process;
+      Object.defineProperty(process, 'platform', { value: 'darwin' });
+      const held = () => fs.readdirSync(tmp);
+      const stop = new AbortController();
+      try {
+        const first = stay(home, async () => true, stop.signal, quick);
+        await vi.waitFor(() => expect(held()).toHaveLength(1));
+        const [name] = held();
+        expect(await stay(home, async () => true, never, quick)).toBe(
+          'another'
+        );
+        stop.abort();
+        await first;
+        expect(held()).toEqual([]);
+
+        // A killed process leaves its socket, with nobody behind it
+        spawnSync(process.execPath, [
+          '-e',
+          `require('net').createServer().listen(${JSON.stringify(path.join(tmp, name!))}, () => process.kill(process.pid, 'SIGKILL'))`,
+        ]);
+        expect(held()).toHaveLength(1);
+        expect(await stay(home, async () => false, never, quick)).toBe(
+          'stopped'
+        );
+      } finally {
+        stop.abort();
+        Object.defineProperty(process, 'platform', { value: platform });
+        vi.unstubAllEnvs();
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+    }
+  );
 });
