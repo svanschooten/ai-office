@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { loadOfficeConfig } from '@svanschooten/ai-office-core/config';
+import { officeFrom08 } from '../../../../../tests/helpers/office-08';
 import { createOffice, OfficeApp } from '../../../src/composition';
 import { ExecutionService } from '../../../src/runtime/execution/service';
 import { stubEmbedder } from '../../../../../tests/helpers/office';
@@ -46,6 +47,7 @@ describe('a project whose folder is missing', { timeout: 30_000 }, () => {
     base = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-gone-'));
     site = path.join(base, 'site');
     fs.mkdirSync(site);
+    officeFrom08(path.join(base, 'office'));
     const config = loadOfficeConfig({
       home: path.join(base, 'office'),
       env: {},
