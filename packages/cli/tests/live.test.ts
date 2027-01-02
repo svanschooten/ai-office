@@ -15,6 +15,7 @@ import {
 import { loadOfficeConfig } from '@svanschooten/ai-office-core/config';
 import { LogWriter, readLog } from '@svanschooten/ai-office-core/log-files';
 import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-database';
+import { isCaseInsensitive } from '@svanschooten/ai-office-daemon/runtime/folder-case';
 import { notifyUser } from '@svanschooten/ai-office-daemon/runtime/user-notices';
 import { ExecutionService } from '@svanschooten/ai-office-daemon/runtime/execution/service';
 import { stubEmbedder } from '../../../tests/helpers/office';
@@ -296,15 +297,17 @@ describe('watching and talking to the office', () => {
       });
     await notice('Old');
     await notice('Older');
+    // And on a Mac the warning about its disk
+    const waiting = isCaseInsensitive(root) === true ? 3 : 2;
     const stop = new AbortController();
     let written = '';
     const steps: [string, () => Promise<unknown>][] = [
       // Counted while on none, and not news once switched on
       [
-        ']0;(2) AI.Office',
+        `]0;(${waiting}) AI.Office`,
         () => runCli(['notifications', 'on', 'other'], { home }),
       ],
-      [']0;(2) AI.Office', () => notice('New')],
+      [`]0;(${waiting}) AI.Office`, () => notice('New')],
       ['777;', () => Promise.resolve(stop.abort())],
     ];
     const { code } = await runCli(['inbox', '--watch', '--notify'], {

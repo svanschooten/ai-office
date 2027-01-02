@@ -51,7 +51,7 @@ Goal: all that 1.0.0 will hold is in it, and was looked at for safety.
 - [ ] [Proof that the tests notice](tickets/30-proof-of-tests.md)
 - [x] [Limits for every sandbox](tickets/30-sandbox-limits.md)
 - [ ] [A turn that runs again](tickets/30-turns-that-run-again.md)
-- [ ] [Tests on a Mac in CI](tickets/30-mac-in-ci.md)
+- [x] [Tests on a Mac in CI](tickets/30-mac-in-ci.md)
 - [ ] [The full audit](tickets/30-full-audit.md)
 - [ ] [Release 0.9.0](tickets/30-release-0.9.0.md)
 

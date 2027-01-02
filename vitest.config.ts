@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { alias } from './vitest.alias';
+import './vitest.tmpdir';
 
 /** One project per package, so that `vitest --project cli` runs only its tests. */
 const project = (name: string, include: string[]) => ({

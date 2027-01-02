@@ -91,6 +91,8 @@ A new route is covered by itself: the sweeps walk the route table, and the one f
 
 The tests that run real containers are skipped without Docker. Those that run real bubblewrap sandboxes are skipped where bubblewrap doesn't work. Those for its limits are skipped where your user's own systemd doesn't run. CI sets `AI_OFFICE_REQUIRE_DOCKER=true`, `AI_OFFICE_REQUIRE_BWRAP=true` and `AI_OFFICE_REQUIRE_LIMITS=true`, which make that a failure. What a worker writes is shown in a real Chrome or Chromium, by its name in the `PATH` or in `CHROME_BIN`; without one that test is skipped, unless `AI_OFFICE_REQUIRE_BROWSER=true`, as in CI. CI also runs `npm audit --omit=dev --audit-level=high` and Semgrep; mark a false positive with `// nosemgrep: <rule>` and say why on the line above.
 
+Each week the workflow *Mac* installs the packages on a Mac, starts and stops the office there, and runs all tests but those that need Docker. Start it by hand before a release, under **Actions** on GitHub.
+
 ## Smoke test
 
 Three small projects, each from submission to completion in its own temporary office:

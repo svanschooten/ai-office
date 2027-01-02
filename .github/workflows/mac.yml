@@ -1,0 +1,58 @@
+# What the office does on a Mac. Not on every pull request: each week, and by
+# hand before a release (Actions, Mac, Run workflow). What needs Docker, a
+# screen or an iPhone is checked by hand (docs/tickets/31-mac.md)
+name: Mac
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  pull_request:
+    branches: [master]
+    paths: ['.github/workflows/mac.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ONNXRUNTIME_NODE_INSTALL: skip
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.22.2'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build && npm run build:web
+
+      - name: Install the packages, and start and stop the office
+        timeout-minutes: 5
+        run: .github/scripts/try-packages.sh
+
+      - name: Test
+        if: success() || failure()
+        run: npm test
+
+      - name: End-to-end tests
+        if: success() || failure()
+        timeout-minutes: 12
+        run: npx vitest --config vitest.e2e.config.ts
+
+      - name: Test the web UI and its server
+        if: success() || failure()
+        working-directory: clients/web
+        run: npm test

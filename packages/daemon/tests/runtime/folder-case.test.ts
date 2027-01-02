@@ -32,6 +32,9 @@ const insensitive = (file: string, real: typeof import('fs')) => {
     : real.lstatSync(path.join(path.dirname(file), entry), { bigint: true });
 };
 
+/** The disk of a Mac is not, unless made so; nor is Windows'. */
+const onLinux = process.platform === 'linux';
+
 describe('whether a folder is case-insensitive', () => {
   let folder: string;
 
@@ -46,13 +49,16 @@ describe('whether a folder is case-insensitive', () => {
 
   const within = (name: string) => path.join(folder, name);
 
-  it('tells a case-sensitive folder, and leaves it as it was', () => {
-    fs.mkdirSync(within('.ai-office'));
-    const before = fs.statSync(folder).mtimeMs;
-    expect(isCaseInsensitive(folder)).toBe(false);
-    expect(fs.readdirSync(folder)).toEqual(['.ai-office']);
-    expect(fs.statSync(folder).mtimeMs).toBe(before);
-  });
+  it.runIf(onLinux)(
+    'tells a case-sensitive folder, and leaves it as it was',
+    () => {
+      fs.mkdirSync(within('.ai-office'));
+      const before = fs.statSync(folder).mtimeMs;
+      expect(isCaseInsensitive(folder)).toBe(false);
+      expect(fs.readdirSync(folder)).toEqual(['.ai-office']);
+      expect(fs.statSync(folder).mtimeMs).toBe(before);
+    }
+  );
 
   it('tells a case-insensitive one', () => {
     fs.mkdirSync(within('.ai-office'));
@@ -60,14 +66,22 @@ describe('whether a folder is case-insensitive', () => {
     expect(isCaseInsensitive(folder)).toBe(true);
   });
 
-  it('takes two listed spellings for two files, also as hard links', () => {
-    fs.writeFileSync(within('readme'), '');
-    fs.linkSync(within('readme'), within('README'));
-    expect(isCaseInsensitive(folder)).toBe(false);
+  it.runIf(onLinux)(
+    'takes two listed spellings for two files, also as hard links',
+    () => {
+      fs.writeFileSync(within('readme'), '');
+      fs.linkSync(within('readme'), within('README'));
+      expect(isCaseInsensitive(folder)).toBe(false);
+    }
+  );
+
+  it.runIf(process.platform === 'darwin')("tells a Mac's own disk", () => {
+    fs.mkdirSync(within('.ai-office'));
+    expect(isCaseInsensitive(folder)).toBe(true);
   });
 
   it('asks about an empty folder by its own name', () => {
-    expect(isCaseInsensitive(folder)).toBe(false);
+    if (onLinux) expect(isCaseInsensitive(folder)).toBe(false);
     stat.lstat = insensitive;
     expect(isCaseInsensitive(folder)).toBe(true);
   });

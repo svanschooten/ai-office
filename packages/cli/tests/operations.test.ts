@@ -9,6 +9,7 @@ import { systemdUnit, webUnit } from '../src/commands/service';
 import { EXIT } from '../src/errors';
 import { loadOfficeConfig } from '@svanschooten/ai-office-core/config';
 import { checkDisk, diagnose } from '@svanschooten/ai-office-daemon/doctor';
+import { CASE_INSENSITIVE_RISK } from '@svanschooten/ai-office-daemon/runtime/folder-case';
 import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-database';
 import { runCli } from '../../../tests/helpers/cli';
 
@@ -154,9 +155,11 @@ describe('doctor', () => {
     await worker('cas', 'fine', elsewhere);
     await database.close();
 
-    const found = (await diagnose({ home, env: {} })).filter(c =>
+    // A Mac's disk gets a warning of its own
+    const all = (await diagnose({ home, env: {} })).filter(c =>
       c.name.startsWith('folder of ')
     );
+    const found = all.filter(c => !c.message.includes(CASE_INSENSITIVE_RISK));
     const advice = Object.fromEntries(found.map(c => [c.name, c.message]));
     expect(Object.keys(advice).sort()).toEqual([
       'folder of active',

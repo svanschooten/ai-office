@@ -135,10 +135,11 @@ describe('the saved files of a project', () => {
     write('.gitattributes', '* filter=evil diff=evil\n');
     write('a.txt', '1\n');
     const listing = () =>
-      execFileSync('find', ['.git', '-type', 'f', '-printf', '%p %T@\n'], {
-        cwd: root,
-        encoding: 'utf8',
-      });
+      fs
+        .readdirSync(at('.git'), { recursive: true, withFileTypes: true })
+        .filter(entry => entry.isFile())
+        .map(entry => path.join(entry.parentPath, entry.name))
+        .map(file => `${file} ${fs.statSync(file).mtimeMs}`);
     const before = listing();
 
     const then = await held();
@@ -149,7 +150,7 @@ describe('the saved files of a project', () => {
 
     expect(read('a.txt')).toBe('1\n');
     expect(fs.existsSync(trap)).toBe(false);
-    expect(listing()).toBe(before);
+    expect(listing()).toEqual(before);
     // It is a trap: git springs it in the project's own repository
     git(root, 'status');
     expect(fs.existsSync(trap)).toBe(true);

@@ -8,6 +8,7 @@ import { createOffice, OfficeApp } from '../../../src/composition';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { ExecutionService } from '../../../src/runtime/execution/service';
 import { notifyUser } from '../../../src/runtime/user-notices';
+import { aboutTheDisk } from '../../../../../tests/helpers/disk';
 import { stubEmbedder } from '../../../../../tests/helpers/office';
 import { eventually } from '../../../../../tests/helpers/eventually';
 import {
@@ -27,7 +28,9 @@ describe('notifications', { timeout: 20_000 }, () => {
 
   const read = () => app.ceo.notifications.read();
   const told = async () =>
-    (await read()).items.map(({ kind, text }) => `${kind}: ${text}`);
+    (await read()).items
+      .filter(({ text }) => !aboutTheDisk(text))
+      .map(({ kind, text }) => `${kind}: ${text}`);
 
   beforeEach(async () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-notify-'));
