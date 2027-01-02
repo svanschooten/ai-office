@@ -129,7 +129,7 @@ function moveCeo() {
 <template>
   <div class="stack-3 tab-panel backends">
     <div class="row">
-      <p class="muted grow">
+      <p class="muted grow lead">
         Where the office's models run. Each call goes to the backend its agent
         names; a change applies from the next call.
       </p>

@@ -65,6 +65,10 @@ code, .mono, pre { font-family: var(--font-mono); font-size: var(--size-code); l
 .grow { flex: 1; }
 .stack { display: grid; gap: var(--space-2); align-content: start; }
 .stack-3 { display: grid; gap: var(--space-3); align-content: start; }
+/* On a phone, a sentence before buttons takes the line and they go below it */
+@media (max-width: 600px) {
+  .lead { flex-basis: calc(100% - 24px); }
+}
 .grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: var(--space-3); }
 .two-col { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 
@@ -194,7 +198,10 @@ a.panel:hover { border-color: var(--border-strong); }
 .table th { text-align: left; font-size: var(--size-label); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); padding: 6px 8px; border-bottom: 1px solid var(--border-strong); }
 .table td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .table td.num, .table th.num { text-align: right; font-family: var(--font-mono); font-size: var(--size-code); }
-.table-wrap { overflow-x: auto; }
+/* Positioned, so that what is only for a screen reader scrolls with it and doesn't widen the page */
+.table-wrap { position: relative; overflow-x: auto; }
+/* A path has no spaces to break at */
+p > code { overflow-wrap: anywhere; }
 
 /* ---- Markdown ---- */
 .markdown { overflow-wrap: anywhere; }

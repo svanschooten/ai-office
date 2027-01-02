@@ -47,7 +47,7 @@ const sources = computed<KeySource[]>(() => [
     <span class="label">API key</span>
     <input v-model="secret" class="input mono" type="password" autocomplete="off" required />
     <span class="hint">
-      Sent once, kept in <code>~/.ai-office/config/secrets.yaml</code> (readable by you alone), and never shown again.
+      Sent once, kept in <code>config/secrets.yaml</code> in the office's folder (readable by you alone), and never shown again.
     </span>
   </label>
   <label v-else-if="from === 'env'" class="field">

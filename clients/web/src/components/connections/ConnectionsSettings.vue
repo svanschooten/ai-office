@@ -46,7 +46,7 @@ async function forgetClient() {
     <p v-if="connections.data.value?.length === 0" class="empty">No connections yet.</p>
     <ConnectionCard v-for="c in connections.data.value ?? []" :key="c.id" :connection="c" :open="c.id === fresh" />
     <div v-if="hasClient" class="row google-client">
-      <span class="grow muted">The office keeps your Google client ID and secret, to sign in with.</span>
+      <span class="grow muted lead">The office keeps your Google client ID and secret, to sign in with.</span>
       <ActionDialog
         label="Forget my Google client"
         title="Forget your Google client?"

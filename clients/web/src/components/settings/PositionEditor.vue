@@ -236,14 +236,14 @@ async function reloadWorkers() {
       </template>
     </header>
     <p v-if="detail.data.value" class="muted small">
-      <span>Model: {{ modelSource(detail.data.value.position, ceo.data.value?.ceo) }}.</span>
+      <span>Model: {{ modelSource(detail.data.value.position, ceo.data.value?.ceo) }}.</span>{{ ' ' }}
       <code>{{ detail.data.value.position.file }}</code>
       <template v-if="detail.data.value.position.level === 'builtin'">
         — shipped with the office; saving makes your own copy.
       </template>
     </p>
     <p v-else-if="id === undefined" class="muted small">
-      Saved in <code>~/.ai-office/positions</code>; its <code>id</code> names it.
+      Saved in <code>positions</code> in the office's folder; its <code>id</code> names it.
     </p>
     <ul v-if="detail.data.value?.position.warnings.length" class="note tone-warn warnings">
       <li v-for="w in detail.data.value.position.warnings" :key="w">{{ w }}</li>
