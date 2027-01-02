@@ -218,7 +218,31 @@ ai-office routine add "Sum up what changed in this folder in weekly.md" --every 
 
 **In the browser:** *Small job* under **Projects**, and **Routines**. **Memory** has what every worker should know of you.
 
-When you are done for the day, stop the office. Everything is there when you start it again:
+## Let it use GitHub, your mail or a tool of your own
+
+A connection gives workers the tools of a service. Start with a ready-made one. GitHub asks for a key, which you [make there](https://github.com/settings/personal-access-tokens/new) with only the right to read:
+
+```bash
+ai-office connection add github --api-key -
+```
+
+Its tools are all off. Turn on two that only read, and have a small job use them, once the one above is done. `--no-web` keeps its worker off the web, so what it reads stays off it too:
+
+```bash
+ai-office connection allow github issue_read list_issues
+```
+
+```bash
+ai-office job start "Sum up the issues of this week" --connection github --no-web
+```
+
+A project gets one with `--connection github` too, or later with `ai-office connection give`. A tool that sends something asks you first, in your inbox. An MCP server of your own goes the same way, with its address ([the guide](guides/connections.md#your-own-mcp-server)).
+
+**In the browser:** **Settings**, **Tools**, *Add a connection*. A project has them under *From outside*.
+
+## At the end of the day
+
+When you are done, stop the office. Everything is there when you start it again:
 
 ```bash
 ai-office stop

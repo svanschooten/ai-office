@@ -4,7 +4,7 @@ A connection lets workers use a service, such as the issues, pull requests and c
 
 **1. Make a key** that can do no more than it needs. On GitHub that is a [fine-grained token](https://github.com/settings/personal-access-tokens/new), for only the repositories it is about, with only rights to read. If workers should send too, give it the rights to write for that and no others. It is the one limit that holds whatever a model does.
 
-**2. Add the connection.** This asks for the key, without showing it in your shell history:
+**2. Add the connection.** GitHub, GitLab, [Gmail and Google Calendar](#gmail-and-google-calendar) come ready-made. Anything else is [an MCP server of your own](#your-own-mcp-server). This asks for the key, without showing it in your shell history:
 
 ```bash
 ai-office connection add github --api-key -
@@ -92,10 +92,44 @@ ai-office connection answer <id> no
 - **At most 20 tools** for one project: each costs tokens in every call, and a small model loses its way.
 - **When it fails three times in a row,** it is left alone for five minutes and your inbox says why. Give another key with `ai-office connection key github --api-key -`.
 - **GitLab** works the same, with `connection add gitlab`. Its key has to be a fine-grained token with *MCP tool: Execute*. For your own GitLab, use a name of your own and `--url https://<address>/api/v4/mcp`.
-- **Any other MCP server** with an address works with a name of your own and `--url`. One on your own network needs `--local`. The office doesn't start servers itself. For Gmail and Google Calendar you sign in with Google ([how](#gmail-and-google-calendar)); other services where you sign in with a browser don't work yet.
+- **Services where you sign in with a browser** don't work yet, other than [Gmail and Google Calendar](#gmail-and-google-calendar).
 - **Project managers** and the CEO never have a connection.
 
 In the API these are at `/api/v1/connections` and `/api/v1/projects/<id>/connections`. Adding one or turning on tools takes the scope `admin`, giving one to a project `approve`.
+
+## Your own MCP server
+
+Any MCP server with an address works. Choose a name for it, and give the address:
+
+```bash
+ai-office connection add notes --url https://notes.example.com/mcp --api-key -
+```
+
+In the web UI and the building, choose *Add a connection* and then *Your own MCP server*. Its tools are all off at first, as with a ready-made one.
+
+- **The address** is where the server answers over HTTP. Most end in `/mcp`. An older kind that ends in `/sse` doesn't work.
+- **On your own network,** say so: `--local`, or the box in the form. Without it the office refuses an address of your network, and one that starts with `http://`. On the internet it has to be `https://`, as your key could be read on the way.
+- **`127.0.0.1` is the computer the office runs on.** In WSL that is usually not the Windows around it. To reach a server in Windows, use the address that `ip route show default` prints after *via*, or the one Windows has on your network. The server then has to listen on that address too, and the Windows firewall has to let it through. In a container, `127.0.0.1` is the container itself.
+- **A server without an address** is a program that an AI tool starts itself. The office doesn't start servers, but [a bridge](#a-server-without-an-address) gives one an address.
+- **What its tools do, they do where the server runs,** outside the sandbox of the office. One that runs code in a program such as Blender or Godot runs it on your computer, with your rights. Keep such a tool on *ask first*, and read the code before you allow a call.
+
+### A server without an address
+
+Its own guide then gives a command, such as `npx -y @coding-solo/godot-mcp`, and no address. [Supergateway](https://github.com/supercorp-ai/supergateway) is a program by others that runs such a command and gives it an address. It needs Node.js. Keep it running in a terminal of its own:
+
+```bash
+npx -y supergateway@4.5.0 --stdio "npx -y @coding-solo/godot-mcp@0.1.1" --outputTransport streamableHttp --port 8000 --host 127.0.0.1
+```
+
+```bash
+ai-office connection add godot --url http://127.0.0.1:8000/mcp --local
+```
+
+- **Leave `--host 127.0.0.1` in.** Without it the bridge listens on your whole network, and whoever reaches it can use the server.
+- **Name the version,** as here. Without it, `npx` can fetch another one the next time, which then runs on your computer.
+- **Each call starts the program anew,** which takes a second or more. What it remembers between two calls is lost, so a tool such as one that reads the output of a game started by an earlier call has nothing to read.
+- **What was tried:** Supergateway 4.5.0 with `@coding-solo/godot-mcp` 0.1.1 and with `uvx blender-mcp`. The office read their tools and called one of each, without Godot or Blender running.
+- None of these tools says whether it only reads, so each asks you first. `execute_blender_code` of `blender-mcp` runs any code it is given: keep it that way.
 
 ## Gmail and Google Calendar
 

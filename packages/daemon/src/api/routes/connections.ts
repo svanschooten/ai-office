@@ -55,7 +55,7 @@ const NewBody = z
       .url({ protocol: /^https?$/ })
       .max(2000)
       .optional(),
-    /** Its address may be of the office's computer or the local network. */
+    /** It is on the office's computer or the local network. */
     local: z.boolean().optional(),
     /** With a service: its address with tools that send too. */
     sending: z.boolean().optional(),

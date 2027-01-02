@@ -156,6 +156,10 @@ describe('connections', () => {
     await expect(add({ key: undefined })).rejects.toThrow('needs a key');
     mcp.status = 500;
     await expect(add()).rejects.toThrow(/^it answered with HTTP 500$/);
+    mcp.status = 404;
+    await expect(add({ url: new URL('/', mcp.url).href })).rejects.toThrow(
+      'HTTP 404. Is the address complete?'
+    );
     expect(await service.list()).toEqual([]);
     expect(secrets.connectionKey('github')).toBeUndefined();
   });
@@ -182,7 +186,9 @@ describe('connections', () => {
 
   it('says when it can not be reached', async () => {
     await mcp.close();
-    await expect(add()).rejects.toThrow('could not be reached (ECONNREFUSED)');
+    await expect(add()).rejects.toThrow(
+      /could not be reached \(ECONNREFUSED\)\. \S/
+    );
   });
 
   it('gives workers the tools that are on, and nobody else', async () => {

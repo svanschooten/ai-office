@@ -19,6 +19,7 @@
 
 ### Added
 
+- **Your own MCP server is easier to add:** the form has two parts, *Ready-made* and *Your own MCP server*, and the help of `connection add` says the same. It helps with the address, and when a server can't be reached the error says what to look at, such as what `127.0.0.1` is in WSL. The guide has a way for servers without an address, such as those for Godot and Blender ([the guide](docs/guides/connections.md#your-own-mcp-server)).
 - **Photos and files with what you type:** `--attach <file>` with a project, a small job, an answer, a message about a project and a change. Workers read them in `.ai-office/attachments/` and can't change them; save points and your git leave them out. The place a photo was taken is taken out, and models look at a copy of a large one that the office makes. `ai-office attachment list` and `delete`. See [the guide](docs/guides/files.md).
 - **Photos and files in the web UI and the building:** buttons for the camera, photos and files, drop and paste, and before you send which models get them. The files you sent show with their project, to open, save and delete.
 - **Where a model comes from** shows with each position: as the CEO, your own choice, or kept from before.
