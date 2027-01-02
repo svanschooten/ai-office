@@ -15,6 +15,16 @@ It works the same from another computer: the files are read where you type, and 
 
 **In the web UI and the building,** the buttons *Photos* and *Files* are under what you type, and on a phone or tablet also *Camera*. On a computer you can drop a file on the form, or paste a picture into it. Each file goes to the office at once: you see how far it is, and can take it off again. Before you send, the page says which models get the files, and warns when one can't see images. Sending waits until all files are in; one the office refuses says why, and you take it off. A file you chose and didn't send goes after a day. The building needs a screen of at least 1024 pixels; on a phone, use the other pages.
 
+## From Android's share menu
+
+Share a photo or a file from another app and choose **AI.Office**. The office asks what it is for: a new small job or project, an answer, a message about a project, or a change to a finished one. Then you get that form with the files in it. Nothing goes to the office before you choose, and nothing is sent before you press the form's button. A title, text or link that comes along is left out.
+
+- Install the office first ([on your phone](../deployment.md#on-your-phone)), with Chrome, at an `https` address. One you installed before has to be updated by Chrome: it looks when you open the app, at most once a day, and updates once the app is closed and the phone charges on Wi-Fi. That can take a day or two. Sooner: open `about://webapks` in Chrome and press *Update* for AI.Office, or remove the app and add it again (sign in anew).
+- When you aren't signed in or the office is off, it says which, and nothing stays on the phone. Share it again afterwards.
+- At most 10 files, of 10 MB each. A larger share is refused as a whole.
+- The phone holds the files in memory only, until the page has them, a minute at most. Closing the page loses them.
+- **An iPhone or iPad has no such menu for web apps.** Open the office and use *Camera*, *Photos* or *Files* where you type.
+
 ## What you can send
 
 At most 10 at a time, of 10 MB each: PNG, JPEG, GIF, WebP and text. The first bytes of a file decide what it is, not its name. A web page, an SVG drawing, a PDF or an Office file is refused. A picture of more than 100 million pixels is too.

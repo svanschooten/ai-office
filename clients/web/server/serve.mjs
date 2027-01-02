@@ -351,6 +351,30 @@ function proxy(req, res) {
   req.pipe(upstream);
 }
 
+/**
+ * A share that no service worker took (ADR-044), as in a browser without one.
+ * What was posted is read only to be thrown away.
+ */
+function notShared(req, res) {
+  req.resume();
+  res.writeHead(405, {
+    ...PAGE_HEADERS,
+    allow: 'GET, HEAD',
+    'content-type': TYPES['.html'],
+    'cache-control': 'no-store',
+  });
+  res.end(`<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI.Office</title>
+<body style="font: 16px/1.5 system-ui, sans-serif; margin: 20vh auto 0; max-width: 28rem; padding: 0 24px">
+<h1>That wasn't shared</h1>
+<p>Nothing was kept or sent. Open the office on this device once and share it again, or add the file with the buttons where you type.</p>
+<p><a href="/">Open the office</a></p>
+</html>`);
+}
+
 function serveFile(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') {
     refuse(res, 405, 'Method not allowed');
@@ -440,6 +464,7 @@ function handle(req, res) {
     return;
   }
   if (req.url?.startsWith(API)) proxy(req, res);
+  else if (req.method === 'POST' && req.url?.split('?')[0] === '/share') notShared(req, res);
   else serveFile(req, res);
 }
 

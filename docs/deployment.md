@@ -44,7 +44,7 @@ Is port 5310 taken on the laptop? Use another there, `ssh -L 6000:127.0.0.1:5310
 
 ### Over Tailscale Serve
 
-For every day: an address of its own with HTTPS, only within your tailnet, while the office stays on `127.0.0.1`. With [Tailscale](https://tailscale.com/docs/features/tailscale-serve) on both machines and HTTPS certificates turned on for your tailnet:
+For every day: an HTTPS address of its own, only within your tailnet, while the office stays on `127.0.0.1`. With [Tailscale](https://tailscale.com/docs/features/tailscale-serve) on both machines and HTTPS certificates turned on for your tailnet:
 
 1. On the PC, `tailscale serve --bg 5310`. It prints the address, such as `https://office.example.ts.net`, and stays after a restart.
 2. Add its name, `office.example.ts.net`, under **Settings → Office → Server** to the names the office is reached by (`server.allowed_hosts`), restart the office, and press **Keep**. Until then the page says *Unknown host*.
@@ -56,10 +56,11 @@ Never use `tailscale funnel` for it: that opens the office to the internet.
 
 With Tailscale on the phone too, open the https address of Tailscale Serve there and sign in with **Remember this browser**.
 
-- **On the home screen:** in Chrome on Android, *Add to home screen* in its menu. On an iPhone, *Share*, then *Add to Home Screen*; sign in once more in the app it makes, with a token, as it shares nothing with Safari.
+- **On the home screen:** Android's Chrome, *Add to home screen*, then *Install*. On an iPhone, *Share*, then *Add to Home Screen*; sign in once more in the app it makes, with a token, as it shares nothing with Safari.
+- **Share to it:** Android's [share menu](guides/files.md#from-androids-share-menu).
 - **Notifications while it is closed:** press the bell, turn on **Tell me on this phone**, and press **Test**. On an iPhone that is only possible in the app on the home screen.
 
-You are told of the kinds that are on, of the project and what is asked, never what is in it. The office sends it to the push service of the phone's browser, of Google, Mozilla, Apple or Microsoft. That can't read it, but sees that something was sent, and when. The office itself needs internet for it, and nothing at home has to be opened. While you look at the office on the phone, you see it there, and on Android get no notification of it.
+You are told of the kinds that are on, of the project and what is asked, never what is in it. The office sends it to the push service of the phone's browser, of Google, Mozilla, Apple or Microsoft. That can't read it, but sees that something was sent, and when. The office needs internet for it, and nothing at home has to be opened. While you look at the office on the phone, you see it there, and on Android get no notification of it.
 
 `ai-office notifications phone list` shows which phones are told, `test <id>` tries one and `remove <id>` stops it. Notifications end when the phone is signed out, also from elsewhere, and when it wasn't used for 30 days.
 
