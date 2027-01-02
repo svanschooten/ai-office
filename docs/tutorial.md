@@ -4,7 +4,7 @@ You give the office a task, approve the team and the plan it proposes, answer it
 
 Each step is given for the terminal, and says where the same is **in the browser**. Use either, or both at once.
 
-You need AI.Office installed ([quick start](../README.md#quick-start)) and a model backend. For workers that run code you also need Docker or Podman; this project doesn't.
+You need AI.Office installed ([quick start](../README.md#quick-start)) and a model to connect: a local one or an API key. For workers that run code you also need Docker or Podman; this project doesn't.
 
 ## 1. Start the office
 
@@ -18,23 +18,25 @@ The daemon runs in the background and keeps everything in `~/.ai-office/`. `ai-o
 
 ## 2. Choose the models
 
-The shipped backend, `lmstudio`, expects LM Studio's server on this machine at `http://localhost:1234/v1`. Start it in LM Studio's Developer tab. For LM Studio on another machine, turn on "Serve on Local Network" there and give its address:
+A new office has no model yet. Connect one. For [LM Studio](https://lmstudio.ai) on this machine, load a model with a context length of at least 16k tokens, start the server in its Developer tab, then:
 
 ```bash
-ai-office backend update lmstudio --url http://localhost:1234/v1
+ai-office backend connect lmstudio
 ```
 
-Then check it:
+For LM Studio on another machine, turn on "Serve on Local Network" there and add `--url http://<that-machine>:1234/v1`. A hosted provider takes an API key, and bills you for what the office uses:
 
 ```bash
-ai-office backend test lmstudio
+ai-office backend connect anthropic --api-key -
 ```
+
+The CEO takes the model you connect (`--model` names another than the first), and everyone it hires uses the same, since the positions that come with the office name none. Check it:
 
 ```bash
 ai-office office doctor
 ```
 
-The doctor lists models that are asked for but not offered. Everything uses one small model, `qwen3.5-4b`, so that the office runs on modest hardware with one model loaded; load it in LM Studio with a context length of at least 16k tokens. For real work, give the CEO, the project managers and the positions you use larger models:
+A small local model, such as `qwen3.5-4b`, runs on modest hardware. For real work, give the CEO, the project managers and the positions you use larger models:
 
 - **A position:** copy it into your folder, then change `default_backend` and `default_model` in the file it names. The change applies within seconds.
 
@@ -49,12 +51,6 @@ The doctor lists models that are asked for but not offered. Everything uses one 
   ```bash
   ai-office ceo update --backend lmstudio --model <model>
   ```
-
-For a hosted model, connect the provider with an API key. `--ceo` moves the CEO, and new hires, to it:
-
-```bash
-ai-office backend connect anthropic --api-key - --ceo
-```
 
 **In the browser:** *Connect a model* on the first page, later **Settings → Backends**. Positions are under **Settings → Templates**.
 

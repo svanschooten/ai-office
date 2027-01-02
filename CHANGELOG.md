@@ -2,8 +2,17 @@
 
 ## Unreleased
 
+### Changed
+
+- **Every position follows the CEO's model** unless you choose another. The positions that come with the office name no backend or model. Lessons and summaries for which `config.yaml` names none follow the CEO too.
+- **A new office has no backend until you connect one.** The first model you connect goes to the CEO.
+- **An office you have already keeps what it does.** The upgrade writes `kept_models` to `config.yaml`, and no team moves by itself. When your CEO is on another model, the office asks once whether the shipped positions should follow: `ai-office position follow-ceo`, or **Settings → Templates**.
+- `default_backend` in `config.yaml` is no longer used.
+- A new office writes its log at `info`, not `debug`.
+
 ### Added
 
+- **Where a model comes from** shows with each position: as the CEO, your own choice, or kept from before.
 - **Show a hidden file again:** `ai-office project hidden` lists what stays hidden from workers because a link named such as `.env` led to it, and `ai-office project unhide` takes a file off after a yes. An admin can do the same on the project in the web UI and the building.
 - **A building that draws less:** the switch “Draw less” beside its view options lowers it from 60 to 15 frames per second and stops movement that is only for show, which leaves more of your computer for a local model. In a hidden tab the building draws nothing.
 

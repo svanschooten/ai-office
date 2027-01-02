@@ -27,3 +27,25 @@ position that comes with the office is without one.
 - The benchmarks set the model of each position themselves; that has to keep working.
 
 In the CLI first, then the web UI and the building.
+
+## Decided
+
+[ADR-040](../decisions/040-who-follows-whom.md), 2027-01-02.
+
+- `default_backend` is no longer read. The field stays until the
+  [old ways](31-remove-old-ways.md) go.
+- What an older office ran on is in `kept_models` in `config.yaml`.
+- `ai-office backend connect` gives a CEO without a model the one it connects. In the web UI
+  its switch for that is on already.
+
+## The rest of what ships, looked at once
+
+Changed: the log is at `info`. Proposals, not changed:
+
+| What | Now | Proposal |
+|---|---|---|
+| `features.require_plan_approval`, `require_team_approval`, `default_brave_mode` | No effect | Remove with the old ways |
+| The CEO's `user_prompt_extension` | Security and code quality, and over-communicate | Ship it empty: it colours every office, also one that writes no code |
+| `max_concurrent: 2`, `max_tokens_per_call: 4096` | Came with the shipped LM Studio, now an example only | Have `backend connect lmstudio` and `ollama` set them |
+| `budgets.daily` | None | Keep none, and suggest one when a paid provider is connected |
+| `lessons.enabled`, `memory.propose` | Off | Keep off: each costs model calls |
