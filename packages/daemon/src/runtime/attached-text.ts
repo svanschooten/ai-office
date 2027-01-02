@@ -18,7 +18,16 @@ export const attachedNote = (lines: readonly string[]): string =>
 
 const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-const LINE = `\\n- ${literal(ATTACHMENTS_DIR)}/[^\\n]+? \\((?:text|picture), [^\\n]*\\)`;
+const AT = literal(`${ATTACHMENTS_DIR}/`);
+/** As `checkName` allows them, and no longer than a file's name can be. */
+const NAME = '[^/\\\\<>:"|?*\\n]{1,255}?';
+const SIZE = '\\d+(?:\\.\\d)? [kM]B';
+
+/**
+ * Exactly as `line` in `attachments.ts` writes it. Workers write messages too:
+ * with room for more, one could say something there that you are not shown.
+ */
+const LINE = `\\n- ${AT}${NAME} \\((?:text, ${SIZE}|picture, \\d+ x \\d+ pixels, ${SIZE}(?:; to look at it, read ${AT}${NAME}, a smaller copy|; too large to be shown to a model)?)\\)(?=\\n|$)`;
 
 /** Only the whole of it: a text of the user's that is merely like it stays. */
 const NOTE = new RegExp(`${literal(HEADER)}((?:${LINE})+)`, 'g');
