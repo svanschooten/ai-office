@@ -289,16 +289,15 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       method: 'get',
       path: '/projects/:id/hidden',
       summary:
-        "The files of a project that stay hidden from its workers because a link with a hidden name, such as .env, led to them",
+        'The files of a project that stay hidden from its workers because a link with a hidden name, such as .env, led to them',
       tag,
       access: 'admin',
       params: IdParams,
       response: HiddenFilesResource,
-      handler: ({ params }) => ({
-        files: listed(() =>
-          hiddenLinks(requireProject(deps, params.id).rootDirectory)
-        ),
-      }),
+      handler: ({ params }) => {
+        const { rootDirectory } = requireProject(deps, params.id);
+        return { files: listed(() => hiddenLinks(rootDirectory)) };
+      },
     }),
     route({
       method: 'delete',

@@ -352,9 +352,19 @@ describe('working with a project', () => {
     expect((await cli('project', 'unhide', 'gone', '--yes')).err).toContain(
       'is not on the list'
     );
+    expect((await cli('project', 'hidden', 'no-such')).code).toBe(
+      EXIT.notFound
+    );
     // A token that may approve, and not change settings
     const { token } = await json(
-      ...['token', 'create', '--name', 'helper', '--scopes', 'read,interact,approve']
+      ...[
+        'token',
+        'create',
+        '--name',
+        'helper',
+        '--scopes',
+        'read,interact,approve',
+      ]
     );
     const refused = await runCli(
       ['project', 'unhide', 'prod.txt', projectId, '--yes'],
