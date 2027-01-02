@@ -43,6 +43,9 @@ function summary(project: Project): string[] {
     '',
     chalk.blue('Description:'),
     project.description,
+    ...(project.attached === undefined
+      ? []
+      : ['', `Files: ${printable(project.attached.join(', '))}`]),
   ];
 }
 

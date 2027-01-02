@@ -56,7 +56,16 @@ describe('photos and files with what you type', () => {
       'Use blue.\n'
     );
 
+    // The worker is told about the files; you see what you typed, and their names
+    expect(JSON.stringify(call)).toContain('Attached files, in the project');
     const [{ id }] = await office.cli<{ id: string }[]>('job', 'list');
+    expect(await office.cli('project', 'show', id)).toMatchObject({
+      description: 'Summarize the notes',
+      attached: ['photo.jpg', 'wishes.txt'],
+    });
+    const shown = await office.asWritten(['project', 'show', id]);
+    expect(shown.out).toContain('Files: photo.jpg, wishes.txt');
+    expect(shown.out).not.toContain('Attached files');
     await office.inboxItem('Do the drafts count?');
     await office.cli(
       'job',

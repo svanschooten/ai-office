@@ -17,6 +17,10 @@
 - A new `lmstudio` or `ollama` backend made with `backend connect` takes two requests at once and answers of at most 4096 tokens.
 - A new office writes its log at `info`, not `debug`.
 
+### Fixed
+
+- **The office's words about sent files** are for the workers only: a project, a small job, an answer and a message now show what you typed, and the names of the files. Workers are told what they were told before.
+
 ### Added
 
 - **Your own MCP server is easier to add:** the form has two parts, *Ready-made* and *Your own MCP server*, and the help of `connection add` says the same. It helps with the address, and when a server can't be reached the error says what to look at, such as what `127.0.0.1` is in WSL. The guide has a way for servers without an address, such as those for Godot and Blender ([the guide](docs/guides/connections.md#your-own-mcp-server)).

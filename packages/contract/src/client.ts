@@ -1407,6 +1407,7 @@ export type Project = {
   kind?: 'job' | undefined;
   name?: string | undefined;
   description: string;
+  attached?: Array<string> | undefined;
   rootDirectory: string;
   details?: string | undefined;
   questions?: Array<string> | undefined;

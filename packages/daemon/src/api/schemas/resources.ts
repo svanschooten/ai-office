@@ -49,6 +49,7 @@ import {
   SAVE_POINT_REASONS,
 } from '@svanschooten/ai-office-core/save-points';
 import { TASK_STATUSES } from '@svanschooten/ai-office-core/tasks';
+import { shownText, splitAttached } from '../../runtime/attached-text';
 
 const PROJECT_STATES = [
   'draft',
@@ -76,6 +77,9 @@ const Budget = z
   })
   .meta({ id: 'ProjectBudget' });
 
+/** Text that may hold the user's words with files: shown with their names. */
+const UserText = z.string().overwrite(shownText);
+
 export const ProjectResource = z
   .object({
     id: z.string(),
@@ -83,6 +87,8 @@ export const ProjectResource = z
     kind: z.literal('job').optional(),
     name: z.string().optional(),
     description: z.string(),
+    /** The names of the files sent with the description. */
+    attached: z.array(z.string()).optional(),
     rootDirectory: z.string(),
     details: z.string().optional(),
     questions: z.array(z.string()).optional(),
@@ -90,7 +96,7 @@ export const ProjectResource = z
     /** The ambiguities the user dismissed. */
     dismissed: z.array(z.string()).optional(),
     /** By the text of the question or ambiguity. */
-    answers: z.record(z.string(), z.string()).optional(),
+    answers: z.record(z.string(), UserText).optional(),
     status: z.enum(PROJECT_STATES),
     teamId: z.string().optional(),
     pausedFrom: z.enum(PROJECT_STATES).optional(),
@@ -119,6 +125,12 @@ export const ProjectResource = z
     acceptedAt: z.string().optional(),
     createdAt: z.string(),
     updatedAt: z.string(),
+  })
+  .overwrite(project => {
+    const { text, files } = splitAttached(project.description);
+    return files.length === 0
+      ? project
+      : { ...project, description: text, attached: files };
   })
   .meta({ id: 'Project' });
 
@@ -465,12 +477,12 @@ export const TaskResource = z
     projectId: z.string(),
     workstream: z.string().optional(),
     title: z.string(),
-    description: z.string(),
+    description: UserText,
     owner: z.string().optional(),
     status: z.enum(TASK_STATUSES),
     dependsOn: z.array(z.string()),
     definitionOfDone: z.string(),
-    note: z.string().optional(),
+    note: UserText.optional(),
     /** Ids of the checks it must pass; all that apply when unset. */
     checks: z.array(z.string()).optional(),
     /** The last time its checks ran. */
@@ -788,7 +800,7 @@ export const AnswersResource = z
       z.object({
         question: z.string(),
         kind: z.enum(['question', 'ambiguity']),
-        answer: z.string().optional(),
+        answer: UserText.optional(),
         dismissed: z.literal(true).optional(),
       })
     ),
@@ -919,7 +931,7 @@ export const MessageResource = z
     intent: z.string(),
     lane: z.string(),
     subject: z.string(),
-    markdown: z.string(),
+    markdown: UserText,
     priority: z.number().optional(),
     projectId: z.string().optional(),
     metadata: Fields.optional(),
@@ -962,7 +974,7 @@ export const InboxItemResource = z
     id: z.string(),
     senderId: z.string(),
     senderName: z.string(),
-    text: z.string(),
+    text: UserText,
     projectId: z.string().optional(),
     fields: Fields.optional(),
     /**
