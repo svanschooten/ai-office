@@ -241,6 +241,15 @@ describe('the photos and files the user sends', () => {
     expect(inFolder()).toEqual(['.gitignore']);
   });
 
+  it('throws away none that is being sent', async () => {
+    const { id } = await text('a.txt');
+    await attachments.send([id], ME, async attach => {
+      await expect(attachments.discard(id, ME)).rejects.toThrow(/being sent/);
+      return attach!('p1', root);
+    });
+    expect(inFolder()).toEqual(['.gitignore', 'a.txt']);
+  });
+
   it('deletes the copy of one that was never sent, after a day', async () => {
     const { id } = await large();
     expect(fs.readdirSync(uploads).sort()).toEqual([id, `${id}.copy`]);

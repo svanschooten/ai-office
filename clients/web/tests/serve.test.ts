@@ -72,6 +72,12 @@ function get(url: string, headers: Record<string, string> = {}) {
   );
 }
 
+function formWithFile() {
+  const form = new FormData();
+  form.append('files', new File([new Uint8Array(2_000_000)], 'a.jpg', { type: 'image/jpeg' }));
+  return form;
+}
+
 describe.skipIf(!built)('serve.mjs', () => {
   beforeAll(async () => {
     daemon = http.createServer((req, res) => {
@@ -113,6 +119,29 @@ describe.skipIf(!built)('serve.mjs', () => {
     for (const { src } of (JSON.parse(manifest.body) as { icons: { src: string }[] }).icons) {
       expect((await get(`${base}${src}`)).headers['content-type']).toBe('image/png');
     }
+  });
+
+  it('asks Android to share photos and files to the address the service worker takes', async () => {
+    const { share_target: target } = JSON.parse((await get(`${base}/app.webmanifest`)).body) as {
+      share_target: { action: string; method: string; enctype: string; params: { files: { name: string; accept: string[] }[] } };
+    };
+    expect(target).toMatchObject({ action: '/share', method: 'POST', enctype: 'multipart/form-data' });
+    // No title, text or link is asked for
+    expect(Object.keys(target.params)).toEqual(['files']);
+    expect(target.params.files[0]!.name).toBe('files');
+    expect(target.params.files[0]!.accept).toContain('image/jpeg');
+    expect(target.params.files[0]!.accept).not.toContain('text/*');
+  });
+
+  it('answers a share without a service worker with a plain page, and passes nothing on', async () => {
+    const before = seen.length;
+    const answer = await fetch(`${base}/share`, { method: 'POST', body: formWithFile() });
+    expect(answer.status).toBe(405);
+    expect(answer.headers.get('content-type')).toContain('text/html');
+    expect(await answer.text()).toContain('Nothing was kept or sent.');
+    expect(seen).toHaveLength(before);
+    // The address itself is the app's
+    expect((await get(`${base}/share`)).body).toContain('<div id="app">');
   });
 
   it('keeps its record in a folder that is not there yet', async () => {

@@ -14,6 +14,8 @@ export const router = createRouter({
       meta: { public: true },
     },
     { path: '/inbox', component: () => import('./views/InboxView.vue') },
+    // What came by Android's share menu (ADR-044)
+    { path: '/share', component: () => import('./views/ShareView.vue') },
     { path: '/projects', component: () => import('./views/ProjectsView.vue') },
     {
       path: '/projects/:id',

@@ -29,6 +29,7 @@ import {
 } from './api/client';
 import App from './App.vue';
 import { startWorker } from './lib/push';
+import { takeShare } from './lib/share';
 import { router } from './router';
 
 const queryClient = new QueryClient({
@@ -48,6 +49,8 @@ const queryClient = new QueryClient({
 });
 
 void startWorker();
+// At once: the service worker holds the files for a short time only
+if (window.location.pathname === '/share') takeShare();
 
 const code = takeLinkCode();
 if (code !== undefined) await signInWithLink(code);

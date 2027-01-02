@@ -4,6 +4,7 @@
  * changes, until the page is left or the user signs out.
  */
 import { forgetTrays } from './attachments';
+import { forgetShare } from './share';
 import type { TextRule } from './text-rule';
 import { reactive, ref } from 'vue';
 import type { NewCheckpoint } from './checkpoints';
@@ -141,4 +142,5 @@ export function forgetDrafts(): void {
   drafts.clear();
   letters.clear();
   forgetTrays();
+  forgetShare();
 }

@@ -31,11 +31,11 @@ flowchart LR
 - **Providers** read what they are sent. Their answers are not trusted.
 - **Connections** and the web are not trusted. The office makes each call to them, never the model.
 
-Tests are named by file. Those without a folder are in `packages/daemon/tests/`, and code without one is in `packages/daemon/src/`.
+Tests and code named without a folder are in `packages/daemon/tests/` and `packages/daemon/src/`.
 
 ## A hostile model, or a worker that is taken over
 
-These are one threat: the worker calls every tool it has, with the worst arguments.
+One threat: the worker calls every tool it has, with the worst arguments.
 
 | Promise | What keeps it | Test |
 |---|---|---|
@@ -52,8 +52,7 @@ These are one threat: the worker calls every tool it has, with the worst argumen
 | Two sandboxes can't lead each other's mounts out of the project | `runtime/execution/sandbox-turns.ts` | `runtime/execution/sandbox-turns.test.ts` |
 | It has no network, unless you open it | `--network none`, or a network namespace of its own | The tests of both runners, in a real sandbox; `tests/e2e/hostile-worker.e2e.ts` |
 | With the internet only (`egress`), it can't reach your own network or this computer | Kernel rules in the sandbox's network: `runtime/execution/internet-only.ts`, [ADR-038](decisions/038-internet-without-your-own-network.md) | `runtime/execution/internet-only.test.ts` |
-| It can't use up memory or processes, in a container, or with bubblewrap [where systemd runs](#what-it-does-not-promise) | Limits on the container; `runtime/execution/systemd-limits.ts` | `runtime/execution/container-runner.test.ts`, `runtime/execution/systemd-limits.test.ts`, `tests/e2e/hostile-worker.e2e.ts` |
-| It can't use up the processor, in the same places | `--cpus`, and the same file | `runtime/execution/container-runner.test.ts`, `runtime/execution/systemd-limits.test.ts` |
+| It can't use up memory, processes or the processor, in a container, or with bubblewrap [where systemd runs](#what-it-does-not-promise) | Limits on the container; `runtime/execution/systemd-limits.ts` | `runtime/execution/container-runner.test.ts`, `runtime/execution/systemd-limits.test.ts`, `tests/e2e/hostile-worker.e2e.ts` |
 | It stops at its time limit, and when its worker is stopped | `runtime/execution/process.ts` | `runtime/execution/process.test.ts` and those of both runners |
 | It can't send in another's name | The office fills in the sender: `agents/worker/instance.ts` | `agents/worker/async-communication.test.ts`, `tests/e2e/hostile-worker.e2e.ts` |
 | Its messages reach only its own project, the CEO and you | `runtime/message-service.ts` | `runtime/message-service.test.ts` |
@@ -122,6 +121,7 @@ Others may reach the folder it was in.
 | A revoked token stops at once, with its sessions and streams | `api/auth/` | `api/auth.test.ts`, `api/stream.test.ts` |
 | A sign-in link works once, for a minute | `api/auth/grants.ts` | `api/auth.test.ts` |
 | Another website can't use your session, or reach the office through your browser | `SameSite`, a required header, and a check of the host name | `api/auth.test.ts`, `api/http-server.test.ts` |
+| Files that another website posts to your phone's share are only shown to you | `clients/web/public/sw.js`, [ADR-044](decisions/044-sharing-from-android.md) | `clients/web/tests/service-worker.test.ts`, `clients/web/tests/share.test.ts` |
 | It listens to other machines only with encryption, and a token for them | `api/remote.ts`, `serve.mjs` | `api/remote.test.ts`, `clients/web/tests/serve.test.ts` |
 | Guessing is slowed down | `api/auth/failures.ts` | `api/auth.test.ts` |
 | A request for a model, with its key, goes only to the address you set | `runtime/backends/no-redirects.ts` follows no redirect | `runtime/backends/redirects.test.ts` |
@@ -139,7 +139,7 @@ Others may reach the folder it was in.
 - Hands on an unlocked computer, or on a browser that is signed in.
 - A fault in the kernel, the container engine or bubblewrap that lets code out.
 
-**These are limits of what is promised above:**
+**Limits of the promises above:**
 
 - **Being steered.** Marks make planted orders harder to follow, and stop nothing. What the CEO reads from workers isn't marked, nor a picture you attached. A fooled worker can still do bad work, or harm in its own project: save points are there to go back.
 - **Text that leaves.** With the web on, a worker can put what it read in an address. Once you allow a tool of a connection for good, it sends without asking. The rule on text is about models, not about these.
