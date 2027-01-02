@@ -97,6 +97,11 @@ export interface RouteSpec<
   raw?: { maxBytes: number };
   /** What is answered; fields it doesn't name are never sent. */
   response: z.ZodType;
+  /**
+   * Answers with a file instead of JSON: the handler gives a `Download`, and
+   * `response` isn't used.
+   */
+  download?: boolean;
   /** The status of a success; 200 unless said otherwise. */
   status?: number;
   /** The resource this route reads or changes, for `ETag` and `If-Match`. */
@@ -141,6 +146,42 @@ export function route<
   B extends z.ZodType | undefined = undefined,
 >(spec: RouteSpec<P, Q, B>): Route {
   return spec as unknown as Route;
+}
+
+/** What a route with `download` answers. */
+export interface Download {
+  name: string;
+  /** What the bytes are, as the office found it: never from the name. */
+  type: string;
+  data: Buffer;
+}
+
+/** RFC 5987: a name of any letters in a header. */
+function encodedName(name: string): string {
+  return encodeURIComponent(name).replace(
+    /['()*]/g,
+    c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+  );
+}
+
+/**
+ * Give a file so that no browser runs it or shows it as part of the site: it
+ * is saved, kept as the type it is, and not cached.
+ */
+function sendFile(res: Response, { name, type, data }: Download): void {
+  const plain = name.replace(/[^\x20-\x7e]|["\\%;]/g, '_');
+  res.setHeader(
+    'Content-Type',
+    type.startsWith('text/') ? 'text/plain; charset=utf-8' : type
+  );
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="${plain}"; filename*=UTF-8''${encodedName(name)}`
+  );
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.status(200).end(data);
 }
 
 const NoQuery = z.strictObject({});
@@ -413,6 +454,10 @@ function handlerFor(
       return;
     }
 
+    if (spec.download === true) {
+      sendFile(res, (await spec.handler(context)) as Download);
+      return;
+    }
     if (version === undefined || spec.method === 'get') {
       send(await spec.handler(context));
       return;

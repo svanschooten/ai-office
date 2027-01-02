@@ -245,6 +245,34 @@ export class Attachments {
     await this.repository.delete(id);
   }
 
+  /**
+   * The bytes of one that was sent, or of its smaller copy where there is one.
+   * Only as the office checked it: what was put in its place by hand, and is
+   * no longer of the same kind and size, is not given.
+   */
+  async content(
+    projectId: string,
+    id: string,
+    small: boolean
+  ): Promise<{ name: string; type: string; data: Buffer }> {
+    const file = await this.repository.get(id);
+    if (file?.projectId !== projectId) {
+      throw new NotFoundError('File', id);
+    }
+    const name = (small ? file.copyName : undefined) ?? file.name;
+    const data = this.read(file, name);
+    const type =
+      data === undefined
+        ? undefined
+        : name !== file.name
+          ? imageType(data)
+          : data.length === file.bytes && checkedType(file, data);
+    if (data === undefined || !type) {
+      throw new NotFoundError('File', id);
+    }
+    return { name, type, data };
+  }
+
   /** Delete what a project was sent, with it. */
   async forgetProject(projectId: string): Promise<void> {
     for (const file of await this.repository.ofProject(projectId)) {
@@ -483,6 +511,23 @@ export class Attachments {
       return undefined;
     }
     return fs.readFileSync(full);
+  }
+}
+
+/** The type of the bytes, if it still is the one the office found. */
+function checkedType(
+  file: StoredAttachment,
+  data: Buffer
+): string | undefined {
+  if (isImage(file)) {
+    return imageType(data) === file.type ? file.type : undefined;
+  }
+  try {
+    return checkAttachment(file.name, data).type === file.type
+      ? file.type
+      : undefined;
+  } catch {
+    return undefined;
   }
 }
 
