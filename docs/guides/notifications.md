@@ -40,6 +40,7 @@ The web UI and the building do the same while a page of the office is open, also
 
 - Allow popups once per browser, with the button there. A click on one opens the project, or its floor if you were in the building.
 - Browsers show popups only for a page on `localhost` or on `https`: on this computer, through an SSH tunnel, or with Tailscale Serve. On a plain `http` address in your network you still get the sound and the number in the title. A popup that should be silent may still sound: some browsers and computers decide that themselves.
+- On a phone the popup is a notification of the phone, also on Android. It needs the same `https` or `localhost` address. With **Tell me on this phone** on as well, each message comes once.
 - While you use a page of the office there is no popup or sound, as you see it there: only the number changes. They come again once you look elsewhere, or do nothing on the page for two minutes.
 - With several tabs open, one of them tells you. A browser makes no sound in a page you haven't clicked in yet; the popup then makes its own.
 - With a browser and `inbox --watch --notify` both open, both tell you.

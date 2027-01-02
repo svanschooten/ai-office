@@ -74,11 +74,17 @@ it('tests a kind in the way chosen', async () => {
   await view.get('[aria-label="Test approvals"]').trigger('click');
   await flushPromises();
   expect(told).toHaveBeenCalledWith('Test: The plan waits', { popup: true, sound: false });
-  expect(view.text()).toContain('Told by: popup.');
+  expect(view.text()).toContain('Popup: shown');
   told.mockClear().mockResolvedValue({ popup: { ok: false, why: 'Not allowed here' } });
   await view.get('[aria-label="Test approvals"]').trigger('click');
   await flushPromises();
   expect(view.text()).toContain('Not allowed here');
+  // Both halves say what became of them
+  told.mockResolvedValue({ popup: { ok: false, why: 'Not allowed here' }, sound: { ok: true, how: 'Played in this tab.' } });
+  await view.get('[aria-label="Test approvals"]').trigger('click');
+  await flushPromises();
+  const result = view.get('p.tone-danger').text();
+  expect(result).toBe('Popup: Not allowed here Sound: Played in this tab.');
   told.mockClear();
   await view.get('[aria-label="Test other"]').trigger('click');
   expect(told).not.toHaveBeenCalled();

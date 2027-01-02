@@ -13,6 +13,10 @@ export type PushState = 'ready' | 'insecure' | 'install' | 'unsupported' | 'deni
 const isApple = () =>
   /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
+/** Safari shows each push, also with a page that has the focus (`MUST_SHOW` in `public/sw.js`). */
+export const showsEveryPush = () =>
+  /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Android/.test(navigator.userAgent);
+
 export const isPhone = () => /Android/.test(navigator.userAgent) || isApple();
 
 export function pushState(): PushState {
