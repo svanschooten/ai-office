@@ -23,9 +23,9 @@ export interface Viewer {
 
 export function warningsFor(file: Attachment, viewers: Viewer[]): string[] {
   if (!file.type.startsWith('image/')) return [];
-  if (!fitsModels(file)) {
+  if (file.smaller !== true && !fitsModels(file)) {
     return [
-      `${file.name} is too large to be shown to a model (over ${MAX_SHOWN_BYTES / 1024} kB, or ${MAX_SHOWN_PIXELS} pixels a side). Workers can use the file, but not look at it. Attach a smaller copy too if they should see it.`,
+      `${file.name} is too large to be shown to a model (over ${MAX_SHOWN_BYTES / 1024} kB, or ${MAX_SHOWN_PIXELS} pixels a side). The office couldn't make a smaller copy: workers can use the file, but not look at it. Attach a smaller one too if they should see it.`,
     ];
   }
   return viewers

@@ -1998,6 +1998,8 @@ export const AttachmentResource = z
     height: z.number().optional(),
     /** Where it is in the project's folder, once it was sent. */
     path: z.string().optional(),
+    /** The office keeps a smaller copy of it, for models. */
+    smaller: z.boolean().optional(),
     createdAt: z.string(),
   })
   .meta({ id: 'Attachment' });

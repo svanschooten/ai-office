@@ -11,8 +11,7 @@ As in [the design](../../design/PHOTOS.md). First a trial with a model on the PC
 - What the CEO and workers get, also when their model can't see images.
 - The place is taken out of a photo. To settle: the smaller copy for models, as the CLI has no
   browser to make it.
-  **Open:** until then an image over 3,750 kB or 8,000 pixels is not shown to a model, and the
-  CLI says so. The office takes a copy a client made (`PUT /uploads/:id/copy`).
+  The office makes it, with `sharp`.
 - Deleted with the project, or one by one by you; what was never sent, after a day.
 
 ## Decided while building
