@@ -264,6 +264,15 @@ export function setupsOf(
       : (yaml.parse(fs.readFileSync(file, 'utf8')) as Template);
   };
   const ceo = read('own', CEO) ?? read('shipped', CEO);
+  // In an office from before 0.9.0, what its shipped positions still run on
+  const config = path.join(home, 'config/config.yaml');
+  const kept = fs.existsSync(config)
+    ? (
+        yaml.parse(fs.readFileSync(config, 'utf8')) as {
+          kept_models?: Record<string, { model?: string }>;
+        } | null
+      )?.kept_models
+    : undefined;
   return positions.flatMap(position => {
     const original = read('shipped', position);
     const used = read('own', position) ?? original;
@@ -274,7 +283,15 @@ export function setupsOf(
     return [
       {
         position,
-        model: String(used['default_model'] ?? used['model'] ?? ceo?.['model']),
+        model: String(
+          used['default_model'] ??
+            used['model'] ??
+            (files.own.has(position)
+              ? undefined
+              : kept?.['positions']?.model) ??
+            ceo?.['model'] ??
+            kept?.['ceo']?.model
+        ),
         template: same ? 'shipped' : 'changed',
         ...(changes.length === 0
           ? { hash }

@@ -42,7 +42,7 @@ async function finish() {
     </label>
     <label class="row">
       <input v-model="moveCeo" type="checkbox" />
-      Move the CEO to it. New hires whose position names no backend follow the CEO.
+      Move the CEO to it. Positions that name no model use the same.
     </label>
     <ErrorNote :error="error" />
     <div class="actions">

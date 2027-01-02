@@ -3,6 +3,7 @@
  * One setting of config.yaml, edited as its schema says; a group of them
  * nests. Edits go into `holder[name]`, the draft the page sends as a patch.
  */
+import { useCeoModel, useSettings } from '@/api/settings';
 import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue';
 import BackendSelect from '@/components/BackendSelect.vue';
 import ModelSelect from '@/components/ModelSelect.vue';
@@ -217,6 +218,15 @@ const named = computed({
   get: () => (typeof value.value === 'string' ? value.value : undefined),
   set: v => (value.value = v),
 });
+// What is left open follows the CEO (ADR-040), but not in an office that keeps what it did before 0.9.0
+const picks = props.schema['x-pick'] !== undefined;
+const ceo = picks ? useCeoModel() : undefined;
+const saved = picks ? useSettings() : undefined;
+const asCeo = (key: 'backend' | 'model') => {
+  if (saved?.data.value?.view.settings.kept_models?.positions) return 'Not set';
+  const now = ceo?.data.value?.ceo[key];
+  return now ? `As the CEO (${now})` : 'As the CEO';
+};
 const backendBeside = computed(() => {
   const beside = props.holder[props.schema['x-backend'] ?? ''];
   return typeof beside === 'string' ? beside : undefined;
@@ -279,8 +289,8 @@ const defaultText = computed(() => {
         <option v-for="o in kind.options" :key="o" :value="o">{{ kind.labels?.[o] ?? o }}</option>
       </select>
       <template v-else-if="pick === 'backend' || pick === 'model'">
-        <BackendSelect v-if="pick === 'backend'" :id="id" v-model="named" none="Not set" :disabled="readOnly" />
-        <ModelSelect v-else :id="id" v-model="named" :backend="backendBeside" none="Not set" :disabled="readOnly" />
+        <BackendSelect v-if="pick === 'backend'" :id="id" v-model="named" :none="asCeo('backend')" :disabled="readOnly" />
+        <ModelSelect v-else :id="id" v-model="named" :backend="backendBeside" :none="asCeo('model')" :disabled="readOnly" />
       </template>
       <template v-else-if="kind.kind === 'text' && suggested.length">
         <select :id="id" v-model="choice" class="select" :aria-describedby="`${id}-hint`" :disabled="readOnly">

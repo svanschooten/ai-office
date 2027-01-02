@@ -20,6 +20,12 @@ export const BudgetBody = z
   })
   .refine(b => Object.keys(b).length > 0, 'names no limit');
 
+/** A folder a request names. */
+export const FolderPath = z
+  .string()
+  .min(1, 'The folder is empty')
+  .refine(folder => folder.trim() !== '', 'The folder is empty');
+
 /** The project, or a 404. */
 export function requireProject(deps: ApiDeps, id: string): Project {
   const project = deps.ceo.projects.getProject(id);

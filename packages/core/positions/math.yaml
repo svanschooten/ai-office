@@ -5,9 +5,7 @@ name: "Mathematician"
 description: "Performs complex mathematical analysis, modeling, and proofs"
 icon: "🧮"
 
-# Default model configuration
-default_backend: lmstudio
-default_model: qwen3.5-4b
+# No default_backend or default_model: its workers use the CEO's model
 default_brave_mode: false
 
 # System prompt template

@@ -1,8 +1,13 @@
 <script setup lang="ts">
+import { useQueryClient } from '@tanstack/vue-query';
 import { computed, ref, watch } from 'vue';
+import { api } from '@/api/client';
+import { keys } from '@/api/keys';
 import { usePositions } from '@/api/queries';
-import { useMessageTemplates } from '@/api/settings';
+import { useCeoModel, useMessageTemplates } from '@/api/settings';
+import ActionDialog from '@/components/ActionDialog.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
+import { modelSource } from '@/lib/model-source';
 import { humanize } from '@/lib/settings-form';
 import MessageTemplateEditor from './MessageTemplateEditor.vue';
 import PositionEditor from './PositionEditor.vue';
@@ -28,6 +33,18 @@ watch(
   { immediate: true }
 );
 
+// An office from before 0.9.0 keeps the shipped positions on their model
+const ceo = useCeoModel();
+const kept = computed(() => positionList.value.find(p => p.modelKept));
+const follows = computed(() => ceo.data.value?.ceo);
+const client = useQueryClient();
+async function follow() {
+  await api.patchSettings({ kept_models: { positions: null } });
+  await Promise.all(
+    [keys.positions, keys.settings].map(key => client.invalidateQueries({ queryKey: [...key] }))
+  );
+}
+
 const is = (kind: Selected['kind'], id: string) =>
   selected.value?.kind === kind && selected.value.id === id;
 </script>
@@ -43,6 +60,17 @@ const is = (kind: Selected['kind'], id: string) =>
           </button>
         </div>
         <ErrorNote :error="positions.error.value" />
+        <div v-if="kept && follows?.backend" class="note tone-warn small stack">
+          <span>The shipped positions still run {{ kept.model }} on {{ kept.backend }}.</span>
+          <ActionDialog
+            label="Follow the CEO"
+            title="Let the positions follow the CEO?"
+            :description="`New hires in the shipped positions would run ${follows.model} on ${follows.backend}, and so would lessons and summaries for which no model is named. Your own templates and the workers you have keep theirs. With a cloud service this costs money and sends the text of your projects to it.`"
+            confirm="Follow the CEO"
+            small
+            :action="follow"
+          />
+        </div>
         <nav class="list" aria-label="Positions">
           <button
             v-for="p in positionList"
@@ -52,7 +80,10 @@ const is = (kind: Selected['kind'], id: string) =>
             :aria-current="is('position', p.id)"
             @click="selected = { kind: 'position', id: p.id }"
           >
-            <span class="grow">{{ p.name }}</span>
+            <span class="grow">
+              {{ p.name }}
+              <small class="muted source">{{ modelSource(p, follows) }}</small>
+            </span>
             <span v-if="p.level !== 'builtin'" class="badge tone-accent">{{ p.level }}</span>
             <span v-if="p.warnings.length" class="badge tone-warn" :title="p.warnings.join('\n')">!</span>
           </button>
@@ -97,6 +128,7 @@ const is = (kind: Selected['kind'], id: string) =>
 </template>
 
 <style scoped>
+.source { display: block; overflow-wrap: anywhere; }
 .templates { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .list { display: grid; gap: 2px; }
 .item {

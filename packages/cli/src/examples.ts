@@ -287,6 +287,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   'task accept-script': ['ai-office task accept-script site --project <id>'],
   position: ['ai-office position list'],
   'position list': ['ai-office position list --project <id>'],
+  'position follow-ceo': ['ai-office position follow-ceo'],
   'position show': ['ai-office position show coder'],
   'position new': ['ai-office position new reviewer --from coder'],
   'position allow-network': [

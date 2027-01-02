@@ -132,6 +132,9 @@ export function saveBackendsConfig(
     if (key !== 'backends' && !(key in rest)) doc.delete(key);
   }
   mergeIntoDocument(doc, rest);
+  // `backends: {}`, as a new office has it, would keep them all on one line
+  const written = doc.get('backends', true);
+  if (yaml.isMap(written) && written.items.length === 0) written.flow = false;
   if (!yaml.isMap(doc.get('backends', true))) {
     doc.set('backends', doc.createNode({}));
   }

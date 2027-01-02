@@ -3,6 +3,12 @@
  * each time, so that a change the running daemon refused shows, and a daemon
  * that can't start can still be examined.
  */
+import {
+  chooseModel,
+  positionChoice,
+  type ModelChoice,
+  type ModelRef,
+} from '@svanschooten/ai-office-core/config/model-choice';
 import type { OpenNetwork } from '@svanschooten/ai-office-core/config/positions';
 import {
   findSearchKey,
@@ -70,27 +76,80 @@ const fail = (name: string, text: string): Check => ({
   message: text,
 });
 
+/** What names a model of its own: positions, and the settings that do. */
+function modelChoices(
+  config: OfficeConfig
+): { what: string; chosen: ModelChoice }[] {
+  const { global } = config;
+  return [
+    ...config.positions.list().map(position => ({
+      what: `position ${position.id}`,
+      chosen: positionChoice(position),
+    })),
+    {
+      what: 'summaries',
+      chosen: {
+        backend: global.context.summary_backend,
+        model: global.context.summary_model,
+      },
+    },
+    { what: 'lessons', chosen: global.lessons },
+    { what: 'memory', chosen: global.memory },
+  ];
+}
+
 /** The models the configuration asks each backend for. */
 function modelsInUse(config: OfficeConfig): Map<string, Set<string>> {
   const used = new Map<string, Set<string>>();
-  const add = (backend: string | undefined, model: string | undefined) => {
-    if (backend === undefined || model === undefined) return;
+  const add = ({ backend, model }: ModelRef) => {
+    if (backend === '' || model === '') return;
     used.set(backend, (used.get(backend) ?? new Set()).add(model));
   };
-  add(config.ceo.backend, config.ceo.model);
-  for (const position of config.positions.list()) {
-    add(
-      position.default_backend ?? config.global.default_backend,
-      position.default_model
+  const { ceo, global } = config;
+  add(ceo);
+  const asBefore = global.kept_models?.positions !== undefined;
+  for (const { chosen } of modelChoices(config)) {
+    try {
+      add(chooseModel(ceo, [chosen], { asBefore }));
+    } catch {
+      // Half a choice: `checkModels` says so
+    }
+  }
+  return used;
+}
+
+/** Whether there is a model at all, and what doesn't follow the CEO's. */
+function checkModels(config: OfficeConfig): Check[] {
+  const { ceo, global } = config;
+  const checks: Check[] = [];
+  if (ceo.backend === '' && config.backends.ids().length > 0) {
+    checks.push(
+      warn(
+        'ceo',
+        'No model yet, so nobody can work: ai-office ceo update --backend <backend> --model <model>'
+      )
     );
   }
-  add(
-    config.global.context.summary_backend,
-    config.global.context.summary_model
-  );
-  add(config.global.lessons.backend, config.global.lessons.model);
-  add(config.global.memory.backend, config.global.memory.model);
-  return used;
+  const kept = global.kept_models?.positions;
+  const filled = config.positions.templates().filter(t => t.kept);
+  if (kept !== undefined && filled.length > 0) {
+    checks.push(
+      ok(
+        'positions',
+        `${filled.length} of the shipped ones run ${kept.model} on ${kept.backend}, kept from before 0.9.0 (${filled.map(t => t.config.id).join(', ')}). To have them follow the CEO: ai-office position follow-ceo`
+      )
+    );
+  }
+  for (const { what, chosen } of modelChoices(config)) {
+    try {
+      chooseModel(ceo, [chosen], {
+        asBefore: global.kept_models?.positions !== undefined,
+      });
+    } catch (error) {
+      checks.push(warn(what, errorMessage(error)));
+    }
+  }
+  return checks;
 }
 
 /** Ollama lists `llama3` as `llama3:latest`. */
@@ -183,7 +242,12 @@ async function checkBackends(config: OfficeConfig): Promise<Check[]> {
   const service = new BackendService(config.backends);
   const ids = service.listBackends();
   if (ids.length === 0) {
-    return [fail('backends', 'None configured: ai-office backend add')];
+    return [
+      fail(
+        'backends',
+        'None connected yet: ai-office backend connect <provider> --ceo'
+      ),
+    ];
   }
   const used = modelsInUse(config);
   const unknown = Array.from(used.keys()).filter(id => !ids.includes(id));
@@ -702,6 +766,7 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
         checkUnusedSettings(config),
         ...checkPlaybooks(config),
         ...(await checkBackends(config)),
+        ...checkModels(config),
         checkWebSearch(config),
         await checkExecution(config, options.execution),
         ...(await checkNetwork(config, database))

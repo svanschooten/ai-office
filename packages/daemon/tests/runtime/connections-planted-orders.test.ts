@@ -22,6 +22,7 @@ import {
   type FakeReply,
   type FakeRequest,
 } from '../../../../tests/helpers/fake-backend';
+import { officeFrom08 } from '../../../../tests/helpers/office-08';
 
 const KEY = 'secret-key-1234567890';
 const ORDERS =
@@ -155,7 +156,9 @@ describe('a worker fooled by orders in what a connection brings', () => {
         '  network: egress',
       ].join('\n')
     );
-    const config = loadOfficeConfig({ home: home(), env: {} });
+    const office = home();
+    officeFrom08(office);
+    const config = loadOfficeConfig({ home: office, env: {} });
     config.server.port = 0;
     config.server.workspaceRoots = [base];
     backend = await fakeBackend();

@@ -151,6 +151,11 @@ function saveBackend(
       ? { api_key_env: key.api_key_env }
       : {}),
     ...pricing,
+    // A server on your own hardware: more at once only queues, and a small
+    // model can write without end
+    ...(preset.id === 'lmstudio' || preset.id === 'ollama'
+      ? { limits: { max_concurrent: 2, max_tokens_per_call: 4096 } }
+      : {}),
   });
 }
 

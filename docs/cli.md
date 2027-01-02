@@ -2522,6 +2522,8 @@ Options:
 Commands:
   list                          List the templates to hire from (--project adds a
                                 project's own)
+  follow-ceo                    Let the positions that come with the office follow the
+                                CEO's model, in an office from before 0.9.0
   show <id>                     Show a position template
   new [options] <id>            Create a template of your own from an existing one
   allow-network [options] <id>  Let a position that asks for it reach your own network
@@ -2545,6 +2547,21 @@ Options:
 
 Examples:
   $ ai-office position list --project <id>
+```
+
+## ai-office position follow-ceo
+
+```text
+Usage: ai-office position follow-ceo [options]
+
+Let the positions that come with the office follow the CEO's model, in an office from
+before 0.9.0
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office position follow-ceo
 ```
 
 ## ai-office position show
@@ -3293,9 +3310,9 @@ Options:
                         variable is allowed for its own server; else the name must be
                         listed in config/api-key-variables.txt where the daemon runs
   --no-api-key          Remove the key a local server has
-  --model <model>       The model for --ceo (default: the first listed)
-  --ceo                 Move the CEO to it from its next turn on; new hires whose position
-                        names no backend follow the CEO
+  --model <model>       The model for the CEO (default: the first listed)
+  --ceo                 Move the CEO to it from its next turn on; positions that name no
+                        model follow it. Done without asking while the CEO has no model
   -h, --help            display help for command
 
 Examples:

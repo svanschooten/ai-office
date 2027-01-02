@@ -37,6 +37,7 @@ import {
   TeamResource,
 } from '../schemas/resources';
 import {
+  FolderPath,
   BudgetBody,
   IdParams,
   done,
@@ -61,7 +62,7 @@ const MaxCheckpoints = z.number().int().min(0).max(20);
 const SubmitBody = z.strictObject({
   description: z.string().min(1),
   name: z.string().optional(),
-  rootDirectory: z.string().min(1),
+  rootDirectory: FolderPath,
   acceptOfficeFiles: AcceptOfficeFiles,
   /** Where you want to look; your default, `checkpoints.default`, if unset. */
   checkpoints: z.array(NewCheckpointBody).max(20).optional(),
@@ -74,7 +75,7 @@ const SubmitBody = z.strictObject({
 const ProjectPatchBody = z.strictObject({
   name: z.string().optional(),
   description: z.string().optional(),
-  rootDirectory: z.string().min(1).optional(),
+  rootDirectory: FolderPath.optional(),
   acceptOfficeFiles: AcceptOfficeFiles,
   /** Draft lessons from its reviews; null follows `lessons.enabled`. */
   draftLessons: z.boolean().nullable().optional(),

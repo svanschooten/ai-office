@@ -12,6 +12,7 @@ import {
   ServerConfigSchema,
 } from './schemas';
 import { loadBackendsConfig, loadCEOConfig, loadGlobalConfig } from './loader';
+import { keepModels } from './upgrade';
 import {
   getAIOfficeHome,
   getConfigDir,
@@ -208,6 +209,14 @@ export function serverSettings(
   };
 }
 
+/** With the model an older office gave a CEO that names none (ADR-040). */
+function loadCEO(paths: OfficePaths, global: GlobalConfig): CEOConfig {
+  const ceo = loadCEOConfig(ceoFile(paths));
+  return ceo.backend === '' && global.kept_models?.ceo !== undefined
+    ? { ...ceo, ...global.kept_models.ceo }
+    : ceo;
+}
+
 /**
  * Load and validate the whole office configuration: `config.yaml`,
  * `backends.yaml`, `ceo.yaml` and the position templates.
@@ -220,6 +229,11 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
   const base = officePaths(home);
   const global = options.global ?? loadGlobalConfig(base.configFile);
   const paths = officePaths(home, global);
+  keepModels(
+    global,
+    paths,
+    options.global === undefined && options.initialize !== false
+  );
 
   const secrets = new SecretStore(paths.secretsFile);
 
@@ -233,11 +247,14 @@ export function loadOfficeConfig(options: LoadOptions = {}): OfficeConfig {
       secrets,
       paths.keyVariablesFile
     ),
-    ceo: loadCEOConfig(ceoFile(paths)),
-    positions: new TemplateRegistry({
-      builtin: path.join(packageRoot(), 'positions'),
-      user: paths.positionsDir,
-    }),
+    ceo: loadCEO(paths, global),
+    positions: new TemplateRegistry(
+      {
+        builtin: path.join(packageRoot(), 'positions'),
+        user: paths.positionsDir,
+      },
+      () => global.kept_models?.positions
+    ),
     playbooks: new PlaybookRegistry({
       builtin: path.join(packageRoot(), 'playbooks'),
       user: paths.playbooksDir,
@@ -251,6 +268,7 @@ export { BackendsStore } from './backends';
 export type { BackendConfig, BackendsConfig } from './backends';
 export {
   StaticPositionCatalog,
+  templateVersion,
   type PositionCatalog,
   type PositionConfig,
   type Template,
@@ -258,3 +276,12 @@ export {
 export { TemplateRegistry } from './template-registry';
 export { PlaybookRegistry, type Playbook } from './playbooks';
 export { ensureHome, packageRoot } from './defaults';
+export {
+  NO_MODEL,
+  chooseModel,
+  positionChoice,
+  staysLocal,
+  type ModelChoice,
+  type ModelRef,
+} from './model-choice';
+export { MODEL_BEFORE_0_9 } from './upgrade';

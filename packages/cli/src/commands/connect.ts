@@ -36,16 +36,16 @@ export function registerConnectCommand(backend: Command, run: Runner) {
     )
     .option(
       '--api-key-env <name>',
-      'Or the environment variable the daemon reads the key from. With neither, a backend that has a key keeps it; a stored one must be given again when --url is another server. The provider\'s own variable is allowed for its own server; else the name must be listed in config/api-key-variables.txt where the daemon runs'
+      "Or the environment variable the daemon reads the key from. With neither, a backend that has a key keeps it; a stored one must be given again when --url is another server. The provider's own variable is allowed for its own server; else the name must be listed in config/api-key-variables.txt where the daemon runs"
     )
     .option('--no-api-key', 'Remove the key a local server has')
     .option(
       '--model <model>',
-      'The model for --ceo (default: the first listed)'
+      'The model for the CEO (default: the first listed)'
     )
     .option(
       '--ceo',
-      'Move the CEO to it from its next turn on; new hires whose position names no backend follow the CEO'
+      'Move the CEO to it from its next turn on; positions that name no model follow it. Done without asking while the CEO has no model'
     )
     .action(
       run.action(
@@ -83,7 +83,10 @@ export function registerConnectCommand(backend: Command, run: Runner) {
               `Backend ${backend.id} ${connected.created ? 'added' : 'updated'}; it answers in ${test.latencyMs} ms with ${models.length} models.`
             ),
           ];
-          const wanted = options.ceo === true;
+          // A CEO with no model yet takes this one: without it nobody works
+          const wanted =
+            options.ceo === true ||
+            (models.length > 0 && (await client.getCeo()).backend === '');
           const model = options.model ?? models[0]?.id;
           if (wanted && model === undefined) {
             throw new UsageError('It lists no models; give one with --model');
@@ -91,7 +94,7 @@ export function registerConnectCommand(backend: Command, run: Runner) {
           if (wanted) {
             await client.patchCeo({ backend: backend.id, model });
             lines.push(
-              `The CEO calls ${model} on ${backend.id} from its next turn, and so do new hires whose position names no backend.`
+              `The CEO calls ${model} on ${backend.id} from its next turn, and so do new hires whose position names no model.`
             );
           } else {
             lines.push(

@@ -15,6 +15,9 @@ describe('an id or a name that is empty, such as from an unset variable', () => 
     [['worker', 'show', ''], 'name'],
     [['connection', 'give', 'a-project', ''], 'name'],
     [['message', 'show', '  '], 'id'],
+    [['project', 'move', '', 'a-project'], 'folder'],
+    [['backup', 'folder', ''], 'folder'],
+    [['folder', 'create', '  '], 'path'],
   ])('is said plainly: %j', async (args, what) => {
     const run = await runCli([...args, '--json'], { home });
     expect(run.code).toBe(1);
@@ -29,5 +32,15 @@ describe('an id or a name that is empty, such as from an unset variable', () => 
       { home }
     );
     expect(run.err).toContain('--position is empty');
+  });
+
+  it('is refused for a folder, which would else be the current one', async () => {
+    for (const command of [
+      ['project', 'create', 'x'],
+      ['job', 'start', 'x'],
+    ]) {
+      const run = await runCli([...command, '--dir', ''], { home });
+      expect(run.err).toContain('--dir is empty');
+    }
   });
 });

@@ -23,6 +23,7 @@ import { stubEmbedder } from '../../../tests/helpers/office';
 import { eventually } from '../../../tests/helpers/eventually';
 import { FakeBackend, fakeBackend } from '../../../tests/helpers/fake-backend';
 import { CliRun, runCli } from '../../../tests/helpers/cli';
+import { officeFrom08 } from '../../../tests/helpers/office-08';
 
 describe('the command set', () => {
   const { program } = buildCli();
@@ -150,7 +151,14 @@ describe('the command set', () => {
         'merge',
         'remove',
       ],
-      position: ['list', 'show', 'new', 'allow-network', 'validate'],
+      position: [
+        'list',
+        'follow-ceo',
+        'show',
+        'new',
+        'allow-network',
+        'validate',
+      ],
       'web-search': ['show', 'connect', 'disconnect'],
       connection: [
         'add',
@@ -288,6 +296,7 @@ describe('working with a project', () => {
     opened = [];
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-commands-'));
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-site-'));
+    officeFrom08(home);
     const config = loadOfficeConfig({ home, env: {} });
     config.server.port = 0;
     config.server.workspaceRoots = [root];
@@ -379,6 +388,22 @@ describe('working with a project', () => {
     );
     expect(refused.err).toContain('scope "admin"');
     expect(JSON.parse(fs.readFileSync(list, 'utf8'))).toHaveLength(1);
+  });
+
+  it('takes no empty folder for the current one', async () => {
+    await cli('project', 'pause', projectId);
+    const moved = await cli('project', 'move', '', projectId, '--yes');
+    expect(moved.err).toContain('The folder is empty');
+    expect(project().rootDirectory).toBe(root);
+    // The current folder when it is said
+    expect((await cli('project', 'move', '.', projectId)).code).toBe(EXIT.ok);
+
+    const client = new ApiClient({ home, env: {} } as never);
+    for (const rootDirectory of ['', '  ']) {
+      await expect(
+        client.patchProjectsById(projectId, { rootDirectory })
+      ).rejects.toThrow('The folder is empty');
+    }
   });
 
   it('asks before approving, and needs --yes without a terminal', async () => {

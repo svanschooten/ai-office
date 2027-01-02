@@ -257,6 +257,9 @@ export class CEOWorker extends BaseAgent {
       callModel: (call, options) => this.callModel(call, options),
       mayUse: (projectId, { backend, model }) =>
         scheduler.textRules.mayUse(projectId, backend, model),
+      isLocal: ({ backend, model }) =>
+        scheduler.textRules.allows('local', backend, model),
+      followsCeo: () => deps.globalConfig.kept_models?.positions === undefined,
       beforeStep: this.beforeStep,
       maxTokensPerCall: backend =>
         scheduler.backends.for(backend).maxTokensPerCall,
@@ -266,6 +269,7 @@ export class CEOWorker extends BaseAgent {
       database: deps.office.getDatabase(),
       project: id => deps.office.getProject(id),
       settings: () => deps.globalConfig.lessons,
+      ceo: () => this.config,
       lessons: deps.lessons ?? { list: () => [] },
       embeddings: deps.embeddings,
       events: deps.events,
@@ -284,6 +288,7 @@ export class CEOWorker extends BaseAgent {
     });
     this.spawner = new WorkerSpawner(deps.globalConfig, {
       memory: id => this.memory.briefFor(deps.office.getProject(id)),
+      ceoModel: () => this.config,
       messageBus: deps.messageBus,
       models: deps.models,
       embeddings: deps.embeddings,

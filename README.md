@@ -18,7 +18,7 @@ Workers have names, not IDs. They rest when idle. They ask questions when stuck.
 
 ## Quick Start
 
-You need Node.js 22.22 or later (22.x), a model backend ([LM Studio](https://lmstudio.ai) is set up by default) and, for workers that run code, Docker or Podman.
+You need Node.js 22.22 or later (22.x), a model to connect ([LM Studio](https://lmstudio.ai) or Ollama on your own PC, or Anthropic or OpenAI with an API key) and, for workers that run code, Docker or Podman.
 
 ```bash
 npm install -g @svanschooten/ai-office
@@ -39,12 +39,14 @@ ai-office open
 
 Everything the browser does, the CLI does too.
 
-Point it at your models. **The shipped setup is a lightweight starting point, not a recommendation: change it before real use.** It runs everything on one small local model, `qwen3.5-4b`, in [LM Studio](https://lmstudio.ai) at `http://localhost:1234/v1`. Load the model with a context length of at least 16k tokens. LM Studio on another machine needs "Serve on Local Network" and its address:
+Connect a model. A new office has none. For a local one, load a model in [LM Studio](https://lmstudio.ai) with a context length of at least 16k tokens and start its server. LM Studio on another machine needs "Serve on Local Network" and its address:
 
 ```bash
 ai-office backend connect lmstudio --url http://<host>:1234/v1
 ai-office backend test lmstudio
 ```
+
+The first model you connect goes to the CEO, and every position that names none [follows the CEO](SCHEMAS.md#who-follows-whom). A small model such as `qwen3.5-4b` is a starting point, not a recommendation for real use.
 
 Larger models do better work: give the CEO, the project managers and the positions you use the [models you choose](docs/tutorial.md#2-choose-the-models), for example a coding model for `coder`. `ai-office office doctor` shows what is missing. A hosted provider is a backend too. Connect Anthropic or OpenAI with an API key: it is tested, kept in `config/secrets.yaml` for your user alone, and `--ceo` moves the CEO (and new hires) to it:
 
@@ -277,7 +279,6 @@ AI.Office keeps its configuration in `~/.ai-office/` (`AI_OFFICE_HOME` moves it)
 
 | Setting | What it does |
 |---|---|
-| `default_backend` | The backend for positions that don't name one |
 | `max_concurrent_teams`, `max_workers_per_team`, `max_total_workers` | [Hiring limits](SCHEMAS.md#hiring-limits) |
 | `budgets` | [What a project, a day or a turn may spend](SCHEMAS.md#budgets) |
 | `model_calls.timeout_seconds` | Raise it for a slow local model |

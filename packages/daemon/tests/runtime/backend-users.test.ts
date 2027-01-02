@@ -71,7 +71,6 @@ describe('backendUsers', () => {
       'teams.t1.slots.coder-1',
       'positions.coder',
       'positions.poet',
-      'settings.default_backend',
       'settings.context.summary_backend',
       'settings.lessons.backend',
     ]);

@@ -20,8 +20,9 @@
       "minLength": 1
     },
     "default_backend": {
-      "description": "Used when neither a hire nor its position names a backend.",
+      "description": "No longer used: what names no backend follows the CEO.",
       "x-pick": "backend",
+      "x-hidden": true,
       "type": "string"
     },
     "embedding_model": {
@@ -38,6 +39,33 @@
         "propertyNames": { "type": "string" },
         "additionalProperties": { "type": "string" }
       }
+    },
+    "kept_models": {
+      "description": "Set by the upgrade to 0.9.0: what an office from before ran on, so that nothing moves by itself.",
+      "type": "object",
+      "properties": {
+        "ceo": {
+          "description": "For a CEO whose own ceo.yaml names none",
+          "type": "object",
+          "properties": {
+            "backend": { "type": "string", "minLength": 1 },
+            "model": { "type": "string", "minLength": 1 }
+          },
+          "required": ["backend", "model"],
+          "additionalProperties": false
+        },
+        "positions": {
+          "description": "For the positions that come with the office; without it they follow the CEO's model",
+          "type": "object",
+          "properties": {
+            "backend": { "type": "string", "minLength": 1 },
+            "model": { "type": "string", "minLength": 1 }
+          },
+          "required": ["backend", "model"],
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
     },
     "max_concurrent_teams": {
       "default": 3,
@@ -389,12 +417,12 @@
       "properties": {
         "enabled": { "default": false, "type": "boolean" },
         "backend": {
-          "description": "What drafts them; the backend of the project's lead manager when unset.",
+          "description": "What drafts them; the CEO's backend when unset.",
           "x-pick": "backend",
           "type": "string"
         },
         "model": {
-          "description": "The model on it; the lead manager's when unset.",
+          "description": "The model on it; the CEO's when unset.",
           "x-pick": "model",
           "x-backend": "backend",
           "type": "string"
@@ -751,12 +779,12 @@
       "type": "object",
       "properties": {
         "summary_backend": {
-          "description": "A cheaper backend for summarising old conversation; the worker's own when unset.",
+          "description": "Summarises old conversation; the CEO's when unset (the worker's own in an office from before 0.9.0). A small model is enough, and costs less.",
           "x-pick": "backend",
           "type": "string"
         },
         "summary_model": {
-          "description": "The model on it; the worker's when unset.",
+          "description": "The model on it; the CEO's when unset.",
           "x-pick": "model",
           "x-backend": "summary_backend",
           "type": "string"

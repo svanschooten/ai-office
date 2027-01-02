@@ -1,4 +1,8 @@
 import { turnOptions } from '../../runtime/turn-runner';
+import {
+  chooseModel,
+  positionChoice,
+} from '@svanschooten/ai-office-core/config/model-choice';
 import { newId } from '@svanschooten/ai-office-core/ids';
 import { LiveSettings, WorkerDeps, WorkerInstance } from './instance';
 import type { OfficeDatabase } from '../../store/office-database';
@@ -21,7 +25,6 @@ import type { PositionCatalog } from '@svanschooten/ai-office-core/config/positi
 import { pinPlaybooks, type PlaybookCatalog } from './playbook-pins';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import type { PositionRole } from '@svanschooten/ai-office-core/roles';
-import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import { ExecutionService } from '../../runtime/execution/service';
 
 type GlobalConfig = z.infer<typeof GlobalConfigSchema>;
@@ -43,9 +46,11 @@ export function liveSettingsOf(globalConfig: GlobalConfig): LiveSettings {
   };
 }
 
+const NONE = { backend: '', model: '' };
+
 export interface SpawnerDeps extends Omit<
   WorkerDeps,
-  'web' | 'docs' | 'templates' | 'playbooks' | 'variableDefaults'
+  'web' | 'docs' | 'templates' | 'playbooks' | 'variableDefaults' | 'followsCeo'
 > {
   /** The office store; workers keep their state in office.db. */
   store: OfficeDatabase;
@@ -104,6 +109,8 @@ export class WorkerSpawner {
       whenIdle: deps.whenIdle,
       onResting: deps.onResting,
       memory: deps.memory,
+      ceoModel: deps.ceoModel,
+      followsCeo: () => globalConfig.kept_models?.positions === undefined,
       ...liveSettingsOf(globalConfig),
     };
   }
@@ -151,13 +158,11 @@ export class WorkerSpawner {
       position: position.id,
       team: options.team,
       root_directory: options.rootDirectory,
-      backend:
-        nonEmpty(options.backend) ??
-        nonEmpty(position.default_backend) ??
-        nonEmpty(this.globalConfig.default_backend) ??
-        'ollama',
-      model:
-        nonEmpty(options.model) ?? nonEmpty(position.default_model) ?? 'llama3',
+      ...chooseModel(
+        this.deps.ceoModel?.() ?? NONE,
+        [options, positionChoice(position)],
+        { asBefore: this.globalConfig.kept_models?.positions !== undefined }
+      ),
       brave_mode: position.default_brave_mode || false,
       spawned_by: 'ceo',
       spawned_at: new Date().toISOString(),

@@ -24,6 +24,10 @@ export interface DraftingDeps {
     projectId: ProjectId,
     model: { backend: string; model: string }
   ) => boolean;
+  /** Whether a model runs on your own computers (ADR-036). */
+  isLocal: (model: { backend: string; model: string }) => boolean;
+  /** False in an office from before 0.9.0. */
+  followsCeo: () => boolean;
   beforeStep: BeforeStep;
   maxTokensPerCall: (backend: string) => number | undefined;
 }

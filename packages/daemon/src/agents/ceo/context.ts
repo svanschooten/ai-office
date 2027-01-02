@@ -4,6 +4,12 @@
  * The CEO creates one and hands it to each of its services.
  */
 import { statSync } from 'node:fs';
+import { UnprocessableError } from '@svanschooten/ai-office-core/errors';
+import {
+  chooseModel,
+  NO_MODEL,
+  positionChoice,
+} from '@svanschooten/ai-office-core/config/model-choice';
 import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
 import { ENDED_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
 import {
@@ -37,7 +43,6 @@ import type {
   ProjectStatus,
   TeamId,
 } from '@svanschooten/ai-office-core/types';
-import { nonEmpty } from '@svanschooten/ai-office-core/text';
 import {
   TEXT_RULE_WORDS,
   type TextRule,
@@ -277,6 +282,7 @@ export class CeoContext {
   /** The CEO reads a project to analyse it: refuse one that it may not. */
   requireCeoMayRead(rule: TextRule): void {
     const { backend, model } = this.config;
+    if (backend === '') throw new UnprocessableError(NO_MODEL);
     if (this.textRules.allows(rule, backend, model)) return;
     throw new TextRuleError(
       `The project's text may go to ${TEXT_RULE_WORDS[rule]}, and the CEO, who analyses it, is ${model} on ${backend}. Move the CEO first (ai-office ceo update), or choose another rule for the project.`
@@ -294,18 +300,23 @@ export class CeoContext {
    */
   modelFor(
     position:
-      Pick<PositionConfig, 'default_backend' | 'default_model'> | undefined,
+      | (Pick<PositionConfig, 'default_backend' | 'default_model'> & {
+          id?: string;
+        })
+      | undefined,
     rule: TextRule = 'anywhere'
   ): { backend: string; model: string } {
-    const { backend, model } = this.config;
-    const own = {
-      backend: nonEmpty(position?.default_backend) ?? backend,
-      model: nonEmpty(position?.default_model) ?? model,
-    };
-    return !this.textRules.allows(rule, own.backend, own.model) &&
-      this.textRules.allows(rule, backend, model)
-      ? { backend, model }
-      : own;
+    try {
+      return chooseModel(this.config, [positionChoice(position)], {
+        mayUse: (backend, model) => this.textRules.allows(rule, backend, model),
+        asBefore: this.globalConfig.kept_models?.positions !== undefined,
+      });
+    } catch (error) {
+      if (!(error instanceof UnprocessableError)) throw error;
+      throw new UnprocessableError(
+        `Position ${position?.id}: ${error.message}`
+      );
+    }
   }
 
   /** Those who can't go on with a project, as their model may not read it. */

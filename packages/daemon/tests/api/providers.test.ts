@@ -131,6 +131,21 @@ describe('/api/v1/providers', () => {
     expect(api.providerConnected).toHaveBeenCalled();
   });
 
+  it.each(['lmstudio', 'ollama'])(
+    'sets limits for a new %s backend, and none for one that exists',
+    async provider => {
+      const api = await serve();
+      await api.call('POST', `/${provider}/connect`, { backend_id: 'mine' });
+      expect(api.backends.get('mine')?.limits).toEqual({
+        max_concurrent: 2,
+        max_tokens_per_call: 4096,
+      });
+      api.backends.update('mine', { limits: { max_concurrent: 5 } });
+      await api.call('POST', `/${provider}/connect`, { backend_id: 'mine' });
+      expect(api.backends.get('mine')?.limits).toEqual({ max_concurrent: 5 });
+    }
+  );
+
   it('keeps a backend that does not answer, to fix the key', async () => {
     const api = await serve(false);
     const body = await (

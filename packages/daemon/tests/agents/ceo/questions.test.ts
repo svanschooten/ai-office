@@ -22,6 +22,7 @@ import {
   fakeBackend,
   planFirst,
 } from '../../../../../tests/helpers/fake-backend';
+import { officeFrom08 } from '../../../../../tests/helpers/office-08';
 
 describe('questions of the analysis', { timeout: 20_000 }, () => {
   let home: string;
@@ -33,6 +34,7 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
   beforeEach(async () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-questions-'));
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-site-'));
+    officeFrom08(home);
     const config = loadOfficeConfig({ home, env: {} });
     questions = ['Which colour?', 'How fast?'];
     backend = await fakeBackend();

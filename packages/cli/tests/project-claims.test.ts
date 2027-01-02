@@ -17,6 +17,7 @@ import { stubEmbedder } from '../../../tests/helpers/office';
 import { eventually } from '../../../tests/helpers/eventually';
 import { FakeBackend, fakeBackend } from '../../../tests/helpers/fake-backend';
 import { runCli } from '../../../tests/helpers/cli';
+import { officeFrom08 } from '../../../tests/helpers/office-08';
 
 const ANALYSIS = {
   formal_name: 'Site',
@@ -101,6 +102,7 @@ describe('the project of a folder', () => {
     workspace = fs.realpathSync(
       fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-work-'))
     );
+    officeFrom08(home);
     const config = loadOfficeConfig({ home, env: {} });
     config.server.port = 0;
     config.server.workspaceRoots = [workspace];

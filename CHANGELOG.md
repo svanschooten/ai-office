@@ -6,14 +6,27 @@
 
 - **Going back to 0.8** after you chose how to be told of a kind: first remove the `notifications` part of `~/.ai-office/config/config.yaml`. 0.8 knows only on and off, and refuses a file with a choice in it.
 
+### Changed
+
+- **Every position follows the CEO's model** unless you choose another. The positions that come with the office name no backend or model. Lessons and summaries for which `config.yaml` names none follow the CEO too.
+- **A new office has no backend until you connect one.** The first model you connect goes to the CEO.
+- **An office you have already keeps what it does.** The upgrade writes `kept_models` to `config.yaml`, and no team moves by itself. When your CEO is on another model, the office asks once whether the shipped positions should follow: `ai-office position follow-ceo`, or **Settings → Templates**.
+- `default_backend` in `config.yaml` is no longer used.
+- **A position or setting that names only a backend or only a model** is refused, unless the CEO's other half agrees. An office you have already fills it in as before.
+- **A local worker's summaries stay local** when the CEO's model is elsewhere, and so do lessons and facts of its project, unless you name a model for them.
+- A new `lmstudio` or `ollama` backend made with `backend connect` takes two requests at once and answers of at most 4096 tokens.
+- A new office writes its log at `info`, not `debug`.
+
 ### Added
 
+- **Where a model comes from** shows with each position: as the CEO, your own choice, or kept from before.
 - **A choice per kind of notification:** all (a popup and a sound), popup, sound or none, each with a Test button, and `ai-office notifications set <kind> <choice>`. This takes the place of the switches for popup, sound and title; the count in the title is always on. Each kind keeps what it did; one that was on with popup and sound both off is now on none. `notifications test` takes a kind instead of a way, and `notifications on <kind>` gives a popup and a sound, where it gave a popup by default.
 - **Show a hidden file again:** `ai-office project hidden` lists what stays hidden from workers because a link named such as `.env` led to it, and `ai-office project unhide` takes a file off after a yes. An admin can do the same on the project in the web UI and the building.
 - **A building that draws less:** the switch “Draw less” beside its view options lowers it from 60 to 15 frames per second and stops movement that is only for show, which leaves more of your computer for a local model. In a hidden tab the building draws nothing.
 
 ### Fixed
 
+- **An empty folder,** as from a variable that isn't set, is refused. Commands such as `ai-office project move` and `backup folder` took the current folder for it; give `.` for that.
 - **A project whose folder is missing** no longer goes on: approving its team or plan and resuming it say that the folder isn't there and how to point to it. No new folder is made.
 - **The plan of a restore** also names the playbooks and message templates that differ from now, the workers who would get another version of their position, and how the facts the office remembers of you differ.
 - **The web UI's server** answers with an error when it can't read one of its files, such as during an update, and goes on.

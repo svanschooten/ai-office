@@ -17,6 +17,7 @@ import {
   type FakeReply,
   type FakeRequest,
 } from '../../../../../tests/helpers/fake-backend';
+import { officeFrom08 } from '../../../../../tests/helpers/office-08';
 
 const call = (name: string, args: Record<string, unknown>): FakeReply => ({
   text: '',
@@ -65,7 +66,9 @@ describe('a worker whose call asks', { timeout: 30_000 }, () => {
     );
   };
   const office = () => {
-    const config = loadOfficeConfig({ home: home(), env: {} });
+    const office = home();
+    officeFrom08(office);
+    const config = loadOfficeConfig({ home: office, env: {} });
     config.server.port = 0;
     config.server.workspaceRoots = [base];
     return createOffice(config, {
