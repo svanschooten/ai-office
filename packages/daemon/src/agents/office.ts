@@ -24,6 +24,7 @@ import { Logger } from '@svanschooten/ai-office-core/logger';
 import type { Embedder } from '../runtime/embedding-service';
 import { SyncEngine } from '../runtime/sync-engine';
 import type { TeamRecord } from '../store/repositories/teams';
+import { AttachmentRepository } from '../store/repositories/attachments';
 import { ProjectRepository } from '../store/repositories/projects';
 import { WorkerRepository } from '../store/repositories/workers';
 import { EventSink, NO_EVENTS } from '@svanschooten/ai-office-core/events';
@@ -346,6 +347,7 @@ export class Office {
   public async moveFolder(project: Project, folder: string): Promise<string[]> {
     const left = await this.database.db.transaction(async tx => {
       await new ProjectRepository(tx).setRootDirectory(project.id, folder);
+      await new AttachmentRepository(tx).setFolder(project.id, folder);
       const workers = new WorkerRepository(tx);
       const folders = new Set<string>();
       for (const { config } of await workers.listActive()) {

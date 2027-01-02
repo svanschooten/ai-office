@@ -215,6 +215,20 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
     }
   });
 
+  it('reads what the user attached, and cannot change it', async () => {
+    const office = path.join(workspace, '.ai-office');
+    fs.mkdirSync(path.join(office, 'attachments'), { recursive: true });
+    fs.writeFileSync(path.join(office, 'attachments/a.txt'), 'sent\n');
+    try {
+      const result = await sh(
+        'cd .ai-office/attachments; cat a.txt; echo x > a.txt || echo no; echo x > b.txt || echo no; rm a.txt || echo no; cd ../..; mv .ai-office/attachments gone || echo no'
+      );
+      expect(result.stdout).toBe('sent\nno\nno\nno\nno\n');
+    } finally {
+      fs.rmSync(office, { recursive: true, force: true });
+    }
+  });
+
   it('cannot change a protected file that was replaced during the run', async () => {
     const office = path.join(workspace, '.ai-office');
     try {

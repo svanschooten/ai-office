@@ -177,6 +177,27 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
     ).rejects.toThrow(ConflictError);
   });
 
+  it('knows the files you attached in the new folder', async () => {
+    const app = await boot();
+    const { projectId, old } = await staffed(app);
+    const { attachments } = app.office.getDatabase();
+    await attachments.put({
+      id: 'f1',
+      tokenId: 't',
+      projectId,
+      folder: old,
+      name: 'a.txt',
+      type: 'text/plain',
+      bytes: 1,
+      createdAt: new Date().toISOString(),
+    });
+    await app.ceo.projects.pauseProject(projectId);
+    await idle(app);
+    const next = folder('new');
+    await app.ceo.projects.updateProject(projectId, { rootDirectory: next });
+    expect((await attachments.get('f1'))?.folder).toBe(next);
+  });
+
   it('takes along a worker hired while it moves', async () => {
     const app = await boot();
     const { projectId } = await staffed(app);
