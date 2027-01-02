@@ -61,6 +61,25 @@ describe('ContainerRunner arguments', () => {
     expect(valueAfter(args, '--workdir')).toBe('/workspace/src');
   });
 
+  it('mounts what the user attached read-only, with the office folder', async () => {
+    const attachments = path.join(workspace, '.ai-office/attachments');
+    fs.mkdirSync(attachments, { recursive: true });
+    fs.writeFileSync(path.join(attachments, 'a.txt'), 'sent');
+    const mounts = (
+      await runner.buildArgs(
+        { cmd: 'ls', workspace, timeoutMs: 1000 },
+        'with-files'
+      )
+    ).filter((_, i, all) => all[i - 1] === '--mount');
+    expect(mounts).toContain(
+      `type=bind,source=${workspace}/.ai-office,target=/workspace/.ai-office,readonly`
+    );
+    // Nothing writable is put over it
+    expect(
+      mounts.filter(m => m.includes('attachments') && !m.includes('readonly'))
+    ).toEqual([]);
+  });
+
   it('takes no option for an image', async () => {
     const request = {
       cmd: 'node',

@@ -43,13 +43,14 @@ export interface SyncEngineOptions {
  * their own name, except `.ai-office`) and dependency or build folders.
  */
 export function isIgnored(relative: string): boolean {
-  return relative
-    .split(path.sep)
-    .some(
-      name =>
-        (name.startsWith('.') && name !== OFFICE_FOLDER) ||
-        IGNORED_FOLDERS.has(name)
-    );
+  const names = relative.split(path.sep);
+  return names.some(
+    (name, at) =>
+      (name.startsWith('.') && name !== OFFICE_FOLDER) ||
+      IGNORED_FOLDERS.has(name) ||
+      // What the user attached is no document of the project
+      (name === 'attachments' && names[at - 1] === OFFICE_FOLDER)
+  );
 }
 
 const isMarkdown = (file: string) => file.toLowerCase().endsWith('.md');
