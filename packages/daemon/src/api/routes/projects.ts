@@ -22,6 +22,7 @@ import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
 import { ApiError } from '../errors';
 import { PageQuery, byAge, pageOf, paginate } from '../pagination';
 import { Route, route, Versioned } from '../route';
+import { keepFiles } from '../../runtime/attached-text';
 import {
   AcceptedScripts,
   AnswersResource,
@@ -269,7 +270,7 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       response: ProjectResource,
       version: project,
       handler: async ({ params, body, principal }) => {
-        requireProject(deps, params.id);
+        const found = requireProject(deps, params.id);
         // Another folder could be another project's
         if (
           body.rootDirectory !== undefined &&
@@ -283,6 +284,9 @@ export function projectRoutes(deps: ApiDeps): Route[] {
         // Fields the body leaves out are absent, not undefined
         const { acceptOfficeFiles, ...fields } = body;
         const update = { ...fields } as Partial<Project>;
+        if (body.description !== undefined) {
+          update.description = keepFiles(found.description, body.description);
+        }
         if (body.draftLessons === null) update.draftLessons = undefined;
         if (body.maxCheckpoints === null) update.maxCheckpoints = undefined;
         if (body.rootDirectory !== undefined) {
@@ -537,7 +541,10 @@ export function projectRoutes(deps: ApiDeps): Route[] {
             ceo.projects.answerQuestion(
               params.id,
               body.question,
-              (await withNote(body.answer, attach, found))!
+              keepFiles(
+                found.answers?.[body.question],
+                (await withNote(body.answer, attach, found))!
+              )
             )
         );
         await hearUser(deps, principal, params.id, body.answer);

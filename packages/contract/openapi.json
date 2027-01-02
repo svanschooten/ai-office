@@ -23888,6 +23888,12 @@
           "description": {
             "type": "string"
           },
+          "attached": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "rootDirectory": {
             "type": "string"
           },
