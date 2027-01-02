@@ -390,6 +390,22 @@ describe('working with a project', () => {
     expect(JSON.parse(fs.readFileSync(list, 'utf8'))).toHaveLength(1);
   });
 
+  it('takes no empty folder for the current one', async () => {
+    await cli('project', 'pause', projectId);
+    const moved = await cli('project', 'move', '', projectId, '--yes');
+    expect(moved.err).toContain('The folder is empty');
+    expect(project().rootDirectory).toBe(root);
+    // The current folder when it is said
+    expect((await cli('project', 'move', '.', projectId)).code).toBe(EXIT.ok);
+
+    const client = new ApiClient({ home, env: {} } as never);
+    for (const rootDirectory of ['', '  ']) {
+      await expect(
+        client.patchProjectsById(projectId, { rootDirectory })
+      ).rejects.toThrow('The folder is empty');
+    }
+  });
+
   it('asks before approving, and needs --yes without a terminal', async () => {
     answer = false;
     const declined = await cli('approve', 'team');

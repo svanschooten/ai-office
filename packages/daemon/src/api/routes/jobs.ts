@@ -6,7 +6,13 @@
 import { z } from 'zod';
 import { route, type Route } from '../route';
 import { ProjectResource } from '../schemas/resources';
-import { IdParams, requireProject, safeRoot, hearUser } from './common';
+import {
+  FolderPath,
+  IdParams,
+  requireProject,
+  safeRoot,
+  hearUser,
+} from './common';
 import type { ApiDeps } from './deps';
 import { outside } from './grants';
 
@@ -22,7 +28,7 @@ const StartBody = z.strictObject({
   description: z.string().trim().min(1),
   name: z.string().optional(),
   /** It has to be there. */
-  rootDirectory: z.string().min(1),
+  rootDirectory: FolderPath,
   /** The position of the worker who does it; `assistant` when unset. */
   position: z.string().min(1).optional(),
   /** With `model`, or neither for the position's own. */
