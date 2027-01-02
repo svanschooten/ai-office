@@ -1,5 +1,14 @@
 import { z } from 'zod';
-import { NotFoundError } from '@svanschooten/ai-office-core/errors';
+import {
+  ConflictError,
+  errorMessage,
+  NotFoundError,
+} from '@svanschooten/ai-office-core/errors';
+import { forgetFoundLinks } from '@svanschooten/ai-office-core/fs-guard';
+import {
+  forgetHiddenLink,
+  hiddenLinks,
+} from '@svanschooten/ai-office-core/hidden-links';
 import {
   ParsedDocument,
   ProjectDocument,
@@ -17,6 +26,7 @@ import {
   AcceptedScripts,
   AnswersResource,
   ChangeAskedResource,
+  HiddenFilesResource,
   PlanResource,
   ProjectResource,
   ReportResource,
@@ -273,6 +283,45 @@ export function projectRoutes(deps: ApiDeps): Route[] {
         // Also what was typed before it was left out
         if (body.withoutMemory === true) await ceo.memory.tidy();
         return updated;
+      },
+    }),
+    route({
+      method: 'get',
+      path: '/projects/:id/hidden',
+      summary:
+        "The files of a project that stay hidden from its workers because a link with a hidden name, such as .env, led to them",
+      tag,
+      access: 'admin',
+      params: IdParams,
+      response: HiddenFilesResource,
+      handler: ({ params }) => ({
+        files: listed(() =>
+          hiddenLinks(requireProject(deps, params.id).rootDirectory)
+        ),
+      }),
+    }),
+    route({
+      method: 'delete',
+      path: '/projects/:id/hidden',
+      summary:
+        'Take a file off that list, so that the workers of the project may read and change it again. Gives what stays on it',
+      tag,
+      access: 'admin',
+      params: IdParams,
+      query: z.strictObject({
+        /** The file, as the list names it. */
+        target: z.string().min(1),
+      }),
+      response: HiddenFilesResource,
+      handler: ({ params, query }) => {
+        const { rootDirectory } = requireProject(deps, params.id);
+        const before = listed(() => hiddenLinks(rootDirectory));
+        if (!before.some(({ target }) => target === query.target)) {
+          throw new NotFoundError('Hidden file', query.target);
+        }
+        const files = forgetHiddenLink(rootDirectory, query.target);
+        forgetFoundLinks();
+        return { files };
       },
     }),
     route({
@@ -762,4 +811,13 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       })
     ),
   ];
+}
+
+/** A list that can't be read is the user's to mend: say what is wrong. */
+function listed<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (error) {
+    throw new ConflictError(errorMessage(error));
+  }
 }
