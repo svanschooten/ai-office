@@ -121,7 +121,10 @@ export function desktopCommand(
   if (means === 'linux') {
     // No markup: some desktops read it in the text
     const body = xml(plain(text));
-    const hint = sound ? ['--hint=string:sound-name:message-new-instant'] : [];
+    // A desktop may have a sound of its own for each notification
+    const hint = sound
+      ? ['--hint=string:sound-name:message-new-instant']
+      : ['--hint=boolean:suppress-sound:true'];
     return ['notify-send', [`--app-name=${NAME}`, ...hint, '--', NAME, body]];
   }
   const script = `on run argv

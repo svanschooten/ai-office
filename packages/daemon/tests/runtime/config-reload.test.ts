@@ -82,6 +82,34 @@ describe('hot reload', () => {
     warn.mockRestore();
   });
 
+  it('keeps a choice per kind through a reload and a change of settings', async () => {
+    const choice = () => config.global.notifications.kinds.questions;
+    edit(config.paths.configFile, d => {
+      d.notifications = { kinds: { questions: 'sound' } };
+    });
+    await soon(() => expect(choice()).toBe('sound'));
+    const patched = await api('/api/v1/settings', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ notifications: { kinds: { budgets: 'none' } } }),
+    });
+    expect(patched.status).toBe(200);
+    await api('/api/v1/settings', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ scheduler: { max_parallel_turns: 2 } }),
+    });
+    expect(config.global.notifications.kinds).toEqual({
+      questions: 'sound',
+      budgets: 'none',
+    });
+    const said = await api('/api/v1/notifications');
+    expect(((await said.json()) as any).choices).toMatchObject({
+      questions: 'sound',
+      budgets: 'none',
+    });
+  });
+
   it('applies new backend limits and office limits without a restart', async () => {
     const [id] = config.backends.ids() as [string];
     const scheduler = (app.ceo as any).scheduler;

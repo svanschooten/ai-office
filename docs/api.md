@@ -232,7 +232,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /inbox/{id}` | An inbox item | `read` |  |
 | `POST /inbox/{id}/respond` | Answer an inbox item | `interact` | `response` `files?` |
 | `POST /inbox/{id}/dismiss` | Dismiss an inbox item | `interact` |  |
-| `GET /notifications` | What to tell you of without looking: what waits for you and what ended, of the kinds you want to hear of | `read` |  |
+| `GET /notifications` | What to tell you of without looking: everything that waits for you and what ended; a kind on none is counted, not told | `read` |  |
 | `GET /notifications/phone` | Whether this browser is told while the web UI is closed, and the key to turn that on with | `read` |  |
 | `PUT /notifications/phone` | Tell this browser while the web UI is closed (Web Push) | `read` | `endpoint` `keys` |
 | `DELETE /notifications/phone` | No longer tell this browser while the web UI is closed | `read` |  |

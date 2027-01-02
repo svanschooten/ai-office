@@ -1089,6 +1089,17 @@ export type Notification = {
 };
 
 export type Notifications = {
+  choices: {
+    approvals: 'all' | 'popup' | 'sound' | 'none';
+    questions: 'all' | 'popup' | 'sound' | 'none';
+    answers: 'all' | 'popup' | 'sound' | 'none';
+    budgets: 'all' | 'popup' | 'sound' | 'none';
+    problems: 'all' | 'popup' | 'sound' | 'none';
+    finished: 'all' | 'popup' | 'sound' | 'none';
+    checkpoints: 'all' | 'popup' | 'sound' | 'none';
+    gitignore: 'all' | 'popup' | 'sound' | 'none';
+    other: 'all' | 'popup' | 'sound' | 'none';
+  };
   kinds: {
     approvals: boolean;
     questions: boolean;
@@ -1913,34 +1924,34 @@ export type Settings = {
       signed_off_by: boolean;
     };
     notifications: {
-      /** What to tell you */
+      /** How you are told of each kind: all (a popup and a sound), popup, sound or none (still counted in the title) */
       kinds: {
         /** A team, a plan or extra staff that waits for your approval */
-        approvals: boolean;
+        approvals?: 'all' | 'popup' | 'sound' | 'none' | boolean | undefined;
         /** A question, or a decision that only you can make */
-        questions: boolean;
+        questions?: 'all' | 'popup' | 'sound' | 'none' | boolean | undefined;
         /** An answer to a message of yours */
-        answers: boolean;
+        answers?: 'all' | 'popup' | 'sound' | 'none' | boolean | undefined;
         /** A budget that runs low or ran out */
-        budgets: boolean;
+        budgets?: 'all' | 'popup' | 'sound' | 'none' | boolean | undefined;
         /** Work that stands still until you look, such as a backend that is gone or a task that is stuck */
-        problems: boolean;
+        problems?: 'all' | 'popup' | 'sound' | 'none' | boolean | undefined;
         /** A project that is completed */
-        finished: boolean;
+        finished?: 'all' | 'popup' | 'sound' | 'none' | boolean | undefined;
         /** A checkpoint that you only want to be told of; one that waits for you is an approval */
-        checkpoints: boolean;
-        /** A change to .gitignore by a team, as it hides files from the changes and the save points */
-        gitignore: boolean;
+        checkpoints?: 'all' | 'popup' | 'sound' | 'none' | boolean | undefined;
+        /** A change to .gitignore by a team, as it hides files from the changes and the save points; none also leaves it out of the inbox */
+        gitignore?: 'all' | 'popup' | 'sound' | 'none' | boolean | undefined;
         /** What can wait, such as lessons to look at or settings that need a restart */
-        other: boolean;
+        other?: 'all' | 'popup' | 'sound' | 'none' | boolean | undefined;
       };
-      /** How to tell you */
+      /** From before 0.9.0, for a kind without a choice */
       ways: {
-        /** A notification of your computer, or of the terminal over SSH */
+        /** From before 0.9.0: a popup, for a kind without a choice */
         popup: boolean;
-        /** A sound with it */
+        /** From before 0.9.0: a sound, for a kind without a choice */
         sound: boolean;
-        /** How many wait, in the title of the terminal or the browser tab */
+        /** From before 0.9.0: does nothing, the title always counts */
         title: boolean;
       };
     };
@@ -4118,15 +4129,24 @@ export type PatchSettingsBody = {
     | {
         kinds?:
           | {
-              approvals?: boolean | null | undefined;
-              questions?: boolean | null | undefined;
-              answers?: boolean | null | undefined;
-              budgets?: boolean | null | undefined;
-              problems?: boolean | null | undefined;
-              finished?: boolean | null | undefined;
-              checkpoints?: boolean | null | undefined;
-              gitignore?: boolean | null | undefined;
-              other?: boolean | null | undefined;
+              approvals?:
+                'all' | 'popup' | 'sound' | 'none' | boolean | null | undefined;
+              questions?:
+                'all' | 'popup' | 'sound' | 'none' | boolean | null | undefined;
+              answers?:
+                'all' | 'popup' | 'sound' | 'none' | boolean | null | undefined;
+              budgets?:
+                'all' | 'popup' | 'sound' | 'none' | boolean | null | undefined;
+              problems?:
+                'all' | 'popup' | 'sound' | 'none' | boolean | null | undefined;
+              finished?:
+                'all' | 'popup' | 'sound' | 'none' | boolean | null | undefined;
+              checkpoints?:
+                'all' | 'popup' | 'sound' | 'none' | boolean | null | undefined;
+              gitignore?:
+                'all' | 'popup' | 'sound' | 'none' | boolean | null | undefined;
+              other?:
+                'all' | 'popup' | 'sound' | 'none' | boolean | null | undefined;
             }
           | null
           | undefined;
@@ -6002,7 +6022,7 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** What to tell you of without looking: what waits for you and what ended, of the kinds you want to hear of */
+  /** What to tell you of without looking: everything that waits for you and what ended; a kind on none is counted, not told */
   getNotifications(
     options: RequestOptions = {}
   ): Promise<GetNotificationsResponse> {

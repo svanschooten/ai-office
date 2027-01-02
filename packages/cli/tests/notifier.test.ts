@@ -97,6 +97,11 @@ describe('the text of a popup', () => {
     expect(mac[1]).not.toContain('$(id)');
     expect(mac[2]).toContain('$(id)');
   });
+
+  it('asks a Linux desktop to be silent without a sound', () => {
+    const [, args] = desktopCommand('linux', { text: 'x', sound: false });
+    expect(args).toContain('--hint=boolean:suppress-sound:true');
+  });
 });
 
 describe('telling', () => {

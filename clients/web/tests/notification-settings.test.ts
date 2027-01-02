@@ -6,7 +6,12 @@ import { ref } from 'vue';
 const query = (data: unknown) => ({ data: ref(data), error: ref(null) });
 vi.mock('@/api/queries', () => ({
   useNotifications: () =>
-    query({ kinds: { approvals: true, other: false }, ways: { popup: true, sound: false, title: true }, items: [] }),
+    query({
+      choices: { approvals: 'popup', other: 'none' },
+      kinds: { approvals: true, other: false },
+      ways: { popup: true, sound: false, title: true },
+      items: [],
+    }),
 }));
 vi.mock('@/components/settings/PhoneSwitch.vue', () => ({ default: { template: '<i />' } }));
 vi.mock('@/lib/notifications', () => ({ useToldByWorker: () => ref(false) }));
@@ -35,36 +40,47 @@ vi.mock('@/lib/notifier', async original => ({
   allowPopups: vi.fn(),
   readPopupState: vi.fn(),
   tell: told,
-  playSound: () => Promise.resolve({ ok: false, why: 'Click first' }),
 }));
 const { default: NotificationSettings } = await import('@/components/settings/NotificationSettings.vue');
 const show = () => mount(NotificationSettings, { global: { plugins: [VueQueryPlugin] } });
 
 beforeEach(() => void vi.clearAllMocks());
 
-it('switches one, and leaves the rest', async () => {
+const button = (view: ReturnType<typeof show>, kind: string, name: string) =>
+  view.get(`[role="group"][aria-label="${kind}"]`).findAll('button').find(b => b.text() === name)!;
+
+it('chooses for one kind, and leaves the rest', async () => {
   const view = show();
   expect(view.text()).toContain('A plan');
-  await view.findAll('input')[1]!.setValue(true);
+  expect(button(view, 'Approvals', 'Popup').attributes('aria-pressed')).toBe('true');
+  expect(button(view, 'Other', 'None').attributes('aria-pressed')).toBe('true');
+  await button(view, 'Other', 'Sound').trigger('click');
   await flushPromises();
-  expect(api.patchSettings).toHaveBeenCalledWith({ notifications: { kinds: { other: true } } });
+  expect(api.patchSettings).toHaveBeenCalledWith({ notifications: { kinds: { other: 'sound' } } });
+  expect(view.text()).not.toContain('How to tell you');
 });
 
 it('only shows them to who may not change settings', () => {
-  may.mockReturnValueOnce(false).mockReturnValue(false);
+  may.mockReturnValue(false);
   const view = show();
-  expect(view.findAll('input').every(i => i.attributes('disabled') !== undefined)).toBe(true);
+  expect(view.findAll('.segmented button').every(b => b.attributes('disabled') !== undefined)).toBe(true);
   expect(view.text()).toContain('admin scope');
   may.mockReturnValue(true);
 });
 
-it('tests a kind in the ways that are on, and a way by itself', async () => {
+it('tests a kind in the way chosen', async () => {
+  told.mockResolvedValue({ popup: { ok: true, how: 'shown' } });
   const view = show();
   await view.get('[aria-label="Test approvals"]').trigger('click');
   await flushPromises();
   expect(told).toHaveBeenCalledWith('Test: The plan waits', { popup: true, sound: false });
-  expect(view.text()).toContain('Told by: popup, title.');
-  await view.get('[aria-label="Test sound"]').trigger('click');
+  expect(view.text()).toContain('Told by: popup.');
+  told.mockClear().mockResolvedValue({ popup: { ok: false, why: 'Not allowed here' } });
+  await view.get('[aria-label="Test approvals"]').trigger('click');
   await flushPromises();
-  expect(view.text()).toContain('Click first');
+  expect(view.text()).toContain('Not allowed here');
+  told.mockClear();
+  await view.get('[aria-label="Test other"]').trigger('click');
+  expect(told).not.toHaveBeenCalled();
+  expect(view.text()).toContain('It still counts in the title');
 });

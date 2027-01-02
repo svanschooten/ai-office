@@ -55,7 +55,7 @@ export function notificationRoutes({ ceo, phones }: ApiDeps): Route[] {
       method: 'get',
       path: '/notifications',
       summary:
-        'What to tell you of without looking: what waits for you and what ended, of the kinds you want to hear of',
+        'What to tell you of without looking: everything that waits for you and what ended; a kind on none is counted, not told',
       tag: 'inbox',
       access: 'read',
       forProjects: 'filtered',

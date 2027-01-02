@@ -4,7 +4,7 @@
  * the clients only show it.
  */
 
-/** Each has a switch in the settings; `standard` is where that stands at first. */
+/** Each has a choice in the settings; `standard` is whether it is told at first. */
 export const NOTIFICATION_KINDS = {
   approvals: {
     standard: true,
@@ -46,7 +46,7 @@ export const NOTIFICATION_KINDS = {
   gitignore: {
     standard: false,
     description:
-      'A change to .gitignore by a team, as it hides files from the changes and the save points',
+      'A change to .gitignore by a team, as it hides files from the changes and the save points; none also leaves it out of the inbox',
     example: 'A .gitignore of Website changed',
   },
   other: {
@@ -62,19 +62,22 @@ export const NOTIFICATION_KINDS = {
 
 export type NotificationKind = keyof typeof NOTIFICATION_KINDS;
 
+/**
+ * The switches for every kind at once, from before 0.9.0. A kind without a
+ * choice of its own is told by these; `title` does nothing any more.
+ */
 export const NOTIFICATION_WAYS = {
   popup: {
     standard: true,
-    description: 'A notification of your computer, or of the terminal over SSH',
+    description: 'From before 0.9.0: a popup, for a kind without a choice',
   },
   sound: {
     standard: false,
-    description: 'A sound with it',
+    description: 'From before 0.9.0: a sound, for a kind without a choice',
   },
   title: {
     standard: true,
-    description:
-      'How many wait, in the title of the terminal or the browser tab',
+    description: 'From before 0.9.0: does nothing, the title always counts',
   },
 } as const satisfies Record<string, { standard: boolean; description: string }>;
 
@@ -85,6 +88,59 @@ const idsOf = <T extends string>(of: Record<T, unknown>) =>
 
 export const NOTIFICATION_KIND_IDS = idsOf(NOTIFICATION_KINDS);
 export const NOTIFICATION_WAY_IDS = idsOf(NOTIFICATION_WAYS);
+
+/**
+ * How you are told of a kind; `all` is a popup and a sound. One on `none` is
+ * still counted in the title.
+ */
+export const NOTIFICATION_CHOICES = ['all', 'popup', 'sound', 'none'] as const;
+
+export type NotificationChoice = (typeof NOTIFICATION_CHOICES)[number];
+
+/** As the settings have them; a switch is what an older version wrote. */
+export interface NotificationSettingsLike {
+  kinds: Partial<
+    Record<NotificationKind, NotificationChoice | boolean | undefined>
+  >;
+  ways: Record<'popup' | 'sound', boolean>;
+}
+
+export const popsUp = (choice: NotificationChoice) =>
+  choice === 'all' || choice === 'popup';
+export const sounds = (choice: NotificationChoice) =>
+  choice === 'all' || choice === 'sound';
+
+export function choiceOf(
+  kind: NotificationKind,
+  { kinds, ways }: NotificationSettingsLike
+): NotificationChoice {
+  const set = kinds[kind] ?? NOTIFICATION_KINDS[kind].standard;
+  if (typeof set === 'string') return set;
+  if (!set) return 'none';
+  if (ways.popup) return ways.sound ? 'all' : 'popup';
+  return ways.sound ? 'sound' : 'none';
+}
+
+/**
+ * What the office says of its settings. `kinds` and `ways` are for a client
+ * from before 0.9.0, which knows switches only.
+ */
+export function notificationChoices(settings: NotificationSettingsLike) {
+  const choices = Object.fromEntries(
+    NOTIFICATION_KIND_IDS.map(kind => [kind, choiceOf(kind, settings)])
+  ) as Record<NotificationKind, NotificationChoice>;
+  return {
+    choices,
+    kinds: Object.fromEntries(
+      NOTIFICATION_KIND_IDS.map(kind => [kind, choices[kind] !== 'none'])
+    ) as Record<NotificationKind, boolean>,
+    ways: {
+      popup: Object.values(choices).some(popsUp),
+      sound: Object.values(choices).some(sounds),
+      title: true,
+    },
+  };
+}
 
 /**
  * What a notice says when it is told: the project and what is asked, never
@@ -125,7 +181,7 @@ export function summarize(
   return more === 0 ? first.text : `${first.text}, and ${more} more`;
 }
 
-/** What there is to tell at one time, of the kinds that are switched on. */
+/** What waits at one time; `kinds` says which of them are not on none. */
 export interface NotificationView {
   kinds: Record<NotificationKind, boolean>;
   items: readonly Notification[];
@@ -140,11 +196,11 @@ export class NotificationNews {
   private last: { ids: Set<string>; kinds: NotificationView['kinds'] } | null =
     null;
 
-  of({ items }: NotificationView): Notification[] {
+  of({ items, kinds }: NotificationView): Notification[] {
     const { last } = this;
     if (last === null) return [];
     return items.filter(
-      ({ id, kind }) => !last.ids.has(id) && last.kinds[kind]
+      ({ id, kind }) => !last.ids.has(id) && last.kinds[kind] && kinds[kind]
     );
   }
 

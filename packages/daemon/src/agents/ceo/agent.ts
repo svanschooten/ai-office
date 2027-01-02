@@ -10,6 +10,7 @@
 import { Attachments, type ForModel } from '../../runtime/attachments';
 import { warningsFor, type SentWith, type Viewer } from './file-warnings';
 import type { Attachment } from '@svanschooten/ai-office-core/attachments';
+import { choiceOf } from '@svanschooten/ai-office-core/notifications';
 import { newId } from '@svanschooten/ai-office-core/ids';
 import {
   ConflictError,
@@ -666,7 +667,14 @@ export class CEOWorker extends BaseAgent {
     changed: readonly string[],
     { id, ignored }: SavePoint
   ): Promise<void> {
-    if (!this.globalConfig.notifications.kinds.gitignore) return;
+    const { notifications } = this.globalConfig;
+    // A switch that was on sends it, also where it leaves no way to be told
+    if (
+      notifications.kinds.gitignore !== true &&
+      choiceOf('gitignore', notifications) === 'none'
+    ) {
+      return;
+    }
     const name = this.office.getProject(projectId)?.name ?? projectId;
     const code = (text: string) => `\`${text.replace(/[`\n\r]/g, '')}\``;
     const files = changed.slice(0, 10).map(file => `- ${code(file)}`);
