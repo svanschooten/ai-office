@@ -223,7 +223,7 @@ function readBody(req: Request, res: Response): Promise<void> {
   });
 }
 
-/** Read a file, refused as soon as it is larger than `limit`. */
+/** Read a file; what is over `limit` is not kept, and the request is refused. */
 function readFile(req: Request, res: Response, limit: number): Promise<void> {
   // Not unpacked: a small body could hold a huge one
   const raw = express.raw({ limit, inflate: false, type: () => true });

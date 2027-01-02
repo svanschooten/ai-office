@@ -2291,6 +2291,9 @@ Options:
 Commands:
   list [project]         List them
   delete <id> [project]  Delete one from the project's folder
+
+Examples:
+  $ ai-office attachment list <project>
 ```
 
 ## ai-office attachment list

@@ -116,6 +116,7 @@ describe('the command set', () => {
       board: ['show'],
       task: ['list', 'show', 'cancel', 'accept-script'],
       file: ['list', 'show', 'download', 'open', 'reveal', 'editors'],
+      attachment: ['list', 'delete'],
       'save-point': ['list', 'diff', 'restore'],
       git: ['commit', 'list', 'push', 'sign-off'],
       checkpoint: [

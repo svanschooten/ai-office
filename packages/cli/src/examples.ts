@@ -64,6 +64,7 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office job start "Sum up the issues of this week" --connection github --no-web',
   ],
   'job list': ['ai-office job list'],
+  attachment: ['ai-office attachment list <project>'],
   'attachment list': ['ai-office attachment list <project>'],
   'attachment delete': ['ai-office attachment delete <file id> <project>'],
   'job continue': [

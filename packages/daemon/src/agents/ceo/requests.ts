@@ -138,7 +138,8 @@ export class CeoRequests {
               return reply.result;
             }
           }
-          const asked = withImages(ask, files.images);
+          const asked =
+            files.images.length === 0 ? [ask] : withImages(ask, files.images);
           const response = await agent.generate(asked, {
             maxSteps: 1,
             onStepFinish: meter.onStepFinish,

@@ -232,7 +232,7 @@ export class Attachments {
 
   async remove(projectId: string, id: string): Promise<void> {
     const file = await this.repository.get(id);
-    if (file === undefined || file.projectId !== projectId) {
+    if (file?.projectId !== projectId) {
       throw new NotFoundError('File', id);
     }
     this.unplace(file);
@@ -415,7 +415,9 @@ export class Attachments {
         }
         name = `${stem}-${i}${ext}`;
         copyName =
-          copyName && `${stem}-${i}.small${path.extname(file.copyName!)}`;
+          file.copyName === undefined
+            ? undefined
+            : `${stem}-${i}.small${path.extname(file.copyName)}`;
       }
       // `wx`: never through a link, nor over a file
       const put = (from: string, to: string) =>

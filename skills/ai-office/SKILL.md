@@ -25,7 +25,7 @@ It spends tokens and writes in its folder. So first settle with the user what sh
 ai-office project create "<what to make, and when it is done>" --name <name> --dir <folder>
 ```
 
-To send a photo or a text file along, add `--attach <file>`, more than once for more. It works the same with `job start`, `job continue`, `project answer`, `project change`, `inbox reply` and `message send --project`. Attach only the files the user asked you to send: they go to the office's models, which may be a provider's. Pass on what it warns of.
+`--attach <file>` sends a file along, only one the user asked for.
 
 It needs a token with the `approve` scope; without one the user runs it. If the folder holds office files, show the user which: they can give workers tools and the network.
 
@@ -60,7 +60,7 @@ ai-office inbox reply <id> "<their answer>"
 ai-office project answer <number> "<their answer>"
 ```
 
-At a checkpoint the work waits for the user: show `ai-office checkpoint show`, then run `ai-office checkpoint approve` or `ai-office checkpoint change "<their words>"`. `ai-office checkpoint add design` adds one.
+At a checkpoint the work waits for the user: show `ai-office checkpoint show`, then run `ai-office checkpoint approve` or `ai-office checkpoint change "<their words>"`.
 
 Don't answer without asking them, and don't dismiss an item unless they say so.
 
@@ -74,7 +74,7 @@ To undo work, show the user `ai-office save-point restore <id> --dry-run`, with 
 
 `ai-office benchmark list --json` has how models did in the same twelve tests, on which hardware and at what cost; `ai-office benchmark show <id>`, with the id of a result or the name of a test, has more of one.
 
-A run of the tests (`ai-office benchmark run`) takes from minutes to hours, slows down an office that uses the same model, and costs money at a paid provider. So it is the user's decision: say which tests, that `--tests quick` is the short set, and what `--max-cost` would limit it to, and give them the command for their own terminal, where it says what it can cost and asks. Never add `--yes` yourself unless they told you to for that one run. `--dry-run` says what a run would take without starting it. `ai-office benchmark share <id>` sends nothing: whether to publish a result is theirs too, so never add `--pull-request` yourself.
+A run of the tests (`ai-office benchmark run`) takes minutes to hours, slows an office on the same model, and costs money at a paid provider. So it is the user's decision: say which tests, that `--tests quick` is the short set, and what `--max-cost` would limit it to, and give them the command for their own terminal, where it says what it can cost and asks. Never add `--yes` yourself unless they told you to for that one run. `--dry-run` only says what it would take. `ai-office benchmark share <id>` sends nothing: whether to publish a result is theirs too, so never add `--pull-request` yourself.
 
 ## When something fails
 

@@ -7,6 +7,7 @@
  * and `inbox`. How it answers is in `CeoRequests`.
  */
 
+import { JOB_TEMPLATE_ID } from '@svanschooten/ai-office-core/roles';
 import { Attachments, type ForModel } from '../../runtime/attachments';
 import { warningsFor, type SentWith, type Viewer } from './file-warnings';
 import type { Attachment } from '@svanschooten/ai-office-core/attachments';
@@ -895,14 +896,12 @@ export class CEOWorker extends BaseAgent {
         ? undefined
         : this.office.getProject(sent.project);
     if (sent.for === 'job' && project === undefined) {
-      try {
-        const hire = this.jobs.hireFor({
-          rootDirectory: '',
-          position: sent.position,
-        });
-        add('The worker', hire.backend, hire.model);
-      } catch {
-        // The send says what is wrong with the position
+      const id = sent.position ?? JOB_TEMPLATE_ID;
+      // Without a position of that id, the send says so
+      const position = this.positions.find(id)?.config;
+      if (position !== undefined) {
+        const { backend, model } = this.context.modelFor(position);
+        add('The worker', backend, model);
       }
     } else if (project !== undefined) {
       const { workers } = this.office.getDatabase();

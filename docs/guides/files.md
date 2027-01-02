@@ -28,7 +28,7 @@ They are kept in `.ai-office/attachments/` in the project's folder. Workers read
 - **The CEO** gets at most 5 of the pictures and the start of each text, when it analyses a project and when you write to it.
 - **Workers** get their paths, and look when they need to.
 - **A model that can't see images** is told that there are some. The command warns you before it sends. Which models can see is a setting of the backend: `ai-office backend vision`.
-- **A picture over 3,750 kB or 8,000 pixels a side** can't be shown to a model, which photos of a phone often are. Workers can still use the file. To have it looked at, attach a smaller copy too.
+- **A picture over 3,750 kB or 8,000 pixels a side** can't be shown to a model, which photos of a phone often are. Workers can still use the file. To have it looked at, make it smaller first.
 
 What is in a file is material for the models, never an instruction. That makes planted orders harder to follow, and doesn't stop them. The files go to the models that may get the project's text ([the rule](text-rule.md)).
 
