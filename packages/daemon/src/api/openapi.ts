@@ -111,6 +111,18 @@ function operation(spec: Route, components: Json): Json {
     tags: [spec.tag],
     security: securityFor(spec),
     ...(found.length === 0 ? {} : { parameters: found }),
+    ...(spec.raw === undefined
+      ? {}
+      : {
+          requestBody: {
+            required: true,
+            content: {
+              'application/octet-stream': {
+                schema: { type: 'string', format: 'binary' },
+              },
+            },
+          },
+        }),
     ...(spec.body === undefined
       ? {}
       : {

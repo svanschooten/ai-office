@@ -502,6 +502,7 @@ export function createOffice(
     scheduler,
     deniedRoots,
     savePointsDir: path.join(paths.home, 'save-points'),
+    uploadsDir: path.join(paths.home, 'uploads'),
   });
 
   const phones = new Phones({
@@ -915,6 +916,7 @@ export function createOffice(
       ['stop making backups', () => dailyBackups.close()],
       ['stop starting routines', () => ceo.routines.close()],
       ['stop telling phones', () => phones.close()],
+      ['stop clearing uploads', () => ceo.attachments?.close()],
       ['stop watching the settings', () => reloader.close()],
       ['stop watching the positions', () => templates.close()],
       ['stop watching the playbooks', () => playbooks.close()],
@@ -1075,6 +1077,7 @@ export function createOffice(
       started = true;
       await askToFollow();
       await connections.calls.tidy();
+      await ceo.attachments?.start();
       // What runs now is what is saved: a pending restart is done
       await closeNotices('restartSettings');
       await closeNotices('refusedSettings');

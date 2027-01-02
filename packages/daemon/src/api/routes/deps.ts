@@ -29,6 +29,9 @@ import type { CEOState } from '../../agents/ceo/agent';
 import type { Reloaded } from '../../agents/ceo/reload-worker';
 import type { Backups } from '../../runtime/backup/backups';
 import type { Office } from '../../agents/office';
+import type { Attachment } from '@svanschooten/ai-office-core/attachments';
+import type { Attachments } from '../../runtime/attachments';
+import type { SentWith } from '../../agents/ceo/file-warnings';
 import type { BackendService } from '../../runtime/backends/backend-service';
 import type { BackendUse } from '../../runtime/backend-users';
 import type { BudgetService } from '../../runtime/budget-service';
@@ -56,6 +59,10 @@ import type { EventStreams } from '../stream/hub';
 /** What the API asks of the CEO. */
 export interface CeoApi {
   projects: ProjectService;
+  /** Behind `/uploads` and `files`. */
+  attachments?: Attachments | undefined;
+  /** What to know of an uploaded file before it is sent. */
+  fileWarnings?(file: Attachment, sent: SentWith): Promise<string[]>;
   /** Behind `/jobs`. */
   jobs: JobService;
   /** Behind `/routines`. */

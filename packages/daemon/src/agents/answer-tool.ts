@@ -1,3 +1,4 @@
+import type { ShownImage } from '../runtime/attachments';
 import type { Agent } from '@mastra/core/agent';
 import { createTool } from '@mastra/core/tools';
 import type { z } from 'zod';
@@ -33,6 +34,24 @@ export interface ToolAnswer<T> {
   text: string;
 }
 
+/** A question with the pictures that go with it. */
+export function withImages(text: string, images: readonly ShownImage[] = []) {
+  if (images.length === 0) return text;
+  return [
+    {
+      role: 'user' as const,
+      content: [
+        { type: 'text' as const, text },
+        ...images.map(({ data, mediaType }) => ({
+          type: 'file' as const,
+          data,
+          mediaType,
+        })),
+      ],
+    },
+  ];
+}
+
 /** Whether a model on this backend type hands in its answers with a tool. */
 export function answersByTool(backendType: string | null): boolean {
   return backendType === 'openai-compatible' || backendType === 'ollama';
@@ -57,6 +76,7 @@ export async function answerByTool<T>(
     /** Waits for the backend's rate limits before another request. */
     beforeStep: BeforeStep;
     maxOutputTokens?: number | undefined;
+    images?: readonly ShownImage[] | undefined;
   }
 ): Promise<ToolAnswer<T> | undefined> {
   let given: { answer: T } | undefined;
@@ -73,7 +93,8 @@ export async function answerByTool<T>(
   };
   let result: ToolAnswer<T>['result'];
   try {
-    result = await agent.generate(`${prompt}\n\n${tool.prompt}`, {
+    const asked = withImages(`${prompt}\n\n${tool.prompt}`, call.images);
+    result = await agent.generate(asked, {
       toolsets: { answer: looseSchemas(tools, call.backendType ?? '') },
       maxSteps: MAX_STEPS,
       stopWhen: () => given !== undefined,

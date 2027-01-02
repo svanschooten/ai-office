@@ -87,6 +87,10 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
       const { state } = this.ctx.office.getDatabase();
       await state.set(hireKey(project.id), JSON.stringify(hire));
       try {
+        const note = await params.attach?.(project.id, root);
+        if (note !== undefined) {
+          project.description = `${description}\n\n${note}`;
+        }
         await this.projects.addProject(project);
         await this.projects.giveOutside(project.id, params);
         await this.begin(project);

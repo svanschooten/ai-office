@@ -39,6 +39,8 @@ export interface RouteContext<P, Q, B> {
   params: P;
   query: Q;
   body: B;
+  /** The file, on a route with `raw`; else empty. */
+  file: Buffer;
   /** Who is calling; on a public route there is nobody. */
   principal: Principal;
   /** What a route needs to check credentials itself. */
@@ -88,6 +90,11 @@ export interface RouteSpec<
   params?: P;
   query?: Q;
   body?: B;
+  /**
+   * The body is a file, sent as `application/octet-stream` of at most
+   * `maxBytes`: the handler gets it as `file`.
+   */
+  raw?: { maxBytes: number };
   /** What is answered; fields it doesn't name are never sent. */
   response: z.ZodType;
   /** The status of a success; 200 unless said otherwise. */
@@ -216,6 +223,18 @@ function readBody(req: Request, res: Response): Promise<void> {
   });
 }
 
+/** Read a file, refused as soon as it is larger than `limit`. */
+function readFile(req: Request, res: Response, limit: number): Promise<void> {
+  // Not unpacked: a small body could hold a huge one
+  const raw = express.raw({ limit, inflate: false, type: () => true });
+  return new Promise((resolve, reject) => {
+    raw(req, res, (error?: unknown) => {
+      if (error === undefined) resolve();
+      else reject(error as Error);
+    });
+  });
+}
+
 /** Who may not call a route is turned away before anything is read. */
 const NOBODY: Principal = {
   tokenId: '',
@@ -305,17 +324,21 @@ function handlerFor(
     }
     requireScope(spec.access, principal);
     // A body that isn't JSON would otherwise be ignored without a word
-    if (hasBody(req) && typeof req.is('application/json') !== 'string') {
+    const wanted =
+      spec.raw === undefined ? 'application/json' : 'application/octet-stream';
+    if (hasBody(req) && typeof req.is(wanted) !== 'string') {
       throw new ApiError(
         'unsupported_media_type',
-        'Request bodies must be application/json'
+        `Request bodies must be ${wanted}`
       );
     }
-    await readBody(req, res);
+    // A file is read last, once the caller may send it for this project
+    if (spec.raw === undefined) await readBody(req, res);
     const context = {
       params: parse(params, req.params, 'params') as NoFields,
       query: parse(query, given, 'query') as never,
       body: undefined as never,
+      file: Buffer.alloc(0) as Buffer,
       principal,
       request,
       setHeader: (name: string, value: string) => {
@@ -325,7 +348,9 @@ function handlerFor(
         seen.principal = caller;
       },
     };
-    if (spec.body !== undefined) {
+    if (spec.raw !== undefined) {
+      // Below, after the project is checked
+    } else if (spec.body !== undefined) {
       context.body = parse(spec.body, req.body ?? {}, 'body') as never;
     } else if (req.body !== undefined) {
       parse(z.strictObject({}), req.body, 'body');
@@ -341,6 +366,11 @@ function handlerFor(
         : undefined;
     seen.projectId ??= project;
     requireProjectAccess(spec, principal, project);
+    if (spec.raw !== undefined) {
+      await readFile(req, res, spec.raw.maxBytes);
+      const body: unknown = req.body;
+      if (Buffer.isBuffer(body)) context.file = body;
+    }
 
     /** The resource's version as it is now. */
     const current = async (): Promise<string | undefined> => {

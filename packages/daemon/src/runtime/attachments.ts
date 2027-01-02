@@ -93,6 +93,7 @@ export class Attachments {
   /** Being sent right now, so that no second send takes them. */
   private readonly sending = new Set<string>();
   private folders = Promise.resolve<unknown>(undefined);
+  private sweeping: NodeJS.Timeout | undefined;
 
   constructor(
     private readonly repository: AttachmentRepository,
@@ -241,9 +242,30 @@ export class Attachments {
   /** Delete what a project was sent, with it. */
   async forgetProject(projectId: string): Promise<void> {
     for (const file of await this.repository.ofProject(projectId)) {
+      // A send that failed takes its own out, and they can be sent anew
+      if (this.sending.has(file.id)) continue;
       this.unplace(file);
       await this.repository.delete(file.id);
     }
+  }
+
+  /** Clear away what is a day old, now and every hour. */
+  async start(): Promise<void> {
+    await this.sweep();
+    this.sweeping = setInterval(
+      () => {
+        this.sweep().catch((error: unknown) =>
+          Logger.warn('Could not clear away old uploads', {
+            code: (error as NodeJS.ErrnoException).code,
+          })
+        );
+      },
+      60 * 60 * 1000
+    ).unref();
+  }
+
+  close(): void {
+    clearInterval(this.sweeping);
   }
 
   /** Delete what was never sent, after a day. */
@@ -371,6 +393,11 @@ export class Attachments {
     root: string
   ): Promise<StoredAttachment> {
     const placed = this.folders.then(async () => {
+      if (
+        fs.statSync(root, { throwIfNoEntry: false })?.isDirectory() !== true
+      ) {
+        throw new ConflictError(`The project's folder ${root} isn't there`);
+      }
       const folder = attachmentsFolder(root, true)!;
       // Names that differ in capitals are one file on Windows and macOS
       const taken = new Set(

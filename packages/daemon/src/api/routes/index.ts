@@ -1,4 +1,5 @@
 import type { Route } from '../route';
+import { attachmentRoutes } from './attachments';
 import { authRoutes } from './auth';
 import { backupRoutes } from './backups';
 import { benchmarkComparisonRoutes } from './benchmark-comparisons';
@@ -44,6 +45,7 @@ export function apiRoutes(
     ...authRoutes(deps),
     ...eventRoutes(deps),
     ...projectRoutes(deps),
+    ...attachmentRoutes(deps),
     ...jobRoutes(deps),
     ...routineRoutes(deps),
     ...connectionRoutes(deps),

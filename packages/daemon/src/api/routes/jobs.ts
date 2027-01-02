@@ -12,6 +12,9 @@ import {
   requireProject,
   safeRoot,
   hearUser,
+  Files,
+  withFiles,
+  withNote,
 } from './common';
 import type { ApiDeps } from './deps';
 import { outside } from './grants';
@@ -44,6 +47,8 @@ const StartBody = z.strictObject({
   acceptOfficeFiles: z.boolean().optional(),
   /** Leave out what the office remembers of you. */
   withoutMemory: z.boolean().optional(),
+  /** Uploaded photos and files to send with it. */
+  files: Files,
 });
 
 const ContinueBody = z.strictObject({
@@ -51,6 +56,7 @@ const ContinueBody = z.strictObject({
   note: z.string().trim().min(1).optional(),
   /** What it may use on top of what it did. */
   more: JobBudget.optional(),
+  files: Files,
 });
 
 export function jobRoutes(deps: ApiDeps): Route[] {
@@ -65,11 +71,14 @@ export function jobRoutes(deps: ApiDeps): Route[] {
       body: StartBody,
       status: 201,
       response: ProjectResource,
-      handler: ({ body }) =>
-        jobs.start({
-          ...body,
-          rootDirectory: safeRoot(deps, body.rootDirectory),
-        }),
+      handler: ({ body: { files, ...body }, principal }) =>
+        withFiles(deps, principal, files, attach =>
+          jobs.start({
+            ...body,
+            rootDirectory: safeRoot(deps, body.rootDirectory),
+            attach,
+          })
+        ),
     }),
     route({
       method: 'post',
@@ -82,8 +91,17 @@ export function jobRoutes(deps: ApiDeps): Route[] {
       body: ContinueBody,
       response: ProjectResource,
       handler: async ({ params, body, principal }) => {
-        requireProject(deps, params.id);
-        const project = await jobs.goOn(params.id, body);
+        const found = requireProject(deps, params.id);
+        const project = await withFiles(
+          deps,
+          principal,
+          body.files,
+          async attach =>
+            jobs.goOn(params.id, {
+              more: body.more,
+              note: await withNote(body.note, attach, found),
+            })
+        );
         await hearUser(deps, principal, params.id, body.note);
         return project;
       },

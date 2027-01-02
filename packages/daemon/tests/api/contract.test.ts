@@ -99,6 +99,8 @@ describe('API contract', () => {
       'filtered get /ws',
       'unrestricted delete /auth/session',
       'unrestricted delete /notifications/phone',
+      // Only the caller's own files that weren't sent
+      'unrestricted delete /uploads/:id',
       'unrestricted get /notifications/phone',
       'unrestricted get /office/execution',
       'unrestricted get /openapi.json',
@@ -107,6 +109,7 @@ describe('API contract', () => {
       'unrestricted post /desktop/proof',
       'unrestricted post /notifications/phone/test',
       'unrestricted put /notifications/phone',
+      'unrestricted put /uploads/:id/copy',
     ]);
   });
 

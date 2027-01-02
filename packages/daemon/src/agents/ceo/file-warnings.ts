@@ -1,0 +1,37 @@
+/** What the user should know of a file before it is sent. */
+import {
+  fitsModels,
+  MAX_SHOWN_BYTES,
+  MAX_SHOWN_PIXELS,
+  type Attachment,
+} from '@svanschooten/ai-office-core/attachments';
+
+/** What an uploaded file will be sent with. */
+export interface SentWith {
+  for: 'project' | 'job' | 'change' | 'answer' | 'message';
+  project?: string | undefined;
+  /** Of a new small job. */
+  position?: string | undefined;
+}
+
+/** A model, and whether it can see images. */
+export interface Viewer {
+  who: string;
+  model: string;
+  sees: boolean;
+}
+
+export function warningsFor(file: Attachment, viewers: Viewer[]): string[] {
+  if (!file.type.startsWith('image/')) return [];
+  if (!fitsModels(file)) {
+    return [
+      `${file.name} is too large to be shown to a model (over ${MAX_SHOWN_BYTES / 1024} kB, or ${MAX_SHOWN_PIXELS} pixels a side). Workers can use the file, but not look at it. Attach a smaller copy too if they should see it.`,
+    ];
+  }
+  return viewers
+    .filter(viewer => !viewer.sees)
+    .map(
+      viewer =>
+        `${viewer.who} (${viewer.model}) can't see images, so doesn't see ${file.name}.`
+    );
+}

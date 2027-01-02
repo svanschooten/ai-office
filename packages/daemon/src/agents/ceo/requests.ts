@@ -2,6 +2,7 @@
  * What workers and the user send the CEO: requests, which its model answers,
  * and the project managers' reports, which are recorded.
  */
+import type { ForModel } from '../../runtime/attachments';
 import type { Agent } from '@mastra/core/agent';
 import { z } from 'zod';
 import type { EventSink } from '@svanschooten/ai-office-core/events';
@@ -17,7 +18,7 @@ import { isProjectManager } from '@svanschooten/ai-office-core/roles';
 import type { TaskBoard } from '@svanschooten/ai-office-core/tasks';
 import type { Project, ProjectId } from '@svanschooten/ai-office-core/types';
 import { InvalidOutputError } from '../../runtime/model-call';
-import { answerByTool, answersByTool } from '../answer-tool';
+import { answerByTool, answersByTool, withImages } from '../answer-tool';
 import type { BeforeStep, CallMeter, ModelCallOptions } from '../base-agent';
 import type { Office } from '../office';
 import {
@@ -51,6 +52,8 @@ export interface RequestsDeps {
   /** Whether the CEO's model may get the text of a project. */
   mayAnswer: (projectId: ProjectId) => boolean;
   beforeStep: BeforeStep;
+  /** What the CEO is given of files sent with a message. */
+  files: (projectId: ProjectId, ids: string[]) => Promise<ForModel>;
 }
 
 export class CeoRequests {
@@ -97,7 +100,14 @@ export class CeoRequests {
         : this.deps.office.getProject(projectId);
     const byUser = request.from === 'user';
     const context = await this.progressFor(project, byUser);
+    // Only those of this message
+    const ids = request.metadata?.['files'];
+    const files =
+      byUser && projectId !== undefined && Array.isArray(ids)
+        ? await this.deps.files(projectId, ids as string[])
+        : { text: '', images: [] };
     const prompt =
+      (files.text === '' ? '' : `${files.text}\n\n`) +
       `${byUser ? 'The user' : request.from} asks you (${request.intent}):\n\n${request.markdown}\n\n` +
       `${context}\n\nAnswer briefly and concretely.` +
       (byUser
@@ -120,6 +130,7 @@ export class CeoRequests {
               backendType: type,
               meter,
               beforeStep: this.deps.beforeStep,
+              images: files.images,
             });
             if (reply !== undefined) {
               byTool = true;
@@ -127,7 +138,8 @@ export class CeoRequests {
               return reply.result;
             }
           }
-          const response = await agent.generate([ask], {
+          const asked = withImages(ask, files.images);
+          const response = await agent.generate(asked, {
             maxSteps: 1,
             onStepFinish: meter.onStepFinish,
             abortSignal: meter.signal,

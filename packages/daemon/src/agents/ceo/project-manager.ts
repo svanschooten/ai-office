@@ -1,3 +1,4 @@
+import type { ForModel } from '../../runtime/attachments';
 import { fenced } from '@svanschooten/ai-office-core/checks';
 import { NO_MODEL } from '@svanschooten/ai-office-core/config/model-choice';
 import { newId } from '@svanschooten/ai-office-core/ids';
@@ -29,7 +30,7 @@ import type { TeamSlot } from '@svanschooten/ai-office-core/team-proposal';
 import type { MessageRenderer } from '@svanschooten/ai-office-core/message-templates';
 import { builtinMessageTemplates } from '@svanschooten/ai-office-core/config/message-templates';
 import { ProjectAnalysis, ProjectAnalysisSchema } from './types';
-import { answerByTool, answersByTool } from '../answer-tool';
+import { answerByTool, answersByTool, withImages } from '../answer-tool';
 import { analysisIn, SUBMIT_ANALYSIS } from './submit-analysis';
 import {
   AIOfficeError,
@@ -148,7 +149,14 @@ Status: {{status}}
     private memoryFor: (project: Project) => Promise<string> = async () => '',
     /** Whether the CEO may say that one worker can do a project. */
     private mayBeJob: (projectId: ProjectId) => Promise<boolean> = async () =>
-      false
+      false,
+    /** What the CEO is given of the files the user sent with a project. */
+    private filesFor: (
+      projectId: ProjectId
+    ) => Promise<ForModel> = async () => ({
+      text: '',
+      images: [],
+    })
   ) {}
 
   public async handleAnalyzeProject(projectId: ProjectId): Promise<void> {
@@ -329,6 +337,10 @@ ${
         ? undefined
         : this.office.getProject(projectId)?.rootDirectory;
     const positionsInfo = this.getAvailablePositionsInfo(root);
+    const files =
+      projectId === undefined
+        ? { text: '', images: [] }
+        : await this.filesFor(projectId);
     const systemInstruction = `Available positions you can use for the team:\n${positionsInfo}\n\nPlease ensure the "position_id" in "team_composition" matches one of the available position IDs. ${this.teamRules()}`;
 
     const type = this.getBackendType();
@@ -347,14 +359,19 @@ ${
             feedback === undefined
               ? ''
               : `\n\nYour previous proposal was invalid. Feedback: ${feedback}. Please try again.`;
-          const request = `${systemInstruction}\n\n${prompt}${retry}`;
+          const request = `${systemInstruction}\n\n${prompt}${files.text === '' ? '' : `\n\n${files.text}`}${retry}`;
           taken = {};
           if (local) {
             const answer = await answerByTool(
               mastraAgent,
               request,
               SUBMIT_ANALYSIS,
-              { backendType: type, meter, beforeStep: this.beforeStep }
+              {
+                backendType: type,
+                meter,
+                beforeStep: this.beforeStep,
+                images: files.images,
+              }
             );
             if (answer !== undefined) {
               taken =
@@ -368,7 +385,8 @@ ${
               return answer.result;
             }
           }
-          const result = await mastraAgent.generate(request, {
+          const asked = withImages(request, files.images);
+          const result = await mastraAgent.generate(asked, {
             abortSignal: meter.signal,
             onStepFinish: meter.onStepFinish,
             prepareStep: this.beforeStep,
