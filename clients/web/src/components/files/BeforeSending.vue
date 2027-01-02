@@ -5,7 +5,7 @@
  */
 import { useQuery } from '@tanstack/vue-query';
 import { computed } from 'vue';
-import { api } from '@/api/client';
+import { api, describeError } from '@/api/client';
 import { holding, type SentWith, type Tray } from '@/lib/attachments';
 
 const props = defineProps<{ tray: Tray; sent: SentWith }>();
@@ -16,13 +16,15 @@ const failed = computed(() => props.tray.items.some(item => item.status === 'fai
 const viewers = useQuery({
   queryKey: computed(() => ['upload-models', { ...props.sent }]),
   queryFn: ({ signal }) => {
-    const { for: as, project, position, backend, model } = props.sent;
+    const { for: as, project, position, backend, model, to, intent } = props.sent;
     return api.getUploadsModels(
       {
         for: as,
         ...(project === undefined ? {} : { project }),
         ...(position ? { position } : {}),
         ...(backend && model ? { backend, model } : {}),
+        ...(to === undefined ? {} : { to }),
+        ...(intent === undefined ? {} : { intent }),
       },
       { signal }
     );
@@ -36,6 +38,7 @@ const names = (list: readonly { who: string; model: string }[]) => list.map(m =>
 <template>
   <div class="before muted">
     <p v-if="models.length">Goes to: {{ names(models) }}.</p>
+    <p v-if="viewers.error.value" class="warning" role="alert">{{ describeError(viewers.error.value) }}</p>
     <p v-if="blind.length" class="warning" role="alert">
       {{ names(blind) }} can't see images, so won't see {{ pictures === 1 ? 'the picture' : 'the pictures' }}.
     </p>

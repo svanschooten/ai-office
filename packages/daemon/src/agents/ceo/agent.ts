@@ -31,7 +31,10 @@ import {
   InboxMessage,
 } from '@svanschooten/ai-office-core/message-bus';
 import { BaseAgent } from '../base-agent';
-import { type StoredMessage } from '@svanschooten/ai-office-core/message';
+import {
+  defaultLane,
+  type StoredMessage,
+} from '@svanschooten/ai-office-core/message';
 import { allDone, runStopSteps } from '../../runtime/stop-steps';
 import { Scheduler, SchedulerSnapshot } from '../../runtime/scheduler';
 import {
@@ -878,6 +881,11 @@ export class CEOWorker extends BaseAgent {
     return warningsFor(file, await this.fileViewers(sent));
   }
 
+  /** Who a message of the user's to `to` would reach; throws for nobody. */
+  private async recipientsOf(to: string): Promise<Address[]> {
+    return (await this.messageBus.resolve?.(to as Address, 'user')) ?? [];
+  }
+
   /** The models that get what is sent with `sent`. */
   async fileViewers(sent: SentWith): Promise<Viewer[]> {
     const viewers: Viewer[] = [];
@@ -893,6 +901,28 @@ export class CEOWorker extends BaseAgent {
         // Its backend is gone, which the send says
       }
     };
+    if (sent.for === 'message' && sent.to !== undefined) {
+      for (const recipient of await this.recipientsOf(sent.to)) {
+        if (recipient === 'ceo') {
+          // A note is only recorded, and a project can keep its text from it
+          const answers = defaultLane(sent.intent ?? 'inform') === 'task';
+          const may =
+            sent.project === undefined ||
+            this.context.ceoMayRead(sent.project as ProjectId);
+          if (answers && may) {
+            add('The CEO', this.config.backend, this.config.model);
+          }
+          continue;
+        }
+        const id = recipient.slice('worker:'.length);
+        const worker = await this.office.getDatabase().workers.get(id);
+        if (worker !== undefined) {
+          const { name, backend, model } = worker.config;
+          add(name, backend, model);
+        }
+      }
+      return viewers;
+    }
     // A change is planned by the CEO first
     const toCeo = ['project', 'message', 'change'].includes(sent.for);
     if (toCeo) {

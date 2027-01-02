@@ -6,10 +6,16 @@ import {
   type Attachment,
 } from '@svanschooten/ai-office-core/attachments';
 
+import type { MessageIntent } from '@svanschooten/ai-office-core/message';
+
 /** What an uploaded file will be sent with. */
 export interface SentWith {
   for: 'project' | 'job' | 'change' | 'answer' | 'message';
   project?: string | undefined;
+  /** Of a message: who it goes to, as an address. */
+  to?: string | undefined;
+  /** Of a message, `inform` when left out: the CEO's model gets what asks. */
+  intent?: MessageIntent | undefined;
   /** Of a new small job. */
   position?: string | undefined;
   /** What was chosen for a new small job instead of its position's. */

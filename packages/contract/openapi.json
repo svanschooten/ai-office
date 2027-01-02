@@ -4977,6 +4977,29 @@
               "type": "string",
               "minLength": 1
             }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(ceo|(project|worker|position|pm):.+)$"
+            }
+          },
+          {
+            "name": "intent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "inform",
+                "request",
+                "delegate",
+                "response"
+              ]
+            }
           }
         ],
         "requestBody": {
@@ -5310,6 +5333,29 @@
             "schema": {
               "type": "string",
               "minLength": 1
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(ceo|(project|worker|position|pm):.+)$"
+            }
+          },
+          {
+            "name": "intent",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "inform",
+                "request",
+                "delegate",
+                "response"
+              ]
             }
           }
         ],
