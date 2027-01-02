@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import * as fs from 'fs';
 import type { AddressInfo } from 'net';
 import type { Server } from 'http';
 import * as http from 'http';
@@ -204,7 +205,8 @@ describe('HttpServer', () => {
     expect(mockCEOWorker.projects.submitProject).toHaveBeenCalledWith({
       description: 'test',
       name: undefined,
-      rootDirectory: '/tmp',
+      // On a Mac a link
+      rootDirectory: fs.realpathSync('/tmp'),
     });
   });
 

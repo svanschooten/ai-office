@@ -52,6 +52,7 @@ describe('a benchmark that the daemon runs', () => {
       'run',
       '--background',
       ...ONE_MODEL,
+      ...['--tests', 'haiku'],
     ]);
     expect(again.err).toContain('running already');
 
@@ -97,7 +98,11 @@ describe('a benchmark that the daemon runs', () => {
     ]);
     expect(refused.err).toContain('has no backend \\"nowhere\\"');
 
-    await run('--base', '--backend', 'lmstudio', '--model', 'other');
+    // The haiku needs no containers, which a Mac in CI has none of
+    await run(
+      ...['--base', '--backend', 'lmstudio', '--model', 'other'],
+      ...['--tests', 'haiku']
+    );
     const { failed } = await until(runs => !runs.starting);
     expect(failed).toContain('The server has no model "other"');
   });

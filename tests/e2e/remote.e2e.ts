@@ -256,7 +256,11 @@ describe('the CLI against a remote office', () => {
     expect(await cli('benchmark', 'stop')).toBeNull();
     // What only the office's machine can tell
     expect(
-      await cli('benchmark', 'run', '--background', '--dry-run')
+      await cli(
+        ...['benchmark', 'run', '--background', '--dry-run'],
+        // No containers, which a Mac in CI has none of
+        ...['--tests', 'haiku']
+      )
     ).toMatchObject({ what: expect.stringContaining('Your own office') });
     const lesson = async (...args: string[]) =>
       ((await cli('lesson', ...args)) as { id: string }).id;
@@ -394,11 +398,11 @@ describe('the CLI against a remote office', () => {
       note(phone);
       expect((await office.runCli(phone, laptop, remote)).code).toBe(3);
     }
-    // It says so when there is no terminal to show it
+    // It says so when there is no terminal to show it; a Mac needs none
     const test = ['notifications', 'test', 'approvals'];
     note(test);
     const tested = await office.runCli(test, laptop, remote);
-    expect(tested.code, tested.err).toBe(1);
+    expect(tested.code, tested.err).toBe(process.platform === 'darwin' ? 0 : 1);
 
     const messages = await cli<{ id: string }[]>('message', 'list', '--to', pm);
     await cli('message', 'show', messages[0]!.id);

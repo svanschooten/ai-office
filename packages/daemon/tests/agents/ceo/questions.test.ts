@@ -15,6 +15,7 @@ import {
 import { createOffice, OfficeApp } from '../../../src/composition';
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { ExecutionService } from '../../../src/runtime/execution/service';
+import { aboutTheDisk } from '../../../../../tests/helpers/disk';
 import { stubEmbedder } from '../../../../../tests/helpers/office';
 import { eventually } from '../../../../../tests/helpers/eventually';
 import {
@@ -137,7 +138,9 @@ describe('questions of the analysis', { timeout: 20_000 }, () => {
   it('lets the user answer or dismiss what is unclear, outside the inbox', async () => {
     const id = await submit();
     const inbox = async () =>
-      (await app.ceo.inbox.listInbox()).map(i => i.text);
+      (await app.ceo.inbox.listInbox())
+        .map(i => i.text)
+        .filter(text => !aboutTheDisk(text));
     expect(await inbox()).toEqual([
       expect.stringContaining('It has 4 open questions'),
     ]);

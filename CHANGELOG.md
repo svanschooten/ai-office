@@ -28,6 +28,7 @@
 
 ### Fixed
 
+- **On a Mac,** `ai-office start --web --stay` and `open --stay` work; they ended with an error.
 - **Sandboxes of bubblewrap that stayed behind** when the office was killed while they started are ended at its next start, and the program in one no longer runs on. Programs no longer have root's rights when the office itself runs as root.
 - **The settings pages on a phone** no longer scroll sideways, and a text with buttons after it keeps its width, with the buttons below it. They no longer say that the office's files are in `~/.ai-office`, which isn't so for every office.
 - **An empty folder,** as from a variable that isn't set, is refused. Commands such as `ai-office project move` and `backup folder` took the current folder for it; give `.` for that.
