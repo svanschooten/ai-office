@@ -63,6 +63,8 @@ describe('notifications', () => {
     expect(look(view(['a', 'b']))).toEqual([]);
     expect(look(view(['b']))).toEqual([]);
     expect(look(view(['a', 'b']))).toEqual(['a']);
+    // Listed to be counted, and not told since its kind went to none
+    expect(look(view(['a', 'b', 'c'], false))).toEqual([]);
   });
 });
 

@@ -82,5 +82,5 @@ it('tests a kind in the way chosen', async () => {
   told.mockClear();
   await view.get('[aria-label="Test other"]').trigger('click');
   expect(told).not.toHaveBeenCalled();
-  expect(view.text()).toContain('you are not told of this');
+  expect(view.text()).toContain('It still counts in the title');
 });

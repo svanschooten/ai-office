@@ -11025,7 +11025,7 @@
     "/notifications": {
       "get": {
         "operationId": "getNotifications",
-        "summary": "What to tell you of without looking: what waits for you and what ended, of the kinds you want to hear of",
+        "summary": "What to tell you of without looking: everything that waits for you and what ended; a kind on none is counted, not told",
         "tags": [
           "inbox"
         ],
@@ -25199,7 +25199,7 @@
                 "type": "object",
                 "properties": {
                   "kinds": {
-                    "description": "How you are told of each kind: all (a popup and a sound), popup, sound or none",
+                    "description": "How you are told of each kind: all (a popup and a sound), popup, sound or none (still counted in the title)",
                     "type": "object",
                     "properties": {
                       "approvals": {

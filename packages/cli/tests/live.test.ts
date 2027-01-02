@@ -287,7 +287,7 @@ describe('watching and talking to the office', () => {
     expect(written.endsWith('\u001b[23;0t')).toBe(true);
   });
 
-  it('only counts what waited when its kind is switched on', async () => {
+  it('counts what waits on none, and does not tell it when switched on', async () => {
     const notice = (text: string) =>
       notifyUser(database.messages, {
         subject: 'S',
@@ -299,8 +299,9 @@ describe('watching and talking to the office', () => {
     const stop = new AbortController();
     let written = '';
     const steps: [string, () => Promise<unknown>][] = [
+      // Counted while on none, and not news once switched on
       [
-        ']0;AI.Office',
+        ']0;(2) AI.Office',
         () => runCli(['notifications', 'on', 'other'], { home }),
       ],
       [']0;(2) AI.Office', () => notice('New')],

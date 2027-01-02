@@ -546,7 +546,7 @@
       "type": "object",
       "properties": {
         "kinds": {
-          "description": "How you are told of each kind: all (a popup and a sound), popup, sound or none",
+          "description": "How you are told of each kind: all (a popup and a sound), popup, sound or none (still counted in the title)",
           "default": {},
           "type": "object",
           "properties": {

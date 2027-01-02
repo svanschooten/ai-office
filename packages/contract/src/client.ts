@@ -1913,7 +1913,7 @@ export type Settings = {
       signed_off_by: boolean;
     };
     notifications: {
-      /** How you are told of each kind: all (a popup and a sound), popup, sound or none */
+      /** How you are told of each kind: all (a popup and a sound), popup, sound or none (still counted in the title) */
       kinds: {
         /** A team, a plan or extra staff that waits for your approval */
         approvals?: 'all' | 'popup' | 'sound' | 'none' | boolean | undefined;
@@ -5908,7 +5908,7 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** What to tell you of without looking: what waits for you and what ended, of the kinds you want to hear of */
+  /** What to tell you of without looking: everything that waits for you and what ended; a kind on none is counted, not told */
   getNotifications(
     options: RequestOptions = {}
   ): Promise<GetNotificationsResponse> {

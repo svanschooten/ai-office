@@ -3,7 +3,6 @@
  * ended. Decided here, so that every client tells the same.
  */
 import {
-  choiceOf,
   notificationChoices,
   notificationOf,
   type Notification,
@@ -12,8 +11,6 @@ import type { InboxMessage } from '@svanschooten/ai-office-core/message-bus';
 import type { ProjectCheckpoints } from './checkpoints';
 import type { CeoContext } from './context';
 import type { Routines } from './routines';
-
-type NotificationSettings = CeoContext['globalConfig']['notifications'];
 
 export class OfficeNotifications {
   constructor(
@@ -29,12 +26,15 @@ export class OfficeNotifications {
     const { notifications } = this.ctx.globalConfig;
     return {
       settings: notificationChoices(notifications),
-      items: await this.list(notifications),
+      items: await this.list(),
     };
   }
 
-  /** Those of the kinds that are not on none, the oldest first. */
-  private async list(settings: NotificationSettings) {
+  /**
+   * Everything that waits, the oldest first; also of a kind on none, which is
+   * counted and not told.
+   */
+  private async list() {
     // Nothing to ask the user where a routine is about to approve it
     const approving = await this.routines.approving();
     const all: Notification[] = [
@@ -45,9 +45,7 @@ export class OfficeNotifications {
       ...(await this.reached()),
       ...(await this.messages()),
     ];
-    return all
-      .filter(({ kind }) => choiceOf(kind, settings) !== 'none')
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return all.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
   private nameOf(projectId: string | undefined): string {

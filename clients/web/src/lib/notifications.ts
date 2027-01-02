@@ -50,8 +50,8 @@ export class News {
   /** Which kinds the last look could see. */
   private kinds: Notifications['kinds'] | undefined;
 
-  of({ items }: Notifications): Item[] {
-    return items.filter(({ id, kind }) => this.known?.has(id) === false && this.kinds?.[kind] === true);
+  of({ items, kinds }: Notifications): Item[] {
+    return items.filter(({ id, kind }) => this.known?.has(id) === false && this.kinds?.[kind] === true && kinds[kind]);
   }
 
   seen({ items, kinds }: Notifications): void {
@@ -131,7 +131,7 @@ export function useNotifier(): void {
     const fresh = news.of(now);
     news.seen(now);
     const choices = choicesOf(now);
-    if (!fresh.some(({ kind }) => choices[kind] !== 'none')) return;
+    if (fresh.length === 0) return;
     // The worker leaves it to a page that has the focus, and tells it itself otherwise
     if (byWorker.value && !document.hasFocus()) return;
     const mine = await claim(fresh);

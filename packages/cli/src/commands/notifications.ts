@@ -54,7 +54,7 @@ function describe(choices: Choices): string[] {
       return `  ${colour(choices[id].padEnd(5))}  ${id.padEnd(11)} ${NOTIFICATION_KINDS[id].description}`;
     }),
     '',
-    'The title of the terminal or the tab always says how many wait.',
+    'none is no popup, sound or phone. The title of the terminal or the tab counts all that waits.',
   ];
 }
 
@@ -195,7 +195,7 @@ async function test(
   if (choice === 'none') {
     return {
       data: [],
-      text: `${name} is on none: you are not told of it. Choose with: ai-office notifications set ${name} all|popup|sound`,
+      text: `${name} is on none: no popup or sound, though it still counts in the title. Choose with: ai-office notifications set ${name} all|popup|sound`,
     };
   }
   const told: Told[] = await notifierOf(context).tell(
@@ -348,14 +348,18 @@ export function registerNotificationCommands(program: Command, run: Runner) {
   notifications
     .command('set <kind> <choice>')
     .description(
-      `Choose how you are told of a kind, or of all: ${CHOICES} (all is a popup and a sound)`
+      `Choose how you are told of a kind, or of all: ${CHOICES} (all is a popup and a sound; none is still counted in the title)`
     )
     .action(run.action(set));
 
   for (const on of [true, false]) {
     notifications
       .command(on ? 'on' : 'off')
-      .description(`Set kinds of notifications to ${on ? 'all' : 'none'}`)
+      .description(
+        on
+          ? 'Set kinds of notifications to all'
+          : 'Set kinds of notifications to none; they are still counted'
+      )
       .argument('<kinds...>', `Any of ${KINDS}, or all`)
       .action(
         run.action(async (context: CommandContext, names: string[]) => {

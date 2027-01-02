@@ -253,7 +253,7 @@ const NotificationKindsSchema = z.object(
 
 const NotificationsConfigSchema = z.object({
   kinds: NotificationKindsSchema.prefault({}).describe(
-    'How you are told of each kind: all (a popup and a sound), popup, sound or none'
+    'How you are told of each kind: all (a popup and a sound), popup, sound or none (still counted in the title)'
   ),
   ways: switches(NOTIFICATION_WAYS)
     .prefault({})

@@ -223,6 +223,18 @@ describe('telling what is new', () => {
     expect(document.title).toBe('(1) AI.Office');
   });
 
+  it('counts a kind on none, and tells nothing of it', async () => {
+    show([]);
+    const kinds = { ...data.value!.kinds, approvals: false };
+    const now = (items: object[]) => void (data.value = { ...data.value!, kinds, items } as never);
+    now([]);
+    start();
+    now([item('a')]);
+    await later();
+    expect(Popup.shown).toEqual([]);
+    expect(document.title).toBe('(1) AI.Office');
+  });
+
   it('pops up only what its kind pops up', async () => {
     show([]);
     const choices = { ...data.value!.kinds, approvals: 'popup', budgets: 'sound' };

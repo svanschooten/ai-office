@@ -1847,9 +1847,10 @@ Options:
 Commands:
   show                 Show how you are told of each kind
   set <kind> <choice>  Choose how you are told of a kind, or of all: all, popup, sound,
-                       none (all is a popup and a sound)
+                       none (all is a popup and a sound; none is still counted in the
+                       title)
   on <kinds...>        Set kinds of notifications to all
-  off <kinds...>       Set kinds of notifications to none
+  off <kinds...>       Set kinds of notifications to none; they are still counted
   test [kind]          Tell an example of a kind, in the way it has
   phone                The phones that are told while the web UI is closed
 
@@ -1878,7 +1879,7 @@ Examples:
 Usage: ai-office notifications set [options] <kind> <choice>
 
 Choose how you are told of a kind, or of all: all, popup, sound, none (all is a popup and
-a sound)
+a sound; none is still counted in the title)
 
 Options:
   -h, --help  display help for command
@@ -1911,7 +1912,7 @@ Examples:
 ```text
 Usage: ai-office notifications off [options] <kinds...>
 
-Set kinds of notifications to none
+Set kinds of notifications to none; they are still counted
 
 Arguments:
   kinds       Any of approvals, questions, answers, budgets, problems, finished,

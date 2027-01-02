@@ -60,7 +60,7 @@ const trying = ref(false);
 async function test(kind: Kind, choice: Choice, example: string | undefined) {
   if (trying.value) return;
   if (choice === 'none') {
-    results[kind] = { ok: true, says: 'Set to none: you are not told of this.' };
+    results[kind] = { ok: true, says: 'Set to none: no popup or sound. It still counts in the title of the tab.' };
     return;
   }
   trying.value = true;
@@ -86,7 +86,7 @@ async function test(kind: Kind, choice: Choice, example: string | undefined) {
   <div class="stack-3">
     <p class="muted">
       You are told while a page of the office is open, also in the background. A notification names the project and what
-      is asked, not what is in it. The title of the tab always says how many wait.
+      is asked, not what is in it. The title of the tab always says how many wait, of every kind.
     </p>
     <p v-if="popupState === 'phone' && !byWorker" class="muted">{{ POPUP_REASONS.phone }}</p>
     <div v-else-if="popupState !== 'granted' && !byWorker" class="note tone-warn row" role="status">
@@ -102,7 +102,8 @@ async function test(kind: Kind, choice: Choice, example: string | undefined) {
     <fieldset class="group">
       <legend>What to tell you, and how</legend>
       <p class="muted intro">
-        <b>All</b> is a popup and a sound. A popup alone asks to be silent; some browsers and computers play a sound of
+        <b>All</b> is a popup and a sound. <b>None</b> is no popup, no sound and nothing on a phone; it still counts in the
+        title. A popup alone asks to be silent; some browsers and computers play a sound of
         their own all the same.
       </p>
       <div v-for="row in rows" :key="row.kind" class="item">

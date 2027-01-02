@@ -20,10 +20,10 @@ ai-office notifications test questions
 ```
 
 - `approvals`, `questions`, `answers`, `budgets`, `problems`, `finished` and `checkpoints` are on `popup` at first. `gitignore` is on `none`: a team changed a `.gitignore`, which can [hide files from you](save-points.md). So is `other`: what can wait, such as lessons to look at.
-- A kind on `none` isn't counted either. How many wait is always in the title of the terminal or the browser tab.
+- A kind on `none` gives no popup, no sound and nothing on your phone, but is still counted: the title of the terminal or the browser tab says how many wait, of every kind. One exception: with `gitignore` on `none` no message is sent at all.
 - The choices are `notifications.kinds` in `config.yaml`. They hold for every terminal that watches, and apply at once.
 - A popup alone asks to be silent. Windows and macOS are; a Linux desktop or a terminal may play a sound of its own all the same, which you turn off in its settings.
-- **From before 0.9.0:** the switches for `popup`, `sound` and `title` are gone. A kind that was off is `none`, and one that was on follows your old `popup` and `sound`. With both off it is now `none`, so it is no longer counted in the title.
+- **From before 0.9.0:** the switches for `popup`, `sound` and `title` are gone. A kind that was off is `none`, and one that was on follows your old `popup` and `sound`. With both off it is now `none`, which is still counted in the title.
 
 Where the popup shows depends on where you run the command:
 

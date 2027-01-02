@@ -159,7 +159,7 @@ describe('notifications', { timeout: 20_000 }, () => {
     expect(JSON.stringify(answers)).not.toContain('SECRET');
   });
 
-  it('tells of the kinds that are switched on, and says when one comes', async () => {
+  it('lists every kind to be counted, also on none, and says when one comes', async () => {
     const heard: unknown[] = [];
     app.events.subscribe(event => {
       if (event.type === 'inbox.added') heard.push(event.data);
@@ -178,13 +178,11 @@ describe('notifications', { timeout: 20_000 }, () => {
         { subject: 'About other' },
       ])
     );
+    // `other` is on none at first
     expect(await told()).toContain('budgets: Told of budgets');
-    expect(await told()).not.toContain('other: Told of other');
-
-    const { kinds } = config.global.notifications;
-    kinds.budgets = 'none';
-    kinds.other = 'sound';
-    expect(await told()).not.toContain('budgets: Told of budgets');
     expect(await told()).toContain('other: Told of other');
+
+    config.global.notifications.kinds.budgets = 'none';
+    expect(await told()).toContain('budgets: Told of budgets');
   });
 });

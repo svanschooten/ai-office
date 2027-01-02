@@ -89,7 +89,10 @@ const idsOf = <T extends string>(of: Record<T, unknown>) =>
 export const NOTIFICATION_KIND_IDS = idsOf(NOTIFICATION_KINDS);
 export const NOTIFICATION_WAY_IDS = idsOf(NOTIFICATION_WAYS);
 
-/** How you are told of a kind; `all` is a popup and a sound. */
+/**
+ * How you are told of a kind; `all` is a popup and a sound. One on `none` is
+ * still counted in the title.
+ */
 export const NOTIFICATION_CHOICES = ['all', 'popup', 'sound', 'none'] as const;
 
 export type NotificationChoice = (typeof NOTIFICATION_CHOICES)[number];
@@ -178,7 +181,7 @@ export function summarize(
   return more === 0 ? first.text : `${first.text}, and ${more} more`;
 }
 
-/** What there is to tell at one time, of the kinds that are not on none. */
+/** What waits at one time; `kinds` says which of them are not on none. */
 export interface NotificationView {
   kinds: Record<NotificationKind, boolean>;
   items: readonly Notification[];
@@ -193,11 +196,11 @@ export class NotificationNews {
   private last: { ids: Set<string>; kinds: NotificationView['kinds'] } | null =
     null;
 
-  of({ items }: NotificationView): Notification[] {
+  of({ items, kinds }: NotificationView): Notification[] {
     const { last } = this;
     if (last === null) return [];
     return items.filter(
-      ({ id, kind }) => !last.ids.has(id) && last.kinds[kind]
+      ({ id, kind }) => !last.ids.has(id) && last.kinds[kind] && kinds[kind]
     );
   }
 
