@@ -165,6 +165,11 @@ async function keep(
   };
 }
 
+interface Differing {
+  name: string;
+  only?: 'now' | 'backup';
+}
+
 interface RestorePlan {
   file: string;
   madeAt: string;
@@ -177,6 +182,10 @@ interface RestorePlan {
   privateModels: string[];
   positions: { id: string; isNew: boolean; more: string[] }[];
   otherPositions: number;
+  playbooks: Differing[];
+  messageTemplates: Differing[];
+  workers: string[];
+  memory: { gone: number; back: number; changed: number };
   connections: { id: string; address: string; tools: string[] }[];
   refused: string[];
   checksum: string;
@@ -238,6 +247,44 @@ const refusedIn = (folders: PlannedFolder[]) =>
 
 const REFUSED = "Folders of the backup that can't be used:";
 
+/** So that the plan of a large office stays on one screen. */
+const MAX_NAMED = 5;
+
+const named = (title: string, names: string[]) => {
+  if (names.length === 0) return [];
+  const more = names.length - MAX_NAMED;
+  const shown = names.slice(0, MAX_NAMED).map(printable).join(', ');
+  return [`${title}: ${shown}${more > 0 ? ` and ${more} more` : ''}.`];
+};
+
+const ONLY = { now: ' (not in the backup)', backup: ' (not here now)' };
+const differing = (items: Differing[] = []) =>
+  items.map(({ name, only }) => `${name}${only ? ONLY[only] : ''}`);
+
+/** What is as it was on the day of the backup, and differs from now. */
+function otherwise(plan: RestorePlan): string[] {
+  const { gone, back, changed } = plan.memory;
+  const facts = [
+    ...(gone > 0 ? [`${gone} added since would be gone`] : []),
+    ...(back > 0 ? [`${back} erased since would be back`] : []),
+    ...(changed > 0 ? [`${changed} would be worded as before`] : []),
+  ];
+  return [
+    ...named('Playbooks that differ from now', differing(plan.playbooks)),
+    ...named(
+      'Message templates that differ from now',
+      differing(plan.messageTemplates)
+    ),
+    ...named(
+      'Workers who would get another version of their position',
+      plan.workers
+    ),
+    ...(facts.length === 0
+      ? []
+      : [`Facts the office remembers of you: ${facts.join(', ')}.`]),
+  ];
+}
+
 /** What to know before saying yes. */
 function planned(plan: RestorePlan): string[] {
   const { fresh, risks, backends, privateModels, folders } = plan;
@@ -277,6 +324,7 @@ function planned(plan: RestorePlan): string[] {
       : [
           `${plan.otherPositions} other position${plan.otherPositions === 1 ? ' has' : 's have'} other instructions, and may do no more.`,
         ]),
+    ...otherwise(plan),
     ...warn(
       'Connections that are new, elsewhere or with more tools on; each tool asks you first:',
       plan.connections.map(

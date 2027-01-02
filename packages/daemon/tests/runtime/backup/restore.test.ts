@@ -548,6 +548,56 @@ execution: { network: egress, image: other/image }
     expect(there.connections[0]!.tools).toEqual(['off', 'send']);
   });
 
+  it('says what else is another than now: texts, memory and workers', async () => {
+    const hired = (name: string, version: string, status = 'idle') =>
+      `INSERT INTO workers (id, name, position, status, config, created_at, updated_at)
+       VALUES ('${name}', '${name}', 'coder', '${status}', '{"template_version":"${version}"}', '${AT}', '${AT}')`;
+    const fact = (number: number, text: string) =>
+      `INSERT INTO memory_facts (number, text, created_at, updated_at) VALUES (${number}, '${text}', '${AT}', '${AT}')`;
+    const own = (folder: string, name: string, text: string) => {
+      fs.mkdirSync(inHome(folder), { recursive: true });
+      fs.writeFileSync(inHome(folder, name), text);
+    };
+    own('playbooks', 'same.md', 'one');
+    own('playbooks', 'edited.md', 'now');
+    own('playbooks', 'newer.md', 'now');
+    own('templates/messages', 'task.hbs', 'now');
+    await change(
+      hired('Ada', 'v2'),
+      hired('Grace', 'v1'),
+      hired('Left', 'v2', 'terminated'),
+      fact(1, 'same'),
+      fact(2, 'as it is'),
+      fact(3, 'added since')
+    );
+    const file = await tampered(async db => {
+      await setFile('playbooks/same.md', 'one')(db);
+      await setFile('playbooks/edited.md', 'then')(db);
+      await setFile('playbooks/erased.md', 'then')(db);
+      for (const sql of [
+        hired('Ada', 'v1'),
+        hired('Grace', 'v1'),
+        hired('Left', 'v1'),
+        fact(1, 'same'),
+        fact(2, 'as it was'),
+        fact(4, 'erased since'),
+      ]) {
+        await db.execute(sql);
+      }
+    });
+
+    expect(await planRestore(file, deps)).toMatchObject({
+      playbooks: [
+        { name: 'edited' },
+        { name: 'erased', only: 'backup' },
+        { name: 'newer', only: 'now' },
+      ],
+      messageTemplates: [{ name: 'task.hbs', only: 'now' }],
+      workers: ['Ada'],
+      memory: { gone: 1, back: 1, changed: 1 },
+    });
+  });
+
   it('stops unpacking before the disk is full, and changes nothing', async () => {
     const before = inPlace();
     const free = () => 50 * 1024 * 1024 + 20_000;

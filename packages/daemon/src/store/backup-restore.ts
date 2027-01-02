@@ -316,3 +316,49 @@ export async function settleRestored(
   });
   return settled;
 }
+
+export interface WorkOfOffice {
+  /** What the office remembers of its user, by number. */
+  memory: Map<number, string>;
+  /** Those hired, with the version of their position they work from. */
+  workers: Map<string, { name: string; version: string | undefined }>;
+}
+
+/** Of the database of an office, or of a backup; also of an older one. */
+export async function workOfOffice(file: string): Promise<WorkOfOffice> {
+  const db = new Database(file, { readOnly: true });
+  try {
+    const { rows: tables } = await db.execute(
+      "SELECT name FROM sqlite_master WHERE type = 'table'"
+    );
+    const has = (name: string) => tables.some(row => str(row, 'name') === name);
+    const rowsOf = async (table: string, sql: string) =>
+      has(table) ? (await db.execute(sql)).rows : [];
+    const facts = await rowsOf(
+      'memory_facts',
+      'SELECT number, text FROM memory_facts'
+    );
+    const hired = await rowsOf(
+      'workers',
+      "SELECT id, name, config FROM workers WHERE status != 'terminated' ORDER BY created_at, id"
+    );
+    return {
+      memory: new Map(
+        facts.map(row => [Number(row['number']), str(row, 'text')])
+      ),
+      workers: new Map(
+        hired.map(row => [
+          str(row, 'id'),
+          {
+            name: str(row, 'name'),
+            version: (
+              JSON.parse(str(row, 'config')) as { template_version?: string }
+            ).template_version,
+          },
+        ])
+      ),
+    };
+  } finally {
+    await db.close();
+  }
+}
