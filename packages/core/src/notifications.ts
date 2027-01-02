@@ -46,7 +46,7 @@ export const NOTIFICATION_KINDS = {
   gitignore: {
     standard: false,
     description:
-      'A change to .gitignore by a team, as it hides files from the changes and the save points',
+      'A change to .gitignore by a team, as it hides files from the changes and the save points; none also leaves it out of the inbox',
     example: 'A .gitignore of Website changed',
   },
   other: {

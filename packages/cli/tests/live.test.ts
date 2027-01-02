@@ -331,7 +331,8 @@ describe('watching and talking to the office', () => {
     expect(before.choices).toMatchObject({ budgets: 'popup', other: 'none' });
     expect((await run('set', 'budgets', 'sound')).code).toBe(EXIT.ok);
     expect((await run('off', 'answers')).code).toBe(EXIT.ok);
-    expect((await run('on', 'other')).code).toBe(EXIT.ok);
+    const on = await runCli(['notifications', 'on', 'other'], { home });
+    expect(on.out).toContain('on: popup and sound');
     const after = await shown();
     expect(after.choices).toEqual({
       ...before.choices,

@@ -1896,7 +1896,7 @@ export type Settings = {
         finished?: 'all' | 'popup' | 'sound' | 'none' | boolean | undefined;
         /** A checkpoint that you only want to be told of; one that waits for you is an approval */
         checkpoints?: 'all' | 'popup' | 'sound' | 'none' | boolean | undefined;
-        /** A change to .gitignore by a team, as it hides files from the changes and the save points */
+        /** A change to .gitignore by a team, as it hides files from the changes and the save points; none also leaves it out of the inbox */
         gitignore?: 'all' | 'popup' | 'sound' | 'none' | boolean | undefined;
         /** What can wait, such as lessons to look at or settings that need a restart */
         other?: 'all' | 'popup' | 'sound' | 'none' | boolean | undefined;

@@ -454,7 +454,7 @@ describe('save points of a project', { timeout: 30_000 }, () => {
       (await app.ceo.notifications.read()).items.filter(
         ({ kind }) => kind === 'gitignore'
       );
-    expect(kinds.gitignore).toBe(false);
+    expect(kinds.gitignore).toBeUndefined();
     await finish(app, id, 'the page', () => {
       put('.gitignore', 'dist/\n');
       fs.mkdirSync(path.join(root, 'dist'));
@@ -488,6 +488,22 @@ describe('save points of a project', { timeout: 30_000 }, () => {
     const inbox = await app.office.getDatabase().getInbox();
     const notice = inbox.find(m => m.subject.startsWith('A .gitignore of'));
     expect(notice?.markdown).toContain('Changed before save point S4');
+    kinds.gitignore = false;
+  });
+
+  it('still send the notice of a switch from before 0.9.0 with no way to tell', async () => {
+    const app = await boot();
+    const id = await begun(app);
+    const { kinds, ways } = app.ceo.globalConfig.notifications;
+    Object.assign(ways, { popup: false, sound: false });
+    kinds.gitignore = true;
+    await finish(app, id, 'the page', () => put('.gitignore', 'dist/\n'));
+    await eventually(async () =>
+      expect(
+        (await app.office.getDatabase().getInbox()).map(m => m.subject)
+      ).toContainEqual(expect.stringMatching(/^A \.gitignore of/))
+    );
+    Object.assign(ways, { popup: true });
     kinds.gitignore = false;
   });
 

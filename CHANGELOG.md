@@ -2,9 +2,13 @@
 
 ## Unreleased
 
+### Upgrading from 0.8
+
+- **Going back to 0.8** after you chose how to be told of a kind: first remove the `notifications` part of `~/.ai-office/config/config.yaml`. 0.8 knows only on and off, and refuses a file with a choice in it.
+
 ### Added
 
-- **A choice per kind of notification:** all (a popup and a sound), popup, sound or none, each with a Test button, and `ai-office notifications set <kind> <choice>`. This takes the place of the switches for popup, sound and title; the count in the title is always on. Each kind keeps what it did; one that was on with popup and sound both off is now on none. `notifications test` takes a kind instead of a way.
+- **A choice per kind of notification:** all (a popup and a sound), popup, sound or none, each with a Test button, and `ai-office notifications set <kind> <choice>`. This takes the place of the switches for popup, sound and title; the count in the title is always on. Each kind keeps what it did; one that was on with popup and sound both off is now on none. `notifications test` takes a kind instead of a way, and `notifications on <kind>` gives a popup and a sound, where it gave a popup by default.
 - **A building that draws less:** the switch “Draw less” beside its view options lowers it from 60 to 15 frames per second and stops movement that is only for show, which leaves more of your computer for a local model. In a hidden tab the building draws nothing.
 
 ### Fixed

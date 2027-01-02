@@ -645,8 +645,14 @@ export class CEOWorker extends BaseAgent {
     changed: readonly string[],
     { id, ignored }: SavePoint
   ): Promise<void> {
-    if (choiceOf('gitignore', this.globalConfig.notifications) === 'none')
+    const { notifications } = this.globalConfig;
+    // A switch that was on sends it, also where it leaves no way to be told
+    if (
+      notifications.kinds.gitignore !== true &&
+      choiceOf('gitignore', notifications) === 'none'
+    ) {
       return;
+    }
     const name = this.office.getProject(projectId)?.name ?? projectId;
     const code = (text: string) => `\`${text.replace(/[`\n\r]/g, '')}\``;
     const files = changed.slice(0, 10).map(file => `- ${code(file)}`);

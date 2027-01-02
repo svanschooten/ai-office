@@ -136,7 +136,7 @@ async function choose(
   context: CommandContext,
   names: readonly string[],
   choice: NotificationChoice
-): Promise<Outcome> {
+): Promise<Outcome & { text: string[] }> {
   checkKinds(names);
   const ids = names.includes('all')
     ? NOTIFICATION_KIND_IDS
@@ -358,9 +358,13 @@ export function registerNotificationCommands(program: Command, run: Runner) {
       .description(`Set kinds of notifications to ${on ? 'all' : 'none'}`)
       .argument('<kinds...>', `Any of ${KINDS}, or all`)
       .action(
-        run.action((context: CommandContext, names: string[]) =>
-          choose(context, names, on ? 'all' : 'none')
-        )
+        run.action(async (context: CommandContext, names: string[]) => {
+          const done = await choose(context, names, on ? 'all' : 'none');
+          // `on` used to give a popup alone
+          return on
+            ? { ...done, text: ['on: popup and sound', ...done.text] }
+            : done;
+        })
       );
   }
 

@@ -25033,7 +25033,7 @@
                         ]
                       },
                       "gitignore": {
-                        "description": "A change to .gitignore by a team, as it hides files from the changes and the save points",
+                        "description": "A change to .gitignore by a team, as it hides files from the changes and the save points; none also leaves it out of the inbox",
                         "x-example": "A .gitignore of Website changed",
                         "anyOf": [
                           {
