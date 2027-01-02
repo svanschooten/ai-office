@@ -311,7 +311,7 @@ system_prompt: |                  # shows the extension as {{user_prompt_extensi
   {{user_prompt_extension}}
 ```
 
-<a id="who-follows-whom"></a>**Who follows whom.** What you choose for one hire or one small job goes first, then what the position names, then the CEO's model. Lessons, summaries and drafted facts do the same with their setting in `config.yaml`. A project's rule on where its text may go holds for a model that was followed. The positions that come with the office name no model, so all follow the CEO.
+<a id="who-follows-whom"></a>**Who follows whom.** Your choice for a hire or a small job, then the position's, then the CEO's. Lessons, summaries and drafted facts do the same with their setting. A project's text rule holds for a followed model too. Shipped positions name none.
 
 An office from before 0.9.0 keeps what it did. The upgrade writes `kept_models` to `config.yaml`: what the CEO and the shipped positions ran on. While `kept_models.positions` is there, those positions stay on it, summaries use each worker's own model and lessons the lead manager's. `ai-office position follow-ceo` shows what would change and removes it.
 

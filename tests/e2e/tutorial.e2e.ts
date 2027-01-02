@@ -12,8 +12,9 @@ const commands = shellCommands(
 )
   .map(line => line.trim())
   .filter(line => line.startsWith('ai-office '))
-  // Needs a key of a hosted provider
-  .filter(line => !line.startsWith('ai-office backend connect anthropic'));
+  // Needs LM Studio or a hosted provider; `connect.test.ts` covers it. The
+  // test's office has its scripted model as `lmstudio` already
+  .filter(line => !line.startsWith('ai-office backend connect '));
 
 describe('the tutorial', () => {
   let office: TestOffice;
