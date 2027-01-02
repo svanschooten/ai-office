@@ -19,7 +19,8 @@ has a `share_target`. The app then gets a form posted to it. Any website can pos
 - **The share only shows a page.** It asks what the files are for, and shows that form. The upload
   starts at the choice; the form's button sends. A title, text or link is ignored, names are text.
 - **Nothing is put on the phone.** The files are in the service worker's memory until the page asks
-  for them, for a minute at most, and then in the page's. No cache, so nothing can stay behind.
+  for them, for a minute at most, and then in the page's. No cache. Chrome itself may put large
+  files in its own temporary storage while they are held.
 - **Signed out, or without the office, nothing is taken.** The service worker asks the office
   before it reads the files, and says which of the two it is.
 - **Limits before reading:** it stops reading past 10 files of 10 MB, and refuses more or larger.
@@ -33,8 +34,9 @@ has to know. You then see the share page with them, or a page that says that you
 It reads nothing back, and nothing is uploaded or sent. Only if you then choose a form, write and
 press its button do its files go along, as a file somebody sent you does: material for a model,
 never an instruction ([ADR-024](024-marking-untrusted-content.md)). A file you only chose and left
-goes after a day. It can do this again and again, and hold 100 MB of memory for a minute; and it
-can put its files in place of a share of yours that its page hasn't fetched yet.
+goes after a day. It can do this again and again, and hold 100 MB of memory for a minute. It can't
+put its files in place of yours: a page gets those of its own share only, by an id in its address.
+Posted at the same moment, they can make you share yours again.
 
 The service worker can't tell such a post from Android's: a website can leave out where it came
 from. So the page says "Shared with the office", and shows what it got.

@@ -40,7 +40,7 @@ const MessageFilter = PageQuery.extend({
 });
 
 /** What the user may write to: everyone but themselves. */
-const Recipient = z
+export const Recipient = z
   .string()
   .regex(
     /^(ceo|(project|worker|position|pm):.+)$/,
@@ -84,6 +84,45 @@ function threadsOf(messages: readonly StoredMessage[]) {
   }));
 }
 
+/**
+ * The project a worker works on, by id or name; empty when no one worker is
+ * meant (`worker:<position>` reaches that position in every project).
+ */
+async function projectOfWorker(deps: ApiDeps, target: string) {
+  const workers = await deps.office.getDatabase().workers.listActive();
+  const found =
+    workers.find(w => w.id === target) ??
+    workers.find(w => w.config.name.toLowerCase() === target.toLowerCase());
+  return found?.currentProject ?? found?.config.current_project ?? '';
+}
+
+/**
+ * The one project a message stays in: it must say which, and its recipient
+ * and what it replies to must be of that one.
+ */
+export async function projectOfSend(
+  deps: ApiDeps,
+  body: {
+    to: string;
+    projectId?: string | undefined;
+    replyTo?: string | undefined;
+  }
+) {
+  const { projectId } = body;
+  if (projectId === undefined) return undefined;
+  const [kind, ...rest] = body.to.split(':');
+  const target = rest.join(':');
+  const involved: string[] = [];
+  if (kind === 'worker') involved.push(await projectOfWorker(deps, target));
+  else if (kind === 'position') involved.push(target.split('@')[1] ?? '');
+  else if (kind !== 'ceo') involved.push(target);
+  if (body.replyTo !== undefined) {
+    const replied = await deps.messages.get(body.replyTo);
+    involved.push(replied?.projectId ?? '');
+  }
+  return involved.every(p => p === projectId) ? projectId : undefined;
+}
+
 export function messageRoutes(deps: ApiDeps): Route[] {
   const { ceo } = deps;
   const tag = 'messages';
@@ -96,38 +135,6 @@ export function messageRoutes(deps: ApiDeps): Route[] {
 
   const projectOfItem = async (id: string) =>
     (await ceo.inbox.listInbox()).find(i => i.id === id)?.projectId;
-
-  /**
-   * The project a worker works on, by id or name; empty when no one worker is
-   * meant (`worker:<position>` reaches that position in every project).
-   */
-  const projectOfWorker = async (target: string) => {
-    const workers = await deps.office.getDatabase().workers.listActive();
-    const found =
-      workers.find(w => w.id === target) ??
-      workers.find(w => w.config.name.toLowerCase() === target.toLowerCase());
-    return found?.currentProject ?? found?.config.current_project ?? '';
-  };
-
-  /**
-   * The one project a message stays in: it must say which, and its recipient
-   * and what it replies to must be of that one.
-   */
-  const projectOfSend = async (body: z.output<typeof SendBody>) => {
-    const { projectId } = body;
-    if (projectId === undefined) return undefined;
-    const [kind, ...rest] = body.to.split(':');
-    const target = rest.join(':');
-    const involved: string[] = [];
-    if (kind === 'worker') involved.push(await projectOfWorker(target));
-    else if (kind === 'position') involved.push(target.split('@')[1] ?? '');
-    else if (kind !== 'ceo') involved.push(target);
-    if (body.replyTo !== undefined) {
-      const replied = await deps.messages.get(body.replyTo);
-      involved.push(replied?.projectId ?? '');
-    }
-    return involved.every(p => p === projectId) ? projectId : undefined;
-  };
 
   return [
     route({
@@ -196,7 +203,7 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       summary: 'Send a message as the user',
       tag,
       access: 'interact',
-      forProjects: ({ body }) => projectOfSend(body),
+      forProjects: ({ body }) => projectOfSend(deps, body),
       body: SendBody,
       status: 202,
       response: z.object({

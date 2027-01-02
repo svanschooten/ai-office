@@ -51,7 +51,7 @@ const MOST_BODY = MOST_FILES * MOST_BYTES + 64 * 1024;
 /** How long a page has to ask for them. */
 const HELD_MS = 60_000;
 
-/** The files of one share, until its page takes them. */
+/** The files of one share, until its page takes them: that page alone knows the id. */
 let held;
 
 function drop() {
@@ -61,11 +61,12 @@ function drop() {
 }
 
 /** Resolves when they are gone: the browser keeps this running until then. */
-function hold(files) {
+function hold(id, files) {
   drop();
   return new Promise(resolve => {
     const timer = setTimeout(drop, HELD_MS);
     held = {
+      id,
       files,
       done: () => {
         clearTimeout(timer);
@@ -137,14 +138,17 @@ async function share(request) {
   const files = await filesIn(request, body);
   if (files.length === 0) return notShared(400, 'Nothing to share', 'No photo or file came along.');
   if (files.length > MOST_FILES || files.some(file => file.size > MOST_BYTES)) return tooLarge();
-  const until = hold(files);
-  return { response: Response.redirect(new URL(SHARE, request.url).href, 303), until };
+  // So that a website that posts at the same time can't put its files in place of yours
+  const id = crypto.randomUUID();
+  const until = hold(id, files);
+  return { response: Response.redirect(new URL(`${SHARE}?id=${id}`, request.url).href, 303), until };
 }
 
 self.addEventListener('message', event => {
   if (event.data?.type !== 'take-share') return;
-  const files = held?.files ?? [];
-  drop();
+  const mine = held !== undefined && held.id === event.data.id;
+  const files = mine ? held.files : [];
+  if (mine) drop();
   event.ports[0]?.postMessage({ files });
 });
 

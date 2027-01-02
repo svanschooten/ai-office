@@ -161,6 +161,10 @@ export class Attachments {
   /** Throw away one that wasn't sent. */
   async discard(id: string, tokenId: string): Promise<void> {
     await this.own(id, tokenId);
+    // Halfway, the send would fail on a file that is gone
+    if (this.sending.has(id)) {
+      throw new ConflictError('This file is being sent');
+    }
     await this.drop(id);
   }
 

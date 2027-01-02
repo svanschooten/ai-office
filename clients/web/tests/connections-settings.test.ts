@@ -24,7 +24,7 @@ let admin = true;
 vi.mock('@/api/client', () => ({ api, may: () => admin, describeError: (error: unknown) => String(error) }));
 
 const { default: ConnectionsSettings } = await import('@/components/connections/ConnectionsSettings.vue');
-const { serviceOf, visible, visibleJson, visibleLine } = await import('@/lib/connections');
+const { atHome, serviceOf, visible, visibleJson, visibleLine } = await import('@/lib/connections');
 
 const tool = (name: string, change: Partial<McpTool> = {}): McpTool => ({
   name,
@@ -102,15 +102,41 @@ describe('ConnectionsSettings', () => {
     expect(document.body.innerHTML).not.toContain('the-key');
   });
 
-  it('adds another address, also one without a key', async () => {
+  it('adds an MCP server of your own, also one without a key', async () => {
     view = open();
     await click('Add a connection');
-    await page().get('select').setValue('address');
+    expect(page().findAll('option').map(o => o.text())).toEqual(['GitHub']);
+    await click('Your own MCP server');
+    expect(page().find('select').exists()).toBe(false);
     await page().get('input[name=name]').setValue('notes');
+    await page().get('input[name=url]').setValue('http://example.com/mcp');
+    expect(page().text()).toContain('It has to start with https://');
+    expect(page().text()).not.toContain('looks like an address on your own network');
     await page().get('input[name=url]').setValue('http://localhost:3000/mcp');
+    expect(page().text()).toContain('looks like an address on your own network');
     await page().get('input[name=local]').setValue(true);
+    expect(page().text()).not.toContain('looks like an address on your own network');
+    expect(page().text()).toContain('the computer the office runs on');
     await submit();
     expect(api.postConnections).toHaveBeenCalledWith({ id: 'notes', url: 'http://localhost:3000/mcp', local: true });
+  });
+
+  it('keeps no key when you go to the other part, and asks for one again', async () => {
+    view = open();
+    await click('Add a connection');
+    await page().get('input[name=key]').setValue('the-key');
+    await click('Your own MCP server');
+    expect(page().find('input[name=key]').exists()).toBe(false);
+    await click('Ready-made');
+    expect((page().get('input[name=key]').element as HTMLInputElement).value).toBe('');
+  });
+
+  it('can be left when the services did not load', async () => {
+    services.value = [];
+    view = open();
+    await click('Add a connection');
+    await click('Cancel');
+    expect(page().find('form').exists()).toBe(false);
   });
 
   it('clears the key when adding fails', async () => {
@@ -311,6 +337,17 @@ describe('ConnectionsSettings', () => {
     expect(page().findAll('button').map(b => b.text())).toEqual(['Tools']);
     expect(page().find('input').exists()).toBe(false);
     expect(page().get('[data-tool="open"]').text()).toContain('allowed');
+  });
+});
+
+describe('atHome', () => {
+  it('knows addresses on a network of your own', () => {
+    for (const url of ['http://localhost:3000/mcp', 'https://192.168.1.20/mcp', 'https://172.20.0.1/', 'https://[::1]/mcp', 'https://nas.local/mcp', 'https://100.101.102.103/mcp']) {
+      expect(atHome(url), url).toBe(true);
+    }
+    for (const url of ['', 'nas', 'http://example.com/mcp', 'https://example.com/mcp', 'https://172.32.0.1/mcp', 'https://100.20.0.1/mcp', 'https://local.example.com/']) {
+      expect(atHome(url), url).toBe(false);
+    }
   });
 });
 

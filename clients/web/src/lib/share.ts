@@ -29,7 +29,9 @@ export function takeShare(): void {
   };
   const timer = setTimeout(() => done([]), WAIT_MS);
   channel.port1.onmessage = ({ data }: MessageEvent<{ files: File[] }>) => done(data.files);
-  worker.postMessage({ type: 'take-share' }, [channel.port2]);
+  // Of the share that opened this page, and no other
+  const id = new URLSearchParams(window.location.search).get('id');
+  worker.postMessage({ type: 'take-share', id }, [channel.port2]);
 }
 
 export function forgetShare(): void {

@@ -4010,12 +4010,14 @@ Usage: ai-office connection add [options] <name>
 Add a service and read its tools, which are all off
 
 Arguments:
-  name                      github, gitlab, gmail, google-calendar, or a name of your own
-                            with --url
+  name                      Ready-made: github, gitlab, gmail, google-calendar. Your own
+                            MCP server: a name you choose, with --url
 
 Options:
-  --url <address>           The address of an MCP server
-  --local                   Allow an address of the office's computer or your own network
+  --url <address>           The address of your own MCP server; most end in /mcp
+  --local                   With --url: it is on the office's computer or your own
+                            network, where http:// will do. In WSL, 127.0.0.1 is usually
+                            not the Windows around it
   --api-key <key>           The key, kept in secrets.yaml for your user alone; - reads it
                             from stdin, which keeps it out of your shell history
   --api-key-env <name>      Or the environment variable the daemon reads the key from; one
@@ -4033,9 +4035,9 @@ Examples:
   $ ai-office connection add github --api-key -
   $ ai-office connection add github --sending --api-key -
   $ ai-office connection add gitlab --api-key-env GITLAB_TOKEN
-  $ ai-office connection add notes --url http://192.168.1.20:8080/mcp --local
   $ ai-office connection add gmail
   $ ai-office connection add google-calendar --sending
+  $ ai-office connection add notes --url http://192.168.1.20:8080/mcp --local
 ```
 
 ## ai-office connection list

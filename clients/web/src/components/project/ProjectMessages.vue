@@ -6,7 +6,7 @@ import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import { THREAD_CAP, useTeam, useThread, useThreads } from '@/api/queries';
 import { useAction } from '@/lib/action';
-import { filesOf, holding, sentAway, trayOf } from '@/lib/attachments';
+import { filesOf, holding, sentAway, trayOf, type SentWith } from '@/lib/attachments';
 import { replySubject } from '@/lib/chat';
 import { draftOf, isEmpty, typedSince } from '@/lib/drafts';
 import { clock } from '@/lib/format';
@@ -58,6 +58,10 @@ const shown = computed(() =>
 const { busy, error, run } = useAction();
 
 const tray = computed(() => trayOf(`message ${props.projectId}`));
+const recipient = computed(() => (draft.value.to === 'pm' ? `pm:${props.projectId}` : 'ceo'));
+// The CEO answers what it is asked, and does nothing with a note
+const intent = computed(() => (draft.value.to === 'ceo' ? 'request' : 'inform'));
+const sentWith = computed<SentWith>(() => ({ for: 'message', project: props.projectId, to: recipient.value, intent: intent.value }));
 
 async function send() {
   const { projectId } = props;
@@ -70,14 +74,13 @@ async function send() {
   const attached = filesOf(files);
   await run(async () => {
     const sent = await api.postMessages({
-      to: written.to === 'pm' ? `pm:${projectId}` : 'ceo',
+      to: recipient.value,
       projectId,
       subject:
         subject.trim() ||
         (replying ? replySubject(reply.subject) : markdown.trim().slice(0, 60)),
       markdown: markdown.trim(),
-      // The CEO answers what it is asked, and does nothing with a note
-      intent: written.to === 'ceo' ? 'request' : 'inform',
+      intent: intent.value,
       ...(replying ? { replyTo: reply.id } : {}),
       ...attached,
     });
@@ -152,7 +155,7 @@ async function send() {
           aria-label="Subject"
         />
         <textarea v-model="draft.markdown" class="textarea" rows="3" placeholder="Message (markdown)" aria-label="Message" />
-        <AttachFiles :tray="tray" :sent="{ for: 'message', project: projectId }" :disabled="busy" />
+        <AttachFiles :tray="tray" :sent="sentWith" :disabled="busy" />
         <ErrorNote :error="error" />
         <div class="row">
           <span class="muted grow hint">{{ draft.to === 'ceo' ? 'It answers each message on its own, without what was said before. That costs tokens.' : '' }}</span>

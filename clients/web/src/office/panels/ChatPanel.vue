@@ -71,7 +71,9 @@ const tray = computed(() => trayOf(`chat ${props.who.id}`));
 const sentWith = computed<SentWith | undefined>(() => {
   const answering = kind.value === 'answer';
   const project = answering ? question.value?.projectId : props.who.projectId;
-  return project === undefined ? undefined : { for: answering ? 'answer' : 'message', project };
+  if (project === undefined) return undefined;
+  if (answering) return { for: 'answer', project };
+  return { for: 'message', project, to: addressOf(props.who.id), intent: kind.value === 'note' ? 'inform' : 'request' };
 });
 
 /** Files that don't go with this don't hold it up either. */

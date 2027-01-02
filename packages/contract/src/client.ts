@@ -2754,6 +2754,8 @@ export type PostUploadsQuery = {
   for: 'project' | 'job' | 'change' | 'answer' | 'message';
   project?: string | undefined;
   position?: string | undefined;
+  to?: string | undefined;
+  intent?: 'inform' | 'request' | 'delegate' | 'response' | undefined;
 };
 
 export type PostUploadsResponse = {
@@ -2783,6 +2785,8 @@ export type GetUploadsModelsQuery = {
   position?: string | undefined;
   backend?: string | undefined;
   model?: string | undefined;
+  to?: string | undefined;
+  intent?: 'inform' | 'request' | 'delegate' | 'response' | undefined;
 };
 
 export type GetUploadsModelsResponse = {

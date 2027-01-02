@@ -28,6 +28,7 @@ function worker(userAgent = ANDROID, listeners: Record<string, (event: object) =
     Response,
     URL,
     Blob,
+    crypto,
     AbortSignal,
     // As they are at that moment: a test can fake them
     setTimeout: (...given: Parameters<typeof setTimeout>) => setTimeout(...given),
@@ -143,6 +144,8 @@ const status = (code: number) => fetched.mockResolvedValue(new Response('', { st
 function sharing() {
   const listeners: Record<string, (event: object) => void> = {};
   worker(ANDROID, listeners);
+  /** What the page of the last share has in its address. */
+  let latest: string | null = null;
   return {
     async post(request: ReturnType<typeof posted>) {
       let answer!: Promise<Response>;
@@ -155,11 +158,14 @@ function sharing() {
           void p.then(() => (state.released = true));
         },
       });
-      return { answer: await answer, state };
+      const given = await answer;
+      const at = given.headers.get('location');
+      if (at !== null) latest = new URL(at).searchParams.get('id');
+      return { answer: given, state, id: latest };
     },
-    take() {
+    take(id = latest) {
       let files: File[] = [];
-      listeners['message']!({ data: { type: 'take-share' }, ports: [{ postMessage: (m: { files: File[] }) => (files = m.files) }] });
+      listeners['message']!({ data: { type: 'take-share', id }, ports: [{ postMessage: (m: { files: File[] }) => (files = m.files) }] });
       return files;
     },
     async navigate(path: string) {
@@ -177,7 +183,7 @@ it('holds shared files until the page takes them, once, and only the files', asy
   const words = { title: '<b>hi</b>', text: 'do this', url: 'https://evil.example/' };
   const { answer, state } = await office.post(posted(formOf([photo('a.png'), photo('b.png')], words)));
   expect(answer.status).toBe(303);
-  expect(answer.headers.get('location')).toBe('https://office/share');
+  expect(answer.headers.get('location')).toMatch(/^https:\/\/office\/share\?id=[0-9a-f-]{36}$/);
   await settle();
   // The browser is asked to keep it running
   expect(state.released).toBe(false);
@@ -187,6 +193,19 @@ it('holds shared files until the page takes them, once, and only the files', asy
   expect(office.take()).toEqual([]);
   // It asked how the office is, and nothing else: no upload
   expect(fetched.mock.calls.map(([url]) => url)).toEqual(['/api/v1/office/status']);
+});
+
+it('gives a page the files of its own share, never those of another posted meanwhile', async () => {
+  status(200);
+  const office = sharing();
+  const yours = await office.post(posted(formOf([photo('yours.png')])));
+  const theirs = await office.post(posted(formOf([photo('theirs.png')])));
+  await settle();
+  // One share is held at a time
+  expect(yours.state.released).toBe(true);
+  expect(office.take(yours.id)).toEqual([]);
+  expect(office.take(null)).toEqual([]);
+  expect(office.take(theirs.id).map(f => f.name)).toEqual(['theirs.png']);
 });
 
 it('lets go of files that no page asks for', async () => {
