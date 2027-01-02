@@ -24,7 +24,7 @@ was taken, a file can hold orders for a model, and a name can be a path.
 - **Kept in `.ai-office/attachments/`**, which the sandbox mounts read-only with the office
   folder and the file tools don't write. A `.gitignore` of its own keeps it from the user's
   git, and save points leave it out whatever the rules say.
-- **The CEO gets at most 5 images and the start of each text, workers the paths.**
+- **The CEO gets at most 5 images and the start of 10 texts, workers the paths.**
 - **No new dependency to resize.** The web UI will send a smaller copy with the photo
   (`PUT /uploads/:id/copy`). The CLI can't make one yet: it says so when a photo is too large
   to be shown to a model.
