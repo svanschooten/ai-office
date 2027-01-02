@@ -17,10 +17,12 @@
 
 - **Where a model comes from** shows with each position: as the CEO, your own choice, or kept from before.
 - **Show a hidden file again:** `ai-office project hidden` lists what stays hidden from workers because a link named such as `.env` led to it, and `ai-office project unhide` takes a file off after a yes. An admin can do the same on the project in the web UI and the building.
+- **Limits with bubblewrap:** programs that workers run with `execution.runner: bwrap` now keep to `memory_mb`, `cpus` and `pids`, where your user's own systemd runs. Elsewhere `ai-office status` says that there are no limits, and [what helps](docs/guides/pc-limits.md#with-bubblewrap).
 - **A building that draws less:** the switch “Draw less” beside its view options lowers it from 60 to 15 frames per second and stops movement that is only for show, which leaves more of your computer for a local model. In a hidden tab the building draws nothing.
 
 ### Fixed
 
+- **Sandboxes of bubblewrap that stayed behind** when the office was killed while they started are ended at its next start, and their programs no longer have root's rights when the office itself runs as root.
 - **The settings pages on a phone** no longer scroll sideways, and a text with buttons after it keeps its width, with the buttons below it. They no longer say that the office's files are in `~/.ai-office`, which isn't so for every office.
 - **An empty folder,** as from a variable that isn't set, is refused. Commands such as `ai-office project move` and `backup folder` took the current folder for it; give `.` for that.
 - **A project whose folder is missing** no longer goes on: approving its team or plan and resuming it say that the folder isn't there and how to point to it. No new folder is made.

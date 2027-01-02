@@ -66,7 +66,7 @@ export function risksOf(
     const runs =
       'Workers can run code and commands on this machine, in a sandbox.';
     const unlimited =
-      'bwrap has no memory, processor or process limits, so code that workers run can slow down or fill this machine.';
+      "Where systemd can't set them, bwrap has no memory, processor or process limits, so code that workers run can slow down or fill this machine.";
     add(
       'execution.runner',
       [

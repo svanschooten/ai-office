@@ -9,6 +9,17 @@ import type { ProcessGuard } from './process';
  */
 export const GUARD_ARGS = ['--info-fd', '3', '--block-fd', '4'];
 
+/**
+ * Names the office and the run in bwrap's own arguments, where the process
+ * inside has them too from its very start. To bwrap it means nothing: it
+ * takes away a variable that isn't there.
+ */
+export function markOf(officeId: string | undefined, run: string): string[] {
+  return ['--unsetenv', `${officeMark(officeId ?? 'none')}${run}`];
+}
+
+const officeMark = (officeId: string) => `AI_OFFICE_RUN_${officeId}_`;
+
 /** How long to wait for a killed sandbox to be gone. */
 const GONE_TIMEOUT_MS = 5000;
 const GONE_POLL_MS = 10;
@@ -21,29 +32,22 @@ const GONE_POLL_MS = 10;
  * they have. The command is held back until that process is known here.
  */
 export function guardSandbox(
-  bwrap: ChildProcessWithoutNullStreams
+  bwrap: ChildProcessWithoutNullStreams,
+  mark?: string[]
 ): ProcessGuard {
-  /** The process inside; its start time tells it from a later one. */
-  let inside: { pid: number; started: string } | undefined;
+  let inside: Known | undefined;
+  // One killed before it could report the process inside leaves that waiting
+  // for ever for its go-ahead
+  const endUnreported = markedEnder(name => name === mark?.[1]);
   let stopped = false;
 
   const exited = () => bwrap.exitCode !== null || bwrap.signalCode !== null;
   /** The pid of the process inside, while there is one that runs. */
-  const running = () => {
-    if (inside === undefined) return undefined;
-    const now = statOf(inside.pid);
-    return now?.started === inside.started && !'ZX'.includes(now.state)
-      ? inside.pid
-      : undefined;
-  };
+  const running = () =>
+    inside !== undefined && runs(inside) ? inside.pid : undefined;
   const end = () => {
     const pid = running();
-    if (pid === undefined) return;
-    try {
-      process.kill(pid, 'SIGKILL');
-    } catch {
-      // It has just ended by itself
-    }
+    if (pid !== undefined) kill(pid);
   };
 
   const info = bwrap.stdio?.[3] as Duplex | undefined;
@@ -86,12 +90,91 @@ export function guardSandbox(
       const until = Date.now() + GONE_TIMEOUT_MS;
       for (;;) {
         end();
-        const left = running() ?? (exited() ? undefined : bwrap.pid);
+        const left =
+          running() ??
+          (!exited()
+            ? bwrap.pid
+            : inside === undefined
+              ? endUnreported().left[0]
+              : undefined);
         if (left === undefined || Date.now() >= until) return left;
         await new Promise(resolve => setTimeout(resolve, GONE_POLL_MS));
       }
     },
   };
+}
+
+/** A process; its start time tells it from a later one with its pid. */
+interface Known {
+  pid: number;
+  started: string;
+}
+
+/**
+ * Ends the processes with a mark that is wanted. Gives those that have not
+ * ended yet. It remembers them: one that is ending has no arguments any more.
+ */
+function markedEnder(wanted: (name: string) => boolean) {
+  const found = new Map<number, Known>();
+  return () => {
+    for (const known of marked(wanted)) found.set(known.pid, known);
+    const left = [...found.values()].filter(runs).map(({ pid }) => pid);
+    left.forEach(kill);
+    return { found: found.size, left };
+  };
+}
+
+/** Ends all sandboxes of an office; only while it runs none that it knows. */
+export async function endLeftovers(
+  officeId: string
+): Promise<{ ended: number; left: number[] }> {
+  const end = markedEnder(name => name.startsWith(officeMark(officeId)));
+  const until = Date.now() + GONE_TIMEOUT_MS;
+  for (;;) {
+    const { found, left } = end();
+    if (left.length === 0 || Date.now() >= until) {
+      return { ended: found - left.length, left };
+    }
+    await new Promise(resolve => setTimeout(resolve, GONE_POLL_MS));
+  }
+}
+
+/** The processes that have such a mark in their arguments. */
+function marked(wanted: (name: string) => boolean): Known[] {
+  return fs
+    .readdirSync('/proc')
+    .filter(name => /^\d+$/.test(name))
+    .map(Number)
+    .filter(pid =>
+      argumentsOf(pid).some(
+        (arg, i, args) => args[i - 1] === '--unsetenv' && wanted(arg)
+      )
+    )
+    .flatMap(pid => {
+      const stat = statOf(pid);
+      return stat === undefined ? [] : [{ pid, started: stat.started }];
+    });
+}
+
+function runs({ pid, started }: Known): boolean {
+  const now = statOf(pid);
+  return now?.started === started && !'ZX'.includes(now.state);
+}
+
+function argumentsOf(pid: number): string[] {
+  try {
+    return fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0');
+  } catch {
+    return [];
+  }
+}
+
+function kill(pid: number): void {
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch {
+    // It has just ended by itself, or is somebody else's
+  }
 }
 
 /** What bwrap wrote about the sandbox, once it is all there. */

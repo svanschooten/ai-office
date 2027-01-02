@@ -17,8 +17,11 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { BwrapRunner } from '../../../src/runtime/execution/bwrap-runner';
 import {
   GUARD_ARGS,
+  endLeftovers,
   guardSandbox,
+  markOf,
 } from '../../../src/runtime/execution/bwrap-sandbox';
+import { ExecutionService } from '../../../src/runtime/execution/service';
 import {
   GIT_CASES,
   bwrapWorks,
@@ -57,6 +60,7 @@ describe('BwrapRunner arguments', () => {
         '--die-with-parent',
       ])
     );
+    expect(args.join(' ')).toContain('--cap-drop ALL');
     expect(args).not.toContain('--share-net');
     const bind = args.indexOf('--bind');
     expect(args.slice(bind, bind + 3)).toEqual([
@@ -268,6 +272,26 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
   it('kills a runaway script at its timeout', async () => {
     const result = await sh('while :; do :; done', 500);
     expect(result.timedOut).toBe(true);
+  });
+
+  it('has no rights, also when the office runs as root', async () => {
+    const binary = path.join(outside, 'as-root');
+    fs.writeFileSync(
+      binary,
+      '#!/bin/sh\nexec unshare --user --map-root-user bwrap "$@"\n',
+      { mode: 0o755 }
+    );
+    for (const as of [{}, { binary }]) {
+      const { stdout } = await new BwrapRunner(execConfig(), as).run({
+        cmd: 'grep',
+        args: ['-E', '^Cap(Prm|Eff|Amb|Bnd)', '/proc/self/status'],
+        workspace,
+        timeoutMs: 10_000,
+      });
+      const sets = stdout.trim().split('\n');
+      expect(sets).toHaveLength(4);
+      for (const set of sets) expect(set).toMatch(/\t0+$/);
+    }
   });
 
   it('has no network', async () => {
@@ -592,6 +616,58 @@ exec bwrap "$@"
 
     expect(await guard.ended()).toBeUndefined();
     expect(alive(inner)).toBe(false);
+  });
+
+  /** Kills bwrap as soon as it has made the process inside. */
+  async function orphan(mark: string[]) {
+    const args = await new BwrapRunner(execConfig()).buildArgs({
+      cmd: 'sleep',
+      args: ['120'],
+      workspace: dir,
+      timeoutMs: 1000,
+    });
+    const bwrap = spawn('bwrap', [...GUARD_ARGS, ...mark, ...args], {
+      stdio: ['pipe', 'pipe', 'pipe', 'pipe', 'pipe'],
+    }) as ChildProcessWithoutNullStreams;
+    const gone = once(bwrap, 'exit');
+    const children = `/proc/${bwrap.pid}/task/${bwrap.pid}/children`;
+    // No waiting in between: the moment is short
+    const end = Date.now() + 10_000;
+    while (read(children) === '' && Date.now() < end);
+    const inner = Number(read(children));
+    holding.push(inner);
+    bwrap.kill('SIGKILL');
+    return { bwrap, gone, inner };
+  }
+
+  it('ends what bwrap left when it was killed before it said so', async () => {
+    const mark = markOf(undefined, `test-${process.pid}`);
+    const { bwrap, gone, inner } = await orphan(mark);
+    const guard = guardSandbox(bwrap, mark);
+    // What bwrap may have said already is not heard
+    bwrap.stdio[3]?.destroy();
+    await gone;
+    expect(alive(inner)).toBe(true);
+
+    expect(await guard.ended()).toBeUndefined();
+    expect(alive(inner)).toBe(false);
+  });
+
+  it('ends what this office left behind, and nothing of another', async () => {
+    const id = `test-${process.pid}`;
+    const [mine, other] = [
+      await orphan(markOf(id, 'a')),
+      await orphan(markOf(`${id}-other`, 'a')),
+    ];
+    await Promise.all([mine.gone, other.gone]);
+
+    const service = new ExecutionService(execConfig({ runner: 'bwrap' }));
+    service.claim(id);
+    await service.runner();
+
+    expect(alive(mine.inner)).toBe(false);
+    expect(alive(other.inner)).toBe(true);
+    expect(await endLeftovers(`${id}-other`)).toEqual({ ended: 1, left: [] });
   });
 
   it('waits for the sandbox to be reported before it stops bwrap', async () => {

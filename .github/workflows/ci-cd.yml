@@ -71,11 +71,15 @@ jobs:
       - name: Get the image of the sandbox tests
         run: .github/scripts/pull-image.sh library/node:22-alpine node:22-alpine
 
+      - name: Start the user's own systemd, which limits bubblewrap
+        run: sudo loginctl enable-linger "$USER"
+
       - name: Test
         env:
           # The isolation tests must not be skipped here
           AI_OFFICE_REQUIRE_DOCKER: 'true'
           AI_OFFICE_REQUIRE_BWRAP: 'true'
+          AI_OFFICE_REQUIRE_LIMITS: 'true'
         run: npm run test:coverage
 
       - name: End-to-end tests

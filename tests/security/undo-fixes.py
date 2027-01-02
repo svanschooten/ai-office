@@ -111,6 +111,9 @@ m('012 protected paths', C, "for (const entry of protectedPaths) {", "for (const
 m('012 bwrap namespaces', 'packages/daemon/src/runtime/execution/bwrap-runner.ts', "      '--unshare-user',\n      '--disable-userns',\n", "")
 m('012 bwrap network on', 'packages/daemon/src/runtime/execution/bwrap-runner.ts', "      '--unshare-all',\n", "      '--unshare-all',\n      '--share-net',\n")
 m('012 bwrap env', 'packages/daemon/src/runtime/execution/bwrap-runner.ts', "      '--clearenv',\n", "")
+m('012 bwrap rights', 'packages/daemon/src/runtime/execution/bwrap-runner.ts', "      ...['--cap-drop', 'ALL'],\n", "")
+m('012 bwrap no limits', 'packages/daemon/src/runtime/execution/bwrap-runner.ts', "              ...enter,\n", "")
+m('012 bwrap left behind', 'packages/daemon/src/runtime/execution/bwrap-sandbox.ts', "    left.forEach(kill);\n", "")
 W='packages/daemon/src/tools/web-guard.ts'
 A='packages/core/src/addresses.ts'
 m('013 private allowed', W, "  if (!policy.allow_private) {", "  if (false) {")

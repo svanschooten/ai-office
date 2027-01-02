@@ -153,17 +153,13 @@ exit 1
     }
   );
 
-  it.skipIf(!bwrapWorks())(
-    'detects a working bwrap with a caveat',
-    async () => {
-      const { runner, status } = await detectRunner(
-        execConfig({ runner: 'bwrap' })
-      );
-      expect(runner?.kind).toBe('bwrap');
-      expect(status).toMatchObject({ available: true, runner: 'bwrap' });
-      expect(status.reason).toMatch(/no memory/);
-    }
-  );
+  it.skipIf(!bwrapWorks())('detects a working bwrap', async () => {
+    const { runner, status } = await detectRunner(
+      execConfig({ runner: 'bwrap' })
+    );
+    expect(runner?.kind).toBe('bwrap');
+    expect(status).toMatchObject({ available: true, runner: 'bwrap' });
+  });
 });
 
 describe('ExecutionService', () => {
