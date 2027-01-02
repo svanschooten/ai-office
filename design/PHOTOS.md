@@ -47,8 +47,10 @@ the part they belong to. A clean print is easier to read than a dark or blurred 
 3. **Your photo keeps its size;** it isn't made smaller. Where it was taken is taken out, in the web
    UI and in the CLI. A model can't be shown [an image above 3,750 kB or 8,000
    pixels](../SCHEMAS.md#images), which photos of a phone often are, and a large one costs more. So the
-   web UI also makes a copy of at most 2,000 pixels, kept beside it, and that is what models look at.
-   A worker can still use your photo itself, such as for a website.
+   office also makes a copy of at most 2,000 pixels, upright and without notes, kept beside it, and
+   that is what models look at. A worker can still use your photo itself, such as for a website.
+   *Changed on 2027-01-02:* first the web UI was to make the copy. The office makes it, for every
+   client, in one place that is checked; no client sends one.
 4. **When the CEO can't see images:** it is told that there are some, and plans for a worker who can.
    The page warns you before you send.
 5. **Backups:** they are not in them, like the rest of a project's folder, and the page says so.
@@ -62,8 +64,8 @@ that models look at a smaller copy.
 
 1. **The office and the CLI:** `--attach`, also in the skill, keeping, protecting and deleting them, and what the models
    get. First a trial with a model on the PC.
-2. **The web UI and the building:** the buttons, the smaller copy, and the warnings. First a
-   trial with photos from the owner's phone.
+2. **The web UI and the building:** the buttons and the warnings. First a trial with photos from
+   the owner's phone.
 3. **Android's share menu:** first a trial on the owner's phone. An iPhone doesn't have it.
 
 PDF and Office files come later, as `read_file` can't read them yet.

@@ -4,11 +4,13 @@ import { computed } from 'vue';
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useAction } from '@/lib/action';
+import { filesOf, holding, sentAway, trayOf } from '@/lib/attachments';
 import { forgetNewJob, newJob as form } from '@/lib/drafts';
 import { useOfficeFiles } from '@/lib/office-files';
 import { startOutside } from '@/lib/outside';
 import { limitsOf } from '@/lib/result';
 import ErrorNote from './ErrorNote.vue';
+import AttachFiles from './files/AttachFiles.vue';
 import FolderField from './FolderField.vue';
 import OfficeFilesNote from './OfficeFilesNote.vue';
 import WithoutMemory from './memory/WithoutMemory.vue';
@@ -20,13 +22,15 @@ import WorkerFields from './WorkerFields.vue';
 const emit = defineEmits<{ created: [id: string] }>();
 const { busy, error, run } = useAction();
 const { held, accept } = useOfficeFiles(error, () => form.rootDirectory);
+const tray = trayOf('job');
 
 const limits = computed(() => limitsOf(form.limits));
 /** The office takes a backend only with one of its models. */
 const needsModel = computed(() => form.backend !== '' && !form.model.trim());
 
 async function start() {
-  if (busy.value || limits.value.problem !== undefined || needsModel.value) return;
+  if (busy.value || holding(tray) || limits.value.problem !== undefined || needsModel.value) return;
+  const attached = filesOf(tray);
   const accepted = accept();
   const chosen = Object.fromEntries(
     Object.entries({ name: form.name, position: form.position, backend: form.backend, model: form.model })
@@ -43,10 +47,12 @@ async function start() {
       ...(form.withoutMemory ? { withoutMemory: true } : {}),
       ...startOutside(form),
       ...accepted,
+      ...attached,
     });
     id = job.id;
   }, [keys.projects, keys.snapshot]);
   if (id === undefined) return;
+  sentAway(tray, attached);
   forgetNewJob();
   if (ok) emit('created', id);
 }
@@ -58,6 +64,11 @@ async function start() {
       <span class="label">What should be done</span>
       <textarea v-model="form.description" class="textarea" rows="4" required placeholder="Summarize the PDF files in this folder in summary.md" />
     </label>
+    <AttachFiles
+      :tray="tray"
+      :sent="{ for: 'job', position: form.position.trim(), backend: form.backend.trim(), model: form.model.trim() }"
+      :disabled="busy"
+    />
     <FolderField v-model="form.rootDirectory" label="Folder" />
     <details>
       <summary>More choices</summary>
@@ -82,7 +93,7 @@ async function start() {
       <button
         class="button primary"
         type="submit"
-        :disabled="busy || !form.description.trim() || !form.rootDirectory.trim() || limits.problem !== undefined || needsModel"
+        :disabled="busy || holding(tray) || !form.description.trim() || !form.rootDirectory.trim() || limits.problem !== undefined || needsModel"
       >
         {{ held.length > 0 ? 'Use these files and start' : 'Start' }}
       </button>

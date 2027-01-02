@@ -5019,6 +5019,9 @@
                     "path": {
                       "type": "string"
                     },
+                    "smaller": {
+                      "type": "boolean"
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -5038,71 +5041,6 @@
                     "warnings"
                   ],
                   "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Any error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/uploads/{id}/copy": {
-      "put": {
-        "operationId": "putUploadsByIdCopy",
-        "summary": "The smaller copy of an uploaded photo, which models look at",
-        "tags": [
-          "files"
-        ],
-        "security": [
-          {
-            "bearerAuth": [
-              "interact"
-            ]
-          },
-          {
-            "sessionCookie": [
-              "interact"
-            ]
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/octet-stream": {
-              "schema": {
-                "type": "string",
-                "format": "binary"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Attachment"
                 }
               }
             }
@@ -5286,6 +5224,207 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Success"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/uploads/models": {
+      "get": {
+        "operationId": "getUploadsModels",
+        "summary": "Which models get what you send, and whether they see images",
+        "tags": [
+          "files"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "interact"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "interact"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "for",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "project",
+                "job",
+                "change",
+                "answer",
+                "message"
+              ]
+            }
+          },
+          {
+            "name": "project",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "position",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "backend",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "who": {
+                            "type": "string"
+                          },
+                          "model": {
+                            "type": "string"
+                          },
+                          "sees": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "who",
+                          "model",
+                          "sees"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/projects/{id}/attachments/{fileId}/content": {
+      "get": {
+        "operationId": "getProjectsByIdAttachmentsByFileIdContent",
+        "summary": "A photo or file that was sent to a project, to save or show",
+        "tags": [
+          "files"
+        ],
+        "security": [
+          {
+            "bearerAuth": [
+              "read"
+            ]
+          },
+          {
+            "sessionCookie": [
+              "read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "small",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
                 }
               }
             }
@@ -18951,6 +19090,9 @@
           },
           "path": {
             "type": "string"
+          },
+          "smaller": {
+            "type": "boolean"
           },
           "createdAt": {
             "type": "string"

@@ -6,6 +6,7 @@ import { computed } from 'vue';
 import { useProject } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
+import SentFiles from '@/components/files/SentFiles.vue';
 import JobHelp from '@/components/project/JobHelp.vue';
 import PlanPanel from '@/components/project/PlanPanel.vue';
 import ProjectCheckpoints from '@/components/project/ProjectCheckpoints.vue';
@@ -52,6 +53,7 @@ const project = computed(() => query.data.value?.project);
         <JobHelp v-if="job" :project="project" stopped />
         <MarkdownText :source="project.description" />
         <MarkdownText v-if="project.details" :source="project.details" />
+        <SentFiles :key="project.id" :project-id="project.id" />
       </template>
     </TabsContent>
   </TabsRoot>

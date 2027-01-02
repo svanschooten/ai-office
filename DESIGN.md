@@ -47,6 +47,7 @@ A new one takes the next number, as `docs/decisions/<number>-<name>.md`, and a l
 | [039](docs/decisions/039-the-web-ui-on-your-phone.md) | The Web UI on Your Phone | Accepted |
 | [040](docs/decisions/040-who-follows-whom.md) | Who Follows Whom for a Model | Accepted |
 | [041](docs/decisions/041-photos-and-files.md) | Photos and Files With What You Type | Accepted |
+| [042](docs/decisions/042-giving-a-sent-file-back.md) | Giving a Sent File Back | Accepted |
 
 ## Patterns
 

@@ -13,6 +13,7 @@ export type Attachment = {
   width?: number | undefined;
   height?: number | undefined;
   path?: string | undefined;
+  smaller?: boolean | undefined;
   createdAt: string;
 };
 
@@ -2763,13 +2764,10 @@ export type PostUploadsResponse = {
   width?: number | undefined;
   height?: number | undefined;
   path?: string | undefined;
+  smaller?: boolean | undefined;
   createdAt: string;
   warnings: Array<string>;
 };
-
-export type PutUploadsByIdCopyBody = Uint8Array<ArrayBuffer> | Blob;
-
-export type PutUploadsByIdCopyResponse = Attachment;
 
 export type DeleteUploadsByIdResponse = Success;
 
@@ -2778,6 +2776,22 @@ export type GetProjectsByIdAttachmentsResponse = {
 };
 
 export type DeleteProjectsByIdAttachmentsByFileIdResponse = Success;
+
+export type GetUploadsModelsQuery = {
+  for: 'project' | 'job' | 'change' | 'answer' | 'message';
+  project?: string | undefined;
+  position?: string | undefined;
+  backend?: string | undefined;
+  model?: string | undefined;
+};
+
+export type GetUploadsModelsResponse = {
+  items: Array<{
+    who: string;
+    model: string;
+    sees: boolean;
+  }>;
+};
 
 export type PostJobsBody = {
   description: string;
@@ -5033,19 +5047,6 @@ export abstract class ApiClient extends ApiTransport {
     });
   }
 
-  /** The smaller copy of an uploaded photo, which models look at */
-  putUploadsByIdCopy(
-    id: string,
-    body: PutUploadsByIdCopyBody,
-    options: RequestOptions = {}
-  ): Promise<PutUploadsByIdCopyResponse> {
-    return this.request('PUT', `/uploads/${encodeURIComponent(id)}/copy`, {
-      body,
-      ...options,
-      route: '/uploads/{id}/copy',
-    });
-  }
-
   /** Throw away an uploaded file that wasn't sent */
   deleteUploadsById(
     id: string,
@@ -5080,6 +5081,18 @@ export abstract class ApiClient extends ApiTransport {
       `/projects/${encodeURIComponent(id)}/attachments/${encodeURIComponent(fileId)}`,
       { ...options, route: '/projects/{id}/attachments/{fileId}' }
     );
+  }
+
+  /** Which models get what you send, and whether they see images */
+  getUploadsModels(
+    query: GetUploadsModelsQuery,
+    options: RequestOptions = {}
+  ): Promise<GetUploadsModelsResponse> {
+    return this.request('GET', `/uploads/models`, {
+      query,
+      ...options,
+      route: '/uploads/models',
+    });
   }
 
   /** Start a small job: one worker does it, without a team or plan */

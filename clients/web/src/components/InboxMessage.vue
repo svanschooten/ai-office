@@ -6,10 +6,12 @@ import { computed } from 'vue';
 import { api, may } from '@/api/client';
 import { chatsOf, keys } from '@/api/keys';
 import ErrorNote from '@/components/ErrorNote.vue';
+import AttachFiles from '@/components/files/AttachFiles.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import JobHelp from '@/components/project/JobHelp.vue';
 import RelTime from '@/components/RelTime.vue';
 import { useAction } from '@/lib/action';
+import { filesOf, holding, sentAway, trayOf } from '@/lib/attachments';
 import { answers } from '@/lib/drafts';
 import { canAnswer, isMessage, senderOf } from '@/lib/inbox';
 import { pausedBecause, PAUSE_HELPS } from '@/lib/states';
@@ -46,14 +48,25 @@ const help = computed(() => (props.item.action && may('admin') ? HELPS[props.ite
 
 const { busy, error, run } = useAction();
 /** The inbox, and the chat with the worker who wrote it. */
-const stale = computed(() => [keys.inbox, keys.mail, ...chatsOf({ from: props.item.senderId }).map(keys.chat)]);
+const stale = computed(() => [
+  keys.inbox,
+  keys.mail,
+  ...(props.item.projectId ? [keys.attachments(props.item.projectId)] : []),
+  ...chatsOf({ from: props.item.senderId }).map(keys.chat),
+]);
 const answer = computed(() => (answers[props.item.id] ?? '').trim());
+
+const tray = computed(() => trayOf(`answer ${props.item.id}`));
 
 async function reply() {
   const { id } = props.item;
   const response = answer.value;
-  if (response === '') return;
-  if (await run(() => api.postInboxByIdRespond(id, { response }), stale.value)) delete answers[id];
+  const files = tray.value;
+  if (response === '' || holding(files)) return;
+  const attached = filesOf(files);
+  if (!(await run(() => api.postInboxByIdRespond(id, { response, ...attached }), stale.value))) return;
+  sentAway(files, attached);
+  delete answers[id];
 }
 
 async function dismiss() {
@@ -91,10 +104,11 @@ async function dismiss() {
       <template v-if="canAnswer(item)">
         <label class="sr-only" :for="`answer-${item.id}`">Your answer</label>
         <textarea :id="`answer-${item.id}`" v-model="answers[item.id]" class="textarea" placeholder="Your answer" rows="2" />
+        <AttachFiles v-if="item.projectId" :tray="tray" :sent="{ for: 'answer', project: item.projectId }" :disabled="busy" />
       </template>
       <ErrorNote :error="error" />
       <div class="row">
-        <button v-if="canAnswer(item)" class="button primary" type="submit" :disabled="busy || !answer">
+        <button v-if="canAnswer(item)" class="button primary" type="submit" :disabled="busy || holding(tray) || !answer">
           <Send aria-hidden="true" />Answer
         </button>
         <button class="button ghost" type="button" :disabled="busy" @click="dismiss"><X aria-hidden="true" />Dismiss</button>

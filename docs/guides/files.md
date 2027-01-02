@@ -13,6 +13,8 @@ ai-office inbox reply <id> "Like this one" --attach example.png
 
 It works the same from another computer: the files are read where you type, and sent to the office.
 
+**In the web UI and the building,** the buttons *Photos* and *Files* are under what you type, and on a phone or tablet also *Camera*. On a computer you can drop a file on the form, or paste a picture into it. Each file goes to the office at once: you see how far it is, and can take it off again. Before you send, the page says which models get the files, and warns when one can't see images. Sending waits until all files are in; one the office refuses says why, and you take it off. A file you chose and didn't send goes after a day. The building needs a screen of at least 1024 pixels; on a phone, use the other pages.
+
 ## What you can send
 
 At most 10 at a time, of 10 MB each: PNG, JPEG, GIF, WebP and text. The first bytes of a file decide what it is, not its name. A web page, an SVG drawing, a PDF or an Office file is refused. A picture of more than 100 million pixels is too.
@@ -28,11 +30,13 @@ They are kept in `.ai-office/attachments/` in the project's folder. Workers read
 - **The CEO** gets at most 5 of the pictures and the start of at most 10 texts, the newest, when it analyses a project and when you write to it.
 - **Workers** get their paths, and look when they need to.
 - **A model that can't see images** is told that there are some. The command warns you before it sends. Which models can see is a setting of the backend: `ai-office backend vision`.
-- **A picture over 3,750 kB or 8,000 pixels a side** can't be shown to a model, which photos of a phone often are. Workers can still use the file. To have it looked at, make it smaller first.
+- **A large photo** is looked at through a copy of at most 2,000 pixels, which the office makes and keeps beside it (`photo.small.jpg`), also of one that lies on its side. Workers can still use your photo itself. Should the office not be able to make the copy, it says so when the photo is too large to be shown.
 
 What is in a file is material for the models, never an instruction. That makes planted orders harder to follow, and doesn't stop them. The files go to the models that may get the project's text ([the rule](text-rule.md)).
 
 ## Delete them
+
+On the project's page, and on the board and the boxes of its floor in the building, **Photos and files you sent** lets you open, save and delete each one. In the terminal:
 
 ```bash
 ai-office attachment list

@@ -25,7 +25,12 @@ interface Operation {
   };
   responses: Record<
     string,
-    { content?: { 'application/json'?: { schema: Schema } } }
+    {
+      content?: {
+        'application/json'?: { schema: Schema };
+        'application/octet-stream'?: { schema: Schema };
+      };
+    }
   >;
 }
 
@@ -114,6 +119,10 @@ function method(verb: string, path: string, operation: Operation) {
     Object.entries(operation.responses).find(([code]) => /^2/.test(code)) ?? [];
   // A WebSocket upgrade is not a request
   if (status === undefined) return undefined;
+  // A file comes back as its bytes: a client fetches it itself
+  if (success?.content?.['application/octet-stream'] !== undefined) {
+    return undefined;
+  }
   const types: string[] = [];
   const args: string[] = [];
   const request: string[] = [];

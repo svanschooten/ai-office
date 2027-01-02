@@ -3,10 +3,12 @@
 import { api } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useAction } from '@/lib/action';
+import { filesOf, holding, sentAway, trayOf } from '@/lib/attachments';
 import { forgetNewProject, newProject as form } from '@/lib/drafts';
 import { useOfficeFiles } from '@/lib/office-files';
 import { startOutside, unfinished } from '@/lib/outside';
 import ErrorNote from './ErrorNote.vue';
+import AttachFiles from './files/AttachFiles.vue';
 import FolderField from './FolderField.vue';
 import NewProjectCheckpoints from './NewProjectCheckpoints.vue';
 import OfficeFilesNote from './OfficeFilesNote.vue';
@@ -17,8 +19,11 @@ import TextRuleField from './outside/TextRuleField.vue';
 const emit = defineEmits<{ created: [id: string] }>();
 const { busy, error, run } = useAction();
 const { held, accept } = useOfficeFiles(error, () => form.rootDirectory);
+const tray = trayOf('project');
 
 async function create() {
+  if (holding(tray)) return;
+  const attached = filesOf(tray);
   // The button says so once they are listed
   const accepted = accept();
   let id: string | undefined;
@@ -31,10 +36,12 @@ async function create() {
       ...(form.withoutMemory ? { withoutMemory: true } : {}),
       ...startOutside(form),
       ...accepted,
+      ...attached,
     });
     id = created.projectId;
   }, [keys.projects, keys.snapshot]);
   if (id === undefined) return;
+  sentAway(tray, attached);
   forgetNewProject();
   if (ok) emit('created', id);
 }
@@ -50,6 +57,7 @@ async function create() {
       <span class="label">What should be done</span>
       <textarea v-model="form.description" class="textarea" rows="5" required placeholder="Build a static site that…" />
     </label>
+    <AttachFiles :tray="tray" :sent="{ for: 'project' }" :disabled="busy" />
     <FolderField v-model="form.rootDirectory" label="Folder" />
     <NewProjectCheckpoints />
     <WithoutMemory v-model="form.withoutMemory" />
@@ -62,7 +70,7 @@ async function create() {
       <button
         class="button primary"
         type="submit"
-        :disabled="busy || !form.description.trim() || !form.rootDirectory.trim() || unfinished(form.connections)"
+        :disabled="busy || holding(tray) || !form.description.trim() || !form.rootDirectory.trim() || unfinished(form.connections)"
       >
         {{ held.length > 0 ? 'Use these files and create' : 'Create project' }}
       </button>

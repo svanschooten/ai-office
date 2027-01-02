@@ -875,6 +875,11 @@ export class CEOWorker extends BaseAgent {
 
   /** What to know of an uploaded file before it is sent. */
   async fileWarnings(file: Attachment, sent: SentWith): Promise<string[]> {
+    return warningsFor(file, await this.fileViewers(sent));
+  }
+
+  /** The models that get what is sent with `sent`. */
+  async fileViewers(sent: SentWith): Promise<Viewer[]> {
     const viewers: Viewer[] = [];
     const add = (who: string, backend: string, model: string) => {
       try {
@@ -888,7 +893,9 @@ export class CEOWorker extends BaseAgent {
         // Its backend is gone, which the send says
       }
     };
-    if (sent.for === 'project' || sent.for === 'message') {
+    // A change is planned by the CEO first
+    const toCeo = ['project', 'message', 'change'].includes(sent.for);
+    if (toCeo) {
       add('The CEO', this.config.backend, this.config.model);
     }
     const project =
@@ -900,8 +907,12 @@ export class CEOWorker extends BaseAgent {
       // Without a position of that id, the send says so
       const position = this.positions.find(id)?.config;
       if (position !== undefined) {
-        const { backend, model } = this.context.modelFor(position);
-        add('The worker', backend, model);
+        const chosen = this.context.modelFor(position);
+        add(
+          'The worker',
+          sent.backend ?? chosen.backend,
+          sent.model ?? chosen.model
+        );
       }
     } else if (project !== undefined) {
       const { workers } = this.office.getDatabase();
@@ -912,7 +923,11 @@ export class CEOWorker extends BaseAgent {
         }
       }
     }
-    return warningsFor(file, viewers);
+    // With nobody at work on it yet, the CEO reads what was sent
+    if (!toCeo && sent.for !== 'job' && viewers.length === 0) {
+      add('The CEO', this.config.backend, this.config.model);
+    }
+    return viewers;
   }
 
   /**

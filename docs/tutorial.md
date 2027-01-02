@@ -70,7 +70,7 @@ ai-office project create "Write a short blog post about offices" --name Blog
 
 The CEO analyses the task, writes `.ai-office/project.md` and proposes a team. Follow it live in a second terminal with `ai-office office watch` (Ctrl+C ends it). Commands run in the project folder know which project you mean.
 
-**In the browser:** *Choose a folder* and *Hand in a project* on the first page, later **Projects → New project**. A folder you make there gets git. Follow along under **Activity**.
+**In the browser:** *Choose a folder* and *Hand in a project* on the first page, later **Projects → New project**. A folder you make there gets git. Follow along under **Activity**. A photo or text file can go with it: *Photos* and *Files* under what you type ([photos and files](guides/files.md)).
 
 ## 4. Approve the team
 

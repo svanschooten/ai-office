@@ -13,11 +13,11 @@ import {
   checkAttachment,
   COPY_PIXELS,
   fitsModels,
+  MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS,
   MAX_SHOWN_BYTES,
-  smallerCopy,
   type Attachment,
-  type SmallerCopy,
+  type AttachmentFile,
 } from '@svanschooten/ai-office-core/attachments';
 import {
   ConflictError,
@@ -35,6 +35,7 @@ import type {
   AttachmentRepository,
   StoredAttachment,
 } from '../store/repositories/attachments';
+import { smallerCopyWith, type SmallerCopy } from './smaller-copy';
 
 /** One that was never sent goes after this. */
 const UNSENT_MS = 24 * 60 * 60 * 1000;
@@ -68,6 +69,15 @@ export const MATERIAL =
 
 const isImage = (a: { type: string }) => a.type.startsWith('image/');
 
+/** Too large to look at as it is, or lying on its side. */
+function needsCopy(file: AttachmentFile): boolean {
+  return (
+    file.turned === true ||
+    file.data.length > MAX_SHOWN_BYTES ||
+    Math.max(file.width ?? 0, file.height ?? 0) > COPY_PIXELS
+  );
+}
+
 function size(bytes: number): string {
   return bytes < 1024 * 1024
     ? `${Math.ceil(bytes / 1024)} kB`
@@ -100,8 +110,8 @@ export class Attachments {
     private readonly repository: AttachmentRepository,
     /** Where they wait to be sent. */
     private readonly dir: string,
-    /** Makes the copy of a photo that is too large to show a model. */
-    private readonly makeSmaller: SmallerCopy = smallerCopy
+    /** Makes the copy of a photo that models look at. */
+    private readonly makeSmaller: SmallerCopy = smallerCopyWith()
   ) {}
 
   /** Keep a file until it is sent. */
@@ -127,48 +137,25 @@ export class Attachments {
       height: file.height,
       createdAt: new Date().toISOString(),
     };
+    const copy =
+      isImage(file) && needsCopy(file)
+        ? await this.makeSmaller(file.data)
+        : undefined;
+    if (copy !== undefined) {
+      stored.copyName = `${path.parse(file.name).name}.small.jpg`;
+    }
     // First the row: a file without one is cleared away
     await this.repository.put(stored);
     try {
       await this.write(this.waiting(stored.id), file.data);
+      if (copy !== undefined) {
+        await this.write(this.waitingCopy(stored.id), copy);
+      }
     } catch (error) {
       await this.drop(stored.id);
       throw error;
     }
-    if (isImage(stored) && !fitsModels(stored)) {
-      const copy = await this.makeSmaller(file.data);
-      if (copy !== undefined) return this.addCopy(stored.id, copy, tokenId);
-    }
     return shown(stored);
-  }
-
-  /** The smaller copy of a photo that models look at, made by a client. */
-  async addCopy(
-    id: string,
-    bytes: Buffer,
-    tokenId: string
-  ): Promise<Attachment> {
-    const stored = await this.own(id, tokenId);
-    const copy = checkAttachment('copy', bytes);
-    if (
-      !isImage(stored) ||
-      !isImage(copy) ||
-      copy.data.length > MAX_SHOWN_BYTES ||
-      Math.max(copy.width ?? 0, copy.height ?? 0) > COPY_PIXELS
-    ) {
-      throw new ValidationError(
-        'file',
-        `a copy is a picture of a picture, at most ${COPY_PIXELS} pixels a side`
-      );
-    }
-    const ending = copy.type.slice('image/'.length);
-    const next = {
-      ...stored,
-      copyName: `${path.parse(stored.name).name}.small.${ending}`,
-    };
-    await this.write(this.waitingCopy(id), copy.data);
-    await this.repository.put(next);
-    return shown(next);
   }
 
   /** Throw away one that wasn't sent. */
@@ -243,6 +230,36 @@ export class Attachments {
     }
     this.unplace(file);
     await this.repository.delete(id);
+  }
+
+  /**
+   * The bytes of one that was sent, or of its smaller copy where there is one.
+   * Only as the office checked it: what was put in its place by hand, and is
+   * no longer of the same kind and size, is not given.
+   */
+  async content(
+    projectId: string,
+    id: string,
+    small: boolean
+  ): Promise<{ name: string; type: string; data: Buffer }> {
+    const file = await this.repository.get(id);
+    if (file?.projectId !== projectId) {
+      throw new NotFoundError('File', id);
+    }
+    const name = (small ? file.copyName : undefined) ?? file.name;
+    const data = this.read(file, name);
+    const type =
+      data === undefined
+        ? undefined
+        : name !== file.name
+          ? imageType(data)
+          : data.length === file.bytes
+            ? checkedType(file, data)
+            : undefined;
+    if (data === undefined || type === undefined) {
+      throw new NotFoundError('File', id);
+    }
+    return { name, type, data };
   }
 
   /** Delete what a project was sent, with it. */
@@ -477,12 +494,47 @@ export class Attachments {
     const folder = attachmentsFolder(file.folder, false);
     if (folder === undefined) return undefined;
     const full = path.join(folder, copy ?? file.name);
-    // What the user put in its place by hand isn't followed
-    const stats = fs.lstatSync(full, { throwIfNoEntry: false });
-    if (stats?.isFile() !== true || stats.size > 10 * 1024 * 1024) {
+    // What the user put in its place by hand isn't followed. Checked first, as
+    // opening can do something by itself, and again once it is open
+    if (!plainFile(fs.lstatSync(full, { throwIfNoEntry: false }))) {
       return undefined;
     }
-    return fs.readFileSync(full);
+    let handle: number;
+    try {
+      handle = fs.openSync(full, READ_NO_LINK);
+    } catch {
+      return undefined;
+    }
+    try {
+      return plainFile(fs.fstatSync(handle))
+        ? fs.readFileSync(handle)
+        : undefined;
+    } finally {
+      fs.closeSync(handle);
+    }
+  }
+}
+
+/** Through no link, and without waiting on a pipe. Windows has neither. */
+const READ_NO_LINK =
+  fs.constants.O_RDONLY |
+  (fs.constants.O_NOFOLLOW ?? 0) |
+  (fs.constants.O_NONBLOCK ?? 0);
+
+const plainFile = (stats: fs.Stats | undefined): boolean =>
+  stats?.isFile() === true && stats.size <= MAX_ATTACHMENT_BYTES;
+
+/** The type of the bytes, if it still is the one the office found. */
+function checkedType(file: StoredAttachment, data: Buffer): string | undefined {
+  if (isImage(file)) {
+    return imageType(data) === file.type ? file.type : undefined;
+  }
+  try {
+    return checkAttachment(file.name, data).type === file.type
+      ? file.type
+      : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -527,6 +579,7 @@ function shown(file: StoredAttachment): Attachment {
       file.projectId === undefined
         ? undefined
         : `${ATTACHMENTS_DIR}/${file.name}`,
+    smaller: file.copyName === undefined ? undefined : true,
     createdAt: file.createdAt,
   };
 }
