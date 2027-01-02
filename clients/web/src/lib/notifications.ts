@@ -4,7 +4,7 @@ import { computed, onBeforeUnmount, watch, type ComputedRef } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useNotifications, usePhone } from '@/api/queries';
 import { projectFloorId } from '@/office/model';
-import { allowSoundOnUse, readPopupState, setTitle, tell } from './notifier';
+import { allowSoundOnUse, choicesOf, popsUp, readPopupState, setTitle, sounds, tell } from './notifier';
 import { isTold, subscription } from './push';
 import { remember, remembered } from './storage';
 
@@ -50,8 +50,8 @@ export class News {
   /** Which kinds the last look could see. */
   private kinds: Notifications['kinds'] | undefined;
 
-  of({ items }: Notifications): Item[] {
-    return items.filter(({ id, kind }) => this.known?.has(id) === false && this.kinds?.[kind] === true);
+  of({ items, kinds }: Notifications): Item[] {
+    return items.filter(({ id, kind }) => this.known?.has(id) === false && this.kinds?.[kind] === true && kinds[kind]);
   }
 
   seen({ items, kinds }: Notifications): void {
@@ -130,20 +130,30 @@ export function useNotifier(): void {
     if (now === undefined) return;
     const fresh = news.of(now);
     news.seen(now);
-    const { popup, sound } = now.ways;
-    if (fresh.length === 0 || !(popup || sound)) return;
+    const choices = choicesOf(now);
+    if (fresh.length === 0) return;
     // The worker leaves it to a page that has the focus, and tells it itself otherwise
     if (byWorker.value && !document.hasFocus()) return;
     const mine = await claim(fresh);
     if (mine.length === 0 || (await use.inUse())) return;
-    await tell(summarize(mine), { popup, sound }, { tag: mine.map(({ id }) => id).join(' '), onClick: () => open(mine.length === 1 ? mine[0]!.projectId : undefined) });
+    // A popup says only what is told by popup; one sound is enough for all
+    const shown = mine.filter(({ kind }) => popsUp(choices[kind]));
+    const named = shown.length > 0 ? shown : mine;
+    await tell(
+      summarize(named),
+      { popup: shown.length > 0, sound: mine.some(({ kind }) => sounds(choices[kind])) },
+      {
+        tag: named.map(({ id }) => id).join(' '),
+        onClick: () => open(named.length === 1 ? named[0]!.projectId : undefined),
+      }
+    );
   }
 
   watch(
     query.data,
     now => {
       if (now === undefined) return;
-      setTitle(now.ways.title ? now.items.length : 0);
+      setTitle(now.items.length);
       if (news.of(now).length === 0) {
         // Also forgets those that went
         if (timer === undefined) news.seen(now);

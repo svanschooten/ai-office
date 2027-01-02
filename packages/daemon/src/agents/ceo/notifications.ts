@@ -3,6 +3,7 @@
  * ended. Decided here, so that every client tells the same.
  */
 import {
+  notificationChoices,
   notificationOf,
   type Notification,
 } from '@svanschooten/ai-office-core/notifications';
@@ -10,8 +11,6 @@ import type { InboxMessage } from '@svanschooten/ai-office-core/message-bus';
 import type { ProjectCheckpoints } from './checkpoints';
 import type { CeoContext } from './context';
 import type { Routines } from './routines';
-
-type NotificationSettings = CeoContext['globalConfig']['notifications'];
 
 export class OfficeNotifications {
   constructor(
@@ -21,15 +20,21 @@ export class OfficeNotifications {
   ) {}
 
   async read(): Promise<{
-    settings: NotificationSettings;
+    settings: ReturnType<typeof notificationChoices>;
     items: Notification[];
   }> {
     const { notifications } = this.ctx.globalConfig;
-    return { settings: notifications, items: await this.list(notifications) };
+    return {
+      settings: notificationChoices(notifications),
+      items: await this.list(),
+    };
   }
 
-  /** Those of the kinds that are switched on, the oldest first. */
-  private async list({ kinds }: NotificationSettings) {
+  /**
+   * Everything that waits, the oldest first; also of a kind on none, which is
+   * counted and not told.
+   */
+  private async list() {
     // Nothing to ask the user where a routine is about to approve it
     const approving = await this.routines.approving();
     const all: Notification[] = [
@@ -40,9 +45,7 @@ export class OfficeNotifications {
       ...(await this.reached()),
       ...(await this.messages()),
     ];
-    return all
-      .filter(({ kind }) => kinds[kind])
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    return all.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
   private nameOf(projectId: string | undefined): string {

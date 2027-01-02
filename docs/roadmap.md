@@ -40,7 +40,7 @@ Goal: all that 1.0.0 will hold is in it, and was looked at for safety.
 - [x] [Compare results yourself](tickets/30-compare-results.md)
 - [ ] [A light building](tickets/30-light-building.md)
 - [ ] [Notifications and opening files on Linux](tickets/30-linux.md)
-- [ ] [Choose per kind how you are told](tickets/30-notifications-per-kind.md)
+- [x] [Choose per kind how you are told](tickets/30-notifications-per-kind.md)
 - [x] [Photos and files with what you type: trials and a design first](tickets/30-photos-and-files.md)
 - [ ] [Photos and files, in the office and the CLI](tickets/30-photos-cli.md)
 - [ ] [Photos and files, in the web UI and the building](tickets/30-photos-web.md)

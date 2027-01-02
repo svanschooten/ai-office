@@ -76,7 +76,8 @@ const outcome = ({ sent, why }: PhoneTest) =>
           <Play aria-hidden="true" />Test
         </button>
         <p class="muted about">
-          Also while no page of the office is open, of the same things. The maker of the browser, such as Google or
+          Also while no page of the office is open, of each kind that isn't on <i>none</i>. Sound and popup are the
+          device's own settings. The maker of the browser, such as Google or
           Apple, passes it on: it can't read what it says, but sees that something was sent, and when.
         </p>
         <p v-if="on && here?.remembered === false" class="about tone-warn">

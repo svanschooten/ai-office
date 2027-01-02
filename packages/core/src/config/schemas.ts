@@ -4,7 +4,13 @@
  * These schemas define the structure and validation rules for all YAML configurations.
  */
 
-import { NOTIFICATION_KINDS, NOTIFICATION_WAYS } from '../notifications';
+import {
+  NOTIFICATION_CHOICES,
+  NOTIFICATION_KIND_IDS,
+  NOTIFICATION_KINDS,
+  NOTIFICATION_WAYS,
+  type NotificationKind,
+} from '../notifications';
 import { EDITOR_IDS } from '../desktop';
 import { z } from 'zod';
 import { PlaybookIdSchema } from './playbooks';
@@ -229,9 +235,29 @@ const switches = <T extends string>(of: Record<T, Switch>) =>
     ) as Record<T, z.ZodDefault<z.ZodOptional<z.ZodBoolean>>>
   );
 
+/** No default: one that isn't set follows `ways`, as before 0.9.0. */
+const notificationKind = (id: NotificationKind) =>
+  z
+    .union([z.enum(NOTIFICATION_CHOICES), z.boolean()])
+    .optional()
+    .meta({
+      description: NOTIFICATION_KINDS[id].description,
+      'x-example': NOTIFICATION_KINDS[id].example,
+    });
+
+const NotificationKindsSchema = z.object(
+  Object.fromEntries(
+    NOTIFICATION_KIND_IDS.map(id => [id, notificationKind(id)])
+  ) as Record<NotificationKind, ReturnType<typeof notificationKind>>
+);
+
 const NotificationsConfigSchema = z.object({
-  kinds: switches(NOTIFICATION_KINDS).prefault({}).describe('What to tell you'),
-  ways: switches(NOTIFICATION_WAYS).prefault({}).describe('How to tell you'),
+  kinds: NotificationKindsSchema.prefault({}).describe(
+    'How you are told of each kind: all (a popup and a sound), popup, sound or none (still counted in the title)'
+  ),
+  ways: switches(NOTIFICATION_WAYS)
+    .prefault({})
+    .describe('From before 0.9.0, for a kind without a choice'),
 });
 
 const DesktopConfigSchema = z.object({
@@ -987,7 +1013,10 @@ export const GlobalConfigSchema = z.object({
   privacy: PrivacyConfigSchema.prefault({}),
   backups: BackupsConfigSchema.prefault({}),
   git: GitConfigSchema.prefault({}),
-  notifications: NotificationsConfigSchema.prefault({}),
+  // The web UI chooses these with the bell, not in the settings form
+  notifications: NotificationsConfigSchema.prefault({}).meta({
+    'x-hidden': true,
+  }),
   desktop: DesktopConfigSchema.prefault({}),
   benchmarks: BenchmarksConfigSchema.prefault({}),
   model_calls: ModelCallsConfigSchema.prefault({}),

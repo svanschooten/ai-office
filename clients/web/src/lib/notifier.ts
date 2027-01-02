@@ -2,6 +2,7 @@
  * Telling the user something while they look elsewhere: a popup of the
  * browser, a sound, and the number that waits in the title of the tab.
  */
+import type { Notifications } from '@svanschooten/ai-office-contract';
 import { ref } from 'vue';
 
 const NAME = 'AI.Office';
@@ -42,6 +43,21 @@ export const POPUP_REASONS: Record<Exclude<PopupState, 'granted'>, string> = {
   phone:
     'This browser shows no popups for a page on a phone. While the office is open here, a sound and the title of the tab work. To be told on this phone, turn that on below.',
 };
+
+export const CHOICES = ['all', 'popup', 'sound', 'none'] as const;
+/** How you are told of a kind; `all` is a popup and a sound. */
+export type Choice = (typeof CHOICES)[number];
+export type Kind = keyof Notifications['kinds'];
+
+export const popsUp = (choice: Choice) => choice === 'all' || choice === 'popup';
+export const sounds = (choice: Choice) => choice === 'all' || choice === 'sound';
+
+/** An office from before 0.9.0 says switches only: one that is on follows its ways. */
+export function choicesOf({ choices, kinds, ways }: Notifications): Record<Kind, Choice> {
+  if ((choices as Notifications['choices'] | undefined) !== undefined) return choices;
+  const on: Choice = ways.popup ? (ways.sound ? 'all' : 'popup') : ways.sound ? 'sound' : 'none';
+  return Object.fromEntries(Object.entries(kinds).map(([kind, is]) => [kind, is ? on : 'none'])) as Record<Kind, Choice>;
+}
 
 export type Told = { ok: true; how: string } | { ok: false; why: string };
 
@@ -138,38 +154,21 @@ export async function playSound(): Promise<Told> {
   return { ok: true, how: 'Played in this tab.' };
 }
 
-/** A popup and a sound for the same news: one sound, never two. */
+/** A popup and a sound for the same news: one sound, never two. What became of each that was asked. */
 export async function tell(
   text: string,
   ways: { popup: boolean; sound: boolean },
   options: { tag?: string | undefined; onClick?: (() => void) | undefined } = {}
-): Promise<void> {
-  const played = ways.sound && (await playSound()).ok;
+): Promise<{ popup?: Told; sound?: Told }> {
+  const sound = ways.sound ? await playSound() : undefined;
   // Where the page may not make a sound, the popup's own does
-  if (ways.popup) await showPopup(text, { ...options, silent: !ways.sound || played });
-}
-
-let waiting = 0;
-let testing: ReturnType<typeof setTimeout> | undefined;
-
-function writeTitle(count: number): void {
-  document.title = count === 0 ? NAME : `(${count}) ${NAME}`;
+  const popup = ways.popup
+    ? await showPopup(text, { ...options, silent: !ways.sound || sound?.ok === true })
+    : undefined;
+  return { ...(popup && { popup }), ...(sound && { sound }) };
 }
 
 /** How many wait, in the title of the tab. */
 export function setTitle(count: number): void {
-  waiting = count;
-  if (testing === undefined) writeTitle(count);
-}
-
-const TITLE_MS = 4000;
-
-export function testTitle(): Told {
-  clearTimeout(testing);
-  writeTitle(3);
-  testing = setTimeout(() => {
-    testing = undefined;
-    writeTitle(waiting);
-  }, TITLE_MS);
-  return { ok: true, how: 'Look at the title of this tab: it says (3) for a moment.' };
+  document.title = count === 0 ? NAME : `(${count}) ${NAME}`;
 }

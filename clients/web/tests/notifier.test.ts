@@ -12,7 +12,7 @@ vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push }
 
 const { claim, useNotifier } = await import('@/lib/notifications');
 const { subscription } = await import('@/lib/push');
-const { allowPopups, playSound, popupState, readPopupState, showPopup, testTitle } = await import('@/lib/notifier');
+const { allowPopups, playSound, popupState, readPopupState, showPopup } = await import('@/lib/notifier');
 
 /** The browser's own, as far as the page uses it. */
 class Popup {
@@ -40,10 +40,11 @@ const item = (id: string, projectId?: string) => ({
 });
 const show = (items: ReturnType<typeof item>[], ways = {}) => {
   data.value = {
+    // An office before 0.9.0: switches, and no choices
     kinds: { approvals: true, questions: true, answers: true, budgets: true, problems: true, finished: true, checkpoints: true, gitignore: false, other: false },
     ways: { popup: true, sound: false, title: true, ...ways },
     items,
-  };
+  } as never;
 };
 
 beforeEach(() => {
@@ -213,13 +214,36 @@ describe('telling what is new', () => {
     }
   });
 
-  it('tells nothing in a way that is off', async () => {
-    show([], { popup: false, title: false });
+  it('tells nothing in a way that is off, and still counts', async () => {
+    show([], { popup: false });
     start();
-    show([item('a')], { popup: false, title: false });
+    show([item('a')], { popup: false });
     await later();
     expect(Popup.shown).toEqual([]);
-    expect(document.title).toBe('AI.Office');
+    expect(document.title).toBe('(1) AI.Office');
+  });
+
+  it('counts a kind on none, and tells nothing of it', async () => {
+    show([]);
+    const kinds = { ...data.value!.kinds, approvals: false };
+    const now = (items: object[]) => void (data.value = { ...data.value!, kinds, items } as never);
+    now([]);
+    start();
+    now([item('a')]);
+    await later();
+    expect(Popup.shown).toEqual([]);
+    expect(document.title).toBe('(1) AI.Office');
+  });
+
+  it('pops up only what its kind pops up', async () => {
+    show([]);
+    const choices = { ...data.value!.kinds, approvals: 'popup', budgets: 'sound' };
+    const now = (items: object[]) => void (data.value = { ...data.value!, choices, items } as never);
+    now([]);
+    start();
+    now([{ ...item('a'), kind: 'budgets' }, item('b')]);
+    await later();
+    expect(Popup.shown.map(p => p.options.body)).toEqual(['About b']);
   });
 });
 
@@ -277,9 +301,3 @@ it('says so when the browser makes no sound', async () => {
   expect(await played).toMatchObject({ ok: false });
 });
 
-it('puts the title back after a test', () => {
-  testTitle();
-  expect(document.title).toBe('(3) AI.Office');
-  vi.advanceTimersByTime(5000);
-  expect(document.title).toBe('AI.Office');
-});

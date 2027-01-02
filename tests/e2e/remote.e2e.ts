@@ -384,8 +384,9 @@ describe('the CLI against a remote office', () => {
     const again = await office.inboxItem('Which title');
     await cli('inbox', 'dismiss', again.id);
     await cli('notifications', 'show');
-    await cli('notifications', 'on', 'sound');
-    await cli('notifications', 'off', 'sound');
+    await cli('notifications', 'set', 'budgets', 'sound');
+    await cli('notifications', 'off', 'budgets');
+    await cli('notifications', 'on', 'budgets');
     // Only a browser turns one on, and nothing here may send to a push service
     expect(await cli('notifications', 'phone', 'list')).toEqual([]);
     for (const what of ['test', 'remove']) {
@@ -394,9 +395,9 @@ describe('the CLI against a remote office', () => {
       expect((await office.runCli(phone, laptop, remote)).code).toBe(3);
     }
     // It says so when there is no terminal to show it
-    const title = ['notifications', 'test', 'title'];
-    note(title);
-    const tested = await office.runCli(title, laptop, remote);
+    const test = ['notifications', 'test', 'approvals'];
+    note(test);
+    const tested = await office.runCli(test, laptop, remote);
     expect(tested.code, tested.err).toBe(1);
 
     const messages = await cli<{ id: string }[]>('message', 'list', '--to', pm);

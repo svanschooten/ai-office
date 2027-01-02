@@ -112,7 +112,7 @@ describe('the command set', () => {
       ],
       message: ['send', 'list', 'show', 'reply'],
       inbox: ['list', 'show', 'reply', 'dismiss'],
-      notifications: ['show', 'on', 'off', 'test', 'phone'],
+      notifications: ['show', 'set', 'on', 'off', 'test', 'phone'],
       board: ['show'],
       task: ['list', 'show', 'cancel', 'accept-script'],
       file: ['list', 'show', 'download', 'open', 'reveal', 'editors'],
