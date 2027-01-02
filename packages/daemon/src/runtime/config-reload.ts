@@ -345,6 +345,12 @@ export class ConfigReloader {
   /** Take on `config.yaml` as it is now; whether the running config changed. */
   private reloadGlobal(): boolean {
     const next = loadGlobalConfig(this.deps.configFile);
+    // Missing in the file of an older office where the upgrade could not write
+    // it, or that was put back: no position may move by that (ADR-040)
+    const { kept_models: kept } = this.deps.global;
+    if (next.kept_models === undefined && kept !== undefined) {
+      next.kept_models = structuredClone(kept);
+    }
     this.saved = next;
     const restart = restartSettingsOf(next);
     if (restart !== this.restartSettings) {

@@ -3,7 +3,7 @@
  * One setting of config.yaml, edited as its schema says; a group of them
  * nests. Edits go into `holder[name]`, the draft the page sends as a patch.
  */
-import { useCeoModel } from '@/api/settings';
+import { useCeoModel, useSettings } from '@/api/settings';
 import { computed, inject, nextTick, onUnmounted, ref, watch } from 'vue';
 import BackendSelect from '@/components/BackendSelect.vue';
 import ModelSelect from '@/components/ModelSelect.vue';
@@ -218,9 +218,12 @@ const named = computed({
   get: () => (typeof value.value === 'string' ? value.value : undefined),
   set: v => (value.value = v),
 });
-// What is left open follows the CEO (ADR-040)
-const ceo = props.schema['x-pick'] === undefined ? undefined : useCeoModel();
+// What is left open follows the CEO (ADR-040), but not in an office that keeps what it did before 0.9.0
+const picks = props.schema['x-pick'] !== undefined;
+const ceo = picks ? useCeoModel() : undefined;
+const saved = picks ? useSettings() : undefined;
 const asCeo = (key: 'backend' | 'model') => {
+  if (saved?.data.value?.view.settings.kept_models?.positions) return 'Not set';
   const now = ceo?.data.value?.ceo[key];
   return now ? `As the CEO (${now})` : 'As the CEO';
 };
