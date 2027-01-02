@@ -2,7 +2,13 @@
 import chalk from 'chalk';
 import { Command } from 'commander';
 import { CliEnvironment, CommandContext, GlobalOptions } from './context';
-import { errorShape, EXIT, ExitCode, exitCodeOf } from './errors';
+import {
+  errorShape,
+  EXIT,
+  ExitCode,
+  exitCodeOf,
+  UsageError,
+} from './errors';
 import {
   escapeJson,
   terminalSafe,
@@ -34,6 +40,33 @@ export interface Runner {
   readonly exitCode: ExitCode;
 }
 
+/** Arguments that point at one thing; an empty one would reach all of them. */
+const POINTERS = new Set([
+  ...['id', 'ids', 'name', 'names', 'project'],
+  ...['position', 'service', 'backup', 'check', 'test'],
+]);
+
+/** Options that do the same; left out they mean another thing than empty. */
+const POINTER_OPTIONS = ['position', 'project', 'question'];
+
+function refuseEmpty(command: Command): void {
+  for (const option of POINTER_OPTIONS) {
+    const given = [command.opts()[option] ?? []].flat() as unknown[];
+    if (given.some(value => typeof value === 'string' && !value.trim())) {
+      throw new UsageError(`--${option} is empty.`);
+    }
+  }
+  command.registeredArguments.forEach((argument, index) => {
+    const name = argument.name();
+    if (!POINTERS.has(name)) return;
+    const given = [command.processedArgs[index] ?? []].flat();
+    if (given.every(value => String(value).trim() !== '')) return;
+    throw new UsageError(
+      `The ${name.replace(/s$/, '')} is empty. A variable that isn't set gives an empty one.`
+    );
+  });
+}
+
 export function createRunner(environment: CliEnvironment): Runner {
   let exitCode: ExitCode = EXIT.ok;
   const { io } = environment;
@@ -53,6 +86,7 @@ export function createRunner(environment: CliEnvironment): Runner {
           environment
         );
         try {
+          refuseEmpty(command);
           const outcome = await handler(context, ...args);
           context.release();
           if (outcome === undefined) return;
