@@ -117,7 +117,7 @@ function isPage(text: string): boolean {
       : rest.startsWith('<?') || /^<!doctype(?!\s+(html|svg))/i.test(rest)
         ? '>'
         : undefined;
-    if (end === undefined) return PAGE.test(rest.slice(0, 40));
+    if (end === undefined) return PAGE.test(rest);
     const at = rest.indexOf(end);
     if (at === -1) return false;
     rest = rest.slice(at + end.length).trimStart();

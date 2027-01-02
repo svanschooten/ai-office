@@ -129,6 +129,32 @@ describe('the photos and files the user sends', () => {
     expect(await attachments.list('p1')).toEqual([]);
   });
 
+  it('is found where its project was moved to', async () => {
+    const { id } = await text('a.txt', 'one');
+    await send([id]);
+    const moved = path.join(base, 'moved');
+    fs.cpSync(root, moved, { recursive: true });
+    await database.attachments.setFolder('p1', moved);
+
+    expect((await attachments.forModel('p1', true)).text).toContain('>one<');
+    await attachments.remove('p1', id);
+    expect(fs.readdirSync(path.join(moved, ATTACHMENTS_DIR))).toEqual([
+      '.gitignore',
+    ]);
+    expect(inFolder()).toEqual(['.gitignore', 'a.txt']);
+  });
+
+  it('gives the CEO the start of ten texts at most', async () => {
+    for (let i = 0; i < 2; i++) {
+      const ids: string[] = [];
+      for (let j = 0; j < 6; j++) ids.push((await text(`${i}${j}.txt`)).id);
+      await send(ids);
+    }
+    const { text: told } = await attachments.forModel('p1', true);
+    expect(told.match(/<external /g)).toHaveLength(10);
+    expect(told).toContain('00.txt');
+  });
+
   it('goes after a day when it was never sent', async () => {
     const { id } = await text('a.txt');
     await send([(await text('sent.txt')).id]);

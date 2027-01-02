@@ -55,6 +55,14 @@ export class AttachmentRepository {
     return this.select('project_id = ?', [projectId]);
   }
 
+  /** The project's folder is another one now, with the files in it. */
+  async setFolder(projectId: string, folder: string): Promise<void> {
+    await this.db.execute({
+      sql: 'UPDATE attachments SET folder = ? WHERE project_id = ?',
+      args: [folder, projectId],
+    });
+  }
+
   unsent(): Promise<StoredAttachment[]> {
     return this.select('project_id IS NULL', []);
   }
