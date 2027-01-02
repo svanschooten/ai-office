@@ -56,7 +56,7 @@ async function send(
   const data = await withAttached(
     context,
     attached,
-    { for: 'message', project: projectId },
+    { for: 'message', project: projectId, to: body.to, intent: body.intent },
     files => context.client.postMessages({ ...body, files })
   );
   return { data, text: chalk.green(`Message sent: ${data.id}`) };

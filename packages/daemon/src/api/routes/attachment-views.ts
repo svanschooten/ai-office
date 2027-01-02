@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { route, type Route } from '../route';
+import { GoesTo, projectOfUpload } from './attachments';
 import { attachmentsOf, requireProject } from './common';
 import type { ApiDeps } from './deps';
 
@@ -18,6 +19,7 @@ const ModelsQuery = z.strictObject({
   /** Of a new small job, when chosen instead of the position's. */
   backend: z.string().min(1).optional(),
   model: z.string().min(1).optional(),
+  ...GoesTo,
 });
 
 export function attachmentViewRoutes(deps: ApiDeps): Route[] {
@@ -28,7 +30,7 @@ export function attachmentViewRoutes(deps: ApiDeps): Route[] {
       summary: 'Which models get what you send, and whether they see images',
       tag,
       access: 'interact',
-      forProjects: ({ query }) => query.project,
+      forProjects: ({ query }) => projectOfUpload(deps, query),
       query: ModelsQuery,
       response: z.object({
         items: z.array(

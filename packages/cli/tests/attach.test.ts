@@ -19,6 +19,7 @@ describe('attaching files', () => {
   let fail: 'second upload' | 'send' | undefined;
   let uploads: number;
   let listed: unknown[];
+  let asked: string[];
 
   beforeEach(async () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-attach-'));
@@ -27,8 +28,10 @@ describe('attaching files', () => {
     fail = undefined;
     uploads = 0;
     listed = [];
-    api = await stubApi(route => {
+    asked = [];
+    api = await stubApi((route, query) => {
       if (route === 'POST /uploads') {
+        asked.push(query.toString());
         uploads++;
         if (fail === 'second upload' && uploads === 2) return refused('No');
         return {
@@ -70,6 +73,16 @@ describe('attaching files', () => {
     expect(result.err).toContain('Warning: Too');
     expect(result.err).not.toContain('\u001b[2J');
     expect(deleted()).toEqual([]);
+  });
+
+  it('says to whom a message goes, so that the warnings fit', async () => {
+    await run(
+      ...['message', 'send', 'worker:Ada', 'See this', '--project', 'p1'],
+      ...['--attach', 'a.txt']
+    );
+    expect(asked).toEqual([
+      'for=message&project=p1&to=worker%3AAda&name=a.txt',
+    ]);
   });
 
   it('sends nothing when one of them can not be read', async () => {

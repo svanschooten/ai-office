@@ -112,3 +112,16 @@ for (const form of FORMS) {
     expect(trayOf(form.key).items).toEqual([]);
   });
 }
+
+it('asks who gets the files of a message by whom it is to', async () => {
+  const asked = async (open: () => unknown) => {
+    api.getUploadsModels.mockClear();
+    open();
+    await flushPromises();
+    return api.getUploadsModels.mock.calls.at(-1)![0];
+  };
+  chosen('message p1');
+  expect(await asked(() => mount(ProjectMessages, { global, props: { projectId: 'p1' } }))).toMatchObject({ to: 'pm:p1', intent: 'inform' });
+  chosen('chat w1');
+  expect(await asked(() => mount(ChatPanel, { global, props: { who: { id: 'w1', name: 'Ada', projectId: 'p1' } } }))).toMatchObject({ to: 'worker:w1', intent: 'request' });
+});

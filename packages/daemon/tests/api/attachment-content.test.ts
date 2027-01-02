@@ -8,6 +8,7 @@ import type * as http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { ATTACHMENTS_DIR } from '@svanschooten/ai-office-core/attachments';
 import type { Scope } from '@svanschooten/ai-office-core/auth';
+import { UnknownAddressError } from '@svanschooten/ai-office-core/errors';
 import { HttpServer } from '../../src/api/http-server';
 import { Attachments } from '../../src/runtime/attachments';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
@@ -42,13 +43,27 @@ describe('a file that was sent, given back', () => {
       projects: {
         getProject: (id: string) => (id === 'p-1' ? { id } : undefined),
       },
-      fileViewers: async (sent: unknown) => {
+      fileViewers: async (sent: { to?: string }) => {
+        if (sent.to === 'worker:Zed') {
+          throw new UnknownAddressError(sent.to, 'no such worker or position');
+        }
         asked.push(sent);
         return [{ who: 'The CEO', model: 'm on b', sees: false }];
       },
     };
+    const workers = [
+      { id: 'w-1', currentProject: 'p-1', config: { name: 'Ada' } },
+      { id: 'w-2', currentProject: 'p-2', config: { name: 'Cy' } },
+    ];
+    const office = {
+      getDatabase: () => ({ workers: { listActive: async () => workers } }),
+    };
     const app = new HttpServer(
-      testApiDeps({ auth: auth.auth, ceo: ceo as never })
+      testApiDeps({
+        auth: auth.auth,
+        ceo: ceo as never,
+        office: office as never,
+      })
     ).getApp();
     server = app.listen(0);
     url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v1`;
@@ -191,5 +206,40 @@ describe('a file that was sent, given back', () => {
       items: [{ who: 'The CEO', model: 'm on b', sees: false }],
     });
     expect(asked).toEqual([{ for: 'job', project: 'p-1' }]);
+  });
+
+  it('names who a message goes to, within what the token may see', async () => {
+    const route = (to: string) =>
+      `/uploads/models?for=message&project=p-1&to=${to}&intent=inform`;
+    const limited = (to: string) => get(route(to), ['interact'], ['p-1']);
+    expect((await limited('worker:Ada')).status).toBe(200);
+    expect(asked).toEqual([
+      { for: 'message', project: 'p-1', to: 'worker:Ada', intent: 'inform' },
+    ]);
+    // Of another project, or nobody: the same answer, which tells nothing
+    expect((await limited('worker:Cy')).status).toBe(403);
+    expect((await limited('worker:Zed')).status).toBe(403);
+    expect((await limited('project:p-2')).status).toBe(403);
+    expect((await get(route('nobody'), ['interact'])).status).toBe(400);
+  });
+
+  it('keeps no file for an address that reaches nobody', async () => {
+    const { secret } = await auth.auth.tokens.create({
+      name: 'u',
+      scopes: ['interact'],
+    });
+    const upload = (to: string) =>
+      fetch(`${url}/uploads?name=a.txt&for=message&project=p-1&to=${to}`, {
+        method: 'POST',
+        headers: {
+          ...bearer(secret),
+          'content-type': 'application/octet-stream',
+        },
+        body: 'hello',
+      });
+    const answer = await upload('worker:Zed');
+    expect(answer.status).toBe(422);
+    expect(await answer.text()).toContain('Cannot send to worker:Zed');
+    expect(fs.existsSync(path.join(dir, 'waiting'))).toBe(false);
   });
 });
