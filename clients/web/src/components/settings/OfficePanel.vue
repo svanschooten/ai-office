@@ -142,7 +142,7 @@ function discard() {
 
     <div v-if="view?.restart.needed" class="note tone-warn restart" role="status">
       <RotateCw aria-hidden="true" />
-      <div class="grow">
+      <div class="grow lead">
         <b>Saved, but not running yet:</b>
         {{ view.restart.keys.map(humanize).join(', ') }}. These are read when the
         office starts.
@@ -156,7 +156,7 @@ function discard() {
     </div>
 
     <p class="muted">
-      Saved to <code>~/.ai-office/config/config.yaml</code>, comments kept. Most
+      Saved to <code>config/config.yaml</code> in the office's folder, comments kept. Most
       settings apply at once, from the next turn on. Those marked
       <span class="badge tone-warn">restart</span> wait for one. What gives
       workers or others more reach, you confirm first.
@@ -225,7 +225,7 @@ function discard() {
 </template>
 
 <style scoped>
-.restart { align-items: center; }
+.restart { align-items: center; flex-wrap: wrap; }
 .trial-hint { margin: 4px 0 0; }
 .savebar { position: sticky; bottom: var(--space-3); z-index: 5; }
 .panel :deep(.group) { border: 0; padding: 0; }

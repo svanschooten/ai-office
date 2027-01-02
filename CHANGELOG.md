@@ -21,6 +21,7 @@
 
 ### Fixed
 
+- **The settings pages on a phone** no longer scroll sideways, and a text with buttons after it keeps its width, with the buttons below it. They no longer say that the office's files are in `~/.ai-office`, which isn't so for every office.
 - **An empty folder,** as from a variable that isn't set, is refused. Commands such as `ai-office project move` and `backup folder` took the current folder for it; give `.` for that.
 - **A project whose folder is missing** no longer goes on: approving its team or plan and resuming it say that the folder isn't there and how to point to it. No new folder is made.
 - **The plan of a restore** also names the playbooks and message templates that differ from now, the workers who would get another version of their position, and how the facts the office remembers of you differ.
