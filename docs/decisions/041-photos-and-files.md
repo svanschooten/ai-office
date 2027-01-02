@@ -25,12 +25,16 @@ was taken, a file can hold orders for a model, and a name can be a path.
   folder and the file tools don't write. A `.gitignore` of its own keeps it from the user's
   git, and save points leave it out whatever the rules say.
 - **The CEO gets at most 5 images and the start of each text, workers the paths.**
-- **No new dependency to resize.** The web UI will send a smaller copy with the photo
-  (`PUT /uploads/:id/copy`). The CLI can't make one yet: it says so when a photo is too large
-  to be shown to a model.
+- **The office makes the smaller copy**, with `sharp`, which is installed with it already. A
+  photo that is over 2,000 pixels or 3,750 kB, or lies on its side, gets a JPEG beside it that
+  models look at. No client sends a copy.
+- **That native code runs in a process of its own**, without the office's variables, with only
+  the loaders of the four formats, a limit on pixels and on time, one at a time. Where `sharp`
+  can't be loaded the office keeps the photo and says when it is too large to be looked at.
 
 ## Consequences
 
+- A picture that `sharp` warns of is refused, also one that another program would still show.
 - A photo's thumbnail, a second picture in it (as for HDR or a moving photo) and its colour
   notes other than the ICC profile are gone.
 - A web page or SVG drawing can't be attached, also when you only want it reworked. Put it in

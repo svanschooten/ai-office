@@ -13,6 +13,7 @@ export type Attachment = {
   width?: number | undefined;
   height?: number | undefined;
   path?: string | undefined;
+  smaller?: boolean | undefined;
   createdAt: string;
 };
 
@@ -2763,13 +2764,10 @@ export type PostUploadsResponse = {
   width?: number | undefined;
   height?: number | undefined;
   path?: string | undefined;
+  smaller?: boolean | undefined;
   createdAt: string;
   warnings: Array<string>;
 };
-
-export type PutUploadsByIdCopyBody = Uint8Array<ArrayBuffer> | Blob;
-
-export type PutUploadsByIdCopyResponse = Attachment;
 
 export type DeleteUploadsByIdResponse = Success;
 
@@ -5030,19 +5028,6 @@ export abstract class ApiClient extends ApiTransport {
       query,
       ...options,
       route: '/uploads',
-    });
-  }
-
-  /** The smaller copy of an uploaded photo, which models look at */
-  putUploadsByIdCopy(
-    id: string,
-    body: PutUploadsByIdCopyBody,
-    options: RequestOptions = {}
-  ): Promise<PutUploadsByIdCopyResponse> {
-    return this.request('PUT', `/uploads/${encodeURIComponent(id)}/copy`, {
-      body,
-      ...options,
-      route: '/uploads/{id}/copy',
     });
   }
 

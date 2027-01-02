@@ -30,6 +30,8 @@ export interface AttachmentFile {
   data: Buffer;
   width?: number | undefined;
   height?: number | undefined;
+  /** A photo whose notes say to turn it. */
+  turned?: boolean | undefined;
 }
 
 /** What is told of one that the office keeps. */
@@ -42,6 +44,8 @@ export interface Attachment {
   height?: number | undefined;
   /** Where it is in its project's folder; unset until it was sent. */
   path?: string | undefined;
+  /** The office keeps a smaller copy of it, for models. */
+  smaller?: boolean | undefined;
   createdAt: string;
 }
 
@@ -56,15 +60,6 @@ export function fitsModels(image: {
     (image.height ?? 0) <= MAX_SHOWN_PIXELS
   );
 }
-
-/** A copy of at most `COPY_PIXELS` a side; undefined when none can be made. */
-export type SmallerCopy = (image: Buffer) => Promise<Buffer | undefined>;
-
-/**
- * The office can't resize a picture yet: a photo that is too large to show a
- * model is kept as it is, and you are told. The web UI makes a copy itself.
- */
-export const smallerCopy: SmallerCopy = async () => undefined;
 
 const MAX_NAME_BYTES = 120;
 
@@ -160,7 +155,12 @@ function checkImage(bytes: Buffer, type: ImageType) {
       `has more than ${MAX_ATTACHMENT_PIXELS / 1_000_000} million pixels. Make it smaller first`
     );
   }
-  return { data: clean.data, width: info.width, height: info.height };
+  return {
+    data: clean.data,
+    width: info.width,
+    height: info.height,
+    turned: clean.turned,
+  };
 }
 
 /** What a file you send is, and how it is kept. Throws when it isn't taken. */

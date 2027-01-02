@@ -5019,6 +5019,9 @@
                     "path": {
                       "type": "string"
                     },
+                    "smaller": {
+                      "type": "boolean"
+                    },
                     "createdAt": {
                       "type": "string"
                     },
@@ -5038,71 +5041,6 @@
                     "warnings"
                   ],
                   "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Any error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/uploads/{id}/copy": {
-      "put": {
-        "operationId": "putUploadsByIdCopy",
-        "summary": "The smaller copy of an uploaded photo, which models look at",
-        "tags": [
-          "files"
-        ],
-        "security": [
-          {
-            "bearerAuth": [
-              "interact"
-            ]
-          },
-          {
-            "sessionCookie": [
-              "interact"
-            ]
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/octet-stream": {
-              "schema": {
-                "type": "string",
-                "format": "binary"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Attachment"
                 }
               }
             }
@@ -18951,6 +18889,9 @@
           },
           "path": {
             "type": "string"
+          },
+          "smaller": {
+            "type": "boolean"
           },
           "createdAt": {
             "type": "string"

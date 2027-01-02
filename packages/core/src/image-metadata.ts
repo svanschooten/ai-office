@@ -13,6 +13,8 @@ export interface CleanImage {
   data: Buffer;
   /** Of the largest picture in it, as a small file can be a huge one. */
   pixels: number;
+  /** Its notes say to turn or mirror it. */
+  turned: boolean;
 }
 
 /** The file can't be read for sure. */
@@ -195,6 +197,7 @@ function jpeg(bytes: Buffer): CleanImage {
       Buffer.from([0xff, 0xd9]),
     ]),
     pixels,
+    turned: orientation !== 1,
   };
 }
 
@@ -274,7 +277,7 @@ function png(bytes: Buffer): CleanImage {
   if (orientation !== 1) {
     parts.splice(2, 0, pngChunk('eXIf', onlyOrientation(orientation)));
   }
-  return { data: Buffer.concat(parts), pixels };
+  return { data: Buffer.concat(parts), pixels, turned: orientation !== 1 };
 }
 
 interface RiffChunk {
@@ -377,7 +380,11 @@ function webp(bytes: Buffer): CleanImage {
     need(orientation === 1);
   }
   const content = Buffer.concat([ascii('WEBP'), ...kept.map(riffChunk)]);
-  return { data: riffChunk({ type: 'RIFF', body: content }), pixels };
+  return {
+    data: riffChunk({ type: 'RIFF', body: content }),
+    pixels,
+    turned: orientation !== 1,
+  };
 }
 
 function gif(bytes: Buffer): CleanImage {
@@ -426,5 +433,5 @@ function gif(bytes: Buffer): CleanImage {
   }
   need(pictures > 0 && pixels > 0);
   parts.push(Buffer.from([0x3b]));
-  return { data: Buffer.concat(parts), pixels };
+  return { data: Buffer.concat(parts), pixels, turned: false };
 }

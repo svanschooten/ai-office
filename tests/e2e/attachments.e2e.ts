@@ -1,7 +1,8 @@
 /** Photos and files, sent with the CLI to an office and on to its models. */
 import * as fs from 'fs';
 import * as path from 'path';
-import { jpeg, PLACE } from '../../packages/core/tests/attachment-images';
+import sharp from 'sharp';
+import { PLACE } from '../../packages/core/tests/attachment-images';
 import { TestOffice } from './harness';
 
 const DIR = '.ai-office/attachments';
@@ -15,7 +16,14 @@ describe('photos and files with what you type', () => {
     office = await TestOffice.create({ scenario: ['job.yaml', 'happy.yaml'] });
     photo = path.join(office.work, 'photo.jpg');
     notes = path.join(office.work, 'wishes.txt');
-    fs.writeFileSync(photo, jpeg({ orientation: 6 }));
+    // Wider than a model takes, lying on its side, with a place in it
+    await sharp({
+      create: { width: 9000, height: 100, channels: 3, background: '#808000' },
+    })
+      .withExif({ IFD0: { Copyright: PLACE } })
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toFile(photo);
     fs.writeFileSync(notes, 'Use blue.\n');
   });
   afterAll(() => office?.destroy());
@@ -34,6 +42,10 @@ describe('photos and files with what you type', () => {
     // The fake model isn't said to see images
     expect(sent.err).toContain("can't see images, so doesn't see photo.jpg");
 
+    // The office made a copy for models, and it is no file of yours
+    expect(
+      (await sharp(path.join(root, DIR, 'photo.small.jpg')).metadata()).height
+    ).toBe(2000);
     const call = await office.called('job start');
     expect(JSON.stringify(call)).toContain(`${DIR}/photo.jpg`);
     expect(call.files).toBeUndefined();

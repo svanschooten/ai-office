@@ -23,15 +23,23 @@ describe('the photos and files the user sends', () => {
   let uploads: string;
   let database: OfficeDatabase;
   let attachments: Attachments;
+  /** What the office makes of a large or turned photo. */
+  let copy: Buffer | undefined;
 
   beforeEach(async () => {
     base = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-files-'));
     root = path.join(base, 'project');
     uploads = path.join(base, 'uploads');
     fs.mkdirSync(root);
+    copy = undefined;
     database = new OfficeDatabase(':memory:');
     await database.initializeSchema();
-    attachments = new Attachments(database.attachments, uploads);
+    // The copy itself is in smaller-copy.test.ts; here any picture will do
+    attachments = new Attachments(
+      database.attachments,
+      uploads,
+      async () => copy
+    );
   });
   afterEach(async () => {
     await database.close();
@@ -176,23 +184,28 @@ describe('the photos and files the user sends', () => {
     expect((await attachments.forModel('p1', true)).images).toEqual([]);
   });
 
-  it('keeps a smaller copy beside a photo, which models look at', async () => {
-    const photo = await attachments.upload(
-      'wide.jpg',
-      jpeg({ width: 9000, height: 100 }),
-      ME
-    );
-    await expect(
-      attachments.addCopy(photo.id, jpeg({ width: 2001 }), ME)
-    ).rejects.toThrow(/at most 2000/);
-    await attachments.addCopy(photo.id, jpeg({ width: 2000, height: 22 }), ME);
-    expect(await send([photo.id])).toContain(
-      `read ${ATTACHMENTS_DIR}/wide.small.jpeg`
-    );
-    expect(inFolder()).toEqual(['.gitignore', 'wide.jpg', 'wide.small.jpeg']);
-    expect((await attachments.forModel('p1', true)).images).toHaveLength(1);
-    await attachments.remove('p1', photo.id);
+  /** A photo that the office makes a copy of. */
+  const large = () => {
+    copy = jpeg({ width: 2000, height: 22 });
+    return attachments.upload('wide.jpg', jpeg({ width: 9000 }), ME);
+  };
+
+  it('deletes the copy with the photo, one by one or with the project', async () => {
+    const one = (await large()).id;
+    await send([one]);
+    expect(inFolder()).toEqual(['.gitignore', 'wide.jpg', 'wide.small.jpg']);
+    await attachments.remove('p1', one);
     expect(inFolder()).toEqual(['.gitignore']);
+    await send([(await large()).id]);
+    await attachments.forgetProject('p1');
+    expect(inFolder()).toEqual(['.gitignore']);
+  });
+
+  it('deletes the copy of one that was never sent, after a day', async () => {
+    const { id } = await large();
+    expect(fs.readdirSync(uploads).sort()).toEqual([id, `${id}.copy`]);
+    await attachments.sweep(Date.now() + DAY + 60_000);
+    expect(fs.readdirSync(uploads)).toEqual([]);
   });
 
   describe('in the project folder', () => {
@@ -222,7 +235,8 @@ describe('the photos and files the user sends', () => {
     });
 
     it("stays out of the user's git, in a project that was there", async () => {
-      await send([(await text('secret.txt')).id]);
+      await send([(await text('secret.txt')).id, (await large()).id]);
+      expect(inFolder()).toContain('wide.small.jpg');
       expect(git('status', '--porcelain', '--untracked-files=all')).toBe('');
       git('add', '-A');
       expect(git('diff', '--cached', '--name-only')).toBe('');
@@ -232,17 +246,22 @@ describe('the photos and files the user sends', () => {
       const saved = new SavedFolder(path.join(base, 'saved.git'), () => root);
       const first = await saved.save(true);
       await saved.hold('S1', first);
-      await send([(await text('secret.txt')).id]);
+      await send([(await text('secret.txt')).id, (await large()).id]);
       const then = await saved.save();
 
       expect(then.tree).toBe(first.tree);
       expect(then.ignored.filter(f => f.includes('attachments'))).toEqual([]);
       expect(Object.keys(then.ownRules)).toEqual(Object.keys(first.ownRules));
-      expect(inFolder()).toEqual(['.gitignore', 'secret.txt']);
+      expect(inFolder()).toEqual([
+        '.gitignore',
+        'secret.txt',
+        'wide.jpg',
+        'wide.small.jpg',
+      ]);
     });
 
     it('stays out of save points also without its own rules', async () => {
-      await send([(await text('secret.txt')).id]);
+      await send([(await text('secret.txt')).id, (await large()).id]);
       fs.rmSync(path.join(root, ATTACHMENTS_DIR, '.gitignore'));
       const saved = new SavedFolder(path.join(base, 'saved.git'), () => root);
       const { tree } = await saved.save(true);
@@ -272,6 +291,7 @@ describe('the photos and files the user sends', () => {
       for (const target of [
         file,
         `${ATTACHMENTS_DIR}/new.txt`,
+        `${ATTACHMENTS_DIR}/wide.small.jpg`,
         `.AI-Office/Attachments/a.txt`,
         `sub/${ATTACHMENTS_DIR}/new.txt`,
       ]) {
