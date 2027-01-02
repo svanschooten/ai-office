@@ -13,7 +13,7 @@ import {
   ScheduleResource,
   Success,
 } from '../schemas/resources';
-import { done, safeRoot } from './common';
+import { FolderPath, done, safeRoot } from './common';
 import type { ApiDeps } from './deps';
 import { Grants, outside } from './grants';
 
@@ -49,7 +49,7 @@ const NewBody = z.strictObject({
   /** What to do, for each run the same. */
   description: Description,
   /** Where each run works; it has to be there. */
-  rootDirectory: z.string().min(1),
+  rootDirectory: FolderPath,
   schedule: ScheduleResource,
   /** What one run may use; `budgets.job` for a small job without. */
   budget: Budget.optional(),
@@ -65,7 +65,7 @@ const EditBody = z
   .strictObject({
     name: Name.optional(),
     description: Description.optional(),
-    rootDirectory: z.string().min(1).optional(),
+    rootDirectory: FolderPath.optional(),
     schedule: ScheduleResource.optional(),
     /** Null for none of its own, or for one limit; one that isn't named stays. */
     budget: z

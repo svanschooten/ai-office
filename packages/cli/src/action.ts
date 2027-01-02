@@ -2,13 +2,7 @@
 import chalk from 'chalk';
 import { Command } from 'commander';
 import { CliEnvironment, CommandContext, GlobalOptions } from './context';
-import {
-  errorShape,
-  EXIT,
-  ExitCode,
-  exitCodeOf,
-  UsageError,
-} from './errors';
+import { errorShape, EXIT, ExitCode, exitCodeOf, UsageError } from './errors';
 import {
   escapeJson,
   terminalSafe,
@@ -44,10 +38,15 @@ export interface Runner {
 const POINTERS = new Set([
   ...['id', 'ids', 'name', 'names', 'project'],
   ...['position', 'service', 'backup', 'check', 'test'],
+  // An empty one would be taken for the current folder
+  ...['folder', 'path'],
 ]);
 
 /** Options that do the same; left out they mean another thing than empty. */
-const POINTER_OPTIONS = ['position', 'project', 'question'];
+const POINTER_OPTIONS = [
+  ...['position', 'project', 'question'],
+  ...['dir', 'output', 'save'],
+];
 
 function refuseEmpty(command: Command): void {
   for (const option of POINTER_OPTIONS) {
