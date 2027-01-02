@@ -42,7 +42,7 @@ Goal: all that 1.0.0 will hold is in it, and was looked at for safety.
 - [ ] [Notifications and opening files on Linux](tickets/30-linux.md)
 - [ ] [Choose per kind how you are told](tickets/30-notifications-per-kind.md)
 - [x] [Photos and files with what you type: trials and a design first](tickets/30-photos-and-files.md)
-- [ ] [Photos and files, in the office and the CLI](tickets/30-photos-cli.md)
+- [x] [Photos and files, in the office and the CLI](tickets/30-photos-cli.md)
 - [ ] [Photos and files, in the web UI and the building](tickets/30-photos-web.md)
 - [ ] [Share a photo with the office on Android](tickets/30-photos-share.md)
 - [x] [What a new office starts with](tickets/30-defaults.md)
