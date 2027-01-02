@@ -11,7 +11,11 @@ import {
 import * as fs from 'node:fs';
 import * as net from 'node:net';
 import * as path from 'node:path';
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import {
+  spawn,
+  spawnSync,
+  type ChildProcessWithoutNullStreams,
+} from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { BwrapRunner } from '../../../src/runtime/execution/bwrap-runner';
@@ -274,25 +278,38 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
     expect(result.timedOut).toBe(true);
   });
 
-  it('has no rights, also when the office runs as root', async () => {
-    const binary = path.join(outside, 'as-root');
-    fs.writeFileSync(
-      binary,
-      '#!/bin/sh\nexec unshare --user --map-root-user bwrap "$@"\n',
-      { mode: 0o755 }
-    );
-    for (const as of [{}, { binary }]) {
-      const { stdout } = await new BwrapRunner(execConfig(), as).run({
-        cmd: 'grep',
-        args: ['-E', '^Cap(Prm|Eff|Amb|Bnd)', '/proc/self/status'],
-        workspace,
-        timeoutMs: 10_000,
-      });
-      const sets = stdout.trim().split('\n');
-      expect(sets).toHaveLength(4);
-      for (const set of sets) expect(set).toMatch(/\t0+$/);
+  // Some systems let only bubblewrap itself be root in a namespace
+  const root =
+    process.env.AI_OFFICE_REQUIRE_BWRAP === 'true' ||
+    spawnSync('unshare', [
+      '--user',
+      '--map-root-user',
+      '--uts',
+      'hostname',
+      'x',
+    ]).status === 0;
+  it.skipIf(!root)(
+    'has no rights, also when the office runs as root',
+    async () => {
+      const binary = path.join(outside, 'as-root');
+      fs.writeFileSync(
+        binary,
+        '#!/bin/sh\nexec unshare --user --map-root-user bwrap "$@"\n',
+        { mode: 0o755 }
+      );
+      for (const as of [{}, { binary }]) {
+        const { stdout } = await new BwrapRunner(execConfig(), as).run({
+          cmd: 'grep',
+          args: ['-E', '^Cap(Prm|Eff|Amb|Bnd)', '/proc/self/status'],
+          workspace,
+          timeoutMs: 10_000,
+        });
+        const sets = stdout.trim().split('\n');
+        expect(sets).toHaveLength(4);
+        for (const set of sets) expect(set).toMatch(/\t0+$/);
+      }
     }
-  });
+  );
 
   it('has no network', async () => {
     const server = net.createServer(socket => socket.end('canary'));

@@ -316,12 +316,18 @@ function holdsFor(
   );
 }
 
-const bwrap =
-  bwrapWorks() &&
-  lan !== undefined &&
-  fs.existsSync('/usr/bin/python3') &&
-  (await problemOf(async () => (await openInternetOnly()).close())) ===
-    undefined;
+const bwrapProblem = !bwrapWorks()
+  ? 'bubblewrap does not work'
+  : lan === undefined || !fs.existsSync('/usr/bin/python3')
+    ? 'there is no network or no Python'
+    : await problemOf(async () => (await openInternetOnly()).close());
+if (
+  bwrapProblem !== undefined &&
+  process.env.AI_OFFICE_REQUIRE_BWRAP === 'true'
+) {
+  throw new Error(`AI_OFFICE_REQUIRE_BWRAP is set, but ${bwrapProblem}`);
+}
+const bwrap = bwrapProblem === undefined;
 
 describe.skipIf(!bwrap)('the internet only, with bubblewrap', () => {
   const make = () => new BwrapRunner(execConfig());
