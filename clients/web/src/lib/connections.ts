@@ -39,6 +39,5 @@ const HOME = /^(localhost|127\..*|10\..*|192\.168\..*|172\.(1[6-9]|2\d|3[01])\..
 /** Whether an address looks like one on the user's own network: the office decides. */
 export function atHome(url: string): boolean {
   if (!URL.canParse(url)) return false;
-  const { protocol, hostname } = new URL(url);
-  return protocol === 'http:' || (protocol === 'https:' && HOME.test(hostname));
+  return HOME.test(new URL(url).hostname);
 }

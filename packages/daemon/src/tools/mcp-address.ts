@@ -24,7 +24,7 @@ export function unreachableHint(
   const { hostname } = new URL(url);
   if (!LOOPBACK.test(hostname)) {
     return local
-      ? '. Is it running, and does it listen on more than its own computer?'
+      ? '. Is it running, does it listen on more than its own computer, and does the firewall there let it through?'
       : '';
   }
   if (place === 'wsl') {

@@ -64,7 +64,15 @@ watch(
 );
 
 /** What the office refuses until the user says that it is at home. */
-const looksLocal = computed(() => !form.local && atHome(form.url));
+const addressNote = computed(() => {
+  if (form.local) return undefined;
+  if (atHome(form.url)) {
+    return 'This looks like an address on your own network. If it is, tick the box above: else the office refuses it.';
+  }
+  return /^http:\/\/./i.test(form.url.trim())
+    ? 'It has to start with https://, unless it is on your own network: then tick the box above.'
+    : undefined;
+});
 
 const id = computed(() => props.connection?.id ?? service.value?.id ?? form.name.trim());
 /** Signing in to add this one: that ends at the office, not here. */
@@ -135,8 +143,8 @@ async function save() {
         <input v-model="form.local" type="checkbox" name="local" />
         <span>It is on the office's computer or my own network</span>
       </label>
-      <p v-if="looksLocal" class="note tone-warn" role="status">
-        <span>This looks like an address on your own network. If it is, tick the box above: else the office refuses it.</span>
+      <p v-if="addressNote" class="note tone-warn" role="status">
+        <span>{{ addressNote }}</span>
       </p>
       <p v-if="form.local" class="muted small">
         <code>127.0.0.1</code> is the computer the office runs on. If that is WSL, it is usually not the Windows around it.

@@ -109,6 +109,9 @@ describe('ConnectionsSettings', () => {
     await click('Your own MCP server');
     expect(page().find('select').exists()).toBe(false);
     await page().get('input[name=name]').setValue('notes');
+    await page().get('input[name=url]').setValue('http://example.com/mcp');
+    expect(page().text()).toContain('It has to start with https://');
+    expect(page().text()).not.toContain('looks like an address on your own network');
     await page().get('input[name=url]').setValue('http://localhost:3000/mcp');
     expect(page().text()).toContain('looks like an address on your own network');
     await page().get('input[name=local]').setValue(true);
@@ -339,10 +342,10 @@ describe('ConnectionsSettings', () => {
 
 describe('atHome', () => {
   it('knows addresses on a network of your own', () => {
-    for (const url of ['http://example.com/mcp', 'https://192.168.1.20/mcp', 'https://172.20.0.1/', 'https://[::1]/mcp', 'https://nas.local/mcp', 'https://100.101.102.103/mcp']) {
+    for (const url of ['http://localhost:3000/mcp', 'https://192.168.1.20/mcp', 'https://172.20.0.1/', 'https://[::1]/mcp', 'https://nas.local/mcp', 'https://100.101.102.103/mcp']) {
       expect(atHome(url), url).toBe(true);
     }
-    for (const url of ['', 'nas', 'https://example.com/mcp', 'https://172.32.0.1/mcp', 'https://100.20.0.1/mcp', 'https://local.example.com/']) {
+    for (const url of ['', 'nas', 'http://example.com/mcp', 'https://example.com/mcp', 'https://172.32.0.1/mcp', 'https://100.20.0.1/mcp', 'https://local.example.com/']) {
       expect(atHome(url), url).toBe(false);
     }
   });
