@@ -1,18 +1,20 @@
 /**
- * `notifications`: what you are told of and how, a test of each way, and the
+ * `notifications`: what you are told of and how, a test of each kind, and the
  * watching behind `inbox --watch --notify`.
  */
-import { Command, Option } from 'commander';
+import { Command } from 'commander';
 import chalk from 'chalk';
 import {
+  choiceOf,
+  NOTIFICATION_CHOICES,
   NOTIFICATION_KIND_IDS,
   NOTIFICATION_KINDS,
-  NOTIFICATION_WAY_IDS,
-  NOTIFICATION_WAYS,
   NotificationNews,
+  popsUp,
+  sounds,
   summarize,
+  type NotificationChoice,
   type NotificationKind,
-  type NotificationWay,
 } from '@svanschooten/ai-office-core/notifications';
 import { NotFoundError } from '@svanschooten/ai-office-core/errors';
 import {
@@ -27,34 +29,38 @@ import { EXIT, UsageError } from '../errors';
 import { Notifier, type Told } from '../notifier';
 import { webState } from '../web-server';
 
-type Settings = Pick<Notifications, 'kinds' | 'ways'>;
+type Choices = Record<NotificationKind, NotificationChoice>;
 
 const isKind = (name: string): name is NotificationKind =>
   Object.hasOwn(NOTIFICATION_KINDS, name);
-const isWay = (name: string): name is NotificationWay =>
-  Object.hasOwn(NOTIFICATION_WAYS, name);
+const isChoice = (name: string): name is NotificationChoice =>
+  (NOTIFICATION_CHOICES as readonly string[]).includes(name);
 
-const NAMES = [...NOTIFICATION_KIND_IDS, ...NOTIFICATION_WAY_IDS].join(', ');
+const KINDS = NOTIFICATION_KIND_IDS.join(', ');
+const CHOICES = NOTIFICATION_CHOICES.join(', ');
 
-function describe({ kinds, ways }: Settings): string[] {
-  const line = (id: string, on: boolean, description: string) =>
-    `  ${on ? chalk.green('on ') : chalk.gray('off')}  ${id.padEnd(10)} ${description}`;
+/** An office from before 0.9.0 says switches only. */
+const choicesOf = (said: Pick<Notifications, 'kinds' | 'ways'>): Choices =>
+  (said as Partial<Notifications>).choices ??
+  (Object.fromEntries(
+    NOTIFICATION_KIND_IDS.map(id => [id, choiceOf(id, said)])
+  ) as Choices);
+
+function describe(choices: Choices): string[] {
   return [
-    chalk.bold('What you are told of'),
-    ...NOTIFICATION_KIND_IDS.map(id =>
-      line(id, kinds[id], NOTIFICATION_KINDS[id].description)
-    ),
+    chalk.bold('What you are told of, and how'),
+    ...NOTIFICATION_KIND_IDS.map(id => {
+      const colour = choices[id] === 'none' ? chalk.gray : chalk.green;
+      return `  ${colour(choices[id].padEnd(5))}  ${id.padEnd(11)} ${NOTIFICATION_KINDS[id].description}`;
+    }),
     '',
-    chalk.bold('How'),
-    ...NOTIFICATION_WAY_IDS.map(id =>
-      line(id, ways[id], NOTIFICATION_WAYS[id].description)
-    ),
+    'The title of the terminal or the tab always says how many wait.',
   ];
 }
 
 const hints = [
-  'Change with: ai-office notifications on|off <name...>',
-  'Try with: ai-office notifications test',
+  'Change with: ai-office notifications set <kind> all|popup|sound|none',
+  'Try with: ai-office notifications test <kind>',
   'Be told with: ai-office inbox --watch --notify',
 ];
 
@@ -77,7 +83,9 @@ const NO_PHONES =
   'No phone is told while the web UI is closed. Turn it on in the web UI on the phone itself, with the bell.';
 
 async function show(context: CommandContext): Promise<Outcome> {
-  const { kinds, ways } = await context.client.getNotifications();
+  const said = await context.client.getNotifications();
+  const choices = choicesOf(said);
+  const { kinds, ways } = said;
   // An older office has none, and seeing them takes an admin token
   const phones = await phonesOf(context).catch((error: unknown) => {
     const { status } = error as Partial<ApiRequestError>;
@@ -85,9 +93,9 @@ async function show(context: CommandContext): Promise<Outcome> {
     throw error;
   });
   return {
-    data: { kinds, ways, phones },
+    data: { choices, kinds, ways, phones },
     text: [
-      ...describe({ kinds, ways }),
+      ...describe(choices),
       ...(phones === undefined
         ? []
         : [
@@ -103,26 +111,59 @@ async function show(context: CommandContext): Promise<Outcome> {
   };
 }
 
-const switchTo =
-  (on: boolean) =>
-  async (context: CommandContext, names: string[]): Promise<Outcome> => {
-    const unknown = names.filter(name => !isKind(name) && !isWay(name));
-    if (unknown.length > 0) {
-      throw new UsageError(
-        `Unknown: ${unknown.join(', ')}. Choose from ${NAMES}`
-      );
-    }
-    const all = (ids: readonly string[]) =>
-      Object.fromEntries(ids.map(id => [id, on]));
-    const { settings } = await context.client.patchSettings({
-      notifications: {
-        kinds: all(names.filter(isKind)),
-        ways: all(names.filter(isWay)),
-      },
-    });
-    const { kinds, ways } = settings.notifications;
-    return { data: { kinds, ways }, text: describe({ kinds, ways }) };
-  };
+/** What to say instead of a switch that went. */
+const GONE: Record<string, string> = {
+  popup:
+    '`popup` is no longer a switch of its own. Choose it per kind: `ai-office notifications set <kind|all> popup` (or `all`, with a sound)',
+  sound:
+    '`sound` is no longer a switch of its own. Choose it per kind: `ai-office notifications set <kind|all> sound` (or `all`, with a popup)',
+  title:
+    'The count in the title is always on; there is no switch for it any more',
+};
+
+function checkKinds(names: readonly string[]): void {
+  const gone = names.find(name => Object.hasOwn(GONE, name));
+  if (gone !== undefined) throw new UsageError(GONE[gone]!);
+  const unknown = names.filter(name => !isKind(name) && name !== 'all');
+  if (unknown.length > 0) {
+    throw new UsageError(
+      `Unknown: ${unknown.join(', ')}. Choose from ${KINDS}, or all for every kind`
+    );
+  }
+}
+
+async function choose(
+  context: CommandContext,
+  names: readonly string[],
+  choice: NotificationChoice
+): Promise<Outcome> {
+  checkKinds(names);
+  const ids = names.includes('all')
+    ? NOTIFICATION_KIND_IDS
+    : names.filter(isKind);
+  const { settings } = await context.client.patchSettings({
+    notifications: {
+      kinds: Object.fromEntries(ids.map(id => [id, choice])),
+    },
+  });
+  const { kinds, ways } = settings.notifications;
+  const choices = Object.fromEntries(
+    NOTIFICATION_KIND_IDS.map(id => [id, choiceOf(id, { kinds, ways })])
+  ) as Choices;
+  return { data: { choices }, text: describe(choices) };
+}
+
+async function set(
+  context: CommandContext,
+  kind: string,
+  choice: string
+): Promise<Outcome> {
+  checkKinds([kind]);
+  if (!isChoice(choice)) {
+    throw new UsageError(`Unknown: ${choice}. Choose from ${CHOICES}`);
+  }
+  return choose(context, [kind], choice);
+}
 
 const notifierOf = ({ environment: { env, io } }: CommandContext) =>
   new Notifier({ env, control: io.control });
@@ -139,35 +180,28 @@ const pause = (ms: number, signal: AbortSignal) =>
     if (signal.aborted) done();
   });
 
-/** How long the title of a test stays. */
-const TITLE_MS = 4000;
-
 async function test(
   context: CommandContext,
-  names: string[],
-  { kind }: { kind: NotificationKind }
+  name = 'approvals'
 ): Promise<Outcome> {
-  const unknown = names.filter(name => !isWay(name));
-  if (unknown.length > 0) {
+  if (!isKind(name)) {
     throw new UsageError(
-      `Unknown: ${unknown.join(', ')}. Ways to test: ${NOTIFICATION_WAY_IDS.join(', ')}`
+      Object.hasOwn(GONE, name)
+        ? `A test is of a kind, which is told in the way it has: ai-office notifications test <kind>. Kinds: ${KINDS}`
+        : `Unknown: ${name}. Kinds to test: ${KINDS}`
     );
   }
-  const asked = names.length === 0 ? NOTIFICATION_WAY_IDS : names;
-  const notifier = notifierOf(context);
-  const told: Told[] = await notifier.tell(
-    { text: `Test: ${NOTIFICATION_KINDS[kind].example}` },
-    { popup: asked.includes('popup'), sound: asked.includes('sound') }
-  );
-  if (asked.includes('title')) {
-    const title = notifier.title(3);
-    told.push(title);
-    if (title.ok) {
-      context.notice(`Look at the title of the terminal: it says (3) now.`);
-      await pause(TITLE_MS, context.interrupted);
-    }
-    notifier.close();
+  const choice = choicesOf(await context.client.getNotifications())[name];
+  if (choice === 'none') {
+    return {
+      data: [],
+      text: `${name} is on none: you are not told of it. Choose with: ai-office notifications set ${name} all|popup|sound`,
+    };
   }
+  const told: Told[] = await notifierOf(context).tell(
+    { text: `Test: ${NOTIFICATION_KINDS[name].example}` },
+    { popup: popsUp(choice), sound: sounds(choice) }
+  );
   return {
     data: told,
     text: [
@@ -216,16 +250,20 @@ export class NotificationWatch {
       await pause(this.gatherMs, this.context.interrupted);
       now = await this.read();
     }
-    const { items, ways } = now;
     const news = this.news.of(now);
     this.news.seen(now);
-    if (ways.title) this.report([this.notifier.title(items.length)]);
-    else this.notifier.close();
-    if (news.length === 0 || !(ways.popup || ways.sound)) return;
+    this.report([this.notifier.title(now.items.length)]);
+    if (news.length === 0) return;
+    const choices = choicesOf(now);
+    // A popup says only what is told by popup; one sound is enough for all
+    const shown = news.filter(({ kind }) => popsUp(choices[kind]));
+    const sound = news.some(({ kind }) => sounds(choices[kind]));
+    if (shown.length === 0 && !sound) return;
+    const named = shown.length > 0 ? shown : news;
     this.report(
       await this.notifier.tell(
-        { text: summarize(news), url: await this.pageOf(news) },
-        ways
+        { text: summarize(named), url: await this.pageOf(named) },
+        { popup: shown.length > 0, sound }
       )
     );
   }
@@ -304,31 +342,32 @@ export function registerNotificationCommands(program: Command, run: Runner) {
 
   notifications
     .command('show')
-    .description('Show which kinds and ways are on')
+    .description('Show how you are told of each kind')
     .action(run.action(show));
+
+  notifications
+    .command('set <kind> <choice>')
+    .description(
+      `Choose how you are told of a kind, or of all: ${CHOICES} (all is a popup and a sound)`
+    )
+    .action(run.action(set));
 
   for (const on of [true, false]) {
     notifications
       .command(on ? 'on' : 'off')
-      .description(
-        `Switch kinds of notifications, or ways to tell them, ${on ? 'on' : 'off'}`
-      )
-      .argument('<names...>', `Any of ${NAMES}`)
-      .action(run.action(switchTo(on)));
+      .description(`Set kinds of notifications to ${on ? 'all' : 'none'}`)
+      .argument('<kinds...>', `Any of ${KINDS}, or all`)
+      .action(
+        run.action((context: CommandContext, names: string[]) =>
+          choose(context, names, on ? 'all' : 'none')
+        )
+      );
   }
 
   notifications
     .command('test')
-    .description('Try the ways to tell you, on or not')
-    .argument(
-      '[ways...]',
-      `Any of ${NOTIFICATION_WAY_IDS.join(', ')}; all by default`
-    )
-    .addOption(
-      new Option('--kind <kind>', 'Show an example of this kind')
-        .choices(NOTIFICATION_KIND_IDS)
-        .default('approvals')
-    )
+    .description('Tell an example of a kind, in the way it has')
+    .argument('[kind]', `One of ${KINDS}; approvals by default`)
     .action(run.action(test));
 
   const phone = notifications

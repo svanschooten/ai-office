@@ -323,42 +323,110 @@ describe('watching and talking to the office', () => {
     ]);
   });
 
-  it('switches kinds and ways, and shows them', async () => {
+  it('chooses how to be told of each kind, and shows it', async () => {
     const run = (...args: string[]) =>
       runCli(['notifications', ...args, '--json'], { home });
-    const before = JSON.parse((await run()).out);
-    expect(before.kinds.budgets).toBe(true);
-    expect(before.ways.sound).toBe(false);
-    expect((await run('off', 'budgets')).code).toBe(EXIT.ok);
-    expect((await run('on', 'sound', 'other')).code).toBe(EXIT.ok);
-    const { kinds, ways } = JSON.parse((await run('show')).out);
-    expect(kinds).toEqual({ ...before.kinds, budgets: false, other: true });
-    expect(ways).toEqual({ ...before.ways, sound: true });
-    const wrong = await run('on', 'smoke');
-    expect(wrong.code).toBe(EXIT.usage);
-    expect(wrong.err).toContain('smoke');
+    const shown = async () => JSON.parse((await run('show')).out);
+    const before = await shown();
+    expect(before.choices).toMatchObject({ budgets: 'popup', other: 'none' });
+    expect((await run('set', 'budgets', 'sound')).code).toBe(EXIT.ok);
+    expect((await run('off', 'answers')).code).toBe(EXIT.ok);
+    expect((await run('on', 'other')).code).toBe(EXIT.ok);
+    const after = await shown();
+    expect(after.choices).toEqual({
+      ...before.choices,
+      budgets: 'sound',
+      answers: 'none',
+      other: 'all',
+    });
+    // What a client from before 0.9.0 reads
+    expect(after.kinds).toEqual({
+      ...before.kinds,
+      answers: false,
+      other: true,
+    });
+    expect((await run('set', 'all', 'none')).code).toBe(EXIT.ok);
+    expect(new Set(Object.values((await shown()).choices))).toEqual(
+      new Set(['none'])
+    );
   });
 
-  it('tries the ways that were asked for', async () => {
+  it('says what to use for a way that is gone', async () => {
+    const run = (...args: string[]) =>
+      runCli(['notifications', ...args], { home });
+    for (const [args, says] of [
+      [['on', 'sound'], 'set <kind|all> sound'],
+      [['off', 'popup'], 'set <kind|all> popup'],
+      [['off', 'title'], 'always on'],
+      [['on', 'smoke'], 'smoke'],
+      [['set', 'budgets', 'loud'], 'all, popup, sound, none'],
+    ] as const) {
+      const refused = await run(...args);
+      expect(refused.code).toBe(EXIT.usage);
+      expect(refused.err).toContain(says);
+    }
+  });
+
+  it('tries a kind in the way it has', async () => {
     let written = '';
     const env = { SSH_CONNECTION: 'here' };
     const run = (...args: string[]) =>
-      runCli(['notifications', 'test', ...args], {
+      runCli(['notifications', ...args], {
         home,
         env,
         control: sequence => (written += sequence),
       });
-    const tried = await run('popup', 'sound', '--kind', 'questions');
-    expect(tried.code).toBe(EXIT.ok);
+    await run('set', 'questions', 'sound');
+    expect((await run('test', 'questions')).code).toBe(EXIT.ok);
+    expect(written).toBe('\u0007');
+    written = '';
+    await run('set', 'questions', 'popup');
+    await run('test', 'questions');
     expect(written).toContain('Test: Kai has a question about Website');
-    expect(written.endsWith('\u0007')).toBe(true);
-    expect(tried.out).not.toContain('title');
-    const nowhere = await runCli(['notifications', 'test', 'sound'], {
-      home,
-      env,
-    });
+    expect(written).not.toContain('\u0007');
+    written = '';
+    await run('set', 'questions', 'none');
+    const none = await run('test', 'questions');
+    expect(none.out).toContain('is on none');
+    expect(written).toBe('');
+    const nowhere = await runCli(['notifications', 'test'], { home, env });
     expect(nowhere.code).toBe(EXIT.usage);
     expect(nowhere.out).toContain('there is no terminal here');
+  });
+
+  it('tells each new one in the way of its kind', async () => {
+    const notice = (kind: 'budgets' | 'problems', text: string) =>
+      notifyUser(database.messages, {
+        subject: 'S',
+        markdown: 'M',
+        notify: { kind, text },
+      });
+    const run = (...args: string[]) =>
+      runCli(['notifications', ...args], { home });
+    await run('set', 'budgets', 'sound');
+    await run('set', 'problems', 'popup');
+    const stop = new AbortController();
+    let written = '';
+    let sent = false;
+    await runCli(['inbox', '--watch', '--notify'], {
+      home,
+      cwd: root,
+      env: { SSH_CONNECTION: 'here' },
+      interrupted: stop.signal,
+      control: sequence => {
+        written += sequence;
+        if (!sent) {
+          sent = true;
+          void notice('budgets', 'Spent')
+            .then(() => notice('problems', 'Stuck'))
+            .catch(() => stop.abort());
+        }
+        if (sequence === '\u0007') stop.abort();
+      },
+    });
+    // The popup leaves out what is told by a sound alone
+    expect(written).toContain('777;notify;AI.Office;Stuck\u001b');
+    expect(written).not.toContain('Spent');
   });
 
   it("reads the daemon's log, and the file when it is down", async () => {

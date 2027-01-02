@@ -1,3 +1,4 @@
+import { choiceOf } from '@svanschooten/ai-office-core/notifications';
 /**
  * CEO Agent for AI.Office
  *
@@ -644,7 +645,8 @@ export class CEOWorker extends BaseAgent {
     changed: readonly string[],
     { id, ignored }: SavePoint
   ): Promise<void> {
-    if (!this.globalConfig.notifications.kinds.gitignore) return;
+    if (choiceOf('gitignore', this.globalConfig.notifications) === 'none')
+      return;
     const name = this.office.getProject(projectId)?.name ?? projectId;
     const code = (text: string) => `\`${text.replace(/[`\n\r]/g, '')}\``;
     const files = changed.slice(0, 10).map(file => `- ${code(file)}`);

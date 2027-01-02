@@ -21,7 +21,9 @@ import {
   CHECKPOINT_STATUSES,
 } from '@svanschooten/ai-office-core/checkpoints';
 import {
+  NOTIFICATION_CHOICES,
   NOTIFICATION_KIND_IDS,
+  type NotificationChoice,
   NOTIFICATION_WAY_IDS,
 } from '@svanschooten/ai-office-core/notifications';
 import {
@@ -991,11 +993,21 @@ const switches = <T extends string>(ids: readonly [T, ...T[]]) =>
     >
   );
 
+/** How you are told of each. */
+const choices = <T extends string>(ids: readonly [T, ...T[]]) =>
+  z.object(
+    Object.fromEntries(
+      ids.map(id => [id, z.enum(NOTIFICATION_CHOICES)])
+    ) as unknown as Record<T, z.ZodType<NotificationChoice, NotificationChoice>>
+  );
+
 export const NotificationsResource = z
   .object({
-    /** What to tell of, as set in `config.yaml`. */
+    /** How you are told of each kind: a popup and a sound, one, or neither. */
+    choices: choices(NOTIFICATION_KIND_IDS),
+    /** Which are not on `none`; for clients from before 0.9.0. */
     kinds: switches(NOTIFICATION_KIND_IDS),
-    /** How to tell it. */
+    /** Which ways any kind uses; for clients from before 0.9.0. */
     ways: switches(NOTIFICATION_WAY_IDS),
     /** The oldest first; one goes when it is dealt with or dismissed. */
     items: z.array(

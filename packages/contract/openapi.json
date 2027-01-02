@@ -16905,57 +16905,210 @@
                                 "type": "object",
                                 "properties": {
                                   "approvals": {
-                                    "type": [
-                                      "boolean",
-                                      "null"
+                                    "anyOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "all",
+                                              "popup",
+                                              "sound",
+                                              "none"
+                                            ]
+                                          },
+                                          {
+                                            "type": "boolean"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   },
                                   "questions": {
-                                    "type": [
-                                      "boolean",
-                                      "null"
+                                    "anyOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "all",
+                                              "popup",
+                                              "sound",
+                                              "none"
+                                            ]
+                                          },
+                                          {
+                                            "type": "boolean"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   },
                                   "answers": {
-                                    "type": [
-                                      "boolean",
-                                      "null"
+                                    "anyOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "all",
+                                              "popup",
+                                              "sound",
+                                              "none"
+                                            ]
+                                          },
+                                          {
+                                            "type": "boolean"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   },
                                   "budgets": {
-                                    "type": [
-                                      "boolean",
-                                      "null"
+                                    "anyOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "all",
+                                              "popup",
+                                              "sound",
+                                              "none"
+                                            ]
+                                          },
+                                          {
+                                            "type": "boolean"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   },
                                   "problems": {
-                                    "type": [
-                                      "boolean",
-                                      "null"
+                                    "anyOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "all",
+                                              "popup",
+                                              "sound",
+                                              "none"
+                                            ]
+                                          },
+                                          {
+                                            "type": "boolean"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   },
                                   "finished": {
-                                    "type": [
-                                      "boolean",
-                                      "null"
+                                    "anyOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "all",
+                                              "popup",
+                                              "sound",
+                                              "none"
+                                            ]
+                                          },
+                                          {
+                                            "type": "boolean"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   },
                                   "checkpoints": {
-                                    "type": [
-                                      "boolean",
-                                      "null"
+                                    "anyOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "all",
+                                              "popup",
+                                              "sound",
+                                              "none"
+                                            ]
+                                          },
+                                          {
+                                            "type": "boolean"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   },
                                   "gitignore": {
-                                    "type": [
-                                      "boolean",
-                                      "null"
+                                    "anyOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "all",
+                                              "popup",
+                                              "sound",
+                                              "none"
+                                            ]
+                                          },
+                                          {
+                                            "type": "boolean"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   },
                                   "other": {
-                                    "type": [
-                                      "boolean",
-                                      "null"
+                                    "anyOf": [
+                                      {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "enum": [
+                                              "all",
+                                              "popup",
+                                              "sound",
+                                              "none"
+                                            ]
+                                          },
+                                          {
+                                            "type": "boolean"
+                                          }
+                                        ]
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
                                     ]
                                   }
                                 },
@@ -21512,6 +21665,104 @@
       "Notifications": {
         "type": "object",
         "properties": {
+          "choices": {
+            "type": "object",
+            "properties": {
+              "approvals": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "popup",
+                  "sound",
+                  "none"
+                ]
+              },
+              "questions": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "popup",
+                  "sound",
+                  "none"
+                ]
+              },
+              "answers": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "popup",
+                  "sound",
+                  "none"
+                ]
+              },
+              "budgets": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "popup",
+                  "sound",
+                  "none"
+                ]
+              },
+              "problems": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "popup",
+                  "sound",
+                  "none"
+                ]
+              },
+              "finished": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "popup",
+                  "sound",
+                  "none"
+                ]
+              },
+              "checkpoints": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "popup",
+                  "sound",
+                  "none"
+                ]
+              },
+              "gitignore": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "popup",
+                  "sound",
+                  "none"
+                ]
+              },
+              "other": {
+                "type": "string",
+                "enum": [
+                  "all",
+                  "popup",
+                  "sound",
+                  "none"
+                ]
+              }
+            },
+            "required": [
+              "approvals",
+              "questions",
+              "answers",
+              "budgets",
+              "problems",
+              "finished",
+              "checkpoints",
+              "gitignore",
+              "other"
+            ],
+            "additionalProperties": false
+          },
           "kinds": {
             "type": "object",
             "properties": {
@@ -21584,6 +21835,7 @@
           }
         },
         "required": [
+          "choices",
           "kinds",
           "ways",
           "items"
@@ -24647,97 +24899,195 @@
                 "additionalProperties": false
               },
               "notifications": {
+                "x-hidden": true,
                 "type": "object",
                 "properties": {
                   "kinds": {
-                    "description": "What to tell you",
+                    "description": "How you are told of each kind: all (a popup and a sound), popup, sound or none",
                     "type": "object",
                     "properties": {
                       "approvals": {
-                        "default": true,
                         "description": "A team, a plan or extra staff that waits for your approval",
                         "x-example": "The plan of Website waits for your approval",
-                        "type": "boolean"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "popup",
+                              "sound",
+                              "none"
+                            ]
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
                       },
                       "questions": {
-                        "default": true,
                         "description": "A question, or a decision that only you can make",
                         "x-example": "Kai has a question about Website",
-                        "type": "boolean"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "popup",
+                              "sound",
+                              "none"
+                            ]
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
                       },
                       "answers": {
-                        "default": true,
                         "description": "An answer to a message of yours",
                         "x-example": "Kai answered your message about Website",
-                        "type": "boolean"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "popup",
+                              "sound",
+                              "none"
+                            ]
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
                       },
                       "budgets": {
-                        "default": true,
                         "description": "A budget that runs low or ran out",
                         "x-example": "The budget of Website ran out",
-                        "type": "boolean"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "popup",
+                              "sound",
+                              "none"
+                            ]
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
                       },
                       "problems": {
-                        "default": true,
                         "description": "Work that stands still until you look, such as a backend that is gone or a task that is stuck",
                         "x-example": "Website has made no progress for a while",
-                        "type": "boolean"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "popup",
+                              "sound",
+                              "none"
+                            ]
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
                       },
                       "finished": {
-                        "default": true,
                         "description": "A project that is completed",
                         "x-example": "Website is completed",
-                        "type": "boolean"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "popup",
+                              "sound",
+                              "none"
+                            ]
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
                       },
                       "checkpoints": {
-                        "default": true,
                         "description": "A checkpoint that you only want to be told of; one that waits for you is an approval",
                         "x-example": "Website reached a checkpoint",
-                        "type": "boolean"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "popup",
+                              "sound",
+                              "none"
+                            ]
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
                       },
                       "gitignore": {
-                        "default": false,
                         "description": "A change to .gitignore by a team, as it hides files from the changes and the save points",
                         "x-example": "A .gitignore of Website changed",
-                        "type": "boolean"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "popup",
+                              "sound",
+                              "none"
+                            ]
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
                       },
                       "other": {
-                        "default": false,
                         "description": "What can wait, such as lessons to look at or settings that need a restart",
                         "x-example": "There are new lessons from Website",
-                        "type": "boolean"
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "all",
+                              "popup",
+                              "sound",
+                              "none"
+                            ]
+                          },
+                          {
+                            "type": "boolean"
+                          }
+                        ]
                       }
                     },
-                    "required": [
-                      "approvals",
-                      "questions",
-                      "answers",
-                      "budgets",
-                      "problems",
-                      "finished",
-                      "checkpoints",
-                      "gitignore",
-                      "other"
-                    ],
                     "additionalProperties": false
                   },
                   "ways": {
-                    "description": "How to tell you",
+                    "description": "From before 0.9.0, for a kind without a choice",
                     "type": "object",
                     "properties": {
                       "popup": {
                         "default": true,
-                        "description": "A notification of your computer, or of the terminal over SSH",
+                        "description": "From before 0.9.0: a popup, for a kind without a choice",
                         "type": "boolean"
                       },
                       "sound": {
                         "default": false,
-                        "description": "A sound with it",
+                        "description": "From before 0.9.0: a sound, for a kind without a choice",
                         "type": "boolean"
                       },
                       "title": {
                         "default": true,
-                        "description": "How many wait, in the title of the terminal or the browser tab",
+                        "description": "From before 0.9.0: does nothing, the title always counts",
                         "type": "boolean"
                       }
                     },

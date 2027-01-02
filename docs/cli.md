@@ -1802,18 +1802,20 @@ Usage: ai-office notifications [options] [command]
 What you are told of while you look elsewhere, and how
 
 Options:
-  -h, --help                display help for command
+  -h, --help           display help for command
 
 Commands:
-  show                      Show which kinds and ways are on
-  on <names...>             Switch kinds of notifications, or ways to tell them, on
-  off <names...>            Switch kinds of notifications, or ways to tell them, off
-  test [options] [ways...]  Try the ways to tell you, on or not
-  phone                     The phones that are told while the web UI is closed
+  show                 Show how you are told of each kind
+  set <kind> <choice>  Choose how you are told of a kind, or of all: all, popup, sound,
+                       none (all is a popup and a sound)
+  on <kinds...>        Set kinds of notifications to all
+  off <kinds...>       Set kinds of notifications to none
+  test [kind]          Tell an example of a kind, in the way it has
+  phone                The phones that are told while the web UI is closed
 
 Examples:
   $ ai-office notifications
-  $ ai-office notifications test
+  $ ai-office notifications set budgets sound
 ```
 
 ## ai-office notifications show
@@ -1821,7 +1823,7 @@ Examples:
 ```text
 Usage: ai-office notifications show [options]
 
-Show which kinds and ways are on
+Show how you are told of each kind
 
 Options:
   -h, --help  display help for command
@@ -1830,61 +1832,75 @@ Examples:
   $ ai-office notifications show --json
 ```
 
-## ai-office notifications on
+## ai-office notifications set
 
 ```text
-Usage: ai-office notifications on [options] <names...>
+Usage: ai-office notifications set [options] <kind> <choice>
 
-Switch kinds of notifications, or ways to tell them, on
-
-Arguments:
-  names       Any of approvals, questions, answers, budgets, problems, finished,
-              checkpoints, gitignore, other, popup, sound, title
+Choose how you are told of a kind, or of all: all, popup, sound, none (all is a popup and
+a sound)
 
 Options:
   -h, --help  display help for command
 
 Examples:
-  $ ai-office notifications on sound other
+  $ ai-office notifications set answers popup
+  $ ai-office notifications set all none
+```
+
+## ai-office notifications on
+
+```text
+Usage: ai-office notifications on [options] <kinds...>
+
+Set kinds of notifications to all
+
+Arguments:
+  kinds       Any of approvals, questions, answers, budgets, problems, finished,
+              checkpoints, gitignore, other, or all
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office notifications on gitignore other
 ```
 
 ## ai-office notifications off
 
 ```text
-Usage: ai-office notifications off [options] <names...>
+Usage: ai-office notifications off [options] <kinds...>
 
-Switch kinds of notifications, or ways to tell them, off
+Set kinds of notifications to none
 
 Arguments:
-  names       Any of approvals, questions, answers, budgets, problems, finished,
-              checkpoints, gitignore, other, popup, sound, title
+  kinds       Any of approvals, questions, answers, budgets, problems, finished,
+              checkpoints, gitignore, other, or all
 
 Options:
   -h, --help  display help for command
 
 Examples:
-  $ ai-office notifications off budgets title
+  $ ai-office notifications off budgets
 ```
 
 ## ai-office notifications test
 
 ```text
-Usage: ai-office notifications test [options] [ways...]
+Usage: ai-office notifications test [options] [kind]
 
-Try the ways to tell you, on or not
+Tell an example of a kind, in the way it has
 
 Arguments:
-  ways           Any of popup, sound, title; all by default
+  kind        One of approvals, questions, answers, budgets, problems, finished,
+              checkpoints, gitignore, other; approvals by default
 
 Options:
-  --kind <kind>  Show an example of this kind (choices: "approvals", "questions",
-                 "answers", "budgets", "problems", "finished", "checkpoints", "gitignore",
-                 "other", default: "approvals")
-  -h, --help     display help for command
+  -h, --help  display help for command
 
 Examples:
   $ ai-office notifications test
-  $ ai-office notifications test popup sound --kind questions
+  $ ai-office notifications test questions
 ```
 
 ## ai-office notifications phone

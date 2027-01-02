@@ -180,8 +180,8 @@ describe('notifications', { timeout: 20_000 }, () => {
     expect(await told()).not.toContain('other: Told of other');
 
     const { kinds } = config.global.notifications;
-    kinds.budgets = false;
-    kinds.other = true;
+    kinds.budgets = 'none';
+    kinds.other = 'sound';
     expect(await told()).not.toContain('budgets: Told of budgets');
     expect(await told()).toContain('other: Told of other');
   });

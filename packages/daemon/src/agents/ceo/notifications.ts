@@ -3,6 +3,8 @@
  * ended. Decided here, so that every client tells the same.
  */
 import {
+  choiceOf,
+  notificationChoices,
   notificationOf,
   type Notification,
 } from '@svanschooten/ai-office-core/notifications';
@@ -21,15 +23,18 @@ export class OfficeNotifications {
   ) {}
 
   async read(): Promise<{
-    settings: NotificationSettings;
+    settings: ReturnType<typeof notificationChoices>;
     items: Notification[];
   }> {
     const { notifications } = this.ctx.globalConfig;
-    return { settings: notifications, items: await this.list(notifications) };
+    return {
+      settings: notificationChoices(notifications),
+      items: await this.list(notifications),
+    };
   }
 
-  /** Those of the kinds that are switched on, the oldest first. */
-  private async list({ kinds }: NotificationSettings) {
+  /** Those of the kinds that are not on none, the oldest first. */
+  private async list(settings: NotificationSettings) {
     // Nothing to ask the user where a routine is about to approve it
     const approving = await this.routines.approving();
     const all: Notification[] = [
@@ -41,7 +46,7 @@ export class OfficeNotifications {
       ...(await this.messages()),
     ];
     return all
-      .filter(({ kind }) => kinds[kind])
+      .filter(({ kind }) => choiceOf(kind, settings) !== 'none')
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
