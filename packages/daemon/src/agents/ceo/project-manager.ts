@@ -52,6 +52,7 @@ import {
   tickedIn,
 } from '@svanschooten/ai-office-core/project-questions';
 import { InvalidOutputError } from '../../runtime/model-call';
+import { requireFolder } from './context';
 
 const DEFAULT_WORKER_QUESTIONS =
   '*Workers can list their questions for the user here.*';
@@ -623,6 +624,7 @@ ${
         `Project is not awaiting plan approval: ${project.status}`
       );
     }
+    requireFolder(project);
     return project;
   }
 

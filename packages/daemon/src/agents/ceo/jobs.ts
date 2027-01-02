@@ -33,7 +33,7 @@ import type {
 import type { JobSteps } from '../../runtime/task-board';
 import { changeTitle } from '../../runtime/tasks/user-change';
 import { notifyUser, resolveNotices } from '../../runtime/user-notices';
-import type { CeoContext, JobRecovery } from './context';
+import { requireFolder, type CeoContext, type JobRecovery } from './context';
 import type { ProjectLifecycle } from './projects';
 
 /** Who does a job: kept, for a worker that is hired later or again. */
@@ -123,6 +123,7 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
     if (project.status !== 'executing' && project.status !== 'paused') {
       throw new ConflictError(`Job ${id} is ${project.status}`);
     }
+    requireFolder(project);
     const { budgets } = this.ctx.scheduler;
     if (more !== undefined && budgets !== undefined) {
       const raised = await budgets.raised(project, more);
@@ -156,6 +157,7 @@ export class SmallJobs implements JobService, JobSteps, JobRecovery {
       const project = this.job(id);
       this.ctx.requireAwayFromOffice(project);
       this.ctx.requireCeoMayRead(project.textRule ?? 'anywhere');
+      requireFolder(project);
       this.projects.requireProjectFolder(project);
       const tasks = await this.ctx.office.getDatabase().tasks.list(id);
       const note = tasks

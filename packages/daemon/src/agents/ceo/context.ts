@@ -3,6 +3,7 @@
  * CEO's running state, and the queue that team changes take one at a time.
  * The CEO creates one and hands it to each of its services.
  */
+import { statSync } from 'node:fs';
 import { ProjectDocument } from '@svanschooten/ai-office-core/project-document';
 import { ENDED_PROJECT_STATES } from '@svanschooten/ai-office-core/lifecycle';
 import {
@@ -354,5 +355,26 @@ export class CeoContext {
       project.updatedAt = new Date().toISOString();
       await this.office.saveProject(projectId);
     }
+  }
+}
+
+export function isDirectory(folder: string): boolean {
+  try {
+    return statSync(folder).isDirectory();
+  } catch {
+    // Not there, or not to be looked at
+    return false;
+  }
+}
+
+/**
+ * Refuse work in a project whose folder is missing: writing to it would make
+ * a new, empty one.
+ */
+export function requireFolder({ id, rootDirectory }: Project): void {
+  if (!isDirectory(rootDirectory)) {
+    throw new ConflictError(
+      `The folder of project ${id}, ${rootDirectory}, is not there or can't be opened. Put it back, or say where it is now: ai-office project move <folder> ${id}`
+    );
   }
 }
