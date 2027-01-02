@@ -256,7 +256,11 @@ describe('the CLI against a remote office', () => {
     expect(await cli('benchmark', 'stop')).toBeNull();
     // What only the office's machine can tell
     expect(
-      await cli('benchmark', 'run', '--background', '--dry-run')
+      await cli(
+        ...['benchmark', 'run', '--background', '--dry-run'],
+        // No containers, which a Mac in CI has none of
+        ...['--tests', 'haiku']
+      )
     ).toMatchObject({ what: expect.stringContaining('Your own office') });
     const lesson = async (...args: string[]) =>
       ((await cli('lesson', ...args)) as { id: string }).id;
@@ -530,9 +534,9 @@ describe('the CLI against a remote office', () => {
     expect(await cli('project', 'hidden', done)).toMatchObject([
       { target: 'prod.txt' },
     ]);
-    expect(
-      await cli('project', 'unhide', 'prod.txt', done, '--yes')
-    ).toEqual([]);
+    expect(await cli('project', 'unhide', 'prod.txt', done, '--yes')).toEqual(
+      []
+    );
     await cli('project', 'cancel', done);
   });
 

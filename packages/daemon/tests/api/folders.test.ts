@@ -206,8 +206,7 @@ describe('/api/v1/folders', () => {
   });
 
   it('takes few looks at each folder, which are slow on a Windows drive', async () => {
-    for (let i = 0; i < 50; i++) folder('deep', 'er', 'many', `f${i}`);
-    const many = path.join(root, 'deep', 'er', 'many');
+    const many = folder('deep', 'er', 'many');
     const looks = [
       vi.spyOn(realFs, 'statSync'),
       vi.spyOn(realFs, 'realpathSync'),
@@ -215,14 +214,17 @@ describe('/api/v1/folders', () => {
     ];
     syncBuiltinESMExports();
     try {
-      expect(await names(many)).toHaveLength(50);
-      const count = looks.reduce(
-        (sum, look) => sum + look.mock.calls.length,
-        0
-      );
-      // One for each, and those for the folder itself
-      expect(count).toBeGreaterThanOrEqual(50);
-      expect(count).toBeLessThan(150);
+      const count = async (made: number) => {
+        for (let i = 0; i < made; i++) folder('deep', 'er', 'many', `f${i}`);
+        looks.forEach(look => look.mockClear());
+        expect(await names(many)).toHaveLength(made);
+        return looks.reduce((sum, look) => sum + look.mock.calls.length, 0);
+      };
+      // Those for the folder itself depend on how deep it lies
+      const itself = await count(1);
+      const each = ((await count(50)) - itself) / 49;
+      expect(each).toBeGreaterThanOrEqual(1);
+      expect(each).toBeLessThan(2);
     } finally {
       for (const look of looks) look.mockRestore();
       syncBuiltinESMExports();
