@@ -30,7 +30,8 @@ const look = computed(() => workerLook(props.ceo.status));
       <dt>Teams</dt>
       <dd>{{ teams }}</dd>
       <dt>Model</dt>
-      <dd class="mono">{{ ceo.backend }} / {{ ceo.model }}</dd>
+      <dd v-if="ceo.backend" class="mono">{{ ceo.backend }} / {{ ceo.model }}</dd>
+      <dd v-else>None connected yet</dd>
       <template v-if="ceo.status === 'waiting'">
         <dt>Waiting for</dt>
         <dd>A free turn slot</dd>

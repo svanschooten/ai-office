@@ -12,6 +12,7 @@ const spec = JSON.parse(
 ) as { components: { schemas: Record<string, object> } };
 const schema = ref<unknown>();
 vi.mock('@/api/settings', () => ({
+  useCeoModel: () => ({ data: { value: undefined } }),
   usePositionDetail: () => ({ data: detail, error: ref(null), isLoading: ref(false) }),
   useSettingsSchema: () => ({ data: schema, error: ref(null), isLoading: ref(false) }),
   useBackends: () => query([{ id: 'claude' }, { id: 'lmstudio' }]),
