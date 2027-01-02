@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import { useNotifications, usePhone } from '@/api/queries';
 import { projectFloorId } from '@/office/model';
 import { allowSoundOnUse, choicesOf, popsUp, readPopupState, setTitle, sounds, tell } from './notifier';
-import { isTold, subscription } from './push';
+import { isTold, showsEveryPush, subscription } from './push';
 import { remember, remembered } from './storage';
 
 type Item = Notifications['items'][number];
@@ -133,18 +133,21 @@ export function useNotifier(): void {
     const choices = choicesOf(now);
     if (fresh.length === 0) return;
     // The worker leaves it to a page that has the focus, and tells it itself otherwise
-    if (byWorker.value && !document.hasFocus()) return;
+    if (byWorker.value && (!document.hasFocus() || showsEveryPush())) return;
     const mine = await claim(fresh);
     if (mine.length === 0 || (await use.inUse())) return;
     // A popup says only what is told by popup; one sound is enough for all
     const shown = mine.filter(({ kind }) => popsUp(choices[kind]));
     const named = shown.length > 0 ? shown : mine;
+    const projectId = named.length === 1 ? named[0]!.projectId : undefined;
     await tell(
       summarize(named),
       { popup: shown.length > 0, sound: mine.some(({ kind }) => sounds(choices[kind])) },
       {
-        tag: named.map(({ id }) => id).join(' '),
-        onClick: () => open(named.length === 1 ? named[0]!.projectId : undefined),
+        // The office tags a push so: should both come, one takes the other's place
+        tag: mine[0]!.id,
+        projectId,
+        onClick: () => open(projectId),
       }
     );
   }
