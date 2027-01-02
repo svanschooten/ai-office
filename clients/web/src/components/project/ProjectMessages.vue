@@ -86,7 +86,7 @@ async function send() {
     if (written.thread === thread) written.thread = sent.threadId;
     written.subject = typedSince(subject, written.subject);
     written.markdown = typedSince(markdown, written.markdown);
-  }, [keys.threads(projectId)]);
+  }, [keys.threads(projectId), keys.attachments(projectId)]);
 }
 </script>
 

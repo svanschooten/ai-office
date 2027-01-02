@@ -13,6 +13,7 @@ import {
   checkAttachment,
   COPY_PIXELS,
   fitsModels,
+  MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS,
   MAX_SHOWN_BYTES,
   smallerCopy,
@@ -507,14 +508,35 @@ export class Attachments {
     const folder = attachmentsFolder(file.folder, false);
     if (folder === undefined) return undefined;
     const full = path.join(folder, copy ?? file.name);
-    // What the user put in its place by hand isn't followed
-    const stats = fs.lstatSync(full, { throwIfNoEntry: false });
-    if (stats?.isFile() !== true || stats.size > 10 * 1024 * 1024) {
+    // What the user put in its place by hand isn't followed. Checked first, as
+    // opening can do something by itself, and again once it is open
+    if (!plainFile(fs.lstatSync(full, { throwIfNoEntry: false }))) {
       return undefined;
     }
-    return fs.readFileSync(full);
+    let handle: number;
+    try {
+      handle = fs.openSync(full, READ_NO_LINK);
+    } catch {
+      return undefined;
+    }
+    try {
+      return plainFile(fs.fstatSync(handle))
+        ? fs.readFileSync(handle)
+        : undefined;
+    } finally {
+      fs.closeSync(handle);
+    }
   }
 }
+
+/** Through no link, and without waiting on a pipe. Windows has neither. */
+const READ_NO_LINK =
+  fs.constants.O_RDONLY |
+  (fs.constants.O_NOFOLLOW ?? 0) |
+  (fs.constants.O_NONBLOCK ?? 0);
+
+const plainFile = (stats: fs.Stats | undefined): boolean =>
+  stats?.isFile() === true && stats.size <= MAX_ATTACHMENT_BYTES;
 
 /** The type of the bytes, if it still is the one the office found. */
 function checkedType(file: StoredAttachment, data: Buffer): string | undefined {

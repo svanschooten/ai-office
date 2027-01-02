@@ -83,6 +83,18 @@ beforeEach(() => {
   Object.values(api).forEach(f => f.mockReset().mockResolvedValue({ items: [], threadId: 't' }));
 });
 
+it('leaves files out of a message that is about no project, and sends it', async () => {
+  letterTo('w2').markdown = 'Hello';
+  chosen('chat w2', 'uploading');
+  const view = mount(ChatPanel, { global, props: { who: { id: 'w2', name: 'Bo' } } });
+  expect(view.text()).toContain('The files you chose stay here');
+  await view.get('form').trigger('submit');
+  await flushPromises();
+  expect(api.postMessages).toHaveBeenCalledOnce();
+  expect(api.postMessages.mock.calls[0]![0]).not.toHaveProperty('files');
+  expect(trayOf('chat w2').items).toHaveLength(1);
+});
+
 for (const form of FORMS) {
   it(`sends the files with ${form.name}, once they are in`, async () => {
     form.write();

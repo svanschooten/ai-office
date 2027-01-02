@@ -59,10 +59,12 @@ async function open(file: Attachment) {
     const blob = await fetchSent(props.projectId, file.id, isImage(file));
     const found = isImage(file) ? await smallPicture(blob, 2000) : await blob.text();
     if (opened.value?.id !== file.id) return;
-    if (isImage(file)) picture.value = found;
-    else text.value = found;
+    if (!isImage(file)) text.value = found;
+    else if (found !== undefined) picture.value = found;
+    else failed.value = new Error("This browser can't show the picture. Save it to open it elsewhere.");
   } catch (error) {
-    failed.value = error;
+    // Not of one that was closed since
+    if (opened.value?.id === file.id) failed.value = error;
   }
 }
 

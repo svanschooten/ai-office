@@ -57,3 +57,12 @@ it('offers no delete without the right', async () => {
   const view = await show();
   expect(view.findAll('button').map(b => b.text())).toEqual(['Open', 'Save']);
 });
+
+it('says so when the browser can not show a picture', async () => {
+  api.getProjectsByIdAttachments.mockResolvedValue({ items: [{ ...FILES[0], name: 'a.webp', type: 'image/webp' }] });
+  vi.stubGlobal('createImageBitmap', () => Promise.reject(new Error('no')));
+  await show();
+  await press('Open a.webp');
+  expect(document.querySelector('.viewer')!.textContent).toContain("can't show the picture");
+  expect(document.querySelector('.viewer')!.textContent).not.toContain('Loading');
+});

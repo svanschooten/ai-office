@@ -74,9 +74,16 @@ const sentWith = computed<SentWith | undefined>(() => {
   return project === undefined ? undefined : { for: answering ? 'answer' : 'message', project };
 });
 
+/** Files that don't go with this don't hold it up either. */
+const waits = computed(() => sentWith.value !== undefined && holding(tray.value));
+
 const client = useQueryClient();
 const { busy, error, run } = useAction();
-const stale = computed(() => [keys.chat(props.who.id), keys.inbox]);
+const stale = computed(() => [
+  keys.chat(props.who.id),
+  keys.inbox,
+  ...(sentWith.value?.project ? [keys.attachments(sentWith.value.project)] : []),
+]);
 
 /** Refreshes what is shown also when it failed: it may be about something that is gone. */
 async function act(action: () => Promise<unknown>) {
@@ -90,8 +97,8 @@ async function send() {
   const markdown = text.trim();
   const as = kind.value;
   const files = tray.value;
-  if (markdown === '' || as === undefined || busy.value || holding(files)) return;
-  const attached = filesOf(files);
+  if (markdown === '' || as === undefined || busy.value || waits.value) return;
+  const attached = sentWith.value === undefined ? {} : filesOf(files);
   const { id, projectId } = props.who;
   const asked = as === 'answer' ? question.value : undefined;
   await act(async () => {
@@ -191,11 +198,11 @@ watch(
         @keydown="onKey"
       />
       <AttachFiles v-if="sentWith" :tray="tray" :sent="sentWith" :disabled="busy" />
-      <p v-else-if="tray.items.length" class="muted hint">The chosen files go with a message about a project only.</p>
+      <p v-else-if="tray.items.length" class="muted hint">The files you chose stay here: they go with a message about a project only.</p>
       <ErrorNote :error="error" />
       <div class="row">
         <span class="muted grow hint">{{ kind ? KINDS[kind].hint : known ? 'That question no longer waits for an answer. Choose what this is.' : '' }}</span>
-        <button class="button primary small" type="submit" title="Ctrl + Enter" :disabled="busy || holding(tray) || !kind || !written">
+        <button class="button primary small" type="submit" title="Ctrl + Enter" :disabled="busy || waits || !kind || !written">
           <Send aria-hidden="true" />Send
         </button>
       </div>

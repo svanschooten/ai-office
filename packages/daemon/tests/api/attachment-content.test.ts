@@ -1,6 +1,7 @@
 /** A file that was sent comes back to those who may read its project, and as nothing a browser runs. */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import type * as http from 'node:http';
@@ -12,6 +13,8 @@ import { Attachments } from '../../src/runtime/attachments';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
 import { testApiDeps } from '../../../../tests/helpers/api-deps';
 import { jpeg, png } from '../../../core/tests/attachment-images';
+
+const real = fs.lstatSync;
 
 describe('a file that was sent, given back', () => {
   let dir: string;
@@ -134,6 +137,28 @@ describe('a file that was sent, given back', () => {
     fs.writeFileSync(path.join(dir, 'secret'), 'hello');
     fs.symlinkSync(path.join(dir, 'secret'), file);
     expect((await get(content(id))).status).toBe(404);
+    // A link put there between the look and the opening
+    fs.rmSync(file);
+    fs.writeFileSync(file, 'hello');
+    expect((await get(content(id))).status).toBe(200);
+    const swap = vi.spyOn(fs.default, 'lstatSync').mockImplementation(((
+      ...args: Parameters<typeof fs.lstatSync>
+    ) => {
+      const stats = real(...args);
+      if (args[0] === file) {
+        fs.unlinkSync(file);
+        fs.symlinkSync(path.join(dir, 'secret'), file);
+      }
+      return stats;
+    }) as typeof fs.lstatSync);
+    syncBuiltinESMExports();
+    try {
+      expect((await get(content(id))).status).toBe(404);
+      expect(fs.readlinkSync(file)).toContain('secret');
+    } finally {
+      swap.mockRestore();
+      syncBuiltinESMExports();
+    }
   });
 
   it('gives the smaller copy of a photo where there is one', async () => {

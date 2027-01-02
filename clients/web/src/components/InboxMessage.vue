@@ -48,7 +48,12 @@ const help = computed(() => (props.item.action && may('admin') ? HELPS[props.ite
 
 const { busy, error, run } = useAction();
 /** The inbox, and the chat with the worker who wrote it. */
-const stale = computed(() => [keys.inbox, keys.mail, ...chatsOf({ from: props.item.senderId }).map(keys.chat)]);
+const stale = computed(() => [
+  keys.inbox,
+  keys.mail,
+  ...(props.item.projectId ? [keys.attachments(props.item.projectId)] : []),
+  ...chatsOf({ from: props.item.senderId }).map(keys.chat),
+]);
 const answer = computed(() => (answers[props.item.id] ?? '').trim());
 
 const tray = computed(() => trayOf(`answer ${props.item.id}`));
