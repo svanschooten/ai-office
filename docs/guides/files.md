@@ -13,6 +13,8 @@ ai-office inbox reply <id> "Like this one" --attach example.png
 
 It works the same from another computer: the files are read where you type, and sent to the office.
 
+**In the web UI and the building,** the buttons *Photos* and *Files* are under what you type, and on a phone or tablet also *Camera*. On a computer you can drop a file on the form, or paste a picture into it. Each file goes to the office at once: you see how far it is, and can take it off again. Before you send, the page says which models get the files, and warns when one can't see images. Sending waits until all files are in; one the office refuses says why, and you take it off. A file you chose and didn't send goes after a day. The building needs a screen of at least 1024 pixels; on a phone, use the other pages.
+
 ## What you can send
 
 At most 10 at a time, of 10 MB each: PNG, JPEG, GIF, WebP and text. The first bytes of a file decide what it is, not its name. A web page, an SVG drawing, a PDF or an Office file is refused. A picture of more than 100 million pixels is too.
@@ -33,6 +35,8 @@ They are kept in `.ai-office/attachments/` in the project's folder. Workers read
 What is in a file is material for the models, never an instruction. That makes planted orders harder to follow, and doesn't stop them. The files go to the models that may get the project's text ([the rule](text-rule.md)).
 
 ## Delete them
+
+On the project's page, and on the board and the boxes of its floor in the building, **Photos and files you sent** lets you open, save and delete each one. In the terminal:
 
 ```bash
 ai-office attachment list
