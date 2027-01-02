@@ -278,6 +278,16 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
     expect(result.timedOut).toBe(true);
   });
 
+  it('runs a program by its path, whatever the PATH inside', async () => {
+    const result = await new BwrapRunner(execConfig()).run({
+      cmd: '/usr/bin/env',
+      env: { PATH: '/nowhere' },
+      workspace,
+      timeoutMs: 10_000,
+    });
+    expect(result).toMatchObject({ stderr: '', exitCode: 0 });
+  });
+
   // Some systems let only bubblewrap itself be root in a namespace
   const root =
     process.env.AI_OFFICE_REQUIRE_BWRAP === 'true' ||

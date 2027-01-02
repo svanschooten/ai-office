@@ -15,7 +15,8 @@ export const GUARD_ARGS = ['--info-fd', '3', '--block-fd', '4'];
  * office. If either went before that, nobody answers, and nothing runs.
  */
 export const WHEN_TOLD = [
-  'sh',
+  // By its path: the PATH inside may be one of the user's own
+  '/bin/sh',
   '-c',
   'echo >&5 && read -r go <&5 && exec "$@" 5>&-',
   'sh',
