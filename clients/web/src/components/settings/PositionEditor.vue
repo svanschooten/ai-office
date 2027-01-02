@@ -236,7 +236,7 @@ async function reloadWorkers() {
       </template>
     </header>
     <p v-if="detail.data.value" class="muted small">
-      <span>Model: {{ modelSource(detail.data.value.position, ceo.data.value?.ceo) }}.</span>
+      <span>Model: {{ modelSource(detail.data.value.position, ceo.data.value?.ceo) }}.</span>{{ ' ' }}
       <code>{{ detail.data.value.position.file }}</code>
       <template v-if="detail.data.value.position.level === 'builtin'">
         — shipped with the office; saving makes your own copy.
