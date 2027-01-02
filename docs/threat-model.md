@@ -50,8 +50,8 @@ These are one threat: the worker calls every tool it has, with the worst argumen
 | Two sandboxes can't lead each other's mounts out of the project | `runtime/execution/sandbox-turns.ts` | `runtime/execution/sandbox-turns.test.ts` |
 | It has no network, unless you open it | `--network none`, or a network namespace of its own | The tests of both runners, in a real sandbox; `tests/e2e/hostile-worker.e2e.ts` |
 | With the internet only (`egress`), it can't reach your own network or this computer | Kernel rules in the sandbox's network: `runtime/execution/internet-only.ts`, [ADR-038](decisions/038-internet-without-your-own-network.md) | `runtime/execution/internet-only.test.ts` |
-| It can't use up memory or processes, in a container | Limits on the container | `runtime/execution/container-runner.test.ts`, `tests/e2e/hostile-worker.e2e.ts` |
-| It can't use up the processor, in a container | `--cpus` | `runtime/execution/container-runner.test.ts` |
+| It can't use up memory or processes, in a container, or with bubblewrap [where systemd runs](#what-it-does-not-promise) | Limits on the container; `runtime/execution/systemd-limits.ts` | `runtime/execution/container-runner.test.ts`, `runtime/execution/systemd-limits.test.ts`, `tests/e2e/hostile-worker.e2e.ts` |
+| It can't use up the processor, in the same places | `--cpus`, and the same file | `runtime/execution/container-runner.test.ts`, `runtime/execution/systemd-limits.test.ts` |
 | It stops at its time limit, and when its worker is stopped | `runtime/execution/process.ts` | `runtime/execution/process.test.ts` and those of both runners |
 | It can't send in another's name | The office fills in the sender: `agents/worker/instance.ts` | `agents/worker/async-communication.test.ts`, `tests/e2e/hostile-worker.e2e.ts` |
 | Its messages reach only its own project, the CEO and you | `runtime/message-service.ts` | `runtime/message-service.test.ts` |
@@ -143,7 +143,7 @@ Others may reach the folder it was in.
 - **Text that leaves.** With the web on, a worker can put what it read in an address. Once you allow a tool of a connection for good, it sends without asking. The rule on text is about models, not about these.
 - **Code with internet** (`egress`) can send files of its project out, and sees your router's public address. With `own_network`, which waits for your yes, it also reaches your local network and services on this computer.
 - **What projects share.** Files, boards and messages are apart, but two projects in one folder see the same files. Facts and lessons that you approved for all your work go to every project.
-- **Bubblewrap** sets no limit on memory, processor or processes. Neither sandbox limits what code writes to your disk.
+- **Bubblewrap** has limits on memory, processor and processes only where your user's own systemd runs; elsewhere `ai-office status` says that there are none. Neither sandbox limits what code writes to your disk.
 - **A Mac** has no way to open a file from an open folder that the office can use. There the file tools check the path, and then open it: a folder that code swaps for a link in between isn't seen.
 - **Work you run yourself.** What agents wrote is not safe to run outside the sandbox. A git folder that code made itself isn't protected: run `git init` first. Nor is what your hooks start in turn, such as `npm test`.
 - **Protected files** have [more limits](../SCHEMAS.md#execution-sandbox): what is in `node_modules`, files made during a run, and a drive that ignores capitals.

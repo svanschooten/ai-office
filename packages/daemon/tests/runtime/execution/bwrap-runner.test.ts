@@ -11,14 +11,21 @@ import {
 import * as fs from 'node:fs';
 import * as net from 'node:net';
 import * as path from 'node:path';
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import {
+  spawn,
+  spawnSync,
+  type ChildProcessWithoutNullStreams,
+} from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 import { BwrapRunner } from '../../../src/runtime/execution/bwrap-runner';
 import {
   GUARD_ARGS,
+  endLeftovers,
   guardSandbox,
+  markOf,
 } from '../../../src/runtime/execution/bwrap-sandbox';
+import { ExecutionService } from '../../../src/runtime/execution/service';
 import {
   GIT_CASES,
   bwrapWorks,
@@ -57,6 +64,7 @@ describe('BwrapRunner arguments', () => {
         '--die-with-parent',
       ])
     );
+    expect(args.join(' ')).toContain('--cap-drop ALL');
     expect(args).not.toContain('--share-net');
     const bind = args.indexOf('--bind');
     expect(args.slice(bind, bind + 3)).toEqual([
@@ -84,7 +92,7 @@ describe('BwrapRunner arguments', () => {
       'network of its own'
     );
     const args = await runner.buildArgs(egress, [], '/net', true);
-    expect(args.join(' ')).toContain('--cap-drop ALL --seccomp 5');
+    expect(args.join(' ')).toContain('--cap-drop ALL --seccomp 6');
     expect(args.join(' ')).toContain('/net/resolv.conf /etc/resolv.conf');
   });
 
@@ -283,6 +291,49 @@ describe.skipIf(!bwrapWorks())('BwrapRunner on this host', () => {
     const result = await sh('while :; do :; done', 500);
     expect(result.timedOut).toBe(true);
   });
+
+  it('runs a program by its path, whatever the PATH inside', async () => {
+    const result = await new BwrapRunner(execConfig()).run({
+      cmd: '/usr/bin/env',
+      env: { PATH: '/nowhere' },
+      workspace,
+      timeoutMs: 10_000,
+    });
+    expect(result).toMatchObject({ stderr: '', exitCode: 0 });
+  });
+
+  // Some systems let only bubblewrap itself be root in a namespace
+  const root =
+    process.env.AI_OFFICE_REQUIRE_BWRAP === 'true' ||
+    spawnSync('unshare', [
+      '--user',
+      '--map-root-user',
+      '--uts',
+      'hostname',
+      'x',
+    ]).status === 0;
+  it.skipIf(!root)(
+    'has no rights, also when the office runs as root',
+    async () => {
+      const binary = path.join(outside, 'as-root');
+      fs.writeFileSync(
+        binary,
+        '#!/bin/sh\nexec unshare --user --map-root-user bwrap "$@"\n',
+        { mode: 0o755 }
+      );
+      for (const as of [{}, { binary }]) {
+        const { stdout } = await new BwrapRunner(execConfig(), as).run({
+          cmd: 'grep',
+          args: ['-E', '^Cap(Prm|Eff|Amb|Bnd)', '/proc/self/status'],
+          workspace,
+          timeoutMs: 10_000,
+        });
+        const sets = stdout.trim().split('\n');
+        expect(sets).toHaveLength(4);
+        for (const set of sets) expect(set).toMatch(/\t0+$/);
+      }
+    }
+  );
 
   it('has no network', async () => {
     const server = net.createServer(socket => socket.end('canary'));
@@ -606,6 +657,93 @@ exec bwrap "$@"
 
     expect(await guard.ended()).toBeUndefined();
     expect(alive(inner)).toBe(false);
+  });
+
+  /** Kills bwrap as soon as it has made the process inside. */
+  async function orphan(mark: string[]) {
+    const args = await new BwrapRunner(execConfig()).buildArgs({
+      cmd: 'sleep',
+      args: ['120'],
+      workspace: dir,
+      timeoutMs: 1000,
+    });
+    const bwrap = spawn('bwrap', [...GUARD_ARGS, ...mark, ...args], {
+      stdio: ['pipe', 'pipe', 'pipe', 'pipe', 'pipe'],
+    }) as ChildProcessWithoutNullStreams;
+    const gone = once(bwrap, 'exit');
+    const children = `/proc/${bwrap.pid}/task/${bwrap.pid}/children`;
+    // No waiting in between: the moment is short
+    const end = Date.now() + 10_000;
+    while (read(children) === '' && Date.now() < end);
+    const inner = Number(read(children));
+    holding.push(inner);
+    bwrap.kill('SIGKILL');
+    return { bwrap, gone, inner };
+  }
+
+  it('ends what bwrap left when it was killed before it said so', async () => {
+    const mark = markOf(undefined, `test-${process.pid}`);
+    const { bwrap, gone, inner } = await orphan(mark);
+    const guard = guardSandbox(bwrap, mark);
+    // What bwrap may have said already is not heard
+    bwrap.stdio[3]?.destroy();
+    await gone;
+    expect(alive(inner)).toBe(true);
+
+    expect(await guard.ended()).toBeUndefined();
+    expect(alive(inner)).toBe(false);
+  });
+
+  it('ends what this office left behind, and nothing of another', async () => {
+    const id = `test-${process.pid}`;
+    const [mine, other] = [
+      await orphan(markOf(id, 'a')),
+      await orphan(markOf(`${id}-other`, 'a')),
+    ];
+    await Promise.all([mine.gone, other.gone]);
+
+    const service = new ExecutionService(execConfig({ runner: 'bwrap' }));
+    service.claim(id);
+    await service.runner();
+
+    expect(alive(mine.inner)).toBe(false);
+    expect(alive(other.inner)).toBe(true);
+    expect(await endLeftovers(`${id}-other`)).toEqual({ ended: 1, left: [] });
+  });
+
+  it('runs nothing on when the office itself is killed', async () => {
+    const id = `killed-${process.pid}`;
+    const tag = `121.${process.pid}`;
+    const runs = () =>
+      fs
+        .readdirSync('/proc')
+        .filter(pid => /^\d+$/.test(pid))
+        .filter(pid => read(`/proc/${pid}/cmdline`) === `sleep\0${tag}\0`);
+    try {
+      // From before there is a sandbox until after the command runs
+      await Promise.all(
+        Array.from({ length: 12 }, async (_, i) => {
+          const office = spawn(
+            process.execPath,
+            [
+              ...['--import', 'tsx', path.join(__dirname, 'office-to-kill.ts')],
+              ...[id, dir, `exec sleep ${tag}`],
+            ],
+            { stdio: ['ignore', 'pipe', 'inherit'] }
+          );
+          await once(office.stdout, 'data');
+          await delay(i * 60);
+          const gone = once(office, 'exit');
+          office.kill('SIGKILL');
+          await gone;
+        })
+      );
+      // Time for what was starting to get to its command
+      await delay(5000);
+      expect(runs()).toEqual([]);
+    } finally {
+      expect((await endLeftovers(id)).left).toEqual([]);
+    }
   });
 
   it('waits for the sandbox to be reported before it stops bwrap', async () => {

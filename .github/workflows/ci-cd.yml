@@ -71,11 +71,22 @@ jobs:
       - name: Get the image of the sandbox tests
         run: .github/scripts/pull-image.sh library/node:22-alpine node:22-alpine
 
+      - name: Prepare bubblewrap's limits and its internet only
+        # The user's own systemd sets the limits. Ubuntu lets no program but
+        # bubblewrap be root in a namespace of its own, which the rules of the
+        # network need
+        run: |
+          sudo loginctl enable-linger "$USER"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get update -q
+          sudo apt-get install -q -y nftables slirp4netns
+
       - name: Test
         env:
           # The isolation tests must not be skipped here
           AI_OFFICE_REQUIRE_DOCKER: 'true'
           AI_OFFICE_REQUIRE_BWRAP: 'true'
+          AI_OFFICE_REQUIRE_LIMITS: 'true'
         run: npm run test:coverage
 
       - name: End-to-end tests
