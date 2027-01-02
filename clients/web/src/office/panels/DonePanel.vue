@@ -6,6 +6,7 @@ import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import { computed } from 'vue';
 import { useSnapshot, useTasks } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
+import SentFiles from '@/components/files/SentFiles.vue';
 import ProjectFiles from '@/components/project/ProjectFiles.vue';
 import ProjectResult from '@/components/project/ProjectResult.vue';
 import RelTime from '@/components/RelTime.vue';
@@ -42,7 +43,10 @@ const done = computed(() =>
         </li>
       </ul>
     </TabsContent>
-    <TabsContent value="files" class="tab-panel"><ProjectFiles :project-id="project.id" /></TabsContent>
+    <TabsContent value="files" class="tab-panel stack-3">
+      <SentFiles :key="project.id" :project-id="project.id" />
+      <ProjectFiles :project-id="project.id" />
+    </TabsContent>
   </TabsRoot>
 </template>
 

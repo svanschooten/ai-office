@@ -141,7 +141,13 @@ function operation(spec: Route, components: Json): Json {
           ? { headers: { ETag: { schema: { type: 'string' } } } }
           : {}),
         content: {
-          ...json(toSchema(spec.response, 'output', components)),
+          ...(spec.download === true
+            ? {
+                'application/octet-stream': {
+                  schema: { type: 'string', format: 'binary' },
+                },
+              }
+            : json(toSchema(spec.response, 'output', components))),
           ...(spec.sse === undefined
             ? {}
             : {

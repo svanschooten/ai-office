@@ -13,6 +13,7 @@ import {
   checkAttachment,
   COPY_PIXELS,
   fitsModels,
+  MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS,
   MAX_SHOWN_BYTES,
   type Attachment,
@@ -229,6 +230,36 @@ export class Attachments {
     }
     this.unplace(file);
     await this.repository.delete(id);
+  }
+
+  /**
+   * The bytes of one that was sent, or of its smaller copy where there is one.
+   * Only as the office checked it: what was put in its place by hand, and is
+   * no longer of the same kind and size, is not given.
+   */
+  async content(
+    projectId: string,
+    id: string,
+    small: boolean
+  ): Promise<{ name: string; type: string; data: Buffer }> {
+    const file = await this.repository.get(id);
+    if (file?.projectId !== projectId) {
+      throw new NotFoundError('File', id);
+    }
+    const name = (small ? file.copyName : undefined) ?? file.name;
+    const data = this.read(file, name);
+    const type =
+      data === undefined
+        ? undefined
+        : name !== file.name
+          ? imageType(data)
+          : data.length === file.bytes
+            ? checkedType(file, data)
+            : undefined;
+    if (data === undefined || type === undefined) {
+      throw new NotFoundError('File', id);
+    }
+    return { name, type, data };
   }
 
   /** Delete what a project was sent, with it. */
@@ -463,12 +494,47 @@ export class Attachments {
     const folder = attachmentsFolder(file.folder, false);
     if (folder === undefined) return undefined;
     const full = path.join(folder, copy ?? file.name);
-    // What the user put in its place by hand isn't followed
-    const stats = fs.lstatSync(full, { throwIfNoEntry: false });
-    if (stats?.isFile() !== true || stats.size > 10 * 1024 * 1024) {
+    // What the user put in its place by hand isn't followed. Checked first, as
+    // opening can do something by itself, and again once it is open
+    if (!plainFile(fs.lstatSync(full, { throwIfNoEntry: false }))) {
       return undefined;
     }
-    return fs.readFileSync(full);
+    let handle: number;
+    try {
+      handle = fs.openSync(full, READ_NO_LINK);
+    } catch {
+      return undefined;
+    }
+    try {
+      return plainFile(fs.fstatSync(handle))
+        ? fs.readFileSync(handle)
+        : undefined;
+    } finally {
+      fs.closeSync(handle);
+    }
+  }
+}
+
+/** Through no link, and without waiting on a pipe. Windows has neither. */
+const READ_NO_LINK =
+  fs.constants.O_RDONLY |
+  (fs.constants.O_NOFOLLOW ?? 0) |
+  (fs.constants.O_NONBLOCK ?? 0);
+
+const plainFile = (stats: fs.Stats | undefined): boolean =>
+  stats?.isFile() === true && stats.size <= MAX_ATTACHMENT_BYTES;
+
+/** The type of the bytes, if it still is the one the office found. */
+function checkedType(file: StoredAttachment, data: Buffer): string | undefined {
+  if (isImage(file)) {
+    return imageType(data) === file.type ? file.type : undefined;
+  }
+  try {
+    return checkAttachment(file.name, data).type === file.type
+      ? file.type
+      : undefined;
+  } catch {
+    return undefined;
   }
 }
 

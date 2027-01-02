@@ -126,6 +126,8 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `DELETE /uploads/{id}` | Throw away an uploaded file that wasn't sent | `interact` |  |
 | `GET /projects/{id}/attachments` | The photos and files sent to a project | `read` |  |
 | `DELETE /projects/{id}/attachments/{fileId}` | Delete a photo or file from a project's folder | `approve` |  |
+| `GET /uploads/models` | Which models get what you send, and whether they see images | `interact` | `?for` `?project?` `?position?` `?backend?` `?model?` |
+| `GET /projects/{id}/attachments/{fileId}/content` | A photo or file that was sent to a project, to save or show | `read` | `?small?` |
 
 ## Jobs
 

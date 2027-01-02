@@ -31,7 +31,7 @@ import type { Backups } from '../../runtime/backup/backups';
 import type { Office } from '../../agents/office';
 import type { Attachment } from '@svanschooten/ai-office-core/attachments';
 import type { Attachments } from '../../runtime/attachments';
-import type { SentWith } from '../../agents/ceo/file-warnings';
+import type { SentWith, Viewer } from '../../agents/ceo/file-warnings';
 import type { BackendService } from '../../runtime/backends/backend-service';
 import type { BackendUse } from '../../runtime/backend-users';
 import type { BudgetService } from '../../runtime/budget-service';
@@ -63,6 +63,8 @@ export interface CeoApi {
   attachments?: Attachments | undefined;
   /** What to know of an uploaded file before it is sent. */
   fileWarnings?(file: Attachment, sent: SentWith): Promise<string[]>;
+  /** The models that get what is sent, and whether they can see images. */
+  fileViewers?(sent: SentWith): Promise<Viewer[]>;
   /** Behind `/jobs`. */
   jobs: JobService;
   /** Behind `/routines`. */

@@ -21,6 +21,8 @@ export const keys = {
   project: (id: string) => ['projects', id] as const,
   plan: (id: string) => ['projects', id, 'plan'] as const,
   answers: (id: string) => ['projects', id, 'answers'] as const,
+  /** The photos and files that were sent to it. */
+  attachments: (id: string) => ['projects', id, 'attachments'] as const,
   team: (id: string) => ['projects', id, 'team'] as const,
   proposal: (id: string) => ['projects', id, 'proposal'] as const,
   tasks: (id: string) => ['projects', id, 'tasks'] as const,

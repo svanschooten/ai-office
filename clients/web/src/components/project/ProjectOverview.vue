@@ -8,6 +8,7 @@ import ProjectOutside from '@/components/outside/ProjectOutside.vue';
 import ProjectTextRule from '@/components/outside/ProjectTextRule.vue';
 import RelTime from '@/components/RelTime.vue';
 import SpendMeters from '@/components/SpendMeters.vue';
+import SentFiles from '@/components/files/SentFiles.vue';
 import StaffRequestCard from '@/components/StaffRequestCard.vue';
 import ProjectMemory from '@/components/memory/ProjectMemory.vue';
 import HiddenFiles from '@/components/project/HiddenFiles.vue';
@@ -62,6 +63,7 @@ const nameOf = (worker: string) => nameIn(props.team, worker);
         <h2>{{ project.kind === 'job' ? 'What to do' : 'Brief' }}</h2>
         <MarkdownText :source="project.description" />
         <MarkdownText v-if="project.details" :source="project.details" />
+        <SentFiles :key="project.id" :project-id="project.id" />
       </section>
       <ProjectQuestions v-if="project.kind !== 'job'" :project="project" />
     </div>

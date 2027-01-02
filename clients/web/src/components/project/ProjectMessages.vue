@@ -6,11 +6,13 @@ import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import { THREAD_CAP, useTeam, useThread, useThreads } from '@/api/queries';
 import { useAction } from '@/lib/action';
+import { filesOf, holding, sentAway, trayOf } from '@/lib/attachments';
 import { replySubject } from '@/lib/chat';
 import { draftOf, isEmpty, typedSince } from '@/lib/drafts';
 import { clock } from '@/lib/format';
 import { nameIn } from '@/lib/team';
 import ErrorNote from '../ErrorNote.vue';
+import AttachFiles from '../files/AttachFiles.vue';
 import MarkdownText from '../MarkdownText.vue';
 import RelTime from '../RelTime.vue';
 import JobHelp from './JobHelp.vue';
@@ -55,12 +57,17 @@ const shown = computed(() =>
 
 const { busy, error, run } = useAction();
 
+const tray = computed(() => trayOf(`message ${props.projectId}`));
+
 async function send() {
   const { projectId } = props;
   const written = draft.value;
   const { subject, markdown, thread } = written;
   const reply = shown.value.at(-1);
   const replying = selected.value !== undefined && subject.trim() === '' && reply;
+  const files = tray.value;
+  if (holding(files)) return;
+  const attached = filesOf(files);
   await run(async () => {
     const sent = await api.postMessages({
       to: written.to === 'pm' ? `pm:${projectId}` : 'ceo',
@@ -72,12 +79,14 @@ async function send() {
       // The CEO answers what it is asked, and does nothing with a note
       intent: written.to === 'ceo' ? 'request' : 'inform',
       ...(replying ? { replyTo: reply.id } : {}),
+      ...attached,
     });
+    sentAway(files, attached);
     // Unless the user went to another conversation since
     if (written.thread === thread) written.thread = sent.threadId;
     written.subject = typedSince(subject, written.subject);
     written.markdown = typedSince(markdown, written.markdown);
-  }, [keys.threads(projectId)]);
+  }, [keys.threads(projectId), keys.attachments(projectId)]);
 }
 </script>
 
@@ -143,10 +152,11 @@ async function send() {
           aria-label="Subject"
         />
         <textarea v-model="draft.markdown" class="textarea" rows="3" placeholder="Message (markdown)" aria-label="Message" />
+        <AttachFiles :tray="tray" :sent="{ for: 'message', project: projectId }" :disabled="busy" />
         <ErrorNote :error="error" />
         <div class="row">
           <span class="muted grow hint">{{ draft.to === 'ceo' ? 'It answers each message on its own, without what was said before. That costs tokens.' : '' }}</span>
-          <button class="button primary" type="submit" :disabled="busy || !draft.markdown.trim()">
+          <button class="button primary" type="submit" :disabled="busy || holding(tray) || !draft.markdown.trim()">
             <Send aria-hidden="true" />Send
           </button>
         </div>

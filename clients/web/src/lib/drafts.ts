@@ -3,6 +3,7 @@
  * the form they are written in, which goes when a panel closes or the floor
  * changes, until the page is left or the user signs out.
  */
+import { forgetTrays } from './attachments';
 import type { TextRule } from './text-rule';
 import { reactive, ref } from 'vue';
 import type { NewCheckpoint } from './checkpoints';
@@ -139,4 +140,5 @@ export function forgetDrafts(): void {
   forgetNewRoutine();
   drafts.clear();
   letters.clear();
+  forgetTrays();
 }

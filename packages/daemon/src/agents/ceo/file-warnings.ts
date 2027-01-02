@@ -12,6 +12,9 @@ export interface SentWith {
   project?: string | undefined;
   /** Of a new small job. */
   position?: string | undefined;
+  /** What was chosen for a new small job instead of its position's. */
+  backend?: string | undefined;
+  model?: string | undefined;
 }
 
 /** A model, and whether it can see images. */

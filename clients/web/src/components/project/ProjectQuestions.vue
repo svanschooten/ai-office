@@ -7,8 +7,10 @@ import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import { useAnswers } from '@/api/queries';
 import { useAction } from '@/lib/action';
+import { filesOf, holding, sentAway, trayOf } from '@/lib/attachments';
 import { answers as drafts } from '@/lib/drafts';
 import ErrorNote from '../ErrorNote.vue';
+import AttachFiles from '../files/AttachFiles.vue';
 import MarkdownText from '../MarkdownText.vue';
 
 const props = defineProps<{ project: Pick<Project, 'id' | 'status'> }>();
@@ -40,6 +42,7 @@ const mayAnalyze = computed(
 );
 
 const draftOf = (question: string) => `${props.project.id} ${question}`;
+const trayFor = (question: string) => trayOf(`question ${draftOf(question)}`);
 const settled = (q: Asked) => q.answer !== undefined || q.dismissed === true;
 const writes = (q: Asked) => mayAnswer.value && (!settled(q) || changing.value.includes(q.question));
 const stop = (question: string) => {
@@ -53,12 +56,16 @@ function change(question: string, answer = '') {
 async function answer(question: string) {
   const { id } = props.project;
   const draft = draftOf(question);
+  const tray = trayFor(question);
+  if (holding(tray)) return;
+  const attached = filesOf(tray);
   failed.value = question;
   const kept = await run(
-    () => api.postProjectsByIdAnswers(id, { question, answer: (drafts[draft] ?? '').trim() }),
+    () => api.postProjectsByIdAnswers(id, { question, answer: (drafts[draft] ?? '').trim(), ...attached }),
     [keys.project(id)]
   );
   if (!kept) return;
+  sentAway(tray, attached);
   delete drafts[draft];
   stop(question);
 }
@@ -89,9 +96,10 @@ function analyze() {
       </p>
       <form v-if="writes(q)" class="stack" @submit.prevent="answer(q.question)">
         <textarea v-model="drafts[draftOf(q.question)]" class="textarea" rows="2" placeholder="Your answer" :aria-labelledby="`question-${i}`" />
+        <AttachFiles :tray="trayFor(q.question)" :sent="{ for: 'answer', project: project.id }" :disabled="busy" />
         <ErrorNote v-if="failed === q.question" :error="error" />
         <div class="row">
-          <button class="button primary small" type="submit" :disabled="busy || !(drafts[draftOf(q.question)] ?? '').trim()">
+          <button class="button primary small" type="submit" :disabled="busy || holding(trayFor(q.question)) || !(drafts[draftOf(q.question)] ?? '').trim()">
             <Send aria-hidden="true" />Answer
           </button>
           <button v-if="settled(q)" class="button ghost small" type="button" :disabled="busy" @click="stop(q.question)">

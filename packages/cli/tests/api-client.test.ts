@@ -8,7 +8,10 @@ import {
   clientOptionsFromEnv,
   UnreachableError,
 } from '../src/api/client';
-import { generateClient, typeOf } from '../../contract/scripts/client-generator';
+import {
+  generateClient,
+  typeOf,
+} from '../../contract/scripts/client-generator';
 import { resolve as resolvePath } from 'path';
 
 const CONTRACT_OPENAPI = resolvePath(__dirname, '../../contract/openapi.json');
@@ -156,15 +159,17 @@ describe('the client generator', () => {
     ).toBe('Record<string, number>');
   });
 
-  it('has a method for every operation but the WebSocket', () => {
+  it('has a method for every operation but the WebSocket and a file', () => {
     const api = JSON.parse(fs.readFileSync(CONTRACT_OPENAPI, 'utf8'));
     const source = generateClient(api);
+    // A client fetches the bytes of a file itself
+    const without = ['getWs', 'getProjectsByIdAttachmentsByFileIdContent'];
     for (const operations of Object.values(api.paths)) {
       for (const { operationId } of Object.values(
         operations as Record<string, { operationId: string }>
       )) {
         expect(source.includes(`\n${operationId}(`)).toBe(
-          operationId !== 'getWs'
+          !without.includes(operationId)
         );
       }
     }

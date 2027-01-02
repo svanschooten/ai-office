@@ -227,7 +227,11 @@ beforeAll(async () => {
     createdAt: at,
   });
   const fact = await json('post', '/memory', { text: 'I like tests' });
+  const attachments = app.ceo.attachments!;
+  const sent = await attachments.upload('a.txt', Buffer.from('Hi'), 'me');
+  await attachments.send([sent.id], 'me', attach => attach!(projectId, root));
   ids = {
+    fileId: sent.id,
     fact: fact.id,
     routine: routine.id,
     connection: 'notes',
@@ -292,7 +296,9 @@ describe('secrets', () => {
           ? `${route.path}?project=${ids['project']}`
           : /\/files\/(text|download)$/.test(route.path)
             ? `${concrete(route)}?path=read-me.txt`
-            : concrete(route);
+            : route.path === '/uploads/models'
+              ? `${route.path}?for=project`
+              : concrete(route);
       const answer = await call('get', target);
       if (answer.status !== 200) unanswered.push(route.path);
       expectClean(target, answer);
