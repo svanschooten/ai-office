@@ -109,7 +109,6 @@ describe('API contract', () => {
       'unrestricted post /desktop/proof',
       'unrestricted post /notifications/phone/test',
       'unrestricted put /notifications/phone',
-      'unrestricted put /uploads/:id/copy',
     ]);
   });
 

@@ -123,7 +123,6 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `POST /uploads` | Give the office a file to send with what follows; it goes after a day | `interact` | `?name` `?for` `?project?` `?position?` |
-| `PUT /uploads/{id}/copy` | The smaller copy of an uploaded photo, which models look at | `interact` |  |
 | `DELETE /uploads/{id}` | Throw away an uploaded file that wasn't sent | `interact` |  |
 | `GET /projects/{id}/attachments` | The photos and files sent to a project | `read` |  |
 | `DELETE /projects/{id}/attachments/{fileId}` | Delete a photo or file from a project's folder | `approve` |  |

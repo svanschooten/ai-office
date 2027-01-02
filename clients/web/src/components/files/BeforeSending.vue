@@ -39,7 +39,7 @@ const names = (list: readonly { who: string; model: string }[]) => list.map(m =>
     <p v-if="blind.length" class="warning" role="alert">
       {{ names(blind) }} can't see images, so won't see {{ pictures === 1 ? 'the picture' : 'the pictures' }}.
     </p>
-    <p v-if="pictures">Your photo keeps its size, the place is taken out, models look at a smaller copy.</p>
+    <p v-if="pictures">Your photo keeps its size, the place is taken out, and models look at a smaller copy of a large one.</p>
     <p>Files are in no backup.</p>
     <p v-if="holding(tray)">
       {{ failed ? 'To send, try the failed file again or take it off.' : 'Sending waits until the files are in.' }}

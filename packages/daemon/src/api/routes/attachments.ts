@@ -5,7 +5,6 @@
 import { z } from 'zod';
 import {
   MAX_ATTACHMENT_BYTES,
-  MAX_SHOWN_BYTES,
 } from '@svanschooten/ai-office-core/attachments';
 import { ApiError } from '../errors';
 import { route, type Route } from '../route';
@@ -67,19 +66,6 @@ export function attachmentRoutes(deps: ApiDeps): Route[] {
         const warnings = await deps.ceo.fileWarnings?.(file, query);
         return { ...file, warnings: warnings ?? [] };
       },
-    }),
-    route({
-      method: 'put',
-      path: '/uploads/:id/copy',
-      summary: 'The smaller copy of an uploaded photo, which models look at',
-      tag,
-      access: 'interact',
-      forProjects: 'unrestricted',
-      params: IdParams,
-      raw: { maxBytes: MAX_SHOWN_BYTES },
-      response: AttachmentResource,
-      handler: ({ params, file, principal }) =>
-        attachmentsOf(deps).addCopy(params.id, file, principal.tokenId),
     }),
     route({
       method: 'delete',

@@ -146,7 +146,7 @@ it('says who gets them, that a model cannot see a picture, and that there is no 
   expect(api.getUploadsModels).toHaveBeenCalledWith({ for: 'job', position: 'coder' }, expect.anything());
   expect(view.text()).toContain('Goes to: The worker (small on lm).');
   expect(view.text()).toContain("The worker (small on lm) can't see images, so won't see the picture.");
-  expect(view.text()).toContain('Your photo keeps its size, the place is taken out, models look at a smaller copy.');
+  expect(view.text()).toContain('Your photo keeps its size, the place is taken out, and models look at a smaller copy of a large one.');
   expect(view.text()).toContain('Files are in no backup.');
   // Said once
   expect(view.text()).not.toContain("doesn't see p.png");
