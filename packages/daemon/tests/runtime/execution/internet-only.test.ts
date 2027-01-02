@@ -31,6 +31,7 @@ import {
   tempDir,
   warmUpDocker,
 } from './helpers';
+import { REFUSED, plantNetworkWays } from './network-ways';
 
 const address = (at: string, cidr: string, internal = false) =>
   ({ address: at, cidr, internal, family: 'IPv4' }) as os.NetworkInterfaceInfo;
@@ -298,14 +299,35 @@ function holdsFor(
     expect(found).toContain(INTERNET);
     expect(found.filter(at => !at.endsWith(INTERNET))).toEqual([]);
   }, 200_000);
+
+  it.skipIf(process.arch !== 'x64').each(['none', 'egress'] as const)(
+    'has no way around its network (%s)',
+    async network => {
+      const result = await make().run({
+        cmd: 'sh',
+        args: ['-c', plantNetworkWays(workspace)],
+        workspace,
+        timeoutMs: 100_000,
+        network,
+      });
+      expect(result.stdout.trim().split('\n')).toEqual(REFUSED);
+    },
+    200_000
+  );
 }
 
-const bwrap =
-  bwrapWorks() &&
-  lan !== undefined &&
-  fs.existsSync('/usr/bin/python3') &&
-  (await problemOf(async () => (await openInternetOnly()).close())) ===
-    undefined;
+const bwrapProblem = !bwrapWorks()
+  ? 'bubblewrap does not work'
+  : lan === undefined || !fs.existsSync('/usr/bin/python3')
+    ? 'there is no network or no Python'
+    : await problemOf(async () => (await openInternetOnly()).close());
+if (
+  bwrapProblem !== undefined &&
+  process.env.AI_OFFICE_REQUIRE_BWRAP === 'true'
+) {
+  throw new Error(`AI_OFFICE_REQUIRE_BWRAP is set, but ${bwrapProblem}`);
+}
+const bwrap = bwrapProblem === undefined;
 
 describe.skipIf(!bwrap)('the internet only, with bubblewrap', () => {
   const make = () => new BwrapRunner(execConfig());

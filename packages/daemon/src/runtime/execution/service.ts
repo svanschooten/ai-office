@@ -82,7 +82,8 @@ export class ExecutionService {
         // Before anything runs beside what was left behind
         if (
           this.officeId !== undefined &&
-          result.runner instanceof ContainerRunner
+          (result.runner instanceof ContainerRunner ||
+            result.runner instanceof BwrapRunner)
         ) {
           await result.runner.removeLeftovers();
         }
@@ -111,7 +112,12 @@ export class ExecutionService {
   }
 
   async status(): Promise<ExecutionStatus> {
-    return (await this.detect()).status;
+    const { status, runner } = await this.detect();
+    if (!(runner instanceof BwrapRunner)) return status;
+    // These can come and go while the office runs
+    const { reason, ...rest } = status;
+    const now = [await runner.limitsProblem(), reason].filter(Boolean);
+    return now.length === 0 ? rest : { ...rest, reason: now.join('. ') };
   }
 
   async runner(): Promise<ExecutionRunner | null> {
@@ -130,7 +136,7 @@ export async function detectRunner(
     return unavailable(configured, 'execution.runner is set to "disabled"');
   }
 
-  // `auto` only picks container engines; bwrap has weaker limits and must be
+  // `auto` only picks container engines; bwrap may have no limits and must be
   // chosen explicitly.
   const candidates: RunnerKind[] =
     configured === 'auto' ? ['docker', 'podman'] : [configured];
@@ -142,7 +148,7 @@ export async function detectRunner(
     if (probe.ok) {
       const runner =
         kind === 'bwrap'
-          ? new BwrapRunner(config, { binary, room })
+          ? new BwrapRunner(config, { binary, room, officeId })
           : new ContainerRunner(kind, config, {
               binary,
               rootless: probe.rootless === true,
@@ -155,10 +161,7 @@ export async function detectRunner(
         available: true,
         version: probe.detail,
       };
-      if (kind === 'bwrap') {
-        status.reason =
-          'bwrap has no memory, CPU or pids limits; prefer docker or podman';
-      } else if (probe.rootless === true) {
+      if (probe.rootless === true) {
         status.reason = 'rootless engine; containers run as the host user';
       }
       if (config.network === 'egress') {

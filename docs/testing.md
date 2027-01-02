@@ -89,7 +89,7 @@ A new route is covered by itself: the sweeps walk the route table, and the one f
 
 `tests/e2e/hostile-worker.e2e.ts` has a scripted model attack a whole office that the test starts itself: from a real Docker sandbox and a real bubblewrap one, as a team that wants to go on without you, and by orders planted in a file of the project. It names each attack and why it must fail.
 
-The tests that run real containers are skipped without Docker. Those that run real bubblewrap sandboxes are skipped where bubblewrap doesn't work. CI sets `AI_OFFICE_REQUIRE_DOCKER=true` and `AI_OFFICE_REQUIRE_BWRAP=true`, which make that a failure. What a worker writes is shown in a real Chrome or Chromium, by its name in the `PATH` or in `CHROME_BIN`; without one that test is skipped, unless `AI_OFFICE_REQUIRE_BROWSER=true`, as in CI. CI also runs `npm audit --omit=dev --audit-level=high` and Semgrep; mark a false positive with `// nosemgrep: <rule>` and say why on the line above.
+The tests that run real containers are skipped without Docker. Those that run real bubblewrap sandboxes are skipped where bubblewrap doesn't work. Those for its limits are skipped where your user's own systemd doesn't run. CI sets `AI_OFFICE_REQUIRE_DOCKER=true`, `AI_OFFICE_REQUIRE_BWRAP=true` and `AI_OFFICE_REQUIRE_LIMITS=true`, which make that a failure. What a worker writes is shown in a real Chrome or Chromium, by its name in the `PATH` or in `CHROME_BIN`; without one that test is skipped, unless `AI_OFFICE_REQUIRE_BROWSER=true`, as in CI. CI also runs `npm audit --omit=dev --audit-level=high` and Semgrep; mark a false positive with `// nosemgrep: <rule>` and say why on the line above.
 
 ## Smoke test
 
