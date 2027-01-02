@@ -266,8 +266,10 @@ export class Attachments {
         ? undefined
         : name !== file.name
           ? imageType(data)
-          : data.length === file.bytes && checkedType(file, data);
-    if (data === undefined || !type) {
+          : data.length === file.bytes
+            ? checkedType(file, data)
+            : undefined;
+    if (data === undefined || type === undefined) {
       throw new NotFoundError('File', id);
     }
     return { name, type, data };

@@ -13,8 +13,10 @@ import { keys } from '@/api/keys';
 import { useTasks } from '@/api/queries';
 import ActionDialog from '@/components/ActionDialog.vue';
 import ErrorNote from '@/components/ErrorNote.vue';
+import AttachFiles from '@/components/files/AttachFiles.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import { useAction } from '@/lib/action';
+import { filesOf, holding, sentAway, trayOf } from '@/lib/attachments';
 import { answers } from '@/lib/drafts';
 import { limitsOf } from '@/lib/result';
 import LimitFields from './LimitFields.vue';
@@ -43,11 +45,12 @@ const title = computed(() =>
 /** The same text wherever this is open for the job. */
 const draft = computed(() => `job ${props.project.id}`);
 const note = computed(() => (answers[draft.value] ?? '').trim());
+const tray = computed(() => trayOf(draft.value));
 const typed = ref({ cost: '', tokens: '' });
 const limits = computed(() => limitsOf(typed.value));
 /** At work, there is nothing to set going: it takes something to say. */
 const ready = computed(
-  () => limits.value.problem === undefined && (paused.value || blocked.value !== undefined || note.value !== '' || limits.value.limits !== undefined)
+  () => limits.value.problem === undefined && !holding(tray.value) && (paused.value || blocked.value !== undefined || note.value !== '' || limits.value.limits !== undefined)
 );
 
 const stale = computed(() => [keys.project(props.project.id), keys.projects, keys.snapshot, keys.usage, keys.inbox]);
@@ -57,8 +60,11 @@ async function goOn() {
   const { id } = props.project;
   const key = draft.value;
   const more = limits.value.limits;
-  const body = { ...(note.value === '' ? {} : { note: note.value }), ...(more === undefined ? {} : { more }) };
+  const files = tray.value;
+  const attached = filesOf(files);
+  const body = { ...attached, ...(note.value === '' ? {} : { note: note.value }), ...(more === undefined ? {} : { more }) };
   if (!(await run(() => api.postJobsByIdContinue(id, body), stale.value))) return;
+  sentAway(files, attached);
   delete answers[key];
   typed.value = { cost: '', tokens: '' };
 }
@@ -82,6 +88,7 @@ async function toProject() {
         <span class="label">{{ blocked ? 'Your answer, or a hint' : paused ? 'Something to tell it (optional)' : 'Your message' }}</span>
         <textarea v-model="answers[draft]" class="textarea" rows="3" maxlength="20000" />
       </label>
+      <AttachFiles :tray="tray" :sent="{ for: 'job', project: project.id }" :disabled="busy" />
       <details :open="broke">
         <summary>Let it use more</summary>
         <LimitFields v-model="typed" class="more" label="On top of what was spent" :problem="limits.problem" />

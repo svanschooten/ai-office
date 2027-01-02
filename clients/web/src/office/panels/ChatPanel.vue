@@ -8,9 +8,11 @@ import { api, may } from '@/api/client';
 import { keys } from '@/api/keys';
 import { addressOf, CHAT_CAP, useChat } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
+import AttachFiles from '@/components/files/AttachFiles.vue';
 import MarkdownText from '@/components/MarkdownText.vue';
 import RelTime from '@/components/RelTime.vue';
 import { useAction } from '@/lib/action';
+import { filesOf, holding, sentAway, trayOf, type SentWith } from '@/lib/attachments';
 import ConnectionCallCard from '@/components/connections/ConnectionCallCard.vue';
 import { chatOf, isCall, openQuestion, progressOf, subjectOf, unread } from '@/lib/chat';
 import { letterTo, typedSince, type Letter } from '@/lib/drafts';
@@ -64,6 +66,14 @@ const kinds = computed(() =>
   props.who.id === 'ceo' ? (['ask'] as const) : question.value === undefined ? (['ask', 'note'] as const) : (['answer', 'ask', 'note'] as const)
 );
 
+const tray = computed(() => trayOf(`chat ${props.who.id}`));
+/** Files go with what is about a project only. */
+const sentWith = computed<SentWith | undefined>(() => {
+  const answering = kind.value === 'answer';
+  const project = answering ? question.value?.projectId : props.who.projectId;
+  return project === undefined ? undefined : { for: answering ? 'answer' : 'message', project };
+});
+
 const client = useQueryClient();
 const { busy, error, run } = useAction();
 const stale = computed(() => [keys.chat(props.who.id), keys.inbox]);
@@ -79,7 +89,9 @@ async function send() {
   const text = sent.markdown;
   const markdown = text.trim();
   const as = kind.value;
-  if (markdown === '' || as === undefined || busy.value) return;
+  const files = tray.value;
+  if (markdown === '' || as === undefined || busy.value || holding(files)) return;
+  const attached = filesOf(files);
   const { id, projectId } = props.who;
   const asked = as === 'answer' ? question.value : undefined;
   await act(async () => {
@@ -91,11 +103,13 @@ async function send() {
         intent: as === 'note' ? 'inform' : 'request',
         // Its conversation about the project, not one beside it
         ...(projectId === undefined ? {} : { projectId }),
+        ...attached,
       });
     } else {
-      await api.postInboxByIdRespond(asked.id, { response: markdown });
+      await api.postInboxByIdRespond(asked.id, { response: markdown, ...attached });
       answered.value = asked.id;
     }
+    sentAway(files, attached);
     const next = typedSince(text, sent.markdown);
     // Emptied first, so that the next one begins anew
     Object.assign(sent, { markdown: '', kind: undefined, question: undefined });
@@ -176,10 +190,12 @@ watch(
         :aria-label="`Message to ${who.name}`"
         @keydown="onKey"
       />
+      <AttachFiles v-if="sentWith" :tray="tray" :sent="sentWith" :disabled="busy" />
+      <p v-else-if="tray.items.length" class="muted hint">The chosen files go with a message about a project only.</p>
       <ErrorNote :error="error" />
       <div class="row">
         <span class="muted grow hint">{{ kind ? KINDS[kind].hint : known ? 'That question no longer waits for an answer. Choose what this is.' : '' }}</span>
-        <button class="button primary small" type="submit" title="Ctrl + Enter" :disabled="busy || !kind || !written">
+        <button class="button primary small" type="submit" title="Ctrl + Enter" :disabled="busy || holding(tray) || !kind || !written">
           <Send aria-hidden="true" />Send
         </button>
       </div>
@@ -208,6 +224,7 @@ watch(
 .write {
   position: sticky; bottom: calc(-1 * var(--space-3)); display: grid; gap: 6px; margin: 0 calc(-1 * var(--space-3)) calc(-1 * var(--space-3));
   padding: 10px var(--space-3) var(--space-3); background: var(--surface); border-top: 1px solid var(--border);
+  max-height: 70vh; overflow-y: auto;
 }
 .write .textarea { min-height: 56px; }
 .segmented { justify-self: start; }
