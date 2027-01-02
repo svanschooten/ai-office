@@ -306,14 +306,14 @@ const LessonsConfigSchema = z.object({
     .optional()
     .meta(
       picksBackend(
-        "What drafts them; the backend of the project's lead manager when unset."
+        "What drafts them; the CEO's backend when unset."
       )
     ),
   model: z
     .string()
     .optional()
     .meta(
-      picksModel('backend', "The model on it; the lead manager's when unset.")
+      picksModel('backend', "The model on it; the CEO's when unset.")
     ),
   /** Most lessons a position gets, the office's and a project's together. */
   max_per_position: z.number().int().min(1).max(50).optional().default(10),
@@ -871,8 +871,9 @@ export const CEOPositionSchema = z.object({
   name: z.string().min(1).max(50),
   description: z.string().max(200).optional(),
   icon: z.string().optional(),
-  backend: z.string().min(1),
-  model: z.string().min(1),
+  // Both empty until a model is connected
+  backend: z.string().default(''),
+  model: z.string().default(''),
   user_prompt_extension: z.string().max(2000).optional(),
   system_prompt: z.string().min(50),
   tools: z
@@ -915,6 +916,11 @@ export const WorkerSchema = z.object({
   workstream: z.string().optional(),
 });
 
+const ModelRefSchema = z.strictObject({
+  backend: z.string().min(1),
+  model: z.string().min(1),
+});
+
 // Global configuration schema
 export const GlobalConfigSchema = z.object({
   names_file: z
@@ -942,7 +948,9 @@ export const GlobalConfigSchema = z.object({
     .string()
     .optional()
     .meta(
-      picksBackend('Used when neither a hire nor its position names a backend.')
+      picksBackend(
+        'No longer used: what names no backend follows the CEO.'
+      )
     ),
   embedding_model: z
     .string()
@@ -957,6 +965,19 @@ export const GlobalConfigSchema = z.object({
   default_position_variables: z
     .record(z.string(), z.record(z.string(), z.string()))
     .optional(),
+  kept_models: z
+    .strictObject({
+      ceo: ModelRefSchema.optional().describe(
+        'For a CEO whose own ceo.yaml names none'
+      ),
+      positions: ModelRefSchema.optional().describe(
+        "For the positions that come with the office; without it they follow the CEO's model"
+      ),
+    })
+    .optional()
+    .describe(
+      'Set by the upgrade to 0.9.0: what an office from before ran on, so that nothing moves by itself.'
+    ),
   max_concurrent_teams: z.number().int().optional().default(3),
   max_workers_per_team: z.number().int().optional().default(5),
   max_total_workers: z.number().int().optional().default(15),

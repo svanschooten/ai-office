@@ -44,7 +44,28 @@ function described(template: Template) {
     version,
     file,
     warnings,
+    ...(config.default_backend === undefined
+      ? {}
+      : { backend: config.default_backend }),
+    ...(config.default_model === undefined
+      ? {}
+      : { model: config.default_model }),
+    ...(template.kept === true ? { modelKept: true as const } : {}),
   };
+}
+
+/**
+ * The file as text. With a model kept from before, that is in it too, so that
+ * a copy keeps it.
+ */
+function textOf(template: Template): string {
+  const source = fs.readFileSync(template.file, 'utf8');
+  if (template.kept !== true) return source;
+  const { default_backend, default_model } = template.config;
+  return source.replace(
+    /^(id:.*)$/m,
+    `$1\ndefault_backend: ${default_backend}\ndefault_model: ${default_model}`
+  );
 }
 
 /** A template from a client; refused, with what is wrong, if it is invalid. */
@@ -100,7 +121,7 @@ export function positionRoutes(deps: ApiDeps): Route[] {
       : {
           ...summary(template),
           config: template.config,
-          yaml: fs.readFileSync(template.file, 'utf8'),
+          yaml: textOf(template),
         };
   };
 

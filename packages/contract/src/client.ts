@@ -1204,6 +1204,9 @@ export type Position = {
   version: string;
   file: string;
   warnings: Array<string>;
+  backend?: string | undefined;
+  model?: string | undefined;
+  modelKept?: true | undefined;
   ownNetworkWaits?: true | undefined;
 };
 
@@ -1216,6 +1219,9 @@ export type PositionDetail = {
   version: string;
   file: string;
   warnings: Array<string>;
+  backend?: string | undefined;
+  model?: string | undefined;
+  modelKept?: true | undefined;
   ownNetworkWaits?: true | undefined;
   config: PositionTemplate;
   yaml: string;
@@ -1730,12 +1736,31 @@ export type Settings = {
     name_collision_strategy: 'numerical_suffix' | 'random_suffix';
     /** Where the daemon writes its log. A client can name a new or empty folder, or one with only the office's logs, and not one in a project. */
     log_directory: string;
-    /** Used when neither a hire nor its position names a backend. */
+    /** No longer used: what names no backend follows the CEO. */
     default_backend?: string | undefined;
     /** Finds documents for wiki search. The daemon downloads the model from Hugging Face and loads it outside the sandbox, so only choose one you trust. hash needs no model and matches words only. To use one of your own, put its folder in `~/.ai-office/models/`. After the restart all documents are indexed again, and until then search finds less. */
     embedding_model: string;
     default_position_variables?:
       Record<string, Record<string, string>> | undefined;
+    /** Set by the upgrade to 0.9.0: what an office from before ran on, so that nothing moves by itself. */
+    kept_models?:
+      | {
+          /** For a CEO whose own ceo.yaml names none */
+          ceo?:
+            | {
+                backend: string;
+                model: string;
+              }
+            | undefined;
+          /** For the positions that come with the office; without it they follow the CEO's model */
+          positions?:
+            | {
+                backend: string;
+                model: string;
+              }
+            | undefined;
+        }
+      | undefined;
     max_concurrent_teams: number;
     max_workers_per_team: number;
     max_total_workers: number;
@@ -1827,9 +1852,9 @@ export type Settings = {
     };
     lessons: {
       enabled: boolean;
-      /** What drafts them; the backend of the project's lead manager when unset. */
+      /** What drafts them; the CEO's backend when unset. */
       backend?: string | undefined;
-      /** The model on it; the lead manager's when unset. */
+      /** The model on it; the CEO's when unset. */
       model?: string | undefined;
       max_per_position: number;
     };
@@ -3855,6 +3880,25 @@ export type PatchSettingsBody = {
   embedding_model?: string | null | undefined;
   default_position_variables?:
     Record<string, Record<string, string | null> | null> | null | undefined;
+  kept_models?:
+    | {
+        ceo?:
+          | {
+              backend?: string | null | undefined;
+              model?: string | null | undefined;
+            }
+          | null
+          | undefined;
+        positions?:
+          | {
+              backend?: string | null | undefined;
+              model?: string | null | undefined;
+            }
+          | null
+          | undefined;
+      }
+    | null
+    | undefined;
   max_concurrent_teams?: number | null | undefined;
   max_workers_per_team?: number | null | undefined;
   max_total_workers?: number | null | undefined;

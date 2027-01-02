@@ -3,7 +3,6 @@
 names_file: "~/.ai-office/config/names.txt"
 name_collision_strategy: "numerical_suffix"
 log_directory: "~/.ai-office/log"
-default_backend: "lmstudio"
 embedding_model: "Xenova/all-MiniLM-L6-v2"
 max_concurrent_teams: 3
 max_workers_per_team: 5
@@ -14,7 +13,7 @@ features:
   require_plan_approval: true
   require_team_approval: true
 logging:
-  level: "debug"
+  level: "info"
   format: "text"
   retention_days: 30
 
@@ -35,10 +34,14 @@ model_calls:
   backoff_base_ms: 1000   # doubled per retry (with jitter); Retry-After wins
   backoff_max_ms: 30000
 
-# Prompt context: old conversation is summarised by the small, fast model
-context:
-  summary_backend: "lmstudio"
-  summary_model: "qwen3.5-4b"
+# Older conversation is summarised by the CEO's model. A small, fast model is
+# enough for it, and costs less: name one here
+# context:
+#   summary_backend: "lmstudio"
+#   summary_model: "qwen3.5-4b"
+
+# An office from before 0.9.0 has here what it ran on. Leave it empty.
+kept_models: {}
 
 # Scheduling: which agent runs a turn next. Per-backend limits
 # (max_concurrent, rpm, tpm) go in backends.yaml

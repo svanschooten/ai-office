@@ -36,7 +36,7 @@ export interface BackendUserSources {
   projectRoots: () => string[];
   settings: () => Pick<
     GlobalConfig,
-    'default_backend' | 'context' | 'lessons' | 'memory'
+    'context' | 'lessons' | 'memory'
   >;
 }
 
@@ -80,12 +80,6 @@ export async function backendUsers(
     }
   }
   const settings = sources.settings();
-  if (settings.default_backend === id) {
-    uses.push({
-      path: 'settings.default_backend',
-      message: 'It is the office default (default_backend in config.yaml)',
-    });
-  }
   if (settings.context?.summary_backend === id) {
     uses.push({
       path: 'settings.context.summary_backend',

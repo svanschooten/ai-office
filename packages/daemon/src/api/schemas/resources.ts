@@ -1058,6 +1058,11 @@ const positionFields = {
   version: z.string(),
   file: z.string(),
   warnings: z.array(z.string()),
+  /** What the position itself names; without them it follows the CEO. */
+  backend: z.string().optional(),
+  model: z.string().optional(),
+  /** They are kept from before 0.9.0, not named by the template. */
+  modelKept: z.literal(true).optional(),
   /** It asks to reach your own network, and you have not allowed that yet. */
   ownNetworkWaits: z.literal(true).optional(),
 };

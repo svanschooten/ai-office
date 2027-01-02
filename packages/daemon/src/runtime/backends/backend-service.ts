@@ -1,4 +1,6 @@
 import { BackendId, ModelInfo } from '@svanschooten/ai-office-core/types';
+import { UnprocessableError } from '@svanschooten/ai-office-core/errors';
+import { NO_MODEL } from '@svanschooten/ai-office-core/config/model-choice';
 import {
   BackendError,
   NotFoundError,
@@ -107,6 +109,7 @@ export class BackendService {
 
   /** The raw backend config, secrets included. For runtime use only. */
   getBackend(id: BackendId): BackendConfig {
+    if (id === '') throw new UnprocessableError(NO_MODEL);
     const config = this.backends.get(id);
     if (!config) {
       throw new NotFoundError('Backend', id);

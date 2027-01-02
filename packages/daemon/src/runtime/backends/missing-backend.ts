@@ -16,7 +16,6 @@ import { Logger } from '@svanschooten/ai-office-core/logger';
 export function namedBy(config: OfficeConfig, id: string): string[] {
   const { global, ceo, positions } = config;
   const named = [
-    ['default_backend', global.default_backend],
     ['context.summary_backend', global.context.summary_backend],
     ['lessons.backend', global.lessons.backend],
     ['memory.backend', global.memory.backend],
@@ -66,11 +65,11 @@ function cannotStart({ paths, ...config }: OfficeConfig): string {
 export function checkNamedBackends(config: OfficeConfig): void {
   const { global, ceo, positions, backends } = config;
   const ids = backends.ids();
-  if (!ids.includes(ceo.backend)) {
+  // A new office: the start notice asks for one
+  if (ceo.backend !== '' && !ids.includes(ceo.backend)) {
     throw new ConfigurationError(cannotStart(config));
   }
   const named = new Set([
-    global.default_backend,
     global.context.summary_backend,
     global.lessons.backend,
     global.memory.backend,

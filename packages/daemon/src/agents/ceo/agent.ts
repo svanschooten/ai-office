@@ -265,6 +265,8 @@ export class CEOWorker extends BaseAgent {
       database: deps.office.getDatabase(),
       project: id => deps.office.getProject(id),
       settings: () => deps.globalConfig.lessons,
+      ceo: () => this.config,
+      followsCeo: () => deps.globalConfig.kept_models?.positions === undefined,
       lessons: deps.lessons ?? { list: () => [] },
       embeddings: deps.embeddings,
       events: deps.events,
@@ -283,6 +285,7 @@ export class CEOWorker extends BaseAgent {
     });
     this.spawner = new WorkerSpawner(deps.globalConfig, {
       memory: id => this.memory.briefFor(deps.office.getProject(id)),
+      ceoModel: () => this.config,
       messageBus: deps.messageBus,
       models: deps.models,
       embeddings: deps.embeddings,

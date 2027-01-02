@@ -392,12 +392,16 @@ export function createOffice(
     events,
     projectFolder: id => office.getProject(id)?.rootDirectory,
     hasPosition: (id, folder) => templates.find(id, folder) !== undefined,
-    backends: async projectId => {
+    backends: async (projectId): Promise<string[]> => {
       const team = (await database.workers.list()).filter(
         w => w.currentProject === projectId && w.status !== 'terminated'
       );
       // Its text goes to who makes the summaries as well
-      const { summary_backend: summaries } = global.context;
+      const summaries: string | undefined =
+        global.context.summary_backend ??
+        (global.kept_models?.positions === undefined
+          ? ceo.getStatus().ceo.backend || undefined
+          : undefined);
       return [
         ...new Set([
           ...team.map(w => w.config.backend),

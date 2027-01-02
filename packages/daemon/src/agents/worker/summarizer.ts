@@ -1,4 +1,5 @@
 /** Folds a worker's older conversation into a summary. */
+import { chooseModel, type ModelRef } from '@svanschooten/ai-office-core/config/model-choice';
 import { Agent } from '@mastra/core/agent';
 import { z } from 'zod';
 import type { WorkerSchema } from '@svanschooten/ai-office-core/config/schemas';
@@ -37,6 +38,8 @@ const SAVE_SUMMARY: AnswerTool<{ notes: string; summary: string }> = {
 export interface SummarizerDeps {
   config: () => z.infer<typeof WorkerSchema>;
   settings: () => ContextSettings;
+  /** Who summaries follow when none is chosen; the worker's own when unset. */
+  follows?: () => ModelRef | undefined;
   models: ModelResolver;
   callModel: <T>(
     call: (feedback: string | undefined, meter: CallMeter) => Promise<T>,
@@ -58,10 +61,13 @@ export class Summarizer {
   ): Promise<string> {
     const { config, settings } = this.deps;
     const own = config();
-    let backend = settings().summaryBackend ?? own.backend;
-    let model = settings().summaryModel ?? own.model;
-    // Its own model has read the conversation already
-    if (!this.deps.mayUse(backend, model)) ({ backend, model } = own);
+    // Its own model has read the conversation already, so it is the spare
+    const { backend, model } = chooseModel(
+      this.deps.follows?.() ?? own,
+      [{ backend: settings().summaryBackend, model: settings().summaryModel }],
+      this.deps.mayUse,
+      own
+    );
     // Set up for each summary: the backend's key may have changed since
     const { modelConfig, type } = this.deps.models(backend, model);
     const agent = new Agent({

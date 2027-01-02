@@ -1,4 +1,5 @@
 import { newId } from '@svanschooten/ai-office-core/ids';
+import { type ModelRef } from '@svanschooten/ai-office-core/config/model-choice';
 import {
   InvalidTransition,
   WorkerEvent,
@@ -152,6 +153,10 @@ export type IdleChoice = 'stay' | 'leave' | 'rest';
 
 /** What a worker needs from the office. */
 export interface WorkerDeps {
+  /** What the CEO calls now. */
+  ceoModel?: (() => ModelRef) | undefined;
+  /** False in an office from before 0.9.0, where summaries don't follow it. */
+  followsCeo?: (() => boolean) | undefined;
   messageBus: MessageBus;
   models: ModelResolver;
   embeddings: Embedder;
@@ -337,6 +342,8 @@ export class WorkerInstance extends BaseAgent {
     this.summarizer = new Summarizer({
       config: () => this.config,
       settings: () => this.now.contextSettings,
+      follows: () =>
+        deps.followsCeo?.() === false ? undefined : deps.ceoModel?.(),
       models: (backend, model) => this.models(backend, model),
       callModel: (call, options) => this.callModel(call, options),
       mayUse: (backend, model) =>

@@ -2466,6 +2466,8 @@ Options:
 Commands:
   list                          List the templates to hire from (--project adds a
                                 project's own)
+  follow-ceo                    Let the positions that come with the office follow the
+                                CEO's model, in an office from before 0.9.0
   show <id>                     Show a position template
   new [options] <id>            Create a template of your own from an existing one
   allow-network [options] <id>  Let a position that asks for it reach your own network
@@ -2489,6 +2491,18 @@ Options:
 
 Examples:
   $ ai-office position list --project <id>
+```
+
+## ai-office position follow-ceo
+
+```text
+Usage: ai-office position follow-ceo [options]
+
+Let the positions that come with the office follow the CEO's model, in an office from
+before 0.9.0
+
+Options:
+  -h, --help  display help for command
 ```
 
 ## ai-office position show

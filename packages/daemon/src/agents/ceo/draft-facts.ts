@@ -5,6 +5,7 @@
  * the question they answer, as anyone could plant a fact there. No agent
  * gets a proposal before the user approves it.
  */
+import { chooseModel } from '@svanschooten/ai-office-core/config/model-choice';
 import { z } from 'zod';
 import type { EventSink } from '@svanschooten/ai-office-core/events';
 import {
@@ -130,11 +131,10 @@ export class FactDrafter {
   ): Promise<Drafted['facts']> {
     const { backend, model } = this.deps.settings();
     const ceo = this.deps.ceo();
-    const chosen = [
-      { backend: backend ?? ceo.backend, model: model ?? ceo.model },
-      ceo,
-    ].find(m => this.deps.mayUse(projectId, m));
-    if (chosen === undefined) {
+    const chosen = chooseModel(ceo, [{ backend, model }], (b, m) =>
+      this.deps.mayUse(projectId, { backend: b, model: m })
+    );
+    if (chosen.backend === '' || !this.deps.mayUse(projectId, chosen)) {
       Logger.info('No fact is drafted: no model may read the project', {
         projectId,
       });
