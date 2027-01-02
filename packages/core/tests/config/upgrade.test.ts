@@ -8,6 +8,8 @@ import * as path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   MODEL_BEFORE_0_9,
+  chooseModel,
+  positionChoice,
   loadOfficeConfig,
   templateVersion,
 } from '../../src/config';
@@ -104,15 +106,44 @@ describe('an office from 0.8.0', () => {
     expect(runs('mine')).toEqual([undefined, undefined]);
   });
 
+  // 0.8.0 hired every worker, through a proposal or without one, with what
+  // the position named and the CEO's for the rest. `default_backend` was
+  // never reached
+  it('runs your own copy that names nothing or half as 0.8.0 did', () => {
+    put(
+      'config/config.yaml',
+      old('config.yaml').replace(
+        'default_backend: "lmstudio"',
+        'default_backend: "elsewhere"'
+      )
+    );
+    const bare = old('coder.yaml').replace(
+      /^default_(backend|model):.*\n/gm,
+      ''
+    );
+    put('positions/nothing.yaml', bare.replace('id: coder', 'id: nothing'));
+    put(
+      'positions/half.yaml',
+      `${bare.replace('id: coder', 'id: half')}\ndefault_backend: ollama\n`
+    );
+    const office = load();
+    const runsAs = (id: string) =>
+      chooseModel(office.ceo, [positionChoice(office.positions.get(id))], {
+        asBefore: office.global.kept_models?.positions !== undefined,
+      });
+    expect(runsAs('nothing')).toEqual(MODEL_BEFORE_0_9);
+    expect(runsAs('half')).toEqual({
+      backend: 'ollama',
+      model: MODEL_BEFORE_0_9.model,
+    });
+  });
+
   it('lets the positions follow once kept_models.positions is gone', () => {
     load();
     const written = read('config/config.yaml');
     load();
     expect(read('config/config.yaml')).toBe(written);
-    put(
-      'config/config.yaml',
-      written.replace(/ {2}positions:\n.*\n.*\n/, '')
-    );
+    put('config/config.yaml', written.replace(/ {2}positions:\n.*\n.*\n/, ''));
     expect(runs('coder')).toEqual([undefined, undefined]);
     // The CEO has nowhere else to have its model from
     expect(load().ceo).toMatchObject(MODEL_BEFORE_0_9);

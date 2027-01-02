@@ -1,5 +1,8 @@
 import { turnOptions } from '../../runtime/turn-runner';
-import { chooseModel, positionChoice } from '@svanschooten/ai-office-core/config/model-choice';
+import {
+  chooseModel,
+  positionChoice,
+} from '@svanschooten/ai-office-core/config/model-choice';
 import { newId } from '@svanschooten/ai-office-core/ids';
 import { LiveSettings, WorkerDeps, WorkerInstance } from './instance';
 import type { OfficeDatabase } from '../../store/office-database';
@@ -155,10 +158,11 @@ export class WorkerSpawner {
       position: position.id,
       team: options.team,
       root_directory: options.rootDirectory,
-      ...chooseModel(this.deps.ceoModel?.() ?? NONE, [
-        options,
-        positionChoice(position),
-      ]),
+      ...chooseModel(
+        this.deps.ceoModel?.() ?? NONE,
+        [options, positionChoice(position)],
+        { asBefore: this.globalConfig.kept_models?.positions !== undefined }
+      ),
       brave_mode: position.default_brave_mode || false,
       spawned_by: 'ceo',
       spawned_at: new Date().toISOString(),

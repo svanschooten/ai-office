@@ -280,6 +280,7 @@ export {
   NO_MODEL,
   chooseModel,
   positionChoice,
+  staysLocal,
   type ModelChoice,
   type ModelRef,
 } from './model-choice';

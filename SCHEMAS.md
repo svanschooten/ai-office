@@ -311,9 +311,9 @@ system_prompt: |                  # shows the extension as {{user_prompt_extensi
   {{user_prompt_extension}}
 ```
 
-<a id="who-follows-whom"></a>**Who follows whom.** Your choice for a hire or a small job, then the position's, then the CEO's. Lessons, summaries and drafted facts do the same with their setting. A project's text rule holds for a followed model too. Shipped positions name none.
+<a id="who-follows-whom"></a>**Who follows whom.** Your choice for a hire or a small job, then the position's, then the CEO's. Lessons, summaries and drafted facts do the same with their setting. A project's text rule holds for a followed model too. Name backend and model together. Shipped positions name none. Local workers' text stays local.
 
-An office from before 0.9.0 keeps what it did. The upgrade writes `kept_models` to `config.yaml`: what the CEO and the shipped positions ran on. While `kept_models.positions` is there, those positions stay on it, summaries use each worker's own model and lessons the lead manager's. `ai-office position follow-ceo` shows what would change and removes it.
+An office from before 0.9.0 keeps what it did: the upgrade writes what the CEO and the shipped positions ran on to `kept_models` in `config.yaml`. While `kept_models.positions` is there, those positions stay on it, summaries use each worker's model and lessons the lead's. `ai-office position follow-ceo` removes it.
 
 `tools` and `tools.approval_required` are accepted and have no effect: what the CEO may do is fixed in code, and team, plan and staff changes always wait for you.
 

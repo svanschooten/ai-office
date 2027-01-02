@@ -194,4 +194,25 @@ describe('a new office, and one from before 0.9.0', () => {
       { subject: "Positions and the CEO's model" },
     ]);
   });
+
+  it('asks nothing when every position has a file of its own', async () => {
+    officeFrom08(home);
+    const shipped = path.join(packageRoot(), 'positions');
+    for (const file of fs.readdirSync(shipped)) {
+      const source = fs.readFileSync(path.join(shipped, file), 'utf8');
+      const [backend, model] =
+        file === 'ceo.yaml'
+          ? ['backend', 'model']
+          : ['default_backend', 'default_model'];
+      fs.writeFileSync(
+        path.join(home, 'positions', file),
+        `${source}\n${backend}: lmstudio\n${model}: bigger\n`
+      );
+    }
+    expect(
+      await started(async (_, database) => asked(database, 'followCeo'))
+    ).toEqual([]);
+    const checks = await diagnose({ home, env: {} });
+    expect(checks.find(c => c.name === 'positions')).toBeUndefined();
+  });
 });

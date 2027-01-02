@@ -300,14 +300,23 @@ export class CeoContext {
    */
   modelFor(
     position:
-      Pick<PositionConfig, 'default_backend' | 'default_model'> | undefined,
+      | (Pick<PositionConfig, 'default_backend' | 'default_model'> & {
+          id?: string;
+        })
+      | undefined,
     rule: TextRule = 'anywhere'
   ): { backend: string; model: string } {
-    return chooseModel(
-      this.config,
-      [positionChoice(position)],
-      (backend, model) => this.textRules.allows(rule, backend, model)
-    );
+    try {
+      return chooseModel(this.config, [positionChoice(position)], {
+        mayUse: (backend, model) => this.textRules.allows(rule, backend, model),
+        asBefore: this.globalConfig.kept_models?.positions !== undefined,
+      });
+    } catch (error) {
+      if (!(error instanceof UnprocessableError)) throw error;
+      throw new UnprocessableError(
+        `Position ${position?.id}: ${error.message}`
+      );
+    }
   }
 
   /** Those who can't go on with a project, as their model may not read it. */

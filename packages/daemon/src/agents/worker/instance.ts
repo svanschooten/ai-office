@@ -342,6 +342,8 @@ export class WorkerInstance extends BaseAgent {
     this.summarizer = new Summarizer({
       config: () => this.config,
       settings: () => this.now.contextSettings,
+      isLocal: (backend, model) =>
+        this.scheduler.textRules.allows('local', backend, model),
       follows: () =>
         deps.followsCeo?.() === false ? undefined : deps.ceoModel?.(),
       models: (backend, model) => this.models(backend, model),

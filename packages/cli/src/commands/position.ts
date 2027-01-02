@@ -131,8 +131,10 @@ export function registerPositionCommands(program: Command, run: Runner) {
             'No model is connected for the CEO: ai-office backend connect <provider> --ceo'
           );
         }
+        const { positions } = await listPositions(context.client);
+        const ids = positions.filter(p => p.modelKept === true).map(p => p.id);
         context.info(
-          `The positions that come with the office run ${kept.model} on ${kept.backend}. Following the CEO, new hires run ${ceo.model} on ${ceo.backend}, and so do lessons and summaries for which config.yaml names no model. Your own templates and the workers you have keep theirs. If ${ceo.backend} is a cloud service, this costs money and sends the text of your projects to it.`
+          `${ids.length === 0 ? 'No position' : `${ids.length} positions (${ids.join(', ')})`} of those that come with the office run${ids.length === 0 ? 's' : ''} ${kept.model} on ${kept.backend}. Following the CEO, new hires run ${ceo.model} on ${ceo.backend}, and so do lessons and summaries for which config.yaml names no model. Your own templates and the workers you have keep theirs. If ${ceo.backend} is a cloud service, this costs money and sends the text of your projects to it.`
         );
         if (!(await context.confirm('let the positions follow the CEO'))) {
           return { data: { changed: false }, text: 'Nothing changed.' };

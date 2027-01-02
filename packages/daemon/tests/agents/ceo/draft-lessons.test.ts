@@ -21,6 +21,8 @@ describe('LessonDrafter', () => {
   let existing: Lesson[];
   /** Whether the office is one where all follow the CEO's model. */
   let follows = false;
+  /** The models that run on your own computers. */
+  let local: string[] = [];
   const emit = vi.fn();
   const embed = vi.fn();
   let answer: object[];
@@ -33,6 +35,7 @@ describe('LessonDrafter', () => {
       project: id => (id === 'p1' ? project : undefined),
       settings: () => ({ max_per_position: 10, ...settings }),
       ceo: () => ({ backend: 'fake', model: 'ceo' }),
+      isLocal: ({ model }) => local.includes(model),
       followsCeo: () => follows,
       lessons: { list: () => existing },
       models: backend.models,
@@ -138,10 +141,12 @@ describe('LessonDrafter', () => {
   });
 
   it.each([
-    ["the CEO's", true, 'ceo'],
-    ["the lead manager's, in an office from before 0.9.0", false, 'own'],
-  ])('drafts with %s model when none is chosen', async (_, now, model) => {
+    ["the CEO's", true, 'ceo', []],
+    ["the lead manager's, in an office from before 0.9.0", false, 'own', []],
+    ["a local lead's, not a CEO's elsewhere", true, 'own', ['own']],
+  ])('drafts with %s model when none is chosen', async (_, now, model, on) => {
     follows = now;
+    local = on;
     settings = { enabled: true };
     await database.workers.saveConfig({
       id: 'worker-pm',
@@ -158,6 +163,7 @@ describe('LessonDrafter', () => {
     await drafter().draft('p1');
     expect(backend.requests.map(r => r.model)).toEqual([model]);
     follows = false;
+    local = [];
   });
 
   it('calls no model without work that was mended', async () => {

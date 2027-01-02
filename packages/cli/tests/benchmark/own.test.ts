@@ -62,7 +62,7 @@ describe('your own office in the benchmark', () => {
     write('positions/ceo.yaml', '# mine\nid: ceo\nbackend: cloud\nmodel: big');
     write(
       'positions/poet.yaml',
-      'id: poet\ndefault_backend: mine\nsystem_prompt: Rhyme'
+      'id: poet\ndefault_backend: mine\ndefault_model: big\nsystem_prompt: Rhyme'
     );
     write('office.db', 'my projects');
   });
@@ -75,7 +75,6 @@ describe('your own office in the benchmark', () => {
 
   it('knows what each position works with', () => {
     expect(of('ceo')).toMatchObject({ backend: 'cloud', model: 'big' });
-    // What it leaves open is the CEO's
     expect(of('poet')).toMatchObject({ backend: 'mine', model: 'big' });
     // Shipped, in an office from before 0.9.0, and then in a new one
     expect(of('coder')).toMatchObject({ backend: 'lmstudio' });

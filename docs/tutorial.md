@@ -36,6 +36,8 @@ The CEO takes the model you connect (`--model` names another than the first), an
 ai-office office doctor
 ```
 
+If the CEO is at a hosted provider and a worker runs on your own computer, that worker's summaries, lessons and facts stay with local models, unless you name another for them.
+
 A small local model, such as `qwen3.5-4b`, runs on modest hardware. For real work, give the CEO, the project managers and the positions you use larger models:
 
 - **A position:** copy it into your folder, then change `default_backend` and `default_model` in the file it names. The change applies within seconds.

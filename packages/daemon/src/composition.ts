@@ -397,11 +397,18 @@ export function createOffice(
         w => w.currentProject === projectId && w.status !== 'terminated'
       );
       // Its text goes to who makes the summaries as well
+      // A local worker's summaries stay local when the CEO isn't
+      const local = (backend: string, model: string) =>
+        scheduler.textRules.allows('local', backend, model);
+      const leader = ceo.getStatus().ceo;
+      const toCeo =
+        global.kept_models?.positions === undefined &&
+        leader.backend !== '' &&
+        (local(leader.backend, leader.model) ||
+          team.length === 0 ||
+          team.some(w => !local(w.config.backend, w.config.model)));
       const summaries: string | undefined =
-        global.context.summary_backend ??
-        (global.kept_models?.positions === undefined
-          ? ceo.getStatus().ceo.backend || undefined
-          : undefined);
+        global.context.summary_backend ?? (toCeo ? leader.backend : undefined);
       return [
         ...new Set([
           ...team.map(w => w.config.backend),
@@ -639,6 +646,9 @@ export function createOffice(
     const kept = global.kept_models?.positions;
     const { backend, model } = ceo.getStatus().ceo;
     if (kept === undefined || backend === '') return;
+    // With a file of your own for each, nothing runs on the kept model
+    const filled = templates.templates().filter(t => t.kept);
+    if (filled.length === 0) return;
     if (backend === kept.backend && model === kept.model) return;
     await notifyUserOnce(
       database.messages,
@@ -649,7 +659,7 @@ export function createOffice(
         },
         subject: "Positions and the CEO's model",
         markdown: [
-          `The positions that come with the office still run ${kept.model} on ${kept.backend}, as before 0.9.0. The CEO runs ${model} on ${backend}.`,
+          `${filled.length} of the positions that come with the office still run ${kept.model} on ${kept.backend}, as before 0.9.0: ${filled.map(t => t.config.id).join(', ')}. The CEO runs ${model} on ${backend}.`,
           '',
           `If they follow the CEO, new hires in them run ${model} on ${backend}, and so do lessons and summaries for which \`config.yaml\` names no model. With a cloud service that costs money and sends the text of your projects to it. Your own templates and the workers you have keep theirs.`,
           '',

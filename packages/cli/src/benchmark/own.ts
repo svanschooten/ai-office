@@ -4,9 +4,11 @@
  * office itself is only read. The tests keep their own settings (limits, the
  * sandbox), or results would say nothing.
  */
+import { placeOf } from '@svanschooten/ai-office-core/config/model-place';
 import {
   chooseModel,
   positionChoice,
+  staysLocal,
   type ModelRef,
 } from '@svanschooten/ai-office-core/config/model-choice';
 import { MODEL_BEFORE_0_9 } from '@svanschooten/ai-office-core/config/upgrade';
@@ -114,10 +116,16 @@ export function readOwnOffice(home: string): OwnOffice {
     position,
     ...(position === 'ceo'
       ? leader
-      : chooseModel(leader, [
-          positionChoice(template),
-          yours.has(position) ? undefined : kept.positions,
-        ])),
+      : chooseModel(
+          leader,
+          [
+            yours.has(position) ||
+            filled(template['default_backend']) !== undefined
+              ? positionChoice(template)
+              : kept.positions,
+          ],
+          { asBefore: kept.positions !== undefined }
+        )),
   }));
   const { summary_backend, summary_model } = (global['context'] ??
     {}) as Values;
@@ -189,11 +197,22 @@ export function modelsInUse(own: OwnOffice): Assignment[] {
       : own.assignments.find(a => a.position === CEO);
   const summaries = own.assignments
     .filter(({ position }) => position !== CEO)
-    .map(({ position, backend, model }) => ({
-      position,
-      backend: filled(summary_backend) ?? ceo?.backend ?? backend,
-      model: filled(summary_model) ?? ceo?.model ?? model,
-    }));
+    .map(({ position, backend, model }) => {
+      // A local worker's summaries stay local when the CEO isn't
+      const worker = { backend, model };
+      const leader =
+        ceo === undefined
+          ? worker
+          : staysLocal(ceo, [worker], m => {
+              const its = own.backends[m.backend];
+              return its !== undefined && placeOf(its, m.model) === 'local';
+            });
+      return {
+        position,
+        backend: filled(summary_backend) ?? leader.backend,
+        model: filled(summary_model) ?? leader.model,
+      };
+    });
   return [...own.assignments, ...summaries];
 }
 

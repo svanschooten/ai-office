@@ -8,6 +8,9 @@
 - **A new office has no backend until you connect one.** The first model you connect goes to the CEO.
 - **An office you have already keeps what it does.** The upgrade writes `kept_models` to `config.yaml`, and no team moves by itself. When your CEO is on another model, the office asks once whether the shipped positions should follow: `ai-office position follow-ceo`, or **Settings → Templates**.
 - `default_backend` in `config.yaml` is no longer used.
+- **A position or setting that names only a backend or only a model** is refused, unless the CEO's other half agrees. An office you have already fills it in as before.
+- **A local worker's summaries stay local** when the CEO's model is elsewhere, and so do lessons and facts of its project, unless you name a model for them.
+- A new `lmstudio` or `ollama` backend made with `backend connect` takes two requests at once and answers of at most 4096 tokens.
 - A new office writes its log at `info`, not `debug`.
 
 ### Added

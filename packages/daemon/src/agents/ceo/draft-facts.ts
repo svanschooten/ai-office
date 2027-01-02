@@ -5,7 +5,10 @@
  * the question they answer, as anyone could plant a fact there. No agent
  * gets a proposal before the user approves it.
  */
-import { chooseModel } from '@svanschooten/ai-office-core/config/model-choice';
+import {
+  chooseModel,
+  staysLocal,
+} from '@svanschooten/ai-office-core/config/model-choice';
 import { z } from 'zod';
 import type { EventSink } from '@svanschooten/ai-office-core/events';
 import {
@@ -131,8 +134,17 @@ export class FactDrafter {
   ): Promise<Drafted['facts']> {
     const { backend, model } = this.deps.settings();
     const ceo = this.deps.ceo();
-    const chosen = chooseModel(ceo, [{ backend, model }], (b, m) =>
-      this.deps.mayUse(projectId, { backend: b, model: m })
+    // What you typed to a local team stays on your computers
+    const workers = (await this.deps.database.workers.list())
+      .map(w => w.config)
+      .filter(c => c.current_project === projectId);
+    const chosen = chooseModel(
+      staysLocal(ceo, workers, this.deps.isLocal),
+      [{ backend, model }],
+      {
+        mayUse: (b, m) => this.deps.mayUse(projectId, { backend: b, model: m }),
+        asBefore: !this.deps.followsCeo(),
+      }
     );
     if (chosen.backend === '' || !this.deps.mayUse(projectId, chosen)) {
       Logger.info('No fact is drafted: no model may read the project', {

@@ -6,6 +6,7 @@
 import {
   chooseModel,
   positionChoice,
+  type ModelChoice,
   type ModelRef,
 } from '@svanschooten/ai-office-core/config/model-choice';
 import type { OpenNetwork } from '@svanschooten/ai-office-core/config/positions';
@@ -75,6 +76,28 @@ const fail = (name: string, text: string): Check => ({
   message: text,
 });
 
+/** What names a model of its own: positions, and the settings that do. */
+function modelChoices(
+  config: OfficeConfig
+): { what: string; chosen: ModelChoice }[] {
+  const { global } = config;
+  return [
+    ...config.positions.list().map(position => ({
+      what: `position ${position.id}`,
+      chosen: positionChoice(position),
+    })),
+    {
+      what: 'summaries',
+      chosen: {
+        backend: global.context.summary_backend,
+        model: global.context.summary_model,
+      },
+    },
+    { what: 'lessons', chosen: global.lessons },
+    { what: 'memory', chosen: global.memory },
+  ];
+}
+
 /** The models the configuration asks each backend for. */
 function modelsInUse(config: OfficeConfig): Map<string, Set<string>> {
   const used = new Map<string, Set<string>>();
@@ -84,20 +107,12 @@ function modelsInUse(config: OfficeConfig): Map<string, Set<string>> {
   };
   const { ceo, global } = config;
   add(ceo);
-  for (const position of config.positions.list()) {
-    add(chooseModel(ceo, [positionChoice(position)]));
-  }
-  // What a setting leaves open follows the CEO
-  for (const chosen of [
-    {
-      backend: global.context.summary_backend,
-      model: global.context.summary_model,
-    },
-    global.lessons,
-    global.memory,
-  ]) {
-    if (chosen.backend !== undefined || chosen.model !== undefined) {
-      add(chooseModel(ceo, [chosen]));
+  const asBefore = global.kept_models?.positions !== undefined;
+  for (const { chosen } of modelChoices(config)) {
+    try {
+      add(chooseModel(ceo, [chosen], { asBefore }));
+    } catch {
+      // Half a choice: `checkModels` says so
     }
   }
   return used;
@@ -116,13 +131,23 @@ function checkModels(config: OfficeConfig): Check[] {
     );
   }
   const kept = global.kept_models?.positions;
-  if (kept !== undefined) {
+  const filled = config.positions.templates().filter(t => t.kept);
+  if (kept !== undefined && filled.length > 0) {
     checks.push(
       ok(
         'positions',
-        `The shipped ones run ${kept.model} on ${kept.backend}, kept from before 0.9.0. To have them follow the CEO: ai-office position follow-ceo`
+        `${filled.length} of the shipped ones run ${kept.model} on ${kept.backend}, kept from before 0.9.0 (${filled.map(t => t.config.id).join(', ')}). To have them follow the CEO: ai-office position follow-ceo`
       )
     );
+  }
+  for (const { what, chosen } of modelChoices(config)) {
+    try {
+      chooseModel(ceo, [chosen], {
+        asBefore: global.kept_models?.positions !== undefined,
+      });
+    } catch (error) {
+      checks.push(warn(what, errorMessage(error)));
+    }
   }
   return checks;
 }

@@ -10,6 +10,7 @@ import {
 import { OfficeDatabase } from '../../../src/store/office-database';
 import { WorkerStore } from '../../../src/store/worker-store';
 import { stubModels, workerDeps } from '../../../../../tests/helpers/office';
+import { TextRules } from '../../../src/runtime/text-rules';
 import { BackendLimiters } from '../../../src/runtime/backend-limiter';
 import { Scheduler } from '../../../src/runtime/scheduler';
 import {
@@ -211,6 +212,32 @@ describe('worker prompt context', () => {
     for (const message of second.filter(m => m.role === 'assistant')) {
       expect(message.content).not.toContain('Office record');
     }
+  });
+
+  it("keeps a local worker's summaries off a CEO that isn't", async () => {
+    const models = vi.fn(stubModels);
+    const textRules = new TextRules({
+      project: () => undefined,
+      backend: (id: string) => ({
+        type: id === 'ollama' ? 'ollama' : 'anthropic',
+      }),
+      hold: async () => undefined,
+    } as never);
+    await hire({
+      models,
+      ceoModel: () => ({ backend: 'cloud', model: 'large' }),
+      scheduler: new Scheduler({
+        textRules,
+        limiters: new BackendLimiters(() => ({}) as never),
+      } as never),
+    });
+    const { Agent } = await import('@mastra/core/agent');
+    vi.spyOn(Agent.prototype, 'generate').mockResolvedValue({
+      text: 'short',
+      steps: [],
+    } as any);
+    await (worker as any).summarizer.summarize(undefined, []);
+    expect(models).toHaveBeenLastCalledWith('ollama', 'big');
   });
 
   it('records a summary under the summary model', async () => {
