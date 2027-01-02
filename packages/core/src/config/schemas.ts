@@ -947,11 +947,10 @@ export const GlobalConfigSchema = z.object({
   default_backend: z
     .string()
     .optional()
-    .meta(
-      picksBackend(
-        'No longer used: what names no backend follows the CEO.'
-      )
-    ),
+    .meta({
+      ...picksBackend('No longer used: what names no backend follows the CEO.'),
+      ...NO_EFFECT,
+    }),
   embedding_model: z
     .string()
     .optional()

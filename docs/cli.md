@@ -2503,6 +2503,9 @@ before 0.9.0
 
 Options:
   -h, --help  display help for command
+
+Examples:
+  $ ai-office position follow-ceo
 ```
 
 ## ai-office position show

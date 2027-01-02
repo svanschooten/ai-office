@@ -24067,6 +24067,7 @@
               "default_backend": {
                 "description": "No longer used: what names no backend follows the CEO.",
                 "x-pick": "backend",
+                "x-hidden": true,
                 "type": "string"
               },
               "embedding_model": {

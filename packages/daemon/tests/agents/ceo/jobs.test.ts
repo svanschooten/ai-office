@@ -169,6 +169,16 @@ describe('a small job', { timeout: 30_000 }, () => {
     expect(await notices('Job done')).toEqual([]);
   });
 
+  it("has a position that names no model follow the CEO's", async () => {
+    // As in a new office: nothing kept for the positions
+    config.global.kept_models = {};
+    app.ceo.moveTo('lmstudio', 'bigger');
+    script = [START, WRITE, submit()];
+    const job = await start();
+    expect(team(job.id).map(w => w.getConfig().model)).toEqual(['bigger']);
+    await became(job.id, 'completed');
+  });
+
   it('tells the worker that it works alone', async () => {
     script = [START, submit()];
     const job = await start();

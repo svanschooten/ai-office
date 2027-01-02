@@ -363,6 +363,7 @@ name_collision_strategy: numerical_suffix   # or random_suffix
 log_directory: "~/.ai-office/log"
 embedding_model: "Xenova/all-MiniLM-L6-v2"  # or another model, or `hash` (see Wiki search)
 kept_models: {}                             # set by the upgrade to 0.9.0; see CEO above
+default_backend: lmstudio                   # no longer used: what names no backend follows the CEO
 default_position_variables:                 # no default
   coder: { specialization: "frontend" }
 
