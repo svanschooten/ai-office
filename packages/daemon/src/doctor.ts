@@ -3,6 +3,11 @@
  * each time, so that a change the running daemon refused shows, and a daemon
  * that can't start can still be examined.
  */
+import {
+  chooseModel,
+  positionChoice,
+  type ModelRef,
+} from '@svanschooten/ai-office-core/config/model-choice';
 import type { OpenNetwork } from '@svanschooten/ai-office-core/config/positions';
 import {
   findSearchKey,
@@ -73,24 +78,53 @@ const fail = (name: string, text: string): Check => ({
 /** The models the configuration asks each backend for. */
 function modelsInUse(config: OfficeConfig): Map<string, Set<string>> {
   const used = new Map<string, Set<string>>();
-  const add = (backend: string | undefined, model: string | undefined) => {
-    if (backend === undefined || model === undefined) return;
+  const add = ({ backend, model }: ModelRef) => {
+    if (backend === '' || model === '') return;
     used.set(backend, (used.get(backend) ?? new Set()).add(model));
   };
-  add(config.ceo.backend, config.ceo.model);
+  const { ceo, global } = config;
+  add(ceo);
   for (const position of config.positions.list()) {
-    add(
-      position.default_backend ?? config.global.default_backend,
-      position.default_model
+    add(chooseModel(ceo, [positionChoice(position)]));
+  }
+  // What a setting leaves open follows the CEO
+  for (const chosen of [
+    {
+      backend: global.context.summary_backend,
+      model: global.context.summary_model,
+    },
+    global.lessons,
+    global.memory,
+  ]) {
+    if (chosen.backend !== undefined || chosen.model !== undefined) {
+      add(chooseModel(ceo, [chosen]));
+    }
+  }
+  return used;
+}
+
+/** Whether there is a model at all, and what doesn't follow the CEO's. */
+function checkModels(config: OfficeConfig): Check[] {
+  const { ceo, global } = config;
+  const checks: Check[] = [];
+  if (ceo.backend === '' && config.backends.ids().length > 0) {
+    checks.push(
+      warn(
+        'ceo',
+        'No model yet, so nobody can work: ai-office ceo update --backend <backend> --model <model>'
+      )
     );
   }
-  add(
-    config.global.context.summary_backend,
-    config.global.context.summary_model
-  );
-  add(config.global.lessons.backend, config.global.lessons.model);
-  add(config.global.memory.backend, config.global.memory.model);
-  return used;
+  const kept = global.kept_models?.positions;
+  if (kept !== undefined) {
+    checks.push(
+      ok(
+        'positions',
+        `The shipped ones run ${kept.model} on ${kept.backend}, kept from before 0.9.0. To have them follow the CEO: ai-office position follow-ceo`
+      )
+    );
+  }
+  return checks;
 }
 
 /** Ollama lists `llama3` as `llama3:latest`. */
@@ -183,7 +217,12 @@ async function checkBackends(config: OfficeConfig): Promise<Check[]> {
   const service = new BackendService(config.backends);
   const ids = service.listBackends();
   if (ids.length === 0) {
-    return [fail('backends', 'None configured: ai-office backend add')];
+    return [
+      fail(
+        'backends',
+        'None connected yet: ai-office backend connect <provider> --ceo'
+      ),
+    ];
   }
   const used = modelsInUse(config);
   const unknown = Array.from(used.keys()).filter(id => !ids.includes(id));
@@ -702,6 +741,7 @@ export async function diagnose(options: DiagnoseOptions): Promise<Check[]> {
         checkUnusedSettings(config),
         ...checkPlaybooks(config),
         ...(await checkBackends(config)),
+        ...checkModels(config),
         checkWebSearch(config),
         await checkExecution(config, options.execution),
         ...(await checkNetwork(config, database))

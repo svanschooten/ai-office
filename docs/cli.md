@@ -3254,9 +3254,9 @@ Options:
                         variable is allowed for its own server; else the name must be
                         listed in config/api-key-variables.txt where the daemon runs
   --no-api-key          Remove the key a local server has
-  --model <model>       The model for --ceo (default: the first listed)
-  --ceo                 Move the CEO to it from its next turn on; new hires whose position
-                        names no backend follow the CEO
+  --model <model>       The model for the CEO (default: the first listed)
+  --ceo                 Move the CEO to it from its next turn on; positions that name no
+                        model follow it. Done without asking while the CEO has no model
   -h, --help            display help for command
 
 Examples:

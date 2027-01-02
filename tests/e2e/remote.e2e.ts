@@ -214,6 +214,7 @@ describe('the CLI against a remote office', () => {
     await cli('web-search', 'disconnect');
     await cli('position', 'list');
     await cli('position', 'show', 'writer');
+    await cli('position', 'follow-ceo');
     const { file } = await cli<{ file: string }>(
       'position',
       ...['new', 'reviewer', '--from', 'writer']

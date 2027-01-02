@@ -7,6 +7,7 @@ import {
   loadOfficeConfig,
   OfficeConfig,
 } from '@svanschooten/ai-office-core/config';
+import { packageRoot } from '@svanschooten/ai-office-core/config/defaults';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import { createOffice } from '../src/composition';
 import { diagnose } from '../src/doctor';
@@ -124,5 +125,73 @@ describe('missing backend at start', () => {
     expect(backend?.status).toBe('warn');
     expect(backend?.message).toContain('context.summary_backend in');
     expect(backend?.message).toContain('backend in ceo.yaml');
+  });
+});
+
+describe('a new office, and one from before 0.9.0', () => {
+  let home: string;
+
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-new-'));
+  });
+  afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
+
+  /** Start an office on `home`, look at it, and stop it. */
+  const started = async <T>(
+    use: (
+      app: ReturnType<typeof createOffice>,
+      database: OfficeDatabase,
+      config: OfficeConfig
+    ) => Promise<T>
+  ): Promise<T> => {
+    const config = loadOfficeConfig({ home, env: {} });
+    config.server.port = 0;
+    const database = new OfficeDatabase(':memory:');
+    const app = createOffice(config, {
+      database,
+      embeddings: stubEmbedder(),
+      execution: new ExecutionService({ runner: 'disabled' } as any),
+    });
+    try {
+      await app.start();
+      return await use(app, database, config);
+    } finally {
+      await app.stop();
+    }
+  };
+  const asked = async (database: OfficeDatabase, key: string) =>
+    (await database.messages.mailbox('user')).filter(
+      m => m.metadata?.[key] === true
+    );
+
+  it('starts without a model, and asks for one', async () => {
+    await started(async (app, database, config) => {
+      expect(app.ceo.getStatus().ceo.backend).toBe('');
+      await app.checkBackends();
+      expect(await asked(database, 'connectProvider')).toHaveLength(1);
+      expect(() => app.ceo.checkModel({ backend: '', id: '' })).toThrow(
+        'No model is connected yet'
+      );
+      // Connected: the CEO can take it without a restart
+      config.backends.add('ollama', { type: 'ollama' });
+      app.ceo.moveTo('ollama', 'llama3');
+      expect(app.ceo.getStatus().ceo.model).toBe('llama3');
+    });
+  });
+
+  it('asks an older office whether the positions follow a moved CEO', async () => {
+    officeFrom08(home);
+    const ceo = path.join(home, 'positions', 'ceo.yaml');
+    const notices = () =>
+      started(async (_, database) => asked(database, 'followCeo'));
+    expect(await notices()).toEqual([]);
+    const own = fs.readFileSync(
+      path.join(packageRoot(), 'positions', 'ceo.yaml'),
+      'utf8'
+    );
+    fs.writeFileSync(ceo, `${own}\nbackend: lmstudio\nmodel: bigger\n`);
+    expect(await notices()).toMatchObject([
+      { subject: "Positions and the CEO's model" },
+    ]);
   });
 });

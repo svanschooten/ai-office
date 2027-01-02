@@ -149,13 +149,16 @@ export class TemporaryOffice {
         path.join(CORE, 'positions', file),
         'utf8'
       );
-      fs.writeFileSync(
-        path.join(positions, file),
-        source.replace(
-          /^(default_model|model):.*$/m,
-          `$1: ${JSON.stringify(models?.[path.parse(file).name] ?? model)}`
-        )
-      );
+      const doc = yaml.parseDocument(source);
+      const own = models?.[path.parse(file).name] ?? model;
+      if (file === 'ceo.yaml') {
+        doc.set('backend', 'lmstudio');
+        doc.set('model', own);
+      } else {
+        doc.set('default_backend', 'lmstudio');
+        doc.set('default_model', own);
+      }
+      fs.writeFileSync(path.join(positions, file), doc.toString());
     }
   }
 
