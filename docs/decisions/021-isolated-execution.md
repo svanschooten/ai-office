@@ -24,6 +24,6 @@ command allowlist could be walked around (`node -e`, `git -c`).
 ## Consequences
 
 - Execution needs a container engine on the host.
-- bubblewrap has no memory, CPU or process limits, so it is never picked
-  automatically.
+- bubblewrap has memory, CPU and process limits only where the user's own
+  systemd can set them (since 0.9.0), so it is never picked automatically.
 - Workers have no workspace of their own: they work in the project folder.

@@ -94,9 +94,9 @@ export interface SpawnBoundedOptions {
    * line for the result when it could not do its work.
    */
   onTimeout?: () => Promise<string | undefined>;
-  /** Gets the process, with two more pipes, on fd 3 and 4. */
+  /** Gets the process, with three more pipes, on fd 3 to 5. */
   guard?: (child: ChildProcessWithoutNullStreams) => ProcessGuard;
-  /** With a guard: an open file the process gets too, on fd 5. */
+  /** With a guard: an open file the process gets too, on fd 6. */
   file?: number | undefined;
 }
 
@@ -125,7 +125,7 @@ export function spawnBounded(
       env: options.env,
       stdio: options.guard
         ? [
-            ...(['pipe', 'pipe', 'pipe', 'pipe', 'pipe'] as const),
+            ...(['pipe', 'pipe', 'pipe', 'pipe', 'pipe', 'pipe'] as const),
             ...(options.file === undefined ? [] : [options.file]),
           ]
         : ['pipe', 'pipe', 'pipe'],
