@@ -12,7 +12,7 @@ vi.mock('vue-router', () => ({ useRoute: () => route, useRouter: () => ({ push }
 
 const { claim, useNotifier } = await import('@/lib/notifications');
 const { subscription } = await import('@/lib/push');
-const { allowPopups, playSound, popupState, readPopupState, showPopup } = await import('@/lib/notifier');
+const { allowPopups, playSound, popupState, readPopupState, showPopup, tell } = await import('@/lib/notifier');
 
 /** The browser's own, as far as the page uses it. */
 class Popup {
@@ -30,6 +30,22 @@ class Popup {
     queueMicrotask(() => this.onshow?.());
   }
 }
+
+/** Chrome on Android: it says it may, and refuses a page the constructor. */
+class NoConstructor {
+  static permission: NotificationPermission = 'granted';
+  static readonly requestPermission = vi.fn(() => Promise.resolve((NoConstructor.permission = 'granted')));
+  constructor() {
+    throw new TypeError('Illegal constructor');
+  }
+}
+const showNotification = vi.fn(() => Promise.resolve());
+const android = (registration: object | undefined = { active: {}, showNotification }) => {
+  NoConstructor.permission = 'granted';
+  vi.stubGlobal('Notification', NoConstructor);
+  const worker = Object.assign(new EventTarget(), { getRegistration: () => Promise.resolve(registration) });
+  vi.stubGlobal('navigator', { userAgent: 'Mozilla/5.0 (Linux; Android 10; K) Chrome/145.0 Mobile Safari/537.36', serviceWorker: worker });
+};
 
 const item = (id: string, projectId?: string) => ({
   id,
@@ -54,6 +70,7 @@ beforeEach(() => {
   route.path = '/';
   Popup.shown = [];
   Popup.permission = 'granted';
+  showNotification.mockClear();
   vi.stubGlobal('Notification', Popup);
   vi.stubGlobal('isSecureContext', true);
 });
@@ -214,6 +231,38 @@ describe('telling what is new', () => {
     }
   });
 
+  it.each([
+    ['Chrome on Android', 'Mozilla/5.0 (Linux; Android 10; K) Chrome/145.0 Mobile Safari/537.36'],
+    ['Safari', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148'],
+  ])('tells a message once on a phone that is told by push: %s', async (name, userAgent) => {
+    android();
+    Object.assign(navigator, { userAgent });
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    phone.value = { publicKey: '', phone: {} };
+    subscription.value = { options: { applicationServerKey: null } } as never;
+    show([]);
+    start();
+    await later();
+    // Elsewhere: the push tells it, the page nothing
+    show([item('a', 'p1')]);
+    await later();
+    expect(showNotification).not.toHaveBeenCalled();
+    // Open and left alone: the worker holds its push back, except Safari's
+    focus.mockReturnValue(true);
+    show([item('a', 'p1'), item('b', 'p1'), item('c', 'p2')]);
+    await later();
+    if (name === 'Safari') expect(showNotification).not.toHaveBeenCalled();
+    else {
+      // With the tag the office gives its push, so one replaces the other
+      expect(showNotification.mock.calls).toEqual([
+        ['AI.Office', expect.objectContaining({ body: 'About b, and 1 more', tag: 'b', data: { projectId: undefined } })],
+      ]);
+    }
+    subscription.value = null;
+    phone.value = undefined;
+    focus.mockRestore();
+  });
+
   it('tells nothing in a way that is off, and still counts', async () => {
     show([], { popup: false });
     start();
@@ -270,28 +319,62 @@ it('says why no popup comes', async () => {
   vi.stubGlobal('isSecureContext', false);
   expect(await showPopup('x', { silent: true })).toMatchObject({ ok: false, why: expect.stringContaining('https') });
   vi.stubGlobal('isSecureContext', true);
-  // As on most phones
-  vi.stubGlobal('Notification', Object.assign(() => { throw new TypeError(); }, { permission: 'granted' }));
-  expect(await showPopup('x', { silent: true })).toMatchObject({ ok: false, why: expect.stringContaining('phone') });
 });
 
-it('says that a phone shows no popups, though its browser says it may', async () => {
-  const agent = vi.spyOn(navigator, 'userAgent', 'get');
-  agent.mockReturnValue('Mozilla/5.0 (Linux; Android 10; K) Chrome/145.0.0.0 Mobile Safari/537.36');
-  Popup.permission = 'granted';
-  readPopupState();
-  expect(popupState.value).toBe('phone');
-  const before = Popup.shown.length;
-  expect(await showPopup('News', { silent: true })).toMatchObject({ ok: false, why: expect.stringContaining('phone') });
-  expect(Popup.shown).toHaveLength(before);
-  // Firefox has them there too
-  agent.mockReturnValue('Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0');
+it('shows it through the service worker where a page may not', async () => {
+  android();
   readPopupState();
   expect(popupState.value).toBe('granted');
-  expect((await showPopup('News', { silent: true })).ok).toBe(true);
-  agent.mockRestore();
-  readPopupState();
+  expect(await showPopup('News', { silent: true, tag: 't', projectId: 'p1' })).toMatchObject({ ok: true });
+  expect(showNotification).toHaveBeenCalledWith('AI.Office', {
+    body: 'News',
+    silent: true,
+    tag: 't',
+    data: { projectId: 'p1' },
+    icon: '/icons/app-192.png',
+    badge: '/icons/badge-96.png',
+  });
+});
+
+it('asks for the permission there too', async () => {
+  android();
+  NoConstructor.permission = 'default';
+  await allowPopups();
+  expect(NoConstructor.requestPermission).toHaveBeenCalled();
   expect(popupState.value).toBe('granted');
+});
+
+it('says what to do where the worker can not show it either', async () => {
+  for (const registration of [null, { showNotification }]) {
+    android(registration as never);
+    expect(await showPopup('x', { silent: true })).toMatchObject({ ok: false, why: expect.stringContaining('service worker') });
+  }
+  android({ active: {}, showNotification: () => Promise.reject(new TypeError('no')) });
+  expect(await showPopup('x', { silent: true })).toMatchObject({ ok: false, why: expect.stringContaining('refused') });
+  NoConstructor.permission = 'denied';
+  expect(await showPopup('x', { silent: true })).toMatchObject({ ok: false, why: expect.stringContaining('blocks') });
+});
+
+it('on all, keeps the phone silent where the page made the sound, and says when one half fails', async () => {
+  const node = { connect: (to: object) => to, frequency: {}, gain: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() }, start: vi.fn(), stop: vi.fn() };
+  let state = 'running';
+  vi.stubGlobal('AudioContext', class {
+    get state() { return state; }
+    currentTime = 0;
+    destination = node;
+    resume = () => Promise.resolve();
+    createOscillator = () => node;
+    createGain = () => node;
+  });
+  android();
+  expect(await tell('x', { popup: true, sound: true })).toMatchObject({ popup: { ok: true }, sound: { ok: true } });
+  expect(showNotification).toHaveBeenLastCalledWith('AI.Office', expect.objectContaining({ silent: true }));
+  // No sound from the page: the phone's own
+  state = 'suspended';
+  expect(await tell('x', { popup: true, sound: true })).toMatchObject({ popup: { ok: true }, sound: { ok: false } });
+  expect(showNotification).toHaveBeenLastCalledWith('AI.Office', expect.objectContaining({ silent: false }));
+  android({});
+  expect(await tell('x', { popup: true, sound: true })).toMatchObject({ popup: { ok: false } });
 });
 
 it('says so when the browser makes no sound', async () => {

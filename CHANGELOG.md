@@ -20,6 +20,7 @@
 ### Fixed
 
 - **The office's words about sent files** are for the workers only: a project, a small job, an answer and a message now show what you typed, and the names of the files. Workers are told what they were told before.
+- **Popups on a phone:** with the office open on Android, a kind on *popup* or *all* now gives a notification, shown through the office's service worker. A tap opens the project. A phone that is also told while the page is closed gets each message once. **Test** says what became of the popup and of the sound.
 
 ### Added
 

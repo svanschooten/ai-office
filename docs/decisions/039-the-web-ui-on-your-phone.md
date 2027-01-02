@@ -32,7 +32,10 @@ up first, is more than one user at home needs.
 - It belongs to the browser's sign-in, and is deleted with it: signed out there or elsewhere,
   expired, or its token withdrawn. When the push service says that the phone is gone, too.
 - Not twice: a page that has the focus tells it, and otherwise the service worker does. Safari
-  is the exception, as it takes the permission away after a push that shows nothing.
+  is the exception, as it takes the permission away after a push that shows nothing, so there
+  the page leaves the message to the push.
+- Chrome on Android lets no page show a popup itself, so the page shows it through the service
+  worker, with the tag the office gives its push.
 
 **Sending**
 

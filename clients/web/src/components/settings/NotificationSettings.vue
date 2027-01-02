@@ -16,8 +16,8 @@ import {
   allowPopups,
   CHOICES,
   choicesOf,
-  POPUP_REASONS,
   popsUp,
+  popupReason,
   popupState,
   readPopupState,
   sounds,
@@ -72,10 +72,15 @@ async function test(kind: Kind, choice: Choice, example: string | undefined) {
       popup: popsUp(choice),
       sound: sounds(choice),
     });
-    const why = [popup, sound].flatMap(told => (told?.ok === false ? [told.why] : []));
-    const ways = [popup?.ok && 'popup', sound?.ok && 'sound'].filter(Boolean);
-    const told = ways.length > 0 ? [`Told by: ${ways.join(' and ')}.`] : [];
-    results[kind] = { ok: why.length === 0, says: [...told, ...why].join(' ') };
+    // Each half says what became of it
+    const halves = [
+      ['Popup', popup],
+      ['Sound', sound],
+    ] as const;
+    results[kind] = {
+      ok: halves.every(([, told]) => told?.ok !== false),
+      says: halves.flatMap(([way, told]) => (told ? [`${way}: ${told.ok ? told.how : told.why}`] : [])).join(' '),
+    };
   } finally {
     trying.value = false;
   }
@@ -88,9 +93,8 @@ async function test(kind: Kind, choice: Choice, example: string | undefined) {
       You are told while a page of the office is open, also in the background. A notification names the project and what
       is asked, not what is in it. The title of the tab always says how many wait, of every kind.
     </p>
-    <p v-if="popupState === 'phone' && !byWorker" class="muted">{{ POPUP_REASONS.phone }}</p>
-    <div v-else-if="popupState !== 'granted' && !byWorker" class="note tone-warn row" role="status">
-      <span class="grow">{{ POPUP_REASONS[popupState] }}</span>
+    <div v-if="popupState !== 'granted' && !byWorker" class="note tone-warn row" role="status">
+      <span class="grow">{{ popupReason(popupState) }}</span>
       <button v-if="popupState === 'ask'" type="button" class="button primary small" @click="allowPopups()">
         <BellRing aria-hidden="true" />Allow popups
       </button>
