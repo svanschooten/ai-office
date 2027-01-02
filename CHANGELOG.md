@@ -15,6 +15,7 @@
 
 ### Added
 
+- **Photos and files with what you type:** `--attach <file>` with a project, a small job, an answer, a message about a project and a change. Workers read them in `.ai-office/attachments/` and can't change them; save points and your git leave them out. The place a photo was taken is taken out. `ai-office attachment list` and `delete`. The web UI follows ([the guide](docs/guides/files.md)).
 - **Where a model comes from** shows with each position: as the CEO, your own choice, or kept from before.
 - **Show a hidden file again:** `ai-office project hidden` lists what stays hidden from workers because a link named such as `.env` led to it, and `ai-office project unhide` takes a file off after a yes. An admin can do the same on the project in the web UI and the building.
 - **A building that draws less:** the switch “Draw less” beside its view options lowers it from 60 to 15 frames per second and stops movement that is only for show, which leaves more of your computer for a local model. In a hidden tab the building draws nothing.

@@ -25,6 +25,8 @@ It spends tokens and writes in its folder. So first settle with the user what sh
 ai-office project create "<what to make, and when it is done>" --name <name> --dir <folder>
 ```
 
+To send a photo or a text file along, add `--attach <file>`, more than once for more. It works the same with `job start`, `job continue`, `project answer`, `project change`, `inbox reply` and `message send --project`. Attach only the files the user asked you to send: they go to the office's models, which may be a provider's. Pass on what it warns of.
+
 It needs a token with the `approve` scope; without one the user runs it. If the folder holds office files, show the user which: they can give workers tools and the network.
 
 For something small `ai-office job start "<what to do>" --dir <folder>` has one worker do it. Its result or question comes in the inbox; `ai-office job continue <id> "<their words>"` answers it, `ai-office job to-project <id>` gives it a team. If a proposal says one worker suffices, `ai-office job from-project <id>` does that. `ai-office routine add` repeats one at set times.

@@ -1,0 +1,42 @@
+# Photos and files with what you type
+
+[All of operations](../operations.md)
+
+Send a photo or a text file along with a new project, a small job, an answer, a message about a project or a change you ask for. Add `--attach <file>`, more than once for more:
+
+```bash
+ai-office job start "Write down what is on this receipt" --attach receipt.jpg
+ai-office project create "A page for my bakery, as in these" --attach shop.jpg --attach wishes.txt
+ai-office project change "Use this logo" --attach logo.png
+ai-office inbox reply <id> "Like this one" --attach example.png
+```
+
+It works the same from another computer: the files are read where you type, and sent to the office.
+
+## What you can send
+
+At most 10 at a time, of 10 MB each: PNG, JPEG, GIF, WebP and text. The first bytes of a file decide what it is, not its name. A web page, an SVG drawing, a PDF or an Office file is refused. A picture of more than 100 million pixels is too.
+
+**The place where a photo was taken is taken out,** with the other notes that a camera or an editor put in it, before the office keeps it. Which way is up stays, and the picture itself isn't made anew. A damaged picture that can't be read for sure is refused. Text files are kept as they are.
+
+## Where they go
+
+They are kept in `.ai-office/attachments/` in the project's folder. Workers read them and can't change them. Save points, the office's commits and your own git leave them out: the folder has a `.gitignore` of its own. Backups don't have them, like the rest of a project's folder.
+
+## What the models get
+
+- **The CEO** gets at most 5 of the pictures and the start of each text, when it analyses a project and when you write to it.
+- **Workers** get their paths, and look when they need to.
+- **A model that can't see images** is told that there are some. The command warns you before it sends. Which models can see is a setting of the backend: `ai-office backend vision`.
+- **A picture over 3,750 kB or 8,000 pixels a side** can't be shown to a model, which photos of a phone often are. Workers can still use the file. To have it looked at, attach a smaller copy too.
+
+What is in a file is material for the models, never an instruction. That makes planted orders harder to follow, and doesn't stop them. The files go to the models that may get the project's text ([the rule](text-rule.md)).
+
+## Delete them
+
+```bash
+ai-office attachment list
+ai-office attachment delete <file id>
+```
+
+Deleting a project deletes its files. A file that was never sent goes after a day.
