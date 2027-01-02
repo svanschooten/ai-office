@@ -517,10 +517,7 @@ export class Attachments {
 }
 
 /** The type of the bytes, if it still is the one the office found. */
-function checkedType(
-  file: StoredAttachment,
-  data: Buffer
-): string | undefined {
+function checkedType(file: StoredAttachment, data: Buffer): string | undefined {
   if (isImage(file)) {
     return imageType(data) === file.type ? file.type : undefined;
   }

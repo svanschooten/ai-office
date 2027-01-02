@@ -33,7 +33,9 @@ describe('a file that was sent, given back', () => {
     );
     asked = [];
     const ceo = {
-      attachments,
+      get attachments() {
+        return attachments;
+      },
       projects: {
         getProject: (id: string) => (id === 'p-1' ? { id } : undefined),
       },
@@ -135,23 +137,23 @@ describe('a file that was sent, given back', () => {
   });
 
   it('gives the smaller copy of a photo where there is one', async () => {
-    const photo = await attachments.upload(
-      'wide.jpg',
-      jpeg({ width: 9000, height: 100 }),
-      'me'
+    // The office's own copy, whatever makes it
+    attachments = new Attachments(
+      auth.database.attachments,
+      path.join(dir, 'waiting'),
+      async () => jpeg({ width: 2000, height: 22 })
     );
-    const copy = jpeg({ width: 2000, height: 22 });
-    await attachments.addCopy(photo.id, copy, 'me');
-    await attachments.send([photo.id], 'me', async attach =>
-      attach!('p-1', root)
-    );
+    const id = await sent('wide.jpg', jpeg({ width: 9000, height: 100 }));
     const bytes = async (extra: string) =>
-      Buffer.from(
-        await (await get(content(photo.id, extra))).arrayBuffer()
-      ).toString('base64');
+      Buffer.from(await (await get(content(id, extra))).arrayBuffer()).toString(
+        'base64'
+      );
     const kept = (name: string) =>
       fs.readFileSync(path.join(root, ATTACHMENTS_DIR, name), 'base64');
-    expect(await bytes('?small=true')).toBe(kept('wide.small.jpeg'));
+    const copy = fs
+      .readdirSync(path.join(root, ATTACHMENTS_DIR))
+      .find(name => name.includes('.small.'))!;
+    expect(await bytes('?small=true')).toBe(kept(copy));
     expect(await bytes('')).toBe(kept('wide.jpg'));
   });
 
