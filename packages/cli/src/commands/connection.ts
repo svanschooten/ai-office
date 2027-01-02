@@ -132,7 +132,7 @@ export async function add(
   const service = CONNECTION_SERVICE_IDS.find(s => s === id);
   if (options.url === undefined && service === undefined) {
     throw new UsageError(
-      `Give the address of "${id}" with --url; without it the office knows ${CONNECTION_SERVICE_IDS.join(' and ')}`
+      `"${id}" is not ready-made: those are ${CONNECTION_SERVICE_IDS.join(', ')}. For your own MCP server, give its address: ai-office connection add ${id} --url http://127.0.0.1:8000/mcp --local`
     );
   }
   if (options.sending === true && options.url !== undefined) {
@@ -177,7 +177,11 @@ async function list(context: CommandContext): Promise<Outcome> {
     data,
     text:
       data.length === 0
-        ? 'No connections. Add one with: ai-office connection add github --api-key -'
+        ? [
+            'No connections. Add one:',
+            `  Ready-made (${CONNECTION_SERVICE_IDS.join(', ')}): ai-office connection add github --api-key -`,
+            '  Your own MCP server: ai-office connection add <name> --url <address>',
+          ].join('\n')
         : table(
             data.map(c => ({
               Connection: c.id,
@@ -640,12 +644,15 @@ export function registerConnectionCommands(program: Command, run: Runner) {
         .description('Add a service and read its tools, which are all off')
         .argument(
           '<name>',
-          `${CONNECTION_SERVICE_IDS.join(', ')}, or a name of your own with --url`
+          `Ready-made: ${CONNECTION_SERVICE_IDS.join(', ')}. Your own MCP server: a name you choose, with --url`
         )
-        .option('--url <address>', 'The address of an MCP server')
+        .option(
+          '--url <address>',
+          'The address of your own MCP server; most end in /mcp'
+        )
         .option(
           '--local',
-          "Allow an address of the office's computer or your own network"
+          "With --url: it is on the office's computer or your own network, where http:// will do. In WSL, 127.0.0.1 is usually not the Windows around it"
         )
     )
   ).action(run.action(add));

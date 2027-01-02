@@ -46,7 +46,7 @@ Goal: all that 1.0.0 will hold is in it, and was looked at for safety.
 - [x] [Photos and files, in the web UI and the building](tickets/30-photos-web.md)
 - [ ] [Share a photo with the office on Android](tickets/30-photos-share.md)
 - [x] [What a new office starts with](tickets/30-defaults.md)
-- [ ] [Your own MCP server, easier to add](tickets/30-own-mcp-servers.md)
+- [x] [Your own MCP server, easier to add](tickets/30-own-mcp-servers.md)
 - [x] [Small faults](tickets/30-small-faults.md)
 - [ ] [Proof that the tests notice](tickets/30-proof-of-tests.md)
 - [x] [Limits for every sandbox](tickets/30-sandbox-limits.md)

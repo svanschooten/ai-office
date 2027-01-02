@@ -18,6 +18,7 @@ import { isPrivateAddress } from '@svanschooten/ai-office-core/addresses';
 import type { ToolClaim } from '@svanschooten/ai-office-core/connections';
 import type { McpCaller, McpServer } from '../runtime/connections';
 import { UpstreamError } from '@svanschooten/ai-office-core/errors';
+import { pathHint, unreachableHint } from './mcp-address';
 import { questionOf } from './mcp-question';
 import {
   DEFAULT_WEB_POLICY,
@@ -85,8 +86,17 @@ function fetchOf(
     }
     // Without TLS a key can be read on the way: at home only
     const plain = url.protocol !== 'https:';
-    if (plain && !server.local) throw new WebGuardError('it needs https');
+    if (plain && !server.local) {
+      throw new WebGuardError(
+        'it needs https, unless it is on your own network and you say so (--local, or the box in the form)'
+      );
+    }
     const check = (address: string) => {
+      if (!server.local && isPrivateAddress(address)) {
+        throw new WebGuardError(
+          'it has a private address: if it is on your own network, say so (--local, or the box in the form)'
+        );
+      }
       if (plain && !isPrivateAddress(address)) {
         throw new WebGuardError('an address on the internet needs https');
       }
@@ -120,21 +130,30 @@ function fetchOf(
     });
 }
 
+/** Nothing answers there: it is off, elsewhere, or behind a firewall. */
+const NOT_THERE = /^(ECONNREFUSED|ETIMEDOUT|EHOSTUNREACH|ENETUNREACH)$/;
+
 /** What went wrong in our own words: a server's could steer a model. */
-function problemOf(error: unknown, server: McpServer): string {
+export function problemOf(error: unknown, server: McpServer): string {
   const refused =
     server.key === undefined ? 'it needs a key' : 'it refuses the key';
   if (error instanceof UnauthorizedError) return refused;
   if (SdkHttpError.isInstance(error)) {
     return error.status === 401 || error.status === 403
       ? `${refused} (HTTP ${error.status})`
-      : `it answered with HTTP ${error.status}`;
+      : `it answered with HTTP ${error.status}${error.status === 404 || error.status === 405 ? pathHint(server.url) : ''}`;
   }
   for (let e = error; e instanceof Error; e = e.cause) {
     if (e instanceof WebGuardError) return e.message;
     const { code } = e as NodeJS.ErrnoException;
+    if (code === 'UND_ERR_CONNECT_TIMEOUT') {
+      return `it could not be reached: nothing answered${unreachableHint(server)}`;
+    }
+    if (code === 'CLIENT_HTTP_UNEXPECTED_CONTENT') {
+      return `it answered, but not as an MCP server${pathHint(server.url)}`;
+    }
     if (typeof code === 'string' && /^E[A-Z]+$/.test(code)) {
-      return `it could not be reached (${code})`;
+      return `it could not be reached (${code})${NOT_THERE.test(code) ? unreachableHint(server) : ''}`;
     }
     if (e.name === 'TimeoutError' || code === 'REQUEST_TIMEOUT') {
       return 'it did not answer in time';

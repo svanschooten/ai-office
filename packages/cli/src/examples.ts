@@ -379,9 +379,9 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office connection add github --api-key -',
     'ai-office connection add github --sending --api-key -',
     'ai-office connection add gitlab --api-key-env GITLAB_TOKEN',
-    'ai-office connection add notes --url http://192.168.1.20:8080/mcp --local',
     'ai-office connection add gmail',
     'ai-office connection add google-calendar --sending',
+    'ai-office connection add notes --url http://192.168.1.20:8080/mcp --local',
   ],
   'connection list': ['ai-office connection list'],
   'connection show': [
