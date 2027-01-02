@@ -295,6 +295,11 @@ const LINKS_COUNT_MS = 10_000;
 const TURN_MS = 10;
 const linksFound = new Map<string, Promise<HiddenByLink[]>>();
 
+/** Look for links again at the next use: the list of what is hidden changed. */
+export function forgetFoundLinks(): void {
+  linksFound.clear();
+}
+
 /**
  * Throws for a resolved path that a link with a hidden name leads to, such as
  * one named `.env`: the sandbox hides that as well. A new link counts within
@@ -323,7 +328,7 @@ export async function assertNotHiddenByLink(
     throw new FsGuardError(
       `Path is forbidden by workspace policy (${hit.pattern}): ${hit.link} ${
         hit.kept === true
-          ? `led to it, or still does. Only the user can show it again: remove that link, and then its entry in ${HIDDEN_LINKS_FILE}`
+          ? `led to it, or still does. Only the user can show it again: remove that link, and then take the file off ${HIDDEN_LINKS_FILE} with ai-office project unhide`
           : 'leads to it'
       }`
     );

@@ -10,6 +10,7 @@ import RelTime from '@/components/RelTime.vue';
 import SpendMeters from '@/components/SpendMeters.vue';
 import StaffRequestCard from '@/components/StaffRequestCard.vue';
 import ProjectMemory from '@/components/memory/ProjectMemory.vue';
+import HiddenFiles from '@/components/project/HiddenFiles.vue';
 import BudgetForm from '@/components/project/BudgetForm.vue';
 import JobHelp from '@/components/project/JobHelp.vue';
 import ConnectionCallCard from '@/components/connections/ConnectionCallCard.vue';
@@ -74,6 +75,7 @@ const nameOf = (worker: string) => nameIn(props.team, worker);
         </dl>
         <ProjectMemory :project="project" />
         <ProjectTextRule :key="project.id" :project="project" />
+        <HiddenFiles :key="`hidden-${project.id}`" :project-id="project.id" />
       </section>
       <section v-if="project.status !== 'archived'" class="panel stack">
         <h2>From outside</h2>

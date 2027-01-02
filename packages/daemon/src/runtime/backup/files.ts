@@ -81,6 +81,21 @@ function read(file: string): string | undefined {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : undefined;
 }
 
+/** The playbooks or message templates of now, by their name in a backup. */
+export function textsIn(
+  home: string,
+  name: 'playbooks' | 'templates/messages'
+): Map<string, string> {
+  const folder = path.join(home, name);
+  const [, wanted] = FOLDERS.find(([of]) => of === name)!;
+  return new Map(
+    filesIn(folder, wanted).map(file => [
+      `${name}/${file}`,
+      fs.readFileSync(path.join(folder, file), 'utf8'),
+    ])
+  );
+}
+
 /** Of the folder itself. A link may lead anywhere, so none is followed. */
 function filesIn(folder: string, wanted: RegExp): string[] {
   if (!fs.existsSync(folder)) return [];

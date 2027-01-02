@@ -70,6 +70,8 @@ describe('the command set', () => {
         'delete',
         'change',
         'move',
+        'hidden',
+        'unhide',
         'workers',
         'team',
         'plan',
@@ -319,6 +321,64 @@ describe('working with a project', () => {
     await backend.close();
     fs.rmSync(home, { recursive: true, force: true });
     fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('shows a hidden file again only after a yes that names it', async () => {
+    const list = path.join(root, '.ai-office', 'hidden.json');
+    const entry = (link: string, target: string) => ({
+      link,
+      pattern: '.env',
+      target,
+    });
+    fs.mkdirSync(path.dirname(list), { recursive: true });
+    fs.writeFileSync(
+      list,
+      JSON.stringify([entry('.env', 'prod.txt'), entry('a/.env', 'a/b.txt')])
+    );
+    expect((await cli('project', 'hidden')).out).toContain(
+      'prod.txt (link: .env)'
+    );
+
+    answer = false;
+    const declined = await cli('project', 'unhide', 'prod.txt');
+    expect(asked).toEqual(['Let the workers read prod.txt again?']);
+    expect(declined.out).toContain('Nothing was changed.');
+    expect(JSON.parse(fs.readFileSync(list, 'utf8'))).toHaveLength(2);
+
+    // By the link too
+    expect(await json('project', 'unhide', 'a/.env')).toEqual([
+      entry('.env', 'prod.txt'),
+    ]);
+    expect((await cli('project', 'unhide', 'gone', '--yes')).err).toContain(
+      'is not on the list'
+    );
+    expect((await cli('project', 'hidden', 'no-such')).code).toBe(
+      EXIT.notFound
+    );
+    // A token that may approve, and not change settings
+    const { token } = await json(
+      ...[
+        'token',
+        'create',
+        '--name',
+        'helper',
+        '--scopes',
+        'read,interact,approve',
+      ]
+    );
+    const refused = await runCli(
+      ['project', 'unhide', 'prod.txt', projectId, '--yes'],
+      {
+        home,
+        cwd: root,
+        env: {
+          AI_OFFICE_URL: readEndpoint(home)!.url,
+          AI_OFFICE_TOKEN: token,
+        },
+      }
+    );
+    expect(refused.err).toContain('scope "admin"');
+    expect(JSON.parse(fs.readFileSync(list, 'utf8'))).toHaveLength(1);
   });
 
   it('asks before approving, and needs --yes without a terminal', async () => {

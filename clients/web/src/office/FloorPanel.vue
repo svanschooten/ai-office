@@ -4,6 +4,7 @@ import { NotebookPen } from '@lucide/vue';
 import { computed } from 'vue';
 import StateBadge from '@/components/StateBadge.vue';
 import CancelProject from '@/components/project/CancelProject.vue';
+import HiddenFiles from '@/components/project/HiddenFiles.vue';
 import MoveProject from '@/components/project/MoveProject.vue';
 import { projectLook, workerLook } from '@/lib/states';
 import FloorPeople from './FloorPeople.vue';
@@ -75,6 +76,7 @@ const withProject = (who: readonly Person[]) =>
       <MoveProject :key="`move-${floor.project.id}`" :project="floor.project" small />
       <CancelProject :key="floor.project.id" :project="floor.project" small />
     </div>
+    <HiddenFiles v-if="floor?.project" :key="`hidden-${floor.project.id}`" :project-id="floor.project.id" />
 
     <div v-if="!floor && counts.length" class="row">
       <span v-for="{ status, count } in counts" :key="status" class="badge" :class="`tone-${workerLook(status).tone}`">

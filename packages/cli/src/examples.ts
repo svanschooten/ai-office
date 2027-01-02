@@ -106,6 +106,8 @@ export const EXAMPLES: Record<string, readonly string[]> = {
     'ai-office project move ~/code/new-place <id>',
     'ai-office project move . <id>',
   ],
+  'project hidden': ['ai-office project hidden'],
+  'project unhide': ['ai-office project unhide config/prod.env <id>'],
   'project accept': ['ai-office project accept'],
   'project change': [
     'ai-office project change "Make the header blue" --cost 1',

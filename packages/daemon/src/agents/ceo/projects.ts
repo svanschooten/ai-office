@@ -6,7 +6,6 @@
 import { checkpointOf } from '@svanschooten/ai-office-core/checkpoints';
 import type { OutsideChoice } from '@svanschooten/ai-office-core/connections';
 import { BoardCheckpoints } from '../../runtime/tasks/checkpoints';
-import { statSync } from 'fs';
 import * as path from 'path';
 import { newId } from '@svanschooten/ai-office-core/ids';
 import {
@@ -75,6 +74,8 @@ import type { PendingTeam } from '../office';
 import {
   CRASH_PAUSED_STATES,
   FINAL_PROJECT_STATES,
+  isDirectory,
+  requireFolder,
   type CeoContext,
   type ProjectSteps,
 } from './context';
@@ -195,6 +196,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
 
     if (!ENDED_PROJECT_STATES.includes(project.status)) {
       this.ctx.requireAwayFromOffice(project);
+      requireFolder(project);
     }
 
     if (project.kind === 'job') {
@@ -645,6 +647,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       const project = office.getProject(id);
       if (!project) throw new NotFoundError('Project', id);
       this.ctx.requireAwayFromOffice(project);
+      requireFolder(project);
       this.requireAtRest(project, 'before it goes back');
       if (project.status !== 'paused') {
         throw new ConflictError(
@@ -1080,11 +1083,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
       const { office, board, events, scheduler } = this.ctx;
       const project = this.completed(id, 'ask for a change');
       this.ctx.requireAwayFromOffice(project);
-      if (!isDirectory(project.rootDirectory)) {
-        throw new ConflictError(
-          `The folder of project ${id}, ${project.rootDirectory}, is not there or can't be opened. Put it back, or say where it is now: ai-office project move <folder> ${id}`
-        );
-      }
+      requireFolder(project);
       this.requireFolderFree(project);
       await this.ctx.hiring.requireRoomFor(id);
       const owner =
@@ -1266,6 +1265,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
 
     if (!ENDED_PROJECT_STATES.includes(project.status)) {
       this.ctx.requireAwayFromOffice(project);
+      requireFolder(project);
     }
 
     office.startProjectEngine(projectId);
@@ -1556,15 +1556,6 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
 /** Whether two project folders are one, or lie one inside the other. */
 function overlap(a: string, b: string): boolean {
   return a !== '' && b !== '' && dataFolderClash(a, [b]) !== undefined;
-}
-
-function isDirectory(folder: string): boolean {
-  try {
-    return statSync(folder).isDirectory();
-  } catch {
-    // Not there, or not to be looked at
-    return false;
-  }
 }
 
 /** A project moves only to a folder that is there: the office makes none. */

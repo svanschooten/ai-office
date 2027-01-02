@@ -30,6 +30,8 @@ export const keys = {
   notesText: (id: string, notes: string) => ['projects', id, 'notes', notes] as const,
   /** What its folder holds and what changed: a new save point tells of it, as an event of the project. */
   files: (id: string) => ['projects', id, 'files'] as const,
+  /** Not under its project: nothing that happens in one changes it often. */
+  hidden: (id: string) => ['hidden-files', id] as const,
   threads: (id: string) => ['projects', id, 'threads'] as const,
   thread: (id: string, thread: string) =>
     ['projects', id, 'threads', thread] as const,
