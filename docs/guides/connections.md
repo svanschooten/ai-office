@@ -4,7 +4,7 @@ A connection lets workers use a service, such as the issues, pull requests and c
 
 **1. Make a key** that can do no more than it needs. On GitHub that is a [fine-grained token](https://github.com/settings/personal-access-tokens/new), for only the repositories it is about, with only rights to read. If workers should send too, give it the rights to write for that and no others. It is the one limit that holds whatever a model does.
 
-**2. Add the connection.** This asks for the key, without showing it in your shell history:
+**2. Add the connection.** GitHub, GitLab, [Gmail and Google Calendar](#gmail-and-google-calendar) come ready-made. Anything else is [an MCP server of your own](#your-own-mcp-server). This asks for the key, without showing it in your shell history:
 
 ```bash
 ai-office connection add github --api-key -
@@ -92,10 +92,26 @@ ai-office connection answer <id> no
 - **At most 20 tools** for one project: each costs tokens in every call, and a small model loses its way.
 - **When it fails three times in a row,** it is left alone for five minutes and your inbox says why. Give another key with `ai-office connection key github --api-key -`.
 - **GitLab** works the same, with `connection add gitlab`. Its key has to be a fine-grained token with *MCP tool: Execute*. For your own GitLab, use a name of your own and `--url https://<address>/api/v4/mcp`.
-- **Any other MCP server** with an address works with a name of your own and `--url`. One on your own network needs `--local`. The office doesn't start servers itself. For Gmail and Google Calendar you sign in with Google ([how](#gmail-and-google-calendar)); other services where you sign in with a browser don't work yet.
+- **Services where you sign in with a browser** don't work yet, other than [Gmail and Google Calendar](#gmail-and-google-calendar).
 - **Project managers** and the CEO never have a connection.
 
 In the API these are at `/api/v1/connections` and `/api/v1/projects/<id>/connections`. Adding one or turning on tools takes the scope `admin`, giving one to a project `approve`.
+
+## Your own MCP server
+
+Any MCP server with an address works. Choose a name for it, and give the address:
+
+```bash
+ai-office connection add notes --url https://notes.example.com/mcp --api-key -
+```
+
+In the web UI and the building, choose *Add a connection* and then *Your own MCP server*. Its tools are all off at first, as with a ready-made one.
+
+- **The address** is where the server answers over HTTP. Most end in `/mcp`. An older kind that ends in `/sse` doesn't work.
+- **On your own network,** say so: `--local`, or the box in the form. Without it the office refuses an address of your network, and one that starts with `http://`. On the internet it has to be `https://`, as your key could be read on the way.
+- **`127.0.0.1` is the computer the office runs on.** In WSL that is usually not the Windows around it. To reach a server in Windows, use the address that `ip route show default` prints after *via*, or the one Windows has on your network. The server then has to listen on that address too, and the Windows firewall has to let it through. In a container, `127.0.0.1` is the container itself.
+- **A server without an address** is a program that an AI tool starts itself. The office doesn't start servers.
+- **What its tools do, they do where the server runs,** outside the sandbox of the office. One that runs code in a program such as Blender or Godot runs it on your computer, with your rights. Keep such a tool on *ask first*, and read the code before you allow a call.
 
 ## Gmail and Google Calendar
 

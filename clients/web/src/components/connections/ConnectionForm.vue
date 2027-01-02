@@ -11,6 +11,7 @@ import { keys } from '@/api/keys';
 import { useConnections, useConnectionServices } from '@/api/queries';
 import ErrorNote from '@/components/ErrorNote.vue';
 import { useAction } from '@/lib/action';
+import { atHome } from '@/lib/connections';
 import GoogleSetup from './GoogleSetup.vue';
 
 type KeyFrom = 'none' | 'paste' | 'env';
@@ -18,14 +19,16 @@ type KeyFrom = 'none' | 'paste' | 'env';
 const props = defineProps<{ connection?: McpConnection | undefined }>();
 const emit = defineEmits<{ added: [id: string] }>();
 
-const ADDRESS = 'address';
+/** In place of a service: a server of the user's own. */
+const OWN = 'own';
 const services = useConnectionServices(() => may('admin'));
 const connections = useConnections();
 const { busy, error, run } = useAction();
 
+const own = ref(false);
 const picked = ref<string | undefined>(undefined);
 const choice = computed({
-  get: () => picked.value ?? services.data.value?.[0]?.id ?? ADDRESS,
+  get: () => (own.value ? OWN : (picked.value ?? services.data.value?.[0]?.id)),
   set: value => (picked.value = value),
 });
 /** The service chosen, or the one the connection to change is at. */
@@ -46,7 +49,7 @@ const usualFrom = computed<KeyFrom>(() =>
 
 const form = reactive({ name: '', url: '', local: false, from: 'paste' as KeyFrom, key: '', env: '', sending: false });
 watch(
-  () => service.value?.id ?? ADDRESS,
+  () => service.value?.id ?? OWN,
   () => {
     form.from = usualFrom.value;
     form.env = service.value?.env ?? '';
@@ -59,6 +62,9 @@ watch(
   () => form.from,
   () => (form.key = '')
 );
+
+/** What the office refuses until the user says that it is at home. */
+const looksLocal = computed(() => !form.local && atHome(form.url));
 
 const id = computed(() => props.connection?.id ?? service.value?.id ?? form.name.trim());
 /** Signing in to add this one: that ends at the office, not here. */
@@ -103,15 +109,18 @@ async function save() {
 <template>
   <component :is="google ? 'div' : 'form'" class="stack-3" @submit.prevent="google || save()">
     <ErrorNote :error="services.error.value" />
-    <label v-if="!connection" class="field">
+    <div v-if="!connection" class="segmented parts" role="group" aria-label="What to connect">
+      <button type="button" :aria-pressed="!own" @click="own = false">Ready-made</button>
+      <button type="button" :aria-pressed="own" @click="own = true">Your own MCP server</button>
+    </div>
+    <label v-if="!connection && !own" class="field">
       <span class="label">Service</span>
       <select v-model="choice" class="select" name="service">
         <option v-for="s in services.data.value ?? []" :key="s.id" :value="s.id">{{ s.name }}</option>
-        <option :value="ADDRESS">Another address</option>
       </select>
     </label>
 
-    <template v-if="!connection && !service">
+    <template v-if="!connection && own">
       <label class="field">
         <span class="label">Name</span>
         <input v-model="form.name" class="input mono" name="name" required pattern="[a-z][a-z0-9\-]{0,19}" />
@@ -119,13 +128,22 @@ async function save() {
       </label>
       <label class="field">
         <span class="label">Address</span>
-        <input v-model="form.url" class="input mono" name="url" type="url" required />
-        <span class="hint">The address of an MCP server, starting with https:// or http://.</span>
+        <input v-model="form.url" class="input mono" name="url" type="url" placeholder="https://example.com/mcp" required />
+        <span class="hint">Where the server answers; most end in <code>/mcp</code>.</span>
       </label>
       <label class="row">
         <input v-model="form.local" type="checkbox" name="local" />
-        <span>On this computer or my own network</span>
+        <span>It is on the office's computer or my own network</span>
       </label>
+      <p v-if="looksLocal" class="note tone-warn" role="status">
+        <span>This looks like an address on your own network. If it is, tick the box above: else the office refuses it.</span>
+      </p>
+      <p v-if="form.local" class="muted small">
+        <code>127.0.0.1</code> is the computer the office runs on. If that is WSL, it is usually not the Windows around it.
+      </p>
+      <p class="muted small">
+        A server without an address is a program that an AI tool starts itself. The office can't start one.
+      </p>
     </template>
 
     <p v-if="taken" class="note tone-warn" role="alert">
@@ -138,7 +156,7 @@ async function save() {
       </GoogleSetup>
       <div v-else class="row"><span class="grow" /><slot /></div>
     </template>
-    <template v-else>
+    <template v-else-if="connection || own || service">
       <template v-if="service">
         <fieldset v-if="!connection && service.can_send" class="stack choice">
           <legend class="label">What its tools can do</legend>
@@ -180,11 +198,12 @@ async function save() {
         </button>
       </div>
     </template>
+    <div v-else class="row"><span class="grow" /><slot /></div>
   </component>
 </template>
 
 <style scoped>
-.keys-from { width: fit-content; max-width: 100%; flex-wrap: wrap; }
+.keys-from, .parts { width: fit-content; max-width: 100%; flex-wrap: wrap; }
 .small { font-size: 12px; }
 .choice { border: 0; margin: 0; padding: 0; min-width: 0; }
 .pick { flex-wrap: nowrap; cursor: pointer; }

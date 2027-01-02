@@ -19,6 +19,7 @@
 
 ### Added
 
+- **Your own MCP server is easier to add:** the form has two parts, *Ready-made* and *Your own MCP server*, and the help of `connection add` says the same. It helps with the address, and when a server can't be reached the error says what to look at, such as what `127.0.0.1` is in WSL ([the guide](docs/guides/connections.md#your-own-mcp-server)).
 - **Photos and files with what you type:** `--attach <file>` with a project, a small job, an answer, a message about a project and a change. Workers read them in `.ai-office/attachments/` and can't change them; save points and your git leave them out. The place a photo was taken is taken out. `ai-office attachment list` and `delete`. The web UI follows ([the guide](docs/guides/files.md)).
 - **Where a model comes from** shows with each position: as the CEO, your own choice, or kept from before.
 - **A choice per kind of notification:** all (a popup and a sound), popup, sound or none, each with a Test button, and `ai-office notifications set <kind> <choice>`. This takes the place of the switches for popup, sound and title; the count in the title is always on and counts everything that waits, also of a kind on none. Each kind keeps what it did; one that was on with popup and sound both off is now on none. `notifications test` takes a kind instead of a way, and `notifications on <kind>` gives a popup and a sound, where it gave a popup by default.
