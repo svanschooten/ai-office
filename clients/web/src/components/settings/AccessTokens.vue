@@ -77,7 +77,7 @@ const consequence = (t: Token) =>
     'It stops working at once, and its browsers are signed out.',
     ...(t.id === ownToken.value ? ['You are signed in with it here, so that includes you.'] : []),
     ...(t.bootstrap
-      ? ["The CLI on the office's own machine uses it: to get in again there, delete ~/.ai-office/credentials and restart the daemon."]
+      ? ["The CLI on the office's own machine uses it: to get in again there, delete the file credentials in the office's folder and restart the daemon."]
       : []),
   ].join(' ');
 </script>

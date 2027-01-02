@@ -109,7 +109,7 @@ it('warns before you revoke your own token, or that of the CLI', async () => {
   expect(api.deleteTokensById).toHaveBeenCalledWith('laptop');
   await flushPromises();
   const said = await ask('local');
-  expect(said).toContain('.ai-office/credentials');
+  expect(said).toContain('the file credentials');
   expect(said).not.toContain('includes you');
 });
 

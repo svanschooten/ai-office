@@ -243,7 +243,7 @@ async function reloadWorkers() {
       </template>
     </p>
     <p v-else-if="id === undefined" class="muted small">
-      Saved in <code>~/.ai-office/positions</code>; its <code>id</code> names it.
+      Saved in <code>positions</code> in the office's folder; its <code>id</code> names it.
     </p>
     <ul v-if="detail.data.value?.position.warnings.length" class="note tone-warn warnings">
       <li v-for="w in detail.data.value.position.warnings" :key="w">{{ w }}</li>

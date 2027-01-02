@@ -19,7 +19,7 @@ const tabs = [
         <h1>Settings</h1>
         <p class="sub">
           Backends, templates, tools, who may get in, and the office's settings and health. Settings are written to
-          the files in <code>~/.ai-office</code> and apply without stopping work.
+          the office's files and apply without stopping work.
         </p>
       </div>
     </div>
