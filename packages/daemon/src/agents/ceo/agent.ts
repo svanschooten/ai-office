@@ -1,4 +1,3 @@
-import { choiceOf } from '@svanschooten/ai-office-core/notifications';
 /**
  * CEO Agent for AI.Office
  *
@@ -8,6 +7,7 @@ import { choiceOf } from '@svanschooten/ai-office-core/notifications';
  * and `inbox`. How it answers is in `CeoRequests`.
  */
 
+import { choiceOf } from '@svanschooten/ai-office-core/notifications';
 import { newId } from '@svanschooten/ai-office-core/ids';
 import {
   ConflictError,

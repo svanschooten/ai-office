@@ -47,7 +47,7 @@ ai-office board show --json
 | `completed` | See "The result" below. |
 | `failed`, `cancelled` | It has ended. Say so, with what the inbox and `ai-office message list` tell about why. |
 
-It takes minutes to hours. Look when the user asks, or every few minutes if they want that. `ai-office office watch --json` prints what happens until it is stopped, so run it in the background. To be told themselves, the user can run `ai-office inbox --watch --notify`. How they are told of each kind is theirs to choose: `ai-office notifications`, and `notifications set <kind|all> all|popup|sound|none` when they ask.
+It takes minutes to hours. Look when the user asks, or every few minutes if they want that. `ai-office office watch --json` prints what happens until it is stopped, so run it in the background. To be told themselves, the user can run `ai-office inbox --watch --notify` (how: `ai-office notifications`).
 
 ## Questions for the user
 
