@@ -38,6 +38,7 @@ import type { PendingTeam } from '../office';
 import type { WorkerInstance } from '../worker/instance';
 import {
   FINAL_PROJECT_STATES,
+  requireFolder,
   type CeoContext,
   type HiringSteps,
 } from './context';
@@ -177,6 +178,7 @@ export class TeamHiring implements HiringService, HiringSteps {
       throw new NotFoundError('Project', pendingTeam.projectId);
     }
     this.ctx.requireAwayFromOffice(proposed);
+    requireFolder(proposed);
     const proposal = proposals.proposalOf(proposed, pendingTeam);
     // The versions the user saw, as they will be hired
     const pinned = new Map<string, Template | undefined>();
@@ -464,6 +466,7 @@ export class TeamHiring implements HiringService, HiringSteps {
       throw new InvalidTransition('project', project.status, 'staff');
     }
     this.ctx.requireAwayFromOffice(project);
+    requireFolder(project);
     const position = this.ctx.positions.require(
       request.positionId,
       project.rootDirectory

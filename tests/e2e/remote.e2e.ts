@@ -520,6 +520,18 @@ describe('the CLI against a remote office', () => {
     );
     expect(lacking.out).toContain('The office moves no files');
     await cli('project', 'move', elsewhere, done);
+    // What a link with a hidden name led to, as the office notes it
+    fs.mkdirSync(path.join(elsewhere, '.ai-office'), { recursive: true });
+    fs.writeFileSync(
+      path.join(elsewhere, '.ai-office', 'hidden.json'),
+      JSON.stringify([{ link: '.env', pattern: '.env', target: 'prod.txt' }])
+    );
+    expect(await cli('project', 'hidden', done)).toMatchObject([
+      { target: 'prod.txt' },
+    ]);
+    expect(
+      await cli('project', 'unhide', 'prod.txt', done, '--yes')
+    ).toEqual([]);
     await cli('project', 'cancel', done);
   });
 

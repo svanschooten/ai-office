@@ -386,7 +386,7 @@ describe('findProtectedPaths', () => {
       fs.rmSync(at('.env'));
       await expect(
         assertNotHiddenByLink(project, at('src/a.ts'), {})
-      ).rejects.toThrow('its entry in .ai-office/hidden.json');
+      ).rejects.toThrow('with ai-office project unhide');
     });
 
     it('is not blocked for good by code that makes many links', async () => {

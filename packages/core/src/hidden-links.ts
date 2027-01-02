@@ -73,6 +73,19 @@ export function rememberHiddenLinks(
     );
   }
   const list = [...all.values()];
+  save(root, list);
+  return list;
+}
+
+/** Take a file off the list. Gives what stays on it. */
+export function forgetHiddenLink(root: string, target: string): HiddenLink[] {
+  const known = hiddenLinks(root);
+  const list = known.filter(one => one.target !== target);
+  if (list.length < known.length) save(root, list);
+  return list;
+}
+
+function save(root: string, list: readonly HiddenLink[]): void {
   const file = path.join(root, FILE);
   // A name that no worker can take first
   const temporary = `${file}.${randomUUID()}.tmp`;
@@ -84,5 +97,4 @@ export function rememberHiddenLinks(
   } finally {
     fs.rmSync(temporary, { force: true });
   }
-  return list;
 }

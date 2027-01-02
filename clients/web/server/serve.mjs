@@ -29,9 +29,12 @@
  */
 import { createHash, randomUUID, X509Certificate } from 'node:crypto';
 import {
+  closeSync,
   createReadStream,
   existsSync,
+  fstatSync,
   mkdirSync,
+  openSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -43,6 +46,7 @@ import https from 'node:https';
 import { isIP } from 'node:net';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 import { connect as tlsConnect } from 'node:tls';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -362,25 +366,47 @@ function serveFile(req, res) {
   const file = path.resolve(root, `.${pathname}`);
   const inside = file === root || file.startsWith(root + path.sep);
   let target = path.join(root, 'index.html');
-  if (inside && existsSync(file) && statSync(file).isFile()) {
-    target = file;
-  } else if (path.extname(pathname) !== '') {
-    // A file that isn't there; any other path is the app's own
-    refuse(res, 404, 'Not found');
+  let descriptor;
+  let size;
+  // Files change under a running server, such as during an update
+  try {
+    if (inside && existsSync(file) && statSync(file).isFile()) {
+      target = file;
+    } else if (path.extname(pathname) !== '') {
+      // A file that isn't there; any other path is the app's own
+      refuse(res, 404, 'Not found');
+      return;
+    }
+    // Opened before the answer starts, so that it can still say what is wrong
+    descriptor = openSync(target, 'r');
+    size = fstatSync(descriptor).size;
+  } catch (error) {
+    if (descriptor !== undefined) closeSync(descriptor);
+    unreadable(error);
+    refuse(res, 500, 'This file could not be read; try again in a moment');
     return;
   }
   const hashed = target.startsWith(path.join(root, 'assets') + path.sep);
   res.writeHead(200, {
     ...PAGE_HEADERS,
     'content-type': TYPES[path.extname(target)] ?? 'application/octet-stream',
-    'content-length': statSync(target).size,
+    'content-length': size,
     'cache-control': hashed ? 'public, max-age=31536000, immutable' : 'no-cache',
   });
   if (req.method === 'HEAD') {
+    closeSync(descriptor);
     res.end();
     return;
   }
-  createReadStream(target).pipe(res);
+  // Failing half way cuts the connection: the browser must not take a part
+  // for the whole
+  const content = createReadStream(target, { fd: descriptor });
+  content.on('error', unreadable);
+  pipeline(content, res, () => {});
+}
+
+function unreadable(error) {
+  console.error(`Could not read a file of the web UI: ${error.message}`);
 }
 
 /**

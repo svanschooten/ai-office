@@ -744,6 +744,14 @@ export type FolderListing = {
   }>;
 };
 
+export type HiddenFiles = {
+  files: Array<{
+    link: string;
+    pattern: string;
+    target: string;
+  }>;
+};
+
 export type HistoryEntry = {
   seq: number;
   threadId: string;
@@ -2515,6 +2523,14 @@ export type PatchProjectsByIdBody = {
 export type PatchProjectsByIdResponse = Project;
 
 export type DeleteProjectsByIdResponse = Success;
+
+export type GetProjectsByIdHiddenResponse = HiddenFiles;
+
+export type DeleteProjectsByIdHiddenQuery = {
+  target: string;
+};
+
+export type DeleteProjectsByIdHiddenResponse = HiddenFiles;
 
 export type PutProjectsByIdBudgetBody = {
   tokens?: number | undefined;
@@ -4565,6 +4581,30 @@ export abstract class ApiClient extends ApiTransport {
       ...options,
       route: '/projects/{id}',
     });
+  }
+
+  /** The files of a project that stay hidden from its workers because a link with a hidden name, such as .env, led to them */
+  getProjectsByIdHidden(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdHiddenResponse> {
+    return this.request('GET', `/projects/${encodeURIComponent(id)}/hidden`, {
+      ...options,
+      route: '/projects/{id}/hidden',
+    });
+  }
+
+  /** Take a file off that list, so that the workers of the project may read and change it again. Gives what stays on it */
+  deleteProjectsByIdHidden(
+    id: string,
+    query: DeleteProjectsByIdHiddenQuery,
+    options: RequestOptions = {}
+  ): Promise<DeleteProjectsByIdHiddenResponse> {
+    return this.request(
+      'DELETE',
+      `/projects/${encodeURIComponent(id)}/hidden`,
+      { query, ...options, route: '/projects/{id}/hidden' }
+    );
   }
 
   /** Change what a project may spend */

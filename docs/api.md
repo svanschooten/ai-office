@@ -65,6 +65,8 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /projects/{id}` | A project | `read` |  |
 | `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, which models may get its text, or whether commits of its work have a sign-off | `approve` | `name?` `description?` `rootDirectory?` `acceptOfficeFiles?` `draftLessons?` `withoutMemory?` `textRule?` `withoutSignOff?` `maxCheckpoints?` |
 | `DELETE /projects/{id}` | Delete a project | `approve` |  |
+| `GET /projects/{id}/hidden` | The files of a project that stay hidden from its workers because a link with a hidden name, such as .env, led to them | `admin` |  |
+| `DELETE /projects/{id}/hidden` | Take a file off that list, so that the workers of the project may read and change it again. Gives what stays on it | `admin` | `?target` |
 | `PUT /projects/{id}/budget` | Change what a project may spend | `approve` | `tokens?` `cost?` `workerTokens?` |
 | `POST /projects/{id}/pause` | Pause a project | `approve` |  |
 | `POST /projects/{id}/cancel` | Call off a project for good: its workers leave, its files and history stay | `approve` |  |

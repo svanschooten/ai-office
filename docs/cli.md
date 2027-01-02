@@ -380,6 +380,10 @@ Commands:
                                   on
   move <folder> [id]              Say where a project's folder is, after you moved or
                                   copied it there yourself; pause the project first
+  hidden [id]                     The files that stay hidden from workers because a link
+                                  with a hidden name, such as .env, led to them
+  unhide <file> [id]              Let workers read and change such a file again; remove
+                                  the link to it first
   workers [id]                    Everyone who worked on a project, also who left
   team [id]                       Show the team proposed for a project, or the one it has
   plan [id]                       Show the plan of a project
@@ -659,6 +663,42 @@ Options:
 Examples:
   $ ai-office project move ~/code/new-place <id>
   $ ai-office project move . <id>
+```
+
+## ai-office project hidden
+
+```text
+Usage: ai-office project hidden [options] [id]
+
+The files that stay hidden from workers because a link with a hidden name, such as .env,
+led to them
+
+Arguments:
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project hidden
+```
+
+## ai-office project unhide
+
+```text
+Usage: ai-office project unhide [options] <file> [id]
+
+Let workers read and change such a file again; remove the link to it first
+
+Arguments:
+  file        The file, or the link, as `project hidden` names it
+  id          Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office project unhide config/prod.env <id>
 ```
 
 ## ai-office project workers

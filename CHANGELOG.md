@@ -4,10 +4,15 @@
 
 ### Added
 
+- **Show a hidden file again:** `ai-office project hidden` lists what stays hidden from workers because a link named such as `.env` led to it, and `ai-office project unhide` takes a file off after a yes. An admin can do the same on the project in the web UI and the building.
 - **A building that draws less:** the switch “Draw less” beside its view options lowers it from 60 to 15 frames per second and stops movement that is only for show, which leaves more of your computer for a local model. In a hidden tab the building draws nothing.
 
 ### Fixed
 
+- **A project whose folder is missing** no longer goes on: approving its team or plan and resuming it say that the folder isn't there and how to point to it. No new folder is made.
+- **The plan of a restore** also names the playbooks and message templates that differ from now, the workers who would get another version of their position, and how the facts the office remembers of you differ.
+- **The web UI's server** answers with an error when it can't read one of its files, such as during an update, and goes on.
+- **An empty id or name,** as from a variable that isn't set, gets a plain message.
 - **The top bar** no longer says “bootstrap”, the name of the office's own token. Tokens you named yourself still show there.
 - **Live updates** need at least version 8.23.2 of `ws`, which fixes two ways to stop a program that uses it. An office you installed since that version came out has it already.
 
