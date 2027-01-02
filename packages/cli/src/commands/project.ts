@@ -1,3 +1,4 @@
+import { withAttach, withAttached, type AttachOptions } from './attach';
 import { typedCheckpoint, WHEN } from './checkpoint';
 import { Command } from 'commander';
 import chalk from 'chalk';
@@ -115,10 +116,17 @@ function checkpointCount(value: string): number {
 
 async function submit(
   context: CommandContext,
+  attached: AttachOptions,
   body: Parameters<ApiClient['postProjects']>[0]
 ): Promise<Outcome> {
-  const created = await withOfficeFiles(context, body.rootDirectory, accepted =>
-    context.client.postProjects({ ...body, ...accepted })
+  const created = await withAttached(
+    context,
+    attached,
+    { for: 'project' },
+    files =>
+      withOfficeFiles(context, body.rootDirectory, accepted =>
+        context.client.postProjects({ ...body, ...accepted, files })
+      )
   );
   if (created === undefined) {
     return { data: { cancelled: true }, text: 'No project was created.' };
@@ -154,20 +162,17 @@ async function unhide(
   context.info(
     `${name} is hidden because ${printable(found.link)} led to it, and may hold keys. Workers of project ${projectId} can then read and change it, and what they read goes to their model.`
   );
-  return context.ifConfirmed(
-    `let the workers read ${name} again`,
-    async () => {
-      const rest = await context.client.deleteProjectsByIdHidden(projectId, {
-        target: found.target,
-      });
-      return {
-        data: rest.files,
-        text: chalk.green(
-          `${name} is off the list. If a link with a hidden name still leads to it, it stays hidden.`
-        ),
-      };
-    }
-  );
+  return context.ifConfirmed(`let the workers read ${name} again`, async () => {
+    const rest = await context.client.deleteProjectsByIdHidden(projectId, {
+      target: found.target,
+    });
+    return {
+      data: rest.files,
+      text: chalk.green(
+        `${name} is off the list. If a link with a hidden name still leads to it, it stays hidden.`
+      ),
+    };
+  });
 }
 
 /** Give a project the folder that its user moved or copied it to. */
@@ -411,7 +416,8 @@ export function registerProjectCommands(program: Command, run: Runner) {
         maxCheckpoints?: number;
         /** False to leave out what the office remembers. */
         memory: boolean;
-      } & OutsideOptions
+      } & OutsideOptions &
+        AttachOptions
     ) => {
       const checkpoints =
         options.checkpoint === false
@@ -445,7 +451,7 @@ export function registerProjectCommands(program: Command, run: Runner) {
           );
         }
       }
-      return submit(context, {
+      return submit(context, options, {
         description,
         name: options.name,
         rootDirectory,
@@ -461,7 +467,7 @@ export function registerProjectCommands(program: Command, run: Runner) {
     ['create', false],
     ['init', true],
   ] as const) {
-    withOutside(
+    const command = withOutside(
       project
         .command(name, { hidden })
         .description('Submit a new project, by default in the current folder')
@@ -486,7 +492,8 @@ export function registerProjectCommands(program: Command, run: Runner) {
           checkpointCount
         )
         .option('--no-memory', 'Leave out what the office remembers of you')
-    ).action(create);
+    );
+    withAttach(command).action(create);
   }
 
   project
@@ -746,43 +753,52 @@ export function registerProjectCommands(program: Command, run: Runner) {
       })
     );
 
-  project
+  const answering = project
     .command('answer')
     .description('Answer a question about a project, or change the answer')
     .argument('<number>', 'Which one, as `project questions` numbers them')
     .argument('[text]', 'The answer, or - to read it from stdin')
-    .argument('[id]', ID_ARGUMENT)
-    .action(
-      run.action(
-        async (
-          context: CommandContext,
-          number: string,
-          text: string | undefined,
-          id: string | undefined
-        ) => {
-          const projectId = await context.requireProject(id);
-          const asked = await numbered(context, projectId, number);
-          const data = await context.client.postProjectsByIdAnswers(projectId, {
-            question: asked.question,
-            answer: await context.text(text),
-          });
-          if (data.status === 'proposed') {
-            context.info(
-              'The project manager gets it once you approve the team. If it changes who is needed, have the project analyzed again first: ai-office project re-evaluate'
-            );
-          }
-          if (data.status === 'awaiting_plan_approval') {
-            context.info(
-              'The project manager is told, but leaves the plan you are asked to approve as it is. If your answer changes it, reject it: ai-office reject plan --reason "<what to change>"'
-            );
-          }
-          return {
-            data,
-            text: chalk.green(`Answered: ${asked.question}`),
-          };
+    .argument('[id]', ID_ARGUMENT);
+  withAttach(answering).action(
+    run.action(
+      async (
+        context: CommandContext,
+        number: string,
+        text: string | undefined,
+        id: string | undefined,
+        options: AttachOptions
+      ) => {
+        const projectId = await context.requireProject(id);
+        const asked = await numbered(context, projectId, number);
+        const answer = await context.text(text);
+        const data = await withAttached(
+          context,
+          options,
+          { for: 'answer', project: projectId },
+          files =>
+            context.client.postProjectsByIdAnswers(projectId, {
+              question: asked.question,
+              answer,
+              files,
+            })
+        );
+        if (data.status === 'proposed') {
+          context.info(
+            'The project manager gets it once you approve the team. If it changes who is needed, have the project analyzed again first: ai-office project re-evaluate'
+          );
         }
-      )
-    );
+        if (data.status === 'awaiting_plan_approval') {
+          context.info(
+            'The project manager is told, but leaves the plan you are asked to approve as it is. If your answer changes it, reject it: ai-office reject plan --reason "<what to change>"'
+          );
+        }
+        return {
+          data,
+          text: chalk.green(`Answered: ${asked.question}`),
+        };
+      }
+    )
+  );
 
   project
     .command('dismiss')

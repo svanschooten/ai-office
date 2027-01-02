@@ -1987,6 +1987,21 @@ export const HiddenFilesResource = z
   })
   .meta({ id: 'HiddenFiles' });
 
+/** A photo or file the user sent, or uploaded to send. */
+export const AttachmentResource = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    type: z.string(),
+    bytes: z.number(),
+    width: z.number().optional(),
+    height: z.number().optional(),
+    /** Where it is in the project's folder, once it was sent. */
+    path: z.string().optional(),
+    createdAt: z.string(),
+  })
+  .meta({ id: 'Attachment' });
+
 export const Success = z
   .object({ success: z.literal(true) })
   .meta({ id: 'Success' });

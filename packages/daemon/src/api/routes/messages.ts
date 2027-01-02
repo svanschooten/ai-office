@@ -6,6 +6,7 @@ import {
   OPEN_STATUSES,
   StoredMessage,
 } from '@svanschooten/ai-office-core/message';
+import { ValidationError } from '@svanschooten/ai-office-core/errors';
 import { PageQuery, pageOf, paginate, seqCursor, toPage } from '../pagination';
 import { Route, route } from '../route';
 import {
@@ -14,7 +15,15 @@ import {
   Success,
   ThreadResource,
 } from '../schemas/resources';
-import { IdParams, done, requireProject, hearUser } from './common';
+import {
+  IdParams,
+  done,
+  requireProject,
+  hearUser,
+  Files,
+  withFiles,
+  withNote,
+} from './common';
 import type { ApiDeps } from './deps';
 
 const MessageFilter = PageQuery.extend({
@@ -48,6 +57,8 @@ const SendBody = z.strictObject({
   projectId: z.string().optional(),
   replyTo: z.string().optional(),
   priority: z.number().int().min(0).max(100).optional(),
+  /** Uploaded photos and files, for a message about a project. */
+  files: Files,
 });
 
 /** The conversations in `messages`, oldest first. */
@@ -193,9 +204,16 @@ export function messageRoutes(deps: ApiDeps): Route[] {
         /** Sent to several, each gets its own copy in this thread. */
         threadId: z.string(),
       }),
-      handler: async ({ body }) => {
-        if (body.projectId !== undefined) {
-          requireProject(deps, body.projectId);
+      handler: async ({ body: { files, ...body }, principal }) => {
+        const project =
+          body.projectId === undefined
+            ? undefined
+            : requireProject(deps, body.projectId);
+        if (files !== undefined && files.length > 0 && project === undefined) {
+          throw new ValidationError(
+            'files',
+            'go with a message about a project only'
+          );
         }
         const bus = deps.messageBus;
         const id = newId();
@@ -206,13 +224,18 @@ export function messageRoutes(deps: ApiDeps): Route[] {
             ? await deps.messages.get(body.replyTo)
             : undefined;
         const threadId = replied?.threadId;
-        await bus.publish({
-          ...body,
-          threadId,
-          to: body.to as Address,
-          id,
-          from: 'user',
-          createdAt: new Date().toISOString(),
+        await withFiles(deps, principal, files, async attach => {
+          await bus.publish({
+            ...body,
+            markdown: (await withNote(body.markdown, attach, project!))!,
+            // So that the CEO is shown the files of this message
+            ...(attach === undefined ? {} : { metadata: { files } }),
+            threadId,
+            to: body.to as Address,
+            id,
+            from: 'user',
+            createdAt: new Date().toISOString(),
+          });
         });
         return { id, threadId: threadId ?? body.replyTo ?? id };
       },
@@ -254,11 +277,24 @@ export function messageRoutes(deps: ApiDeps): Route[] {
       access: 'interact',
       forProjects: ({ params }) => projectOfItem(params.id),
       params: IdParams,
-      body: z.strictObject({ response: z.string().min(1) }),
+      body: z.strictObject({ response: z.string().min(1), files: Files }),
       response: Success,
       handler: async ({ params, body, principal }) => {
         const projectId = await projectOfItem(params.id);
-        await ceo.inbox.respondToInbox(params.id, body.response);
+        await withFiles(deps, principal, body.files, async attach => {
+          if (attach !== undefined && projectId === undefined) {
+            throw new ValidationError(
+              'files',
+              'go with an answer about a project only'
+            );
+          }
+          const project =
+            attach === undefined ? undefined : requireProject(deps, projectId!);
+          await ceo.inbox.respondToInbox(
+            params.id,
+            (await withNote(body.response, attach, project!))!
+          );
+        });
         await hearUser(deps, principal, projectId, body.response);
         return done;
       },

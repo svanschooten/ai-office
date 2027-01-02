@@ -59,10 +59,14 @@ export const EXAMPLES: Record<string, readonly string[]> = {
   job: ['ai-office job start "Summarize the PDF files in this folder"'],
   'job start': [
     'ai-office job start "Summarize the PDF files in this folder"',
+    'ai-office job start "Type over this receipt" --attach receipt.jpg',
     'ai-office job start "Fix the broken links in the docs" --dir ~/code/shop --position coder --cost 0.50',
     'ai-office job start "Sum up the issues of this week" --connection github --no-web',
   ],
   'job list': ['ai-office job list'],
+  attachment: ['ai-office attachment list <project>'],
+  'attachment list': ['ai-office attachment list <project>'],
+  'attachment delete': ['ai-office attachment delete <file id> <project>'],
   'job continue': [
     'ai-office job continue <id> "Use the file from last month"',
     'ai-office job continue <id> --cost 0.50',

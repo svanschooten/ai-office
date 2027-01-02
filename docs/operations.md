@@ -319,6 +319,10 @@ A small job or a project at set times, with a limit for each run. [The guide](gu
 
 Moments when the work waits until you have looked. [The guide](guides/checkpoints.md).
 
+## Photos and files
+
+Send them along with what you type, and delete them. [The guide](guides/files.md).
+
 ## Accept a result, or ask for a change
 
 What you do with a completed project. [The guide](guides/results.md#accept-a-result-or-ask-for-a-change).

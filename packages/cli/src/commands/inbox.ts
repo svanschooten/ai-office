@@ -1,3 +1,4 @@
+import { withAttach, withAttached, type AttachOptions } from './attach';
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { allPages } from '../api/client';
@@ -147,19 +148,34 @@ export function registerInboxCommands(program: Command, run: Runner) {
       })
     );
 
-  inbox
+  const replying = inbox
     .command('reply')
     .description('Answer an item')
     .argument('<id>', 'Inbox item ID')
-    .argument('[text]', 'Your answer; - to read it from stdin')
-    .action(
-      run.action(async (context: CommandContext, id: string, text?: string) => {
-        const data = await context.client.postInboxByIdRespond(id, {
-          response: await context.text(text),
-        });
+    .argument('[text]', 'Your answer; - to read it from stdin');
+  withAttach(replying).action(
+    run.action(
+      async (
+        context: CommandContext,
+        id: string,
+        text: string | undefined,
+        options: AttachOptions
+      ) => {
+        const response = await context.text(text);
+        const project =
+          options.attach === undefined
+            ? undefined
+            : (await context.client.getInboxById(id)).projectId;
+        const data = await withAttached(
+          context,
+          options,
+          { for: 'answer', project },
+          files => context.client.postInboxByIdRespond(id, { response, files })
+        );
         return { data, text: chalk.green('Reply sent.') };
-      })
-    );
+      }
+    )
+  );
 
   inbox
     .command('dismiss')

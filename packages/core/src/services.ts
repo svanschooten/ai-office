@@ -19,6 +19,11 @@ export interface SubmitProjectParams extends OutsideChoice {
   rootDirectory: string;
   /** The user has seen which office files the folder already holds. */
   acceptOfficeFiles?: boolean | undefined;
+  /**
+   * Puts the files sent along into the project's folder, and returns what to
+   * tell of them after the description.
+   */
+  attach?: ((id: ProjectId, root: string) => Promise<string>) | undefined;
   /** Where the user wants to look; the office's default when unset. */
   checkpoints?: readonly NewCheckpoint[] | undefined;
   /** The most its plan may propose; the office's setting when unset. */

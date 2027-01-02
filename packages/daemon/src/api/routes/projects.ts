@@ -44,6 +44,9 @@ import {
   requireProject,
   safeRoot,
   hearUser,
+  Files,
+  withFiles,
+  withNote,
 } from './common';
 import { NewCheckpointBody } from './checkpoints';
 import { outside } from './grants';
@@ -70,6 +73,8 @@ const SubmitBody = z.strictObject({
   ...outside,
   /** Leave out what the office remembers of you. */
   withoutMemory: z.boolean().optional(),
+  /** Uploaded photos and files to send with it. */
+  files: Files,
 });
 
 const ProjectPatchBody = z.strictObject({
@@ -101,6 +106,7 @@ const ChangeBody = z.strictObject({
       cost: z.number().positive().optional(),
     })
     .optional(),
+  files: Files,
 });
 
 const ApproveBody = z.strictObject({ budget: BudgetBody.optional() });
@@ -124,6 +130,7 @@ const AnswerBody = z.strictObject({
   /** The question or ambiguity, as the project has it. */
   question: z.string().min(1),
   answer: z.string().trim().min(1),
+  files: Files,
 });
 
 /** A small job has no document, but its folder may hold a project's. */
@@ -220,19 +227,22 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       body: SubmitBody,
       status: 201,
       response: z.object({ projectId: z.string(), projectUrl: z.string() }),
-      handler: ({ body }) =>
-        ceo.projects.submitProject({
-          description: body.description,
-          name: body.name,
-          rootDirectory: safeRoot(deps, body.rootDirectory),
-          acceptOfficeFiles: body.acceptOfficeFiles,
-          checkpoints: body.checkpoints,
-          maxCheckpoints: body.maxCheckpoints,
-          connections: body.connections,
-          web: body.web,
-          withoutMemory: body.withoutMemory,
-          textRule: body.textRule,
-        }),
+      handler: ({ body, principal }) =>
+        withFiles(deps, principal, body.files, attach =>
+          ceo.projects.submitProject({
+            description: body.description,
+            name: body.name,
+            rootDirectory: safeRoot(deps, body.rootDirectory),
+            acceptOfficeFiles: body.acceptOfficeFiles,
+            checkpoints: body.checkpoints,
+            maxCheckpoints: body.maxCheckpoints,
+            connections: body.connections,
+            web: body.web,
+            withoutMemory: body.withoutMemory,
+            textRule: body.textRule,
+            attach,
+          })
+        ),
     }),
     route({
       method: 'get',
@@ -429,9 +439,19 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       response: ChangeAskedResource,
       version: project,
       handler: async ({ params, body, principal }) => {
-        requireProject(deps, params.id);
+        const found = requireProject(deps, params.id);
         const { change, more } = body;
-        const asked = await ceo.projects.askForChange(params.id, change, more);
+        const asked = await withFiles(
+          deps,
+          principal,
+          body.files,
+          async attach =>
+            ceo.projects.askForChange(
+              params.id,
+              (await withNote(change, attach, found))!,
+              more
+            )
+        );
         await hearUser(deps, principal, params.id, change);
         return asked;
       },
@@ -508,11 +528,17 @@ export function projectRoutes(deps: ApiDeps): Route[] {
       body: AnswerBody,
       response: AnswersResource,
       handler: async ({ params, body, principal }) => {
-        requireProject(deps, params.id);
-        const answered = await ceo.projects.answerQuestion(
-          params.id,
-          body.question,
-          body.answer
+        const found = requireProject(deps, params.id);
+        const answered = await withFiles(
+          deps,
+          principal,
+          body.files,
+          async attach =>
+            ceo.projects.answerQuestion(
+              params.id,
+              body.question,
+              (await withNote(body.answer, attach, found))!
+            )
         );
         await hearUser(deps, principal, params.id, body.answer);
         return answersOf(answered);

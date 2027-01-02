@@ -16,6 +16,10 @@ import {
 
 const API = '/api/v1';
 
+/** A body that is sent as it is. */
+const isFile = (body: unknown): body is Uint8Array<ArrayBuffer> | Blob =>
+  body instanceof Uint8Array || body instanceof Blob;
+
 /** How long a request may take unless it says otherwise. */
 const DEFAULT_TIMEOUT_MS = 60_000;
 
@@ -26,7 +30,7 @@ const SILENCE_MS = 45_000;
 export interface FetchInit {
   method: string;
   headers: Record<string, string>;
-  body?: string;
+  body?: string | Uint8Array<ArrayBuffer> | Blob;
   redirect: 'error';
   signal: AbortSignal;
 }
@@ -203,11 +207,19 @@ export class FetchApiClient extends ApiClient {
         headers: {
           // Without it `/events` would answer with its endless stream
           accept: 'application/json',
-          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...(body === undefined
+            ? {}
+            : {
+                'content-type': isFile(body)
+                  ? 'application/octet-stream'
+                  : 'application/json',
+              }),
           ...connection.headers,
           ...(ifMatch === undefined ? {} : { 'if-match': ifMatch }),
         },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...(body === undefined
+          ? {}
+          : { body: isFile(body) ? body : JSON.stringify(body) }),
         // A redirect would take the token somewhere else
         redirect: 'error',
         signal: limit,

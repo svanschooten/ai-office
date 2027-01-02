@@ -3,6 +3,7 @@
  * CEO's running state, and the queue that team changes take one at a time.
  * The CEO creates one and hands it to each of its services.
  */
+import type { Attachments } from '../../runtime/attachments';
 import { statSync } from 'node:fs';
 import { UnprocessableError } from '@svanschooten/ai-office-core/errors';
 import {
@@ -152,6 +153,8 @@ export interface CeoContextDeps {
   messageTemplates: MessageRenderer;
   scheduler: Scheduler;
   /** What projects can have from outside (ADR-033). */
+  /** Photos and files the user sends; unset for an office without. */
+  attachments?: Attachments | undefined;
   connections?: ConnectionGiver | undefined;
   /** The office's own folders, which no project may reach. */
   deniedRoots: readonly string[];
@@ -188,6 +191,7 @@ export class CeoContext {
   readonly messageTemplates: MessageRenderer;
   readonly scheduler: Scheduler;
   readonly connections: ConnectionGiver | undefined;
+  readonly attachments: Attachments | undefined;
   private readonly deniedRoots: readonly string[];
   readonly board: TaskBoardService;
   readonly savePoints: SavePoints | undefined;
@@ -228,6 +232,7 @@ export class CeoContext {
     this.events = deps.events;
     this.messageTemplates = deps.messageTemplates;
     this.scheduler = deps.scheduler;
+    this.attachments = deps.attachments;
     this.connections = deps.connections;
     this.deniedRoots = deps.deniedRoots;
     this.board = deps.board;

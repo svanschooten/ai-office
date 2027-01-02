@@ -7,6 +7,10 @@
  * and `inbox`. How it answers is in `CeoRequests`.
  */
 
+import { JOB_TEMPLATE_ID } from '@svanschooten/ai-office-core/roles';
+import { Attachments, type ForModel } from '../../runtime/attachments';
+import { warningsFor, type SentWith, type Viewer } from './file-warnings';
+import type { Attachment } from '@svanschooten/ai-office-core/attachments';
 import { choiceOf } from '@svanschooten/ai-office-core/notifications';
 import { newId } from '@svanschooten/ai-office-core/ids';
 import {
@@ -135,6 +139,8 @@ export interface CEODeps {
   scheduler?: Scheduler | undefined;
   /** Where the save points of projects are kept; none are made without. */
   savePointsDir?: string | undefined;
+  /** Where uploaded files wait to be sent; without it, none are taken. */
+  uploadsDir?: string | undefined;
   /** The office's own folders, which no project may reach. */
   deniedRoots?: readonly string[] | undefined;
 }
@@ -167,6 +173,8 @@ export class CEOWorker extends BaseAgent {
   /** The projects' task boards. */
   readonly board: TaskBoardService;
   readonly savePoints: SavePoints | undefined;
+  /** The photos and files the user sends. */
+  readonly attachments: Attachments | undefined;
   readonly checkpoints: ProjectCheckpoints;
   private messageBus: MessageBus;
   private messageHandler = this.handleIncomingMessage.bind(this);
@@ -234,6 +242,13 @@ export class CEOWorker extends BaseAgent {
               this.tellOfIgnored(projectId, changed, point),
           });
     const { savePoints } = this;
+    this.attachments =
+      deps.uploadsDir === undefined
+        ? undefined
+        : new Attachments(
+            deps.office.getDatabase().attachments,
+            deps.uploadsDir
+          );
     this.git = new OwnGit({
       database: deps.office.getDatabase(),
       events: deps.events,
@@ -321,6 +336,7 @@ export class CEOWorker extends BaseAgent {
       messageTemplates,
       scheduler,
       connections: deps.connections,
+      attachments: this.attachments,
       deniedRoots: deps.deniedRoots ?? [],
       board: this.board,
       savePoints: this.savePoints,
@@ -355,7 +371,8 @@ export class CEOWorker extends BaseAgent {
       this.beforeStep,
       () => deps.globalConfig.max_workers_per_team,
       project => this.memory.briefFor(project),
-      id => this.jobs.mayPropose(id)
+      id => this.jobs.mayPropose(id),
+      id => this.filesFor(id)
     );
     this.projects = new ProjectLifecycle(this.context, this.projectManager);
     this.jobs = new SmallJobs(this.context, this.projects);
@@ -378,6 +395,7 @@ export class CEOWorker extends BaseAgent {
       callModel: (call, options) => this.callModel(call, options),
       mayAnswer: id => this.context.ceoMayRead(id),
       beforeStep: this.beforeStep,
+      files: (id, ids) => this.filesFor(id, ids),
     });
     this.context.projects = this.projects;
     this.context.hiring = this.hiring;
@@ -834,6 +852,67 @@ export class CEOWorker extends BaseAgent {
     this.moveModel({ backend, id: model });
     this.config = { ...this.config, backend, model };
     this.context.config = this.config;
+  }
+
+  /** Whether the CEO's model, as it is now, can see images. */
+  private ceoSees(): boolean {
+    const { backend, model } = this.config;
+    return this.context.models(backend, model).seesImages === true;
+  }
+
+  /** What the CEO is given of the files sent to a project. */
+  private async filesFor(
+    projectId: ProjectId,
+    ids?: readonly string[]
+  ): Promise<ForModel> {
+    const found = await this.attachments?.forModel(
+      projectId,
+      this.ceoSees(),
+      ids
+    );
+    return found ?? { text: '', images: [] };
+  }
+
+  /** What to know of an uploaded file before it is sent. */
+  async fileWarnings(file: Attachment, sent: SentWith): Promise<string[]> {
+    const viewers: Viewer[] = [];
+    const add = (who: string, backend: string, model: string) => {
+      try {
+        const { seesImages } = this.context.models(backend, model);
+        viewers.push({
+          who,
+          model: `${model} on ${backend}`,
+          sees: seesImages === true,
+        });
+      } catch {
+        // Its backend is gone, which the send says
+      }
+    };
+    if (sent.for === 'project' || sent.for === 'message') {
+      add('The CEO', this.config.backend, this.config.model);
+    }
+    const project =
+      sent.project === undefined
+        ? undefined
+        : this.office.getProject(sent.project);
+    if (sent.for === 'job' && project === undefined) {
+      const id = sent.position ?? JOB_TEMPLATE_ID;
+      // Without a position of that id, the send says so
+      const position = this.positions.find(id)?.config;
+      if (position !== undefined) {
+        const { backend, model } = this.context.modelFor(position);
+        add('The worker', backend, model);
+      }
+    } else if (project !== undefined) {
+      const { workers } = this.office.getDatabase();
+      for (const worker of await workers.listActive()) {
+        const { config } = worker;
+        if ((worker.currentProject ?? config.current_project) === project.id) {
+          add(config.name, config.backend, config.model);
+        }
+      }
+    }
+    return warningsFor(file, viewers);
   }
 
   /**

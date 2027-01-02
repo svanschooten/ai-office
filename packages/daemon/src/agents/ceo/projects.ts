@@ -111,11 +111,15 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
 
     const projectId = newId();
     const now = new Date().toISOString();
+    const note = await params.attach?.(projectId, params.rootDirectory);
     const project: Project = {
       id: projectId,
       name: params.name,
       namedByUser: nonEmpty(params.name) !== undefined,
-      description: params.description,
+      description:
+        note === undefined
+          ? params.description
+          : `${params.description}\n\n${note}`,
       rootDirectory: params.rootDirectory,
       status: 'analyzing',
       maxCheckpoints: params.maxCheckpoints,
@@ -1207,6 +1211,7 @@ export class ProjectLifecycle implements ProjectService, ProjectSteps {
     this.ctx.leaving.add(id);
     try {
       await this.endWorkers(id);
+      await this.ctx.attachments?.forgetProject(id);
       // Also removes the project's analysis and team proposals
       await this.ctx.office.deleteProject(id);
       await this.resolveOfficeNotice(id);

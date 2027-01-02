@@ -77,6 +77,7 @@ Commands:
   task                Look at a project's tasks (--project, or this folder's)
   file                See a project's files, also of an office on another machine
                       (--project, or this folder's)
+  attachment          The photos and files you sent to a project, with --attach
   save-point          See what changed in a project's files, and go back (--project, or
                       this folder's)
   checkpoint          Say where you want to look before the work goes on, and answer
@@ -358,44 +359,50 @@ Usage: ai-office project [options] [command]
 Manage projects
 
 Options:
-  -h, --help                      display help for command
+  -h, --help                             display help for command
 
 Commands:
-  create [options] <description>  Submit a new project, by default in the current folder
-  status [id]                     Show the status of a project
-  list                            List all projects
-  results [options]               Compare completed projects by time, cost, tokens and
-                                  models
-  show [id]                       Show a project in full, with what it has spent
-  pause [id]                      Pause a project
-  resume [options] [id]           Resume a paused project
-  re-evaluate [id]                Ask the CEO to analyse the project again
-  cancel [id]                     Call off a project for good: work stops, workers leave,
-                                  files and history stay
-  accept [id]                     Accept the result of a completed project
-  archive [id]                    Archive a project that has ended: workers are
-                                  terminated, history kept
-  delete [id]                     Delete a project
-  change [options] <change> [id]  Ask for a change in a completed project, which then goes
-                                  on
-  move <folder> [id]              Say where a project's folder is, after you moved or
-                                  copied it there yourself; pause the project first
-  hidden [id]                     The files that stay hidden from workers because a link
-                                  with a hidden name, such as .env, led to them
-  unhide <file> [id]              Let workers read and change such a file again; remove
-                                  the link to it first
-  workers [id]                    Everyone who worked on a project, also who left
-  team [id]                       Show the team proposed for a project, or the one it has
-  plan [id]                       Show the plan of a project
-  questions [id]                  Show what the CEO asks or finds unclear about a project,
-                                  and your answers
-  answer <number> [text] [id]     Answer a question about a project, or change the answer
-  dismiss <number> [id]           Leave something the CEO finds unclear to the team
-  checkpoints <number> [id]       Say how many checkpoints its plan may propose
-  lessons <choice> [id]           Say whether lessons are drafted from its reviews
-  memory <choice> [id]            Say whether it gets what the office remembers of you
-  text [options] <where> [id]     Say which models may get its text
-  budget [options] [id]           Change what a project may spend
+  create [options] <description>         Submit a new project, by default in the current
+                                         folder
+  status [id]                            Show the status of a project
+  list                                   List all projects
+  results [options]                      Compare completed projects by time, cost, tokens
+                                         and models
+  show [id]                              Show a project in full, with what it has spent
+  pause [id]                             Pause a project
+  resume [options] [id]                  Resume a paused project
+  re-evaluate [id]                       Ask the CEO to analyse the project again
+  cancel [id]                            Call off a project for good: work stops, workers
+                                         leave, files and history stay
+  accept [id]                            Accept the result of a completed project
+  archive [id]                           Archive a project that has ended: workers are
+                                         terminated, history kept
+  delete [id]                            Delete a project
+  change [options] <change> [id]         Ask for a change in a completed project, which
+                                         then goes on
+  move <folder> [id]                     Say where a project's folder is, after you moved
+                                         or copied it there yourself; pause the project
+                                         first
+  hidden [id]                            The files that stay hidden from workers because a
+                                         link with a hidden name, such as .env, led to
+                                         them
+  unhide <file> [id]                     Let workers read and change such a file again;
+                                         remove the link to it first
+  workers [id]                           Everyone who worked on a project, also who left
+  team [id]                              Show the team proposed for a project, or the one
+                                         it has
+  plan [id]                              Show the plan of a project
+  questions [id]                         Show what the CEO asks or finds unclear about a
+                                         project, and your answers
+  answer [options] <number> [text] [id]  Answer a question about a project, or change the
+                                         answer
+  dismiss <number> [id]                  Leave something the CEO finds unclear to the team
+  checkpoints <number> [id]              Say how many checkpoints its plan may propose
+  lessons <choice> [id]                  Say whether lessons are drafted from its reviews
+  memory <choice> [id]                   Say whether it gets what the office remembers of
+                                         you
+  text [options] <where> [id]            Say which models may get its text
+  budget [options] [id]                  Change what a project may spend
 
 Examples:
   $ ai-office project list
@@ -430,6 +437,8 @@ Options:
   --text <where>              Which models may get its text: anywhere, private (local ones
                               and those marked private) or local. Default: the office's
                               setting
+  --attach <file>             Send a photo (PNG, JPEG, GIF, WebP) or a text file along;
+                              more than once for more
   -h, --help                  display help for command
 
 Examples:
@@ -778,12 +787,14 @@ Usage: ai-office project answer [options] <number> [text] [id]
 Answer a question about a project, or change the answer
 
 Arguments:
-  number      Which one, as `project questions` numbers them
-  text        The answer, or - to read it from stdin
-  id          Project ID (default: --project or the current folder)
+  number           Which one, as `project questions` numbers them
+  text             The answer, or - to read it from stdin
+  id               Project ID (default: --project or the current folder)
 
 Options:
-  -h, --help  display help for command
+  --attach <file>  Send a photo (PNG, JPEG, GIF, WebP) or a text file along; more than
+                   once for more
+  -h, --help       display help for command
 
 Examples:
   $ ai-office project answer 1 "English and Dutch"
@@ -954,10 +965,13 @@ Options:
                        those marked private) or local. Default: the office's setting
   --tokens <number>    Tokens it may use (default: budgets.job of the settings)
   --cost <dollars>     What it may cost (default: budgets.job of the settings)
+  --attach <file>      Send a photo (PNG, JPEG, GIF, WebP) or a text file along; more than
+                       once for more
   -h, --help           display help for command
 
 Examples:
   $ ai-office job start "Summarize the PDF files in this folder"
+  $ ai-office job start "Type over this receipt" --attach receipt.jpg
   $ ai-office job start "Fix the broken links in the docs" --dir ~/code/shop --position coder --cost 0.50
   $ ai-office job start "Sum up the issues of this week" --connection github --no-web
 ```
@@ -990,6 +1004,8 @@ Arguments:
 Options:
   --tokens <number>  Tokens it may use on top of what it did
   --cost <dollars>   What it may cost on top of what it did
+  --attach <file>    Send a photo (PNG, JPEG, GIF, WebP) or a text file along; more than
+                     once for more
   -h, --help         display help for command
 
 Examples:
@@ -1657,13 +1673,13 @@ Usage: ai-office message [options] [command]
 Write to agents and read what was said
 
 Options:
-  -h, --help                  display help for command
+  -h, --help                   display help for command
 
 Commands:
-  send [options] <to> [text]  Send a message as you (--project to keep it in one project)
-  list [options]              List messages, oldest first (--project for one project)
-  show <id>                   Show a message
-  reply <id> [text]           Answer a message, in its thread
+  send [options] <to> [text]   Send a message as you (--project to keep it in one project)
+  list [options]               List messages, oldest first (--project for one project)
+  show <id>                    Show a message
+  reply [options] <id> [text]  Answer a message, in its thread
 
 Examples:
   $ ai-office message send ceo "How far are we?"
@@ -1685,6 +1701,8 @@ Options:
   -s, --subject <text>  Default: the start of the message
   --intent <intent>     inform, request, delegate, response. Default: request to the CEO,
                         which ignores an inform; inform to others
+  --attach <file>       Send a photo (PNG, JPEG, GIF, WebP) or a text file along; more
+                        than once for more
   -h, --help            display help for command
 
 Examples:
@@ -1730,11 +1748,13 @@ Usage: ai-office message reply [options] <id> [text]
 Answer a message, in its thread
 
 Arguments:
-  id          Message ID
-  text        The answer; - to read it from stdin
+  id               Message ID
+  text             The answer; - to read it from stdin
 
 Options:
-  -h, --help  display help for command
+  --attach <file>  Send a photo (PNG, JPEG, GIF, WebP) or a text file along; more than
+                   once for more
+  -h, --help       display help for command
 
 Examples:
   $ ai-office message reply <id> "Yes, go ahead"
@@ -1748,16 +1768,17 @@ Usage: ai-office inbox [options] [command]
 Manage your inbox
 
 Options:
-  -w, --watch        Show what waits, then each new item as it arrives, until Ctrl+C
-  --notify           Also tell you while you look elsewhere, as set with `ai-office
-                     notifications`; goes on watching until Ctrl+C
-  -h, --help         display help for command
+  -w, --watch                  Show what waits, then each new item as it arrives, until
+                               Ctrl+C
+  --notify                     Also tell you while you look elsewhere, as set with
+                               `ai-office notifications`; goes on watching until Ctrl+C
+  -h, --help                   display help for command
 
 Commands:
-  list [options]     List all items in your inbox
-  show <id>          Show full details of an inbox item
-  reply <id> [text]  Answer an item
-  dismiss <id>       Dismiss an inbox item
+  list [options]               List all items in your inbox
+  show <id>                    Show full details of an inbox item
+  reply [options] <id> [text]  Answer an item
+  dismiss <id>                 Dismiss an inbox item
 
 Examples:
   $ ai-office inbox
@@ -1807,11 +1828,13 @@ Usage: ai-office inbox reply [options] <id> [text]
 Answer an item
 
 Arguments:
-  id          Inbox item ID
-  text        Your answer; - to read it from stdin
+  id               Inbox item ID
+  text             Your answer; - to read it from stdin
 
 Options:
-  -h, --help  display help for command
+  --attach <file>  Send a photo (PNG, JPEG, GIF, WebP) or a text file along; more than
+                   once for more
+  -h, --help       display help for command
 
 Examples:
   $ ai-office inbox reply <id> "Postgres"
@@ -2253,6 +2276,59 @@ Options:
 Examples:
   $ ai-office file editors
   $ ai-office file editors --use vscode
+```
+
+## ai-office attachment
+
+```text
+Usage: ai-office attachment [options] [command]
+
+The photos and files you sent to a project, with --attach
+
+Options:
+  -h, --help             display help for command
+
+Commands:
+  list [project]         List them
+  delete <id> [project]  Delete one from the project's folder
+
+Examples:
+  $ ai-office attachment list <project>
+```
+
+## ai-office attachment list
+
+```text
+Usage: ai-office attachment list [options] [project]
+
+List them
+
+Arguments:
+  project     Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office attachment list <project>
+```
+
+## ai-office attachment delete
+
+```text
+Usage: ai-office attachment delete [options] <id> [project]
+
+Delete one from the project's folder
+
+Arguments:
+  id          ID of the file: see ai-office attachment list
+  project     Project ID (default: --project or the current folder)
+
+Options:
+  -h, --help  display help for command
+
+Examples:
+  $ ai-office attachment delete <file id> <project>
 ```
 
 ## ai-office save-point

@@ -1,3 +1,4 @@
+import { withAttach, withAttached, type AttachOptions } from './attach';
 import { Command } from 'commander';
 import chalk from 'chalk';
 import { allPages, Message, PostMessagesBody } from '../api/client';
@@ -41,8 +42,23 @@ function messageLines(m: Message): string[] {
   ];
 }
 
-async function send(context: CommandContext, body: PostMessagesBody) {
-  const data = await context.client.postMessages(body);
+async function send(
+  context: CommandContext,
+  attached: AttachOptions,
+  body: PostMessagesBody
+) {
+  const { projectId } = body;
+  if (attached.attach !== undefined && projectId === undefined) {
+    throw new UsageError(
+      '--attach goes with a message about a project: give --project'
+    );
+  }
+  const data = await withAttached(
+    context,
+    attached,
+    { for: 'message', project: projectId },
+    files => context.client.postMessages({ ...body, files })
+  );
   return { data, text: chalk.green(`Message sent: ${data.id}`) };
 }
 
@@ -51,7 +67,7 @@ export function registerMessageCommands(program: Command, run: Runner) {
     .command('message')
     .description('Write to agents and read what was said');
 
-  message
+  const sending = message
     .command('send')
     .description('Send a message as you (--project to keep it in one project)')
     .argument('<to>', TO)
@@ -60,31 +76,31 @@ export function registerMessageCommands(program: Command, run: Runner) {
     .option(
       '--intent <intent>',
       `${INTENTS.join(', ')}. Default: ${TO_CEO} to the CEO, which ignores an inform; inform to others`
-    )
-    .action(
-      run.action(
-        async (
-          context: CommandContext,
-          to: string,
-          text: string | undefined,
-          options: { subject?: string; intent?: string }
-        ) => {
-          if (!RECIPIENT.test(to)) {
-            throw new UsageError(`Write to ${TO}`);
-          }
-          const intent =
-            intentOf(options.intent) ?? (to === 'ceo' ? TO_CEO : undefined);
-          const markdown = await context.text(text);
-          return send(context, {
-            to,
-            markdown,
-            subject: options.subject ?? excerpt(markdown, 60),
-            intent,
-            projectId: context.options.project,
-          });
-        }
-      )
     );
+  withAttach(sending).action(
+    run.action(
+      async (
+        context: CommandContext,
+        to: string,
+        text: string | undefined,
+        options: { subject?: string; intent?: string } & AttachOptions
+      ) => {
+        if (!RECIPIENT.test(to)) {
+          throw new UsageError(`Write to ${TO}`);
+        }
+        const intent =
+          intentOf(options.intent) ?? (to === 'ceo' ? TO_CEO : undefined);
+        const markdown = await context.text(text);
+        return send(context, options, {
+          to,
+          markdown,
+          subject: options.subject ?? excerpt(markdown, 60),
+          intent,
+          projectId: context.options.project,
+        });
+      }
+    )
+  );
 
   message
     .command('list')
@@ -135,20 +151,26 @@ export function registerMessageCommands(program: Command, run: Runner) {
       })
     );
 
-  message
+  const replying = message
     .command('reply')
     .description('Answer a message, in its thread')
     .argument('<id>', 'Message ID')
-    .argument('[text]', 'The answer; - to read it from stdin')
-    .action(
-      run.action(async (context: CommandContext, id: string, text?: string) => {
+    .argument('[text]', 'The answer; - to read it from stdin');
+  withAttach(replying).action(
+    run.action(
+      async (
+        context: CommandContext,
+        id: string,
+        text: string | undefined,
+        options: AttachOptions
+      ) => {
         const found = await context.client.getMessagesById(id);
         // Replying to your own message follows it up
         const to = found.from === 'user' ? found.to : found.from;
         if (!RECIPIENT.test(to)) {
           throw new ConflictError(`${to} can't be written to`);
         }
-        return send(context, {
+        return send(context, options, {
           to,
           markdown: await context.text(text),
           subject: replySubject(found.subject),
@@ -156,6 +178,7 @@ export function registerMessageCommands(program: Command, run: Runner) {
           replyTo: found.id,
           projectId: found.projectId,
         });
-      })
-    );
+      }
+    )
+  );
 }

@@ -1,3 +1,4 @@
+import { withAttach, withAttached, type AttachOptions } from './attach';
 import { Command } from 'commander';
 import chalk from 'chalk';
 import type { Outcome, Runner } from '../action';
@@ -15,7 +16,7 @@ interface Limits {
   cost?: number;
 }
 
-interface StartOptions extends Limits, OutsideOptions {
+interface StartOptions extends Limits, OutsideOptions, AttachOptions {
   name?: string;
   dir?: string;
   position?: string;
@@ -45,6 +46,7 @@ async function start(
     connection,
     web,
     text,
+    attach,
     ...limits
   }: StartOptions
 ): Promise<Outcome> {
@@ -61,8 +63,14 @@ async function start(
     budget: budgetOf({ ...limits }),
     ...outsideOf({ connection, web, text }),
   };
-  const job = await withOfficeFiles(context, rootDirectory, accepted =>
-    context.client.postJobs({ ...body, ...accepted })
+  const job = await withAttached(
+    context,
+    { attach },
+    { for: 'job', position },
+    files =>
+      withOfficeFiles(context, rootDirectory, accepted =>
+        context.client.postJobs({ ...body, ...accepted, files })
+      )
   );
   if (job === undefined) {
     return { data: { cancelled: true }, text: 'No job was started.' };
@@ -97,7 +105,7 @@ export function registerJobCommands(program: Command, run: Runner) {
     .command('job')
     .description('Small jobs: one worker does it, without a team or a plan');
 
-  limited(
+  const starting = limited(
     withOutside(
       job
         .command('start')
@@ -120,7 +128,8 @@ export function registerJobCommands(program: Command, run: Runner) {
         .option('--no-memory', 'Leave out what the office remembers of you')
     ),
     ' (default: budgets.job of the settings)'
-  ).action(run.action(start));
+  );
+  withAttach(starting).action(run.action(start));
 
   job
     .command('list')
@@ -150,7 +159,7 @@ export function registerJobCommands(program: Command, run: Runner) {
       })
     );
 
-  limited(
+  const continuing = limited(
     job
       .command('continue')
       .description(
@@ -159,20 +168,28 @@ export function registerJobCommands(program: Command, run: Runner) {
       .argument('<id>', ID)
       .argument('[note]', 'Your answer or a hint, or - to read it from stdin'),
     ' on top of what it did'
-  ).action(
+  );
+  withAttach(continuing).action(
     run.action(
       async (
         context: CommandContext,
         id: string,
         given: string | undefined,
-        limits: Limits
+        { attach, ...limits }: Limits & AttachOptions
       ) => {
         const note =
           given === undefined ? undefined : await context.text(given);
-        const data = await context.client.postJobsByIdContinue(id, {
-          note,
-          more: budgetOf({ ...limits }),
-        });
+        const data = await withAttached(
+          context,
+          { attach },
+          { for: 'job', project: id },
+          files =>
+            context.client.postJobsByIdContinue(id, {
+              note,
+              more: budgetOf({ ...limits }),
+              files,
+            })
+        );
         return { data, text: chalk.green('The job goes on.') };
       }
     )

@@ -8,6 +8,7 @@ import { registerCompletionCommand } from './commands/completion';
 import { registerContextCommands } from './commands/context';
 import { registerEventCommands } from './commands/events';
 import { registerFolderCommands } from './commands/folder';
+import { registerAttachmentCommands } from './commands/attachment';
 import { registerInboxCommands } from './commands/inbox';
 import { registerNotificationCommands } from './commands/notifications';
 import { registerMessageCommands } from './commands/message';
@@ -107,6 +108,7 @@ export function buildCli(
     registerBoardCommands,
     registerTaskCommands,
     registerFileCommands,
+    registerAttachmentCommands,
     registerSavePointCommands,
     registerCheckpointCommands,
     registerPositionCommands,

@@ -18,7 +18,10 @@ interface Operation {
   parameters?: Parameter[];
   requestBody?: {
     required: boolean;
-    content: { 'application/json': { schema: Schema } };
+    content: {
+      'application/json'?: { schema: Schema };
+      'application/octet-stream'?: { schema: Schema };
+    };
   };
   responses: Record<
     string,
@@ -125,8 +128,10 @@ function method(verb: string, path: string, operation: Operation) {
 
   if (requestBody !== undefined) {
     const name = `${pascal(id)}Body`;
+    const json = requestBody.content['application/json'];
+    // Anything else is a file, sent as its bytes
     types.push(
-      `export type ${name} = ${typeOf(requestBody.content['application/json'].schema)};`
+      `export type ${name} = ${json === undefined ? 'Uint8Array<ArrayBuffer> | Blob' : typeOf(json.schema)};`
     );
     args.push(
       requestBody.required ? `body: ${name}` : `body: ${name} | undefined = {}`

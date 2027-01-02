@@ -5,6 +5,17 @@ export type AcceptedScripts = {
   files: Array<string>;
 };
 
+export type Attachment = {
+  id: string;
+  name: string;
+  type: string;
+  bytes: number;
+  width?: number | undefined;
+  height?: number | undefined;
+  path?: string | undefined;
+  createdAt: string;
+};
+
 export type Backend = {
   id: string;
   type: 'ollama' | 'openai' | 'anthropic' | 'openai-compatible' | 'fake';
@@ -2504,6 +2515,7 @@ export type PostProjectsBody = {
   web?: boolean | undefined;
   textRule?: 'anywhere' | 'private' | 'local' | undefined;
   withoutMemory?: boolean | undefined;
+  files?: Array<string> | undefined;
 };
 
 export type PostProjectsResponse = {
@@ -2567,6 +2579,7 @@ export type PostProjectsByIdChangeBody = {
         cost?: number | undefined;
       }
     | undefined;
+  files?: Array<string> | undefined;
 };
 
 export type PostProjectsByIdChangeResponse = ChangeAsked;
@@ -2595,6 +2608,7 @@ export type GetProjectsByIdAnswersResponse = ProjectAnswers;
 export type PostProjectsByIdAnswersBody = {
   question: string;
   answer: string;
+  files?: Array<string> | undefined;
 };
 
 export type PostProjectsByIdAnswersResponse = ProjectAnswers;
@@ -2732,6 +2746,39 @@ export type PostStaffRequestsByIdApproveResponse = Success;
 
 export type PostStaffRequestsByIdRejectResponse = Success;
 
+export type PostUploadsBody = Uint8Array<ArrayBuffer> | Blob;
+
+export type PostUploadsQuery = {
+  name: string;
+  for: 'project' | 'job' | 'change' | 'answer' | 'message';
+  project?: string | undefined;
+  position?: string | undefined;
+};
+
+export type PostUploadsResponse = {
+  id: string;
+  name: string;
+  type: string;
+  bytes: number;
+  width?: number | undefined;
+  height?: number | undefined;
+  path?: string | undefined;
+  createdAt: string;
+  warnings: Array<string>;
+};
+
+export type PutUploadsByIdCopyBody = Uint8Array<ArrayBuffer> | Blob;
+
+export type PutUploadsByIdCopyResponse = Attachment;
+
+export type DeleteUploadsByIdResponse = Success;
+
+export type GetProjectsByIdAttachmentsResponse = {
+  items: Array<Attachment>;
+};
+
+export type DeleteProjectsByIdAttachmentsByFileIdResponse = Success;
+
 export type PostJobsBody = {
   description: string;
   name?: string | undefined;
@@ -2755,6 +2802,7 @@ export type PostJobsBody = {
   textRule?: 'anywhere' | 'private' | 'local' | undefined;
   acceptOfficeFiles?: boolean | undefined;
   withoutMemory?: boolean | undefined;
+  files?: Array<string> | undefined;
 };
 
 export type PostJobsResponse = Project;
@@ -2767,6 +2815,7 @@ export type PostJobsByIdContinueBody = {
         cost?: number | undefined;
       }
     | undefined;
+  files?: Array<string> | undefined;
 };
 
 export type PostJobsByIdContinueResponse = Project;
@@ -3313,6 +3362,7 @@ export type PostMessagesBody = {
   projectId?: string | undefined;
   replyTo?: string | undefined;
   priority?: number | undefined;
+  files?: Array<string> | undefined;
 };
 
 export type PostMessagesResponse = {
@@ -3347,6 +3397,7 @@ export type GetInboxByIdResponse = InboxItem;
 
 export type PostInboxByIdRespondBody = {
   response: string;
+  files?: Array<string> | undefined;
 };
 
 export type PostInboxByIdRespondResponse = Success;
@@ -4965,6 +5016,69 @@ export abstract class ApiClient extends ApiTransport {
       'POST',
       `/staff-requests/${encodeURIComponent(id)}/reject`,
       { ...options, route: '/staff-requests/{id}/reject' }
+    );
+  }
+
+  /** Give the office a file to send with what follows; it goes after a day */
+  postUploads(
+    body: PostUploadsBody,
+    query: PostUploadsQuery,
+    options: RequestOptions = {}
+  ): Promise<PostUploadsResponse> {
+    return this.request('POST', `/uploads`, {
+      body,
+      query,
+      ...options,
+      route: '/uploads',
+    });
+  }
+
+  /** The smaller copy of an uploaded photo, which models look at */
+  putUploadsByIdCopy(
+    id: string,
+    body: PutUploadsByIdCopyBody,
+    options: RequestOptions = {}
+  ): Promise<PutUploadsByIdCopyResponse> {
+    return this.request('PUT', `/uploads/${encodeURIComponent(id)}/copy`, {
+      body,
+      ...options,
+      route: '/uploads/{id}/copy',
+    });
+  }
+
+  /** Throw away an uploaded file that wasn't sent */
+  deleteUploadsById(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<DeleteUploadsByIdResponse> {
+    return this.request('DELETE', `/uploads/${encodeURIComponent(id)}`, {
+      ...options,
+      route: '/uploads/{id}',
+    });
+  }
+
+  /** The photos and files sent to a project */
+  getProjectsByIdAttachments(
+    id: string,
+    options: RequestOptions = {}
+  ): Promise<GetProjectsByIdAttachmentsResponse> {
+    return this.request(
+      'GET',
+      `/projects/${encodeURIComponent(id)}/attachments`,
+      { ...options, route: '/projects/{id}/attachments' }
+    );
+  }
+
+  /** Delete a photo or file from a project's folder */
+  deleteProjectsByIdAttachmentsByFileId(
+    id: string,
+    fileId: string,
+    options: RequestOptions = {}
+  ): Promise<DeleteProjectsByIdAttachmentsByFileIdResponse> {
+    return this.request(
+      'DELETE',
+      `/projects/${encodeURIComponent(id)}/attachments/${encodeURIComponent(fileId)}`,
+      { ...options, route: '/projects/{id}/attachments/{fileId}' }
     );
   }
 

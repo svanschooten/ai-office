@@ -14,6 +14,8 @@ export interface FakeCall {
   system: string;
   last: string;
   afterTool?: string | undefined;
+  /** How many files, such as images, came with the messages. */
+  files?: number | undefined;
   /** The tools the agent offered. */
   tools: string[];
   turn: number;
@@ -37,6 +39,7 @@ export class FakeProvider {
       system: prompt.system,
       last: prompt.last,
       afterTool: prompt.afterTool,
+      files: filesIn(options.prompt),
       tools: (options.tools ?? []).map(t => t.name),
       turn: answer.turn,
       rule: answer.rule,
@@ -89,6 +92,13 @@ function textOf(message: PromptMessage): string {
     )
     .filter(text => text !== '')
     .join('\n');
+}
+
+function filesIn(prompt: PromptMessage[]): number | undefined {
+  const count = prompt
+    .flatMap(m => (typeof m.content === 'string' ? [] : m.content))
+    .filter(part => part.type === 'file').length;
+  return count === 0 ? undefined : count;
 }
 
 function readPrompt(prompt: PromptMessage[]): FakePrompt {

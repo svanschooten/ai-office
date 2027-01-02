@@ -60,7 +60,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /projects` | List projects | `read` | `?cursor?` `?limit?` |
-| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` `checkpoints?` `maxCheckpoints?` `connections?` `web?` `textRule?` `withoutMemory?` |
+| `POST /projects` | Submit a new project | `approve` | `description` `name?` `rootDirectory` `acceptOfficeFiles?` `checkpoints?` `maxCheckpoints?` `connections?` `web?` `textRule?` `withoutMemory?` `files?` |
 | `GET /projects/results` | List completed project results, newest first | `read` | `?all?` |
 | `GET /projects/{id}` | A project | `read` |  |
 | `PATCH /projects/{id}` | Change a project's name, description or folder (not while it is under way: pause it first), whether lessons are drafted from it, whether it gets what the office remembers of you, which models may get its text, or whether commits of its work have a sign-off | `approve` | `name?` `description?` `rootDirectory?` `acceptOfficeFiles?` `draftLessons?` `withoutMemory?` `textRule?` `withoutSignOff?` `maxCheckpoints?` |
@@ -72,13 +72,13 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `POST /projects/{id}/cancel` | Call off a project for good: its workers leave, its files and history stay | `approve` |  |
 | `POST /projects/{id}/archive` | Archive a project that has ended; it becomes read-only | `approve` |  |
 | `POST /projects/{id}/accept` | Accept the result of a completed project | `approve` |  |
-| `POST /projects/{id}/change` | Ask for a change in a completed project, which then goes on | `approve` | `change` `more?` |
+| `POST /projects/{id}/change` | Ask for a change in a completed project, which then goes on | `approve` | `change` `more?` `files?` |
 | `POST /projects/{id}/resume` | Resume a project | `approve` |  |
 | `POST /projects/{id}/re-evaluate` | Analyse a project again | `approve` |  |
 | `POST /projects/{id}/approve-plan` | Approve the execution plan, with the budget to run it on | `approve` | `budget?` `plan?` |
 | `GET /projects/{id}/plan` | The execution plan in project.md | `read` |  |
 | `GET /projects/{id}/answers` | What the analysis asks you or finds unclear, and the answers so far | `read` |  |
-| `POST /projects/{id}/answers` | Answer a question or ambiguity of the analysis, or change the answer | `interact` | `question` `answer` |
+| `POST /projects/{id}/answers` | Answer a question or ambiguity of the analysis, or change the answer | `interact` | `question` `answer` `files?` |
 | `POST /projects/{id}/dismiss-ambiguity` | Leave what the analysis finds unclear to the team | `interact` | `ambiguity` |
 | `POST /projects/{id}/reject-plan` | Send the plan back to be revised | `approve` | `reason` `plan?` |
 | `POST /projects/{id}/tasks/{taskId}/cancel` | Call off a task | `approve` |  |
@@ -118,12 +118,22 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | `GET /projects/{id}/commits/push` | What a push would send, and where it can go | `read` | `?commit?` |
 | `POST /projects/{id}/commits/{commit}/push` | Push a commit and its branch to a remote, never with force | `approve` | `remote` `url` |
 
+## files
+
+| Route | What | Scope | Takes |
+|---|---|---|---|
+| `POST /uploads` | Give the office a file to send with what follows; it goes after a day | `interact` | `?name` `?for` `?project?` `?position?` |
+| `PUT /uploads/{id}/copy` | The smaller copy of an uploaded photo, which models look at | `interact` |  |
+| `DELETE /uploads/{id}` | Throw away an uploaded file that wasn't sent | `interact` |  |
+| `GET /projects/{id}/attachments` | The photos and files sent to a project | `read` |  |
+| `DELETE /projects/{id}/attachments/{fileId}` | Delete a photo or file from a project's folder | `approve` |  |
+
 ## Jobs
 
 | Route | What | Scope | Takes |
 |---|---|---|---|
-| `POST /jobs` | Start a small job: one worker does it, without a team or plan | `approve` | `description` `name?` `rootDirectory` `position?` `backend?` `model?` `budget?` `connections?` `web?` `textRule?` `acceptOfficeFiles?` `withoutMemory?` |
-| `POST /jobs/{id}/continue` | Have a small job that stopped go on, with an answer or budget | `approve` | `note?` `more?` |
+| `POST /jobs` | Start a small job: one worker does it, without a team or plan | `approve` | `description` `name?` `rootDirectory` `position?` `backend?` `model?` `budget?` `connections?` `web?` `textRule?` `acceptOfficeFiles?` `withoutMemory?` `files?` |
+| `POST /jobs/{id}/continue` | Have a small job that stopped go on, with an answer or budget | `approve` | `note?` `more?` `files?` |
 | `POST /jobs/{id}/to-project` | Make a small job that is too large a project with a team | `approve` |  |
 | `POST /projects/{id}/to-job` | Do a project as a small job, instead of with the proposed team | `approve` |  |
 
@@ -210,7 +220,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 | Route | What | Scope | Takes |
 |---|---|---|---|
 | `GET /messages` | Messages, oldest first | `read` | `?cursor?` `?limit?` `?project?` `?from?` `?to?` `?intent?` `?status?` `?thread?` `?template?` `?last?` |
-| `POST /messages` | Send a message as the user | `interact` | `to` `subject` `markdown` `intent?` `projectId?` `replyTo?` `priority?` |
+| `POST /messages` | Send a message as the user | `interact` | `to` `subject` `markdown` `intent?` `projectId?` `replyTo?` `priority?` `files?` |
 | `GET /messages/board` | A project's conversations | `read` | `?cursor?` `?limit?` `?project` |
 | `GET /messages/{id}` | A message | `read` |  |
 
@@ -220,7 +230,7 @@ Every route under `/api/v1` (`/health` is also served at the root). [`openapi.js
 |---|---|---|---|
 | `GET /inbox` | Everything that waits for you | `read` | `?cursor?` `?limit?` |
 | `GET /inbox/{id}` | An inbox item | `read` |  |
-| `POST /inbox/{id}/respond` | Answer an inbox item | `interact` | `response` |
+| `POST /inbox/{id}/respond` | Answer an inbox item | `interact` | `response` `files?` |
 | `POST /inbox/{id}/dismiss` | Dismiss an inbox item | `interact` |  |
 | `GET /notifications` | What to tell you of without looking: everything that waits for you and what ended; a kind on none is counted, not told | `read` |  |
 | `GET /notifications/phone` | Whether this browser is told while the web UI is closed, and the key to turn that on with | `read` |  |

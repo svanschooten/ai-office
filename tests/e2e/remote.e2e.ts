@@ -578,8 +578,16 @@ describe('the CLI against a remote office', () => {
   it('has one worker do a small job', async () => {
     const notes = path.join(office.work, 'notes');
     fs.mkdirSync(notes);
-    const { id } = await cli('job', 'start', 'Sum it up', '--dir', notes);
+    // A file on the laptop, sent over the token
+    const wishes = path.join(office.work, 'wishes.txt');
+    fs.writeFileSync(wishes, 'Be short.');
+    const { id } = await cli(
+      ...['job', 'start', 'Sum it up', '--dir', notes, '--attach', wishes]
+    );
     expect(await cli('job', 'list')).toMatchObject([{ id, kind: 'job' }]);
+    const [file] = await cli('attachment', 'list', id);
+    expect(file.path).toBe('.ai-office/attachments/wishes.txt');
+    await cli('attachment', 'delete', file.id, id);
     await cli('job', 'continue', id, 'Leave out the drafts');
     expect((await cli('job', 'to-project', id)).kind).toBeUndefined();
     // And back, before its team is hired
