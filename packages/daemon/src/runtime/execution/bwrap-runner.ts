@@ -1,7 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { GUARD_ARGS, guardSandbox } from './bwrap-sandbox';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import {
+  GUARD_ARGS,
+  WHEN_TOLD,
+  endLeftovers,
+  guardSandbox,
+  markOf,
+} from './bwrap-sandbox';
 import {
   InternetOnlyError,
   openInternetOnly,
@@ -10,7 +18,7 @@ import {
   socketFilter,
   type OpenedNetwork,
 } from './internet-only';
-import { failure, hostToolEnv, spawnBounded } from './process';
+import { failure, spawnBounded } from './process';
 import {
   envFor,
   findProtectedPaths,
@@ -18,6 +26,7 @@ import {
 } from './protected-paths';
 import type { SandboxRoom } from './sandbox-room';
 import { withProtectedPaths } from './sandbox-turns';
+import { SystemdLimits, managerEnv } from './systemd-limits';
 import {
   ExecutionConfig,
   ExecutionRunner,
@@ -28,6 +37,9 @@ import {
   sandboxCwd,
   sandboxEnv,
 } from './types';
+
+/** What a program killed by the kernel ends with. */
+const EXIT_KILLED = 137;
 
 /** System folders made visible read-only, so programs can run. */
 const SYSTEM_DIRS = ['/usr', '/bin', '/sbin', '/lib', '/lib32', '/lib64'];
@@ -58,20 +70,31 @@ const ETC_NETWORK_ENTRIES = [
  * hidden), the environment is cleared and the network is unshared, or one
  * that reaches the internet only.
  *
- * Weaker than the container runner: no memory, CPU or pids limits, and
- * only programs installed on the host under /usr are available.
+ * Weaker than the container runner: memory, CPU and pids limits only where
+ * systemd can set them, and only programs installed on the host under /usr
+ * are available.
  */
 export class BwrapRunner implements ExecutionRunner {
   readonly kind = 'bwrap' as const;
   private readonly binary: string;
   private readonly room: SandboxRoom | undefined;
+  private readonly officeId: string | undefined;
+  private readonly limits: SystemdLimits;
 
   constructor(
     private readonly config: ExecutionConfig,
-    options: { binary?: string; room?: SandboxRoom | undefined } = {}
+    options: {
+      binary?: string;
+      room?: SandboxRoom | undefined;
+      /** Marks the sandboxes of this office. */
+      officeId?: string | undefined;
+      limits?: SystemdLimits | undefined;
+    } = {}
   ) {
     this.binary = options.binary ?? 'bwrap';
     this.room = options.room;
+    this.officeId = options.officeId;
+    this.limits = options.limits ?? new SystemdLimits(config);
   }
 
   /** Arguments for bwrap, exposed for tests. */
@@ -80,8 +103,10 @@ export class BwrapRunner implements ExecutionRunner {
     found?: ProtectedPath[],
     /** With `egress`: the files of the network it is started in. */
     netFiles?: string,
-    /** Whether it gets a filter for its sockets, on fd 5. */
-    filtered = false
+    /** Whether it gets a filter for its sockets, on fd 6. */
+    filtered = false,
+    /** Whether the command waits until the guard tells it to go on. */
+    held = false
   ): Promise<string[]> {
     const workspace = resolveWorkspace(request.workspace);
     const network = request.network ?? this.config.network;
@@ -115,10 +140,11 @@ export class BwrapRunner implements ExecutionRunner {
         ? [
             ...['--uid', String(process.getuid?.() ?? 0)],
             ...['--gid', String(process.getgid?.() ?? 0)],
-            ...['--cap-drop', 'ALL'],
           ]
         : []),
-      ...(filtered ? ['--seccomp', '5'] : []),
+      // As root, also of a user namespace, it would keep them
+      ...['--cap-drop', 'ALL'],
+      ...(filtered ? ['--seccomp', '6'] : []),
       '--clearenv',
     ];
     for (const [key, value] of Object.entries(env)) {
@@ -168,6 +194,7 @@ export class BwrapRunner implements ExecutionRunner {
       '--chdir',
       sandboxCwd(request.cwd),
       '--',
+      ...(held ? WHEN_TOLD : []),
       request.cmd,
       ...(request.args ?? [])
     );
@@ -175,8 +202,10 @@ export class BwrapRunner implements ExecutionRunner {
   }
 
   async run(request: RunRequest): Promise<RunResult> {
+    let limited = false;
+    let result: RunResult;
     try {
-      return await withProtectedPaths(
+      result = await withProtectedPaths(
         resolveWorkspace(request.workspace),
         request.forbiddenPaths,
         request.signal,
@@ -192,18 +221,23 @@ export class BwrapRunner implements ExecutionRunner {
               request,
               paths,
               net?.files,
-              filter !== undefined
+              filter !== undefined,
+              true
             );
+            const { enter } = await this.limits.find();
+            limited = enter.length > 0;
             // It may have been cancelled while the files were looked through
             request.signal?.throwIfAborted();
+            const mark = markOf(this.officeId, randomUUID());
             const [file, ...rest] = [
+              ...enter,
               ...(net?.enter ?? []),
-              ...[this.binary, ...GUARD_ARGS, ...args],
+              ...[this.binary, ...GUARD_ARGS, ...mark, ...args],
             ];
             return await spawnBounded(file!, rest, {
-              guard: guardSandbox,
+              guard: bwrap => guardSandbox(bwrap, mark),
               file: filter,
-              env: hostToolEnv(),
+              env: managerEnv(),
               stdin: request.stdin,
               timeoutMs: request.timeoutMs,
               signal: request.signal,
@@ -219,6 +253,31 @@ export class BwrapRunner implements ExecutionRunner {
       );
     } catch (error) {
       return failure(error);
+    }
+    if (limited && !result.timedOut && result.exitCode === EXIT_KILLED) {
+      result.stderr += `\nKilled (exit ${EXIT_KILLED}); the memory limit of ${this.config.memory_mb} MB may have been exceeded`;
+    }
+    return result;
+  }
+
+  /** What no limit holds for now, if anything, and why. */
+  async limitsProblem(): Promise<string | undefined> {
+    return (await this.limits.find()).problem;
+  }
+
+  /** End the sandboxes that this office left behind when it was killed. */
+  async removeLeftovers(): Promise<void> {
+    if (this.officeId === undefined) return;
+    const { ended, left } = await endLeftovers(this.officeId);
+    if (ended > 0) {
+      Logger.warn('Ended sandboxes left by an earlier run', {
+        processes: ended,
+      });
+    }
+    if (left.length > 0) {
+      Logger.warn('Could not end sandboxes left by an earlier run', {
+        pids: left,
+      });
     }
   }
 
