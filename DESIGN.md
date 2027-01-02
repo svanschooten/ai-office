@@ -45,6 +45,7 @@ A new one takes the next number, as `docs/decisions/<number>-<name>.md`, and a l
 | [037](docs/decisions/037-backup-and-restore.md) | Backup and Restore | Accepted |
 | [038](docs/decisions/038-internet-without-your-own-network.md) | Internet Without Your Own Network | Accepted |
 | [039](docs/decisions/039-the-web-ui-on-your-phone.md) | The Web UI on Your Phone | Accepted |
+| [040](docs/decisions/040-who-follows-whom.md) | Who Follows Whom for a Model | Accepted |
 
 ## Patterns
 

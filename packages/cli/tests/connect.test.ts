@@ -65,7 +65,16 @@ describe('backend connect', () => {
   const ceo = async () =>
     JSON.parse((await runCli(['ceo', 'show', '--json'], { home })).out);
 
+  it('gives a CEO without a model the one connected', async () => {
+    expect((await ceo()).backend).toBe('');
+    const added = await connect(['--url', url]);
+    expect(added.out).toContain('The CEO calls small on mine');
+    expect(await ceo()).toMatchObject({ backend: 'mine', model: 'small' });
+  });
+
   it('adds a server, lists its models and says how to use it', async () => {
+    // With a CEO that has a model already: connecting leaves it there
+    await connect(['--url', url, '--id', 'first', '--ceo']);
     const added = await connect(['--url', url]);
     expect({ code: added.code, err: added.err }).toEqual({
       code: EXIT.ok,

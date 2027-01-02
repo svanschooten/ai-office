@@ -17,7 +17,10 @@ export function registerCeoCommands(program: Command, run: Runner) {
         const data = await context.client.getCeo();
         return {
           data,
-          text: `${data.name}: ${data.model} on ${data.backend}`,
+          text:
+            data.backend === ''
+              ? `${data.name}: no model yet. Connect one: ai-office backend connect <provider>`
+              : `${data.name}: ${data.model} on ${data.backend}`,
         };
       })
     );

@@ -60,7 +60,10 @@ describe('your own office in the benchmark', () => {
       search: { tavily: { api_key: 'search-key' } },
     });
     write('positions/ceo.yaml', '# mine\nid: ceo\nbackend: cloud\nmodel: big');
-    write('positions/poet.yaml', 'id: poet\nsystem_prompt: Rhyme');
+    write(
+      'positions/poet.yaml',
+      'id: poet\ndefault_backend: mine\ndefault_model: big\nsystem_prompt: Rhyme'
+    );
     write('office.db', 'my projects');
   });
   afterEach(() => {
@@ -72,16 +75,16 @@ describe('your own office in the benchmark', () => {
 
   it('knows what each position works with', () => {
     expect(of('ceo')).toMatchObject({ backend: 'cloud', model: 'big' });
-    // Without its own: the office's backend, the model of the CEO
     expect(of('poet')).toMatchObject({ backend: 'mine', model: 'big' });
-    // Shipped, and not changed
-    expect(of('coder')).toBeDefined();
+    // Shipped, in an office from before 0.9.0, and then in a new one
+    expect(of('coder')).toMatchObject({ backend: 'lmstudio' });
     // Limits, folders and the like are the test's
     expect(readOwnOffice(home).config).toEqual({
-      default_backend: 'mine',
       context: { summary_model: 'small' },
       lessons: {},
     });
+    write('config/config.yaml', { kept_models: {} });
+    expect(of('coder')).toMatchObject({ backend: 'cloud', model: 'big' });
     expect(() => readOwnOffice(copy)).toThrow(/--base/);
   });
 

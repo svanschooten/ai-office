@@ -392,12 +392,23 @@ export function createOffice(
     events,
     projectFolder: id => office.getProject(id)?.rootDirectory,
     hasPosition: (id, folder) => templates.find(id, folder) !== undefined,
-    backends: async projectId => {
+    backends: async (projectId): Promise<string[]> => {
       const team = (await database.workers.list()).filter(
         w => w.currentProject === projectId && w.status !== 'terminated'
       );
       // Its text goes to who makes the summaries as well
-      const { summary_backend: summaries } = global.context;
+      // A local worker's summaries stay local when the CEO isn't
+      const local = (backend: string, model: string) =>
+        scheduler.textRules.allows('local', backend, model);
+      const leader = ceo.getStatus().ceo;
+      const toCeo =
+        global.kept_models?.positions === undefined &&
+        leader.backend !== '' &&
+        (local(leader.backend, leader.model) ||
+          team.length === 0 ||
+          team.some(w => !local(w.config.backend, w.config.model)));
+      const summaries: string | undefined =
+        global.context.summary_backend ?? (toCeo ? leader.backend : undefined);
       return [
         ...new Set([
           ...team.map(w => w.config.backend),
@@ -627,6 +638,39 @@ export function createOffice(
   // A changed backend takes effect at once
   config.backends.onChange(id => scheduler.backendChanged(id));
 
+  /**
+   * An office from before 0.9.0 keeps the shipped positions where they were.
+   * Asked once, when the CEO is on something else: whether they follow it.
+   */
+  const askToFollow = async () => {
+    const kept = global.kept_models?.positions;
+    const { backend, model } = ceo.getStatus().ceo;
+    if (kept === undefined || backend === '') return;
+    // With a file of your own for each, nothing runs on the kept model
+    const filled = templates.templates().filter(t => t.kept);
+    if (filled.length === 0) return;
+    if (backend === kept.backend && model === kept.model) return;
+    await notifyUserOnce(
+      database.messages,
+      {
+        notify: {
+          kind: 'questions',
+          text: "Should the positions follow the CEO's model?",
+        },
+        subject: "Positions and the CEO's model",
+        markdown: [
+          `${filled.length} of the positions that come with the office still run ${kept.model} on ${kept.backend}, as before 0.9.0: ${filled.map(t => t.config.id).join(', ')}. The CEO runs ${model} on ${backend}.`,
+          '',
+          `If they follow the CEO, new hires in them run ${model} on ${backend}, and so do lessons and summaries for which \`config.yaml\` names no model. With a cloud service that costs money and sends the text of your projects to it. Your own templates and the workers you have keep theirs.`,
+          '',
+          'To do that: `ai-office position follow-ceo`, or in the web UI under **Settings → Templates**. To keep things as they are, do nothing: you are not asked again.',
+        ].join('\n'),
+        metadata: { followCeo: true },
+      },
+      ''
+    );
+  };
+
   const notifyOnce = (notice: Parameters<typeof notifyUserOnce>[1]) =>
     void notifyUserOnce(database.messages, notice, '');
   let askedForProvider = false;
@@ -663,6 +707,8 @@ export function createOffice(
     apply: next => {
       options.running?.(next);
       configureLogging(next.logging);
+      if (next.kept_models?.positions === undefined)
+        void closeNotices('followCeo');
       office.setMaxConcurrentTeams(next.max_concurrent_teams);
       budgets.configure(budgetSettings(next));
       scheduler.configure(schedulerSettings(next));
@@ -906,6 +952,7 @@ export function createOffice(
         ceo.checkModel({ backend: change.backend, id: change.model });
         saveCEOModel(paths, change);
         ceo.moveTo(change.backend, change.model);
+        void askToFollow();
       },
       backendUsers: id =>
         backendUsers(id, {
@@ -1026,6 +1073,7 @@ export function createOffice(
       await waits.restore();
       await ceo.start();
       started = true;
+      await askToFollow();
       await connections.calls.tidy();
       // What runs now is what is saved: a pending restart is done
       await closeNotices('restartSettings');
@@ -1075,7 +1123,8 @@ export function createOffice(
       );
       // Cut short by the stop: the database may be closed by now
       if (stopping !== undefined) return;
-      if (results.some(r => r.ok)) {
+      const unchosen = ceo.getStatus().ceo.backend === '';
+      if (results.some(r => r.ok) && !unchosen) {
         await closeNotices('connectProvider');
         return;
       }
@@ -1084,15 +1133,19 @@ export function createOffice(
         await askForProvider({
           notify: {
             kind: 'problems',
-            text: 'No backend answers, so nobody can work',
+            text: unchosen
+              ? 'No model is connected, so nobody can work'
+              : 'No backend answers, so nobody can work',
           },
           subject: 'Connect a provider',
           markdown: [
             config.backends.ids().length === 0
               ? 'No backend is set up, so no agent can work yet.'
-              : `None of the backends answers (${config.backends.ids().join(', ')}), so no agent can work yet.`,
+              : unchosen
+                ? 'The CEO has no model yet, so no agent can work.'
+                : `None of the backends answers (${config.backends.ids().join(', ')}), so no agent can work yet.`,
             '',
-            'Connect Anthropic or OpenAI with an API key: in the web UI under **Settings → Backends → Connect a provider**, or with `ai-office backend connect anthropic` (or `openai`). Or start the local server a backend points at, or connect one: `ai-office backend connect lmstudio` (or `ollama`, or `openai-compatible --url …`).',
+            'Connect Anthropic or OpenAI with an API key: in the web UI under **Settings → Backends → Connect a provider**, or with `ai-office backend connect anthropic` (or `openai`). Or start the local server a backend points at, or connect one: `ai-office backend connect lmstudio --ceo` (or `ollama`, or `openai-compatible --url …`). The CEO takes the model you connect, and positions that name none follow it.',
           ].join('\n'),
           metadata: { connectProvider: true },
         });

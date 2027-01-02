@@ -11,7 +11,9 @@ import type { StepState } from '@/lib/first-run';
 const state = defineModel<StepState>('state');
 
 const ceo = useCeoModel();
-const backend = computed(() => ceo.data.value?.ceo.backend);
+// Empty until a model is connected
+const backend = computed(() => ceo.data.value?.ceo.backend || undefined);
+const none = computed(() => ceo.data.value?.ceo.backend === '');
 const model = computed(() => ceo.data.value?.ceo.model);
 const models = useModels(backend);
 const connecting = ref(false);
@@ -23,6 +25,13 @@ watch(connecting, open => {
 /** Ollama lists `llama3` as `llama3:latest`. */
 const offered = computed(
   () => models.data.value?.some(m => m.id === model.value || m.id === `${model.value}:latest`) ?? false
+);
+watch(
+  none,
+  empty => {
+    if (empty) state.value = 'look';
+  },
+  { immediate: true }
 );
 watch(
   [models.isFetching, models.error, offered, () => models.data.value],
@@ -42,7 +51,11 @@ watch(
       for what the office uses; a local server runs the model on your own hardware.
     </p>
     <ErrorNote :error="ceo.error.value" />
-    <template v-if="ceo.data.value">
+    <p v-if="none" class="note tone-warn">
+      <TriangleAlert aria-hidden="true" />
+      <span>No model is connected yet. Connect a provider, then the CEO and the teams can work.</span>
+    </p>
+    <template v-else-if="ceo.data.value">
       <p v-if="models.isFetching.value" class="muted" role="status">Asking {{ backend }} for its models…</p>
       <div v-else-if="models.error.value" class="note tone-danger">
         <CircleX aria-hidden="true" />

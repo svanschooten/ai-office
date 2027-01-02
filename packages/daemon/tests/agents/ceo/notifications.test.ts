@@ -14,6 +14,7 @@ import {
   FakeBackend,
   fakeBackend,
 } from '../../../../../tests/helpers/fake-backend';
+import { officeFrom08 } from '../../../../../tests/helpers/office-08';
 
 describe('notifications', { timeout: 20_000 }, () => {
   let home: string;
@@ -46,6 +47,7 @@ describe('notifications', { timeout: 20_000 }, () => {
         : 'noted',
     });
     database = new OfficeDatabase(':memory:');
+    officeFrom08(home);
     config = loadOfficeConfig({ home, env: {} });
     app = createOffice(config, {
       database,

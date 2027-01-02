@@ -239,6 +239,11 @@ async function startDaemon(
   const current = new ContextStore(context.home).read().current;
   const logs = readLogLocation(context.home) ?? logsDir;
   const unknown = unknownFieldsWarning(context.home);
+  // A new office: say what to do before anything else fails for it
+  const unchosen = await local.getCeo().then(
+    ceo => ceo.backend === '',
+    () => false
+  );
   return {
     data: {
       state: outcome,
@@ -277,6 +282,13 @@ async function startDaemon(
             `Context: ${current}, another daemon. Reach this one with --context ${LOCAL_CONTEXT}.`
           ),
       `Logs: ${logs} (ai-office office logs)`,
+      ...(unchosen
+        ? [
+            chalk.yellow(
+              'No model is connected yet, so nobody can work: ai-office backend connect <provider> (anthropic, openai, lmstudio, ollama or openai-compatible)'
+            ),
+          ]
+        : []),
     ],
   };
 }

@@ -1,4 +1,5 @@
 import { fenced } from '@svanschooten/ai-office-core/checks';
+import { NO_MODEL } from '@svanschooten/ai-office-core/config/model-choice';
 import { newId } from '@svanschooten/ai-office-core/ids';
 import { notifyUser } from '../../runtime/user-notices';
 import * as path from 'path';
@@ -319,7 +320,7 @@ ${
   ): Promise<ProjectAnalysis> {
     const mastraAgent = this.getMastraAgent();
     if (!mastraAgent) {
-      throw new AIOfficeError('Mastra agent not initialized');
+      throw new AIOfficeError(NO_MODEL);
     }
 
     // With the project's own templates

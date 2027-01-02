@@ -4,6 +4,14 @@
  * office itself is only read. The tests keep their own settings (limits, the
  * sandbox), or results would say nothing.
  */
+import { placeOf } from '@svanschooten/ai-office-core/config/model-place';
+import {
+  chooseModel,
+  positionChoice,
+  staysLocal,
+  type ModelRef,
+} from '@svanschooten/ai-office-core/config/model-choice';
+import { MODEL_BEFORE_0_9 } from '@svanschooten/ai-office-core/config/upgrade';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as yaml from 'yaml';
@@ -93,17 +101,31 @@ export function readOwnOffice(home: string): OwnOffice {
     )
   );
   const ceo = templates.get('ceo')!;
+  // An office from before 0.9.0 keeps the shipped ones where they were; one
+  // that was never started since has no `kept_models` yet (ADR-040)
+  const kept = (global['kept_models'] ?? {
+    ceo: MODEL_BEFORE_0_9,
+    positions: MODEL_BEFORE_0_9,
+  }) as Partial<Record<'ceo' | 'positions', ModelRef>>;
+  const leader = {
+    backend: filled(ceo['backend']) ?? kept.ceo?.backend ?? '',
+    model: filled(ceo['model']) ?? kept.ceo?.model ?? '',
+  };
+  const yours = positionFiles(home);
   const assignments = [...templates].map(([position, template]) => ({
     position,
-    backend:
-      filled(template['default_backend']) ??
-      filled(template['backend']) ??
-      filled(global['default_backend']) ??
-      String(ceo['backend']),
-    model:
-      filled(template['default_model']) ??
-      filled(template['model']) ??
-      String(ceo['model']),
+    ...(position === 'ceo'
+      ? leader
+      : chooseModel(
+          leader,
+          [
+            yours.has(position) ||
+            filled(template['default_backend']) !== undefined
+              ? positionChoice(template)
+              : kept.positions,
+          ],
+          { asBefore: kept.positions !== undefined }
+        )),
   }));
   const { summary_backend, summary_model } = (global['context'] ??
     {}) as Values;
@@ -117,7 +139,7 @@ export function readOwnOffice(home: string): OwnOffice {
     backends,
     assignments,
     config: {
-      ...given({ default_backend: global['default_backend'] }),
+      ...given({ kept_models: global['kept_models'] }),
       context: given({ summary_backend, summary_model }),
       lessons: given({ max_per_position }),
     },
@@ -162,17 +184,35 @@ export function withAssignment(own: OwnOffice, change: Assignment): OwnOffice {
 
 /**
  * Every model the office can use: of its positions, and for the summaries of
- * long conversations, where the worker's own fills in what isn't set.
+ * long conversations, where the CEO's fills in what isn't set, or in an
+ * office from before 0.9.0 the worker's own.
  */
 export function modelsInUse(own: OwnOffice): Assignment[] {
   const { summary_backend, summary_model } = own.config['context'] as Values;
+  // Without `kept_models`, or with positions kept there, it is from before
+  const kept = own.config['kept_models'] as Values | undefined;
+  const ceo =
+    kept === undefined || kept['positions'] !== undefined
+      ? undefined
+      : own.assignments.find(a => a.position === CEO);
   const summaries = own.assignments
     .filter(({ position }) => position !== CEO)
-    .map(({ position, backend, model }) => ({
-      position,
-      backend: filled(summary_backend) ?? backend,
-      model: filled(summary_model) ?? model,
-    }));
+    .map(({ position, backend, model }) => {
+      // A local worker's summaries stay local when the CEO isn't
+      const worker = { backend, model };
+      const leader =
+        ceo === undefined
+          ? worker
+          : staysLocal(ceo, [worker], m => {
+              const its = own.backends[m.backend];
+              return its !== undefined && placeOf(its, m.model) === 'local';
+            });
+      return {
+        position,
+        backend: filled(summary_backend) ?? leader.backend,
+        model: filled(summary_model) ?? leader.model,
+      };
+    });
   return [...own.assignments, ...summaries];
 }
 

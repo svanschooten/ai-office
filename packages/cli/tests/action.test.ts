@@ -17,6 +17,7 @@ import { OfficeDatabase } from '@svanschooten/ai-office-daemon/store/office-data
 import { ExecutionService } from '@svanschooten/ai-office-daemon/runtime/execution/service';
 import { stubEmbedder } from '../../../tests/helpers/office';
 import { runCli } from '../../../tests/helpers/cli';
+import { officeFrom08 } from '../../../tests/helpers/office-08';
 
 let home: string;
 
@@ -49,6 +50,7 @@ describe('the CLI against a daemon', () => {
 
   beforeEach(async () => {
     sites = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-sites-'));
+    officeFrom08(home);
     const config = loadOfficeConfig({ home, env: {} });
     config.server.port = 0;
     config.server.workspaceRoots = [sites];

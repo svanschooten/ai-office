@@ -5,6 +5,8 @@
  * has to. Saving a shipped one makes your own copy in ~/.ai-office/positions;
  * workers already hired move to it with a reload.
  */
+import { useCeoModel } from '@/api/settings';
+import { modelSource } from '@/lib/model-source';
 import { ApiRequestError } from '@svanschooten/ai-office-contract';
 import { RotateCcw } from '@lucide/vue';
 import { computed, provide, reactive, ref, toRef, watch } from 'vue';
@@ -43,6 +45,7 @@ tools:
 if (props.id === undefined && loaded.value === '') text.value = loaded.value = STARTER;
 
 /** The file as it is now. */
+const ceo = useCeoModel();
 const current = computed(() => detail.data.value?.position.yaml);
 watch(
   current,
@@ -233,6 +236,7 @@ async function reloadWorkers() {
       </template>
     </header>
     <p v-if="detail.data.value" class="muted small">
+      <span>Model: {{ modelSource(detail.data.value.position, ceo.data.value?.ceo) }}.</span>
       <code>{{ detail.data.value.position.file }}</code>
       <template v-if="detail.data.value.position.level === 'builtin'">
         — shipped with the office; saving makes your own copy.

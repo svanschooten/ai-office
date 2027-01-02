@@ -100,8 +100,8 @@ description: "Writes, reviews, and debugs code"
 icon: "💻"
 role: worker                      # worker (default) | project_manager
 
-default_backend: lmstudio
-default_model: qwen3.5-4b
+# default_backend: lmstudio       # leave out to follow the CEO's model
+# default_model: qwen3.5-4b
 
 system_prompt: |
   You are {{name}}, an expert developer specializing in {{specialization}}.
@@ -151,7 +151,7 @@ messages:                         # this position's own message templates
 | `system_prompt` | yes | At least 50 characters; [Mustache](#templating) |
 | `role` | no | Only a `project_manager` template can manage a team |
 | `description`, `icon` | no | Shown to the CEO and to you |
-| `default_backend`, `default_model` | no | What its workers run on; a team proposal can change it |
+| `default_backend`, `default_model` | no | What its workers run on; [the CEO's](#who-follows-whom) when left out. A team proposal can change it |
 | `variables` | no | `name`, `default`, `description` |
 | `tools` | no | See below |
 | `execution`, `workspace`, `limits`, `messages` | no | As above |
@@ -302,14 +302,18 @@ The office can also draft lessons, which is off by default. Turn it on for every
 ```yaml
 id: ceo                           # fixed
 name: "Chief Executive Officer"
-backend: lmstudio
-model: qwen3.5-4b
+backend: anthropic                # empty until a model is connected
+model: <model>
 user_prompt_extension: |          # at most 2000 characters
   Prefer small teams.
 system_prompt: |                  # shows the extension as {{user_prompt_extension}}
   You are the CEO of AI.Office. …
   {{user_prompt_extension}}
 ```
+
+<a id="who-follows-whom"></a>**Who follows whom.** Your choice for a hire or a small job, then the position's, then the CEO's. Lessons, summaries and drafted facts do the same with their setting. A project's text rule holds for a followed model too. Name backend and model together. Shipped positions name none. Local workers' text stays local.
+
+An office from before 0.9.0 keeps what it did: the upgrade writes what the CEO and the shipped positions ran on to `kept_models` in `config.yaml`. While `kept_models.positions` is there, those positions stay on it, summaries use each worker's model and lessons the lead's. `ai-office position follow-ceo` removes it.
 
 `tools` and `tools.approval_required` are accepted and have no effect: what the CEO may do is fixed in code, and team, plan and staff changes always wait for you.
 
@@ -358,7 +362,8 @@ names_file: "~/.ai-office/config/names.txt"
 name_collision_strategy: numerical_suffix   # or random_suffix
 log_directory: "~/.ai-office/log"
 embedding_model: "Xenova/all-MiniLM-L6-v2"  # or another model, or `hash` (see Wiki search)
-default_backend: lmstudio                   # no default
+kept_models: {}                             # set by the upgrade to 0.9.0; see CEO above
+default_backend: lmstudio                   # no longer used: what names no backend follows the CEO
 default_position_variables:                 # no default
   coder: { specialization: "frontend" }
 
@@ -440,7 +445,7 @@ checkpoints:
 
 lessons:
   enabled: false                  # draft lessons from the reviews of completed projects
-  # backend: lmstudio             # what drafts them; default: the lead manager's
+  # backend: lmstudio             # what drafts them; default: the CEO's
   # model: qwen3.5-4b
   max_per_position: 10            # 1 to 50: the most lessons a task brings
 
@@ -505,8 +510,8 @@ model_calls:
   backoff_max_ms: 30000
 
 context:
-  summary_backend: lmstudio      # a cheaper model for summaries, as
-  summary_model: qwen3.5-4b      # shipped; no default: the worker's own
+  # summary_backend: lmstudio    # a small model is enough for summaries;
+  # summary_model: qwen3.5-4b    # default: the CEO's
   max_summary_chars: 4000
   max_entry_chars: 8000
 ```
@@ -584,7 +589,7 @@ These settings (`context`) keep prompts small ([ADR-026](docs/decisions/026-what
 - A worker keeps one history per conversation: per project (its tasks, questions, answers and teammates' notes), or per task thread outside a project.
 - A turn adds only its input and its answer. Tool calls and their results are not kept, so a worker reads a file again rather than remembering it.
 - A prompt holds a rolling summary plus the messages since. Once there are more than the position's `limits.max_context_messages`, the older ones are summarized in the background, down to half that, so this happens only every few turns.
-- Summaries use `summary_backend` and `summary_model` if set, else the worker's own model, and are cut to `max_summary_chars`. Each history entry is cut to `max_entry_chars` in the prompt.
+- Summaries use `summary_backend` and `summary_model` if set, else [the CEO's](#who-follows-whom), and are cut to `max_summary_chars`. Each history entry is cut to `max_entry_chars` in the prompt.
 - Each prompt carries a short note of the worker's latest work in other conversations.
 
 The system prompt, tools and history stay the same between summaries, so provider prompt caching applies. (Anthropic needs it marked, which the office does, and only caches prompts above a minimum size.) `llm.call` events record input, output and cached tokens, and those written to the cache, under the model that made the call.

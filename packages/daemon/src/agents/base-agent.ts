@@ -570,6 +570,11 @@ export abstract class BaseAgent implements ScheduledAgent {
    */
   protected setupMastraAgent(options: AgentSetup): void {
     this.setup = options;
+    // Nothing is connected yet: set up when it moves to a model
+    if (options.model.backend === '') {
+      this.model = { ...options.model };
+      return;
+    }
     const { modelConfig, type } = this.models(
       options.model.backend,
       options.model.id

@@ -1,4 +1,11 @@
 /** Folds a worker's older conversation into a summary. */
+import { errorMessage } from '@svanschooten/ai-office-core/errors';
+import { Logger } from '@svanschooten/ai-office-core/logger';
+import {
+  chooseModel,
+  staysLocal,
+  type ModelRef,
+} from '@svanschooten/ai-office-core/config/model-choice';
 import { Agent } from '@mastra/core/agent';
 import { z } from 'zod';
 import type { WorkerSchema } from '@svanschooten/ai-office-core/config/schemas';
@@ -37,6 +44,8 @@ const SAVE_SUMMARY: AnswerTool<{ notes: string; summary: string }> = {
 export interface SummarizerDeps {
   config: () => z.infer<typeof WorkerSchema>;
   settings: () => ContextSettings;
+  /** Who summaries follow when none is chosen; the worker's own when unset. */
+  follows?: () => ModelRef | undefined;
   models: ModelResolver;
   callModel: <T>(
     call: (feedback: string | undefined, meter: CallMeter) => Promise<T>,
@@ -44,6 +53,8 @@ export interface SummarizerDeps {
   ) => Promise<T>;
   /** Whether a model may get the text of the worker's project. */
   mayUse: (backend: string, model: string) => boolean;
+  /** Whether a model runs on your own computers (ADR-036). */
+  isLocal: (backend: string, model: string) => boolean;
   beforeStep: BeforeStep;
   maxTokensPerCall: (backend: string) => number | undefined;
 }
@@ -51,17 +62,42 @@ export interface SummarizerDeps {
 export class Summarizer {
   constructor(private readonly deps: SummarizerDeps) {}
 
+  /** What summarises: the setting, else the CEO, else the worker's own. */
+  private model(): ModelRef {
+    const { config, settings, follows, mayUse, isLocal } = this.deps;
+    const own = config();
+    const ceo = follows?.();
+    // Its own model has read the conversation already, so it is the spare,
+    // and what only your own computers saw stays on them
+    const leader = staysLocal(ceo ?? own, [own], m =>
+      isLocal(m.backend, m.model)
+    );
+    try {
+      return chooseModel(
+        leader,
+        [
+          {
+            backend: settings().summaryBackend,
+            model: settings().summaryModel,
+          },
+        ],
+        { mayUse, spare: own, asBefore: ceo === undefined }
+      );
+    } catch (error) {
+      Logger.warn(`Summaries use the worker's own model`, {
+        error: errorMessage(error),
+      });
+      return { backend: own.backend, model: own.model };
+    }
+  }
+
   /** Fold older conversation into a thread summary, with the summary model. */
   async summarize(
     previous: string | undefined,
     entries: readonly ConversationEntry[]
   ): Promise<string> {
-    const { config, settings } = this.deps;
-    const own = config();
-    let backend = settings().summaryBackend ?? own.backend;
-    let model = settings().summaryModel ?? own.model;
-    // Its own model has read the conversation already
-    if (!this.deps.mayUse(backend, model)) ({ backend, model } = own);
+    const own = this.deps.config();
+    const { backend, model } = this.model();
     // Set up for each summary: the backend's key may have changed since
     const { modelConfig, type } = this.deps.models(backend, model);
     const agent = new Agent({

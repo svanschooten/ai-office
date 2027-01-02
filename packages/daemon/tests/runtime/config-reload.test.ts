@@ -13,6 +13,7 @@ import { officeHeaders } from '../../../../tests/helpers/auth';
 import { OfficeDatabase } from '../../src/store/office-database';
 import { ExecutionService } from '../../src/runtime/execution/service';
 import { stubEmbedder } from '../../../../tests/helpers/office';
+import { officeFrom08 } from '../../../../tests/helpers/office-08';
 
 describe('hot reload', () => {
   let home: string;
@@ -22,6 +23,7 @@ describe('hot reload', () => {
   beforeEach(async () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-reload-'));
     fs.rmSync(home, { recursive: true });
+    officeFrom08(home);
     config = loadOfficeConfig({ home, env: {} });
     config.server.port = 0;
     app = createOffice(config, {
@@ -102,6 +104,30 @@ describe('hot reload', () => {
       expect(second).toBeUndefined();
       expect(config.global.max_workers_per_team).toBe(9);
     });
+  });
+
+  it('keeps the models of an older office that config.yaml does not tell', async () => {
+    const runs = () => config.positions.get('coder')?.default_backend;
+    // As where the upgrade could not write, or an older file was put back
+    edit(config.paths.configFile, d => {
+      delete d.kept_models;
+      d.max_total_workers = 7;
+    });
+    await soon(() => expect(config.global.max_total_workers).toBe(7));
+    expect(runs()).toBe('lmstudio');
+
+    // Until the user lets them follow the CEO
+    const followed = await api('/api/v1/settings', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kept_models: { positions: null } }),
+    });
+    expect(followed.status).toBe(200);
+    expect(runs()).toBeUndefined();
+    expect(
+      loadOfficeConfig({ home, env: {} }).positions.get('coder')
+        ?.default_backend
+    ).toBeUndefined();
   });
 
   it('takes on a key changed or removed in secrets.yaml by hand', async () => {

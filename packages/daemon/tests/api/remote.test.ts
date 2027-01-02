@@ -30,6 +30,7 @@ import { ExecutionService } from '../../src/runtime/execution/service';
 import { stubEmbedder } from '../../../../tests/helpers/office';
 import { bearer, testAuth } from '../../../../tests/helpers/auth';
 import { testApiDeps } from '../../../../tests/helpers/api-deps';
+import { officeFrom08 } from '../../../../tests/helpers/office-08';
 
 let home: string;
 
@@ -122,6 +123,7 @@ describe('an office others can reach', () => {
   let app: OfficeApp | undefined;
 
   const configure = (server: Record<string, unknown>) => {
+    officeFrom08(home);
     const first = loadOfficeConfig({ home, env: {} });
     const data = yaml.parse(fs.readFileSync(first.paths.configFile, 'utf8'));
     data.server = server;

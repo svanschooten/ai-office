@@ -17,6 +17,7 @@ const settings = query({
 });
 const names = query({ names: ['Ann', 'Bob'], etag: '7' });
 vi.mock('@/api/settings', () => ({
+  useCeoModel: () => ({ data: { value: undefined } }),
   useSettings: () => settings,
   useNames: () => names,
   useSettingsSchema: () =>

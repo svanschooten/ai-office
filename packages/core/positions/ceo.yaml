@@ -6,8 +6,9 @@ description: "Coordinates all office activities"
 icon: "👔"
 
 # User-configurable
-backend: lmstudio
-model: qwen3.5-4b
+# What the CEO calls is set when you connect a model:
+#   ai-office backend connect <provider> --ceo
+# Positions that name no default_backend and default_model use the same.
 user_prompt_extension: |
   You have a particular focus on security and code quality.
   You prefer to over-communicate rather than under-communicate.

@@ -59,6 +59,7 @@ ai-office office doctor
 
 The first start brings the database up to date, and an older version can't open it after that. So the office first makes a copy by itself: `office.db.before-upgrade-from-` and a number, in `~/.ai-office`. The next upgrade replaces it. To go back, stop the office, install the older version, delete `office.db-wal` and `office.db-shm`, and put the copy in the place of `office.db`. The [changelog](../CHANGELOG.md) says what each version asks of you.
 
+- From 0.9.0 the positions that come with the office follow the CEO's model. An office from before keeps what it did, in `kept_models` in `config.yaml`, until you run `ai-office position follow-ceo`.
 - The copy holds your API keys and tokens. Keep it as private as the original, and delete it when you no longer need it.
 - If the install fails on `onnxruntime-node`, or to make it faster, use `ONNXRUNTIME_NODE_INSTALL=skip npm install -g @svanschooten/ai-office@latest`. It leaves out files for NVIDIA cards, 236 MB to download, which the office doesn't use: its search model runs on the processor.
 - The web UI comes along with the CLI, in the same version. From 0.4.0 there is nothing to build; start it with `ai-office start --web`.
@@ -268,7 +269,7 @@ docker run -d --name office \
   ai-office
 ```
 
-Create `~/office-data` first, so that it is yours. In `/data/config/config.yaml` set `workspace_roots` to the project folder. A backend on the host, such as LM Studio, is at `http://host.docker.internal:<port>`; point the shipped one there with `ai-office backend update lmstudio --url http://host.docker.internal:1234/v1`.
+Create `~/office-data` first, so that it is yours. In `/data/config/config.yaml` set `workspace_roots` to the project folder. A backend on the host, such as LM Studio, is at `http://host.docker.internal:<port>`; connect it with `ai-office backend connect lmstudio --url http://host.docker.internal:1234/v1`.
 
 **Whoever can use the Docker socket controls the host.**
 

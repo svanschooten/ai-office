@@ -9,7 +9,10 @@ import type { LayeredEntry } from './layered-registry';
 export type PositionConfig = z.infer<typeof PositionSchema>;
 
 /** A valid position template, as it is now. */
-export type Template = LayeredEntry<PositionConfig>;
+export type Template = LayeredEntry<PositionConfig> & {
+  /** Its model is the one an older office kept for it (ADR-040). */
+  kept?: true;
+};
 
 /**
  * The position templates the office can hire from. `projectRoot` adds that

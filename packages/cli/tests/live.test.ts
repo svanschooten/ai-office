@@ -21,6 +21,7 @@ import { stubEmbedder } from '../../../tests/helpers/office';
 import { eventually } from '../../../tests/helpers/eventually';
 import { FakeBackend, fakeBackend } from '../../../tests/helpers/fake-backend';
 import { runCli } from '../../../tests/helpers/cli';
+import { officeFrom08 } from '../../../tests/helpers/office-08';
 
 const ANALYSIS = {
   formal_name: 'Site',
@@ -49,6 +50,7 @@ describe('watching and talking to the office', () => {
   beforeEach(async () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-live-'));
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-site-'));
+    officeFrom08(home);
     const config = loadOfficeConfig({ home, env: {} });
     config.server.port = 0;
     config.server.workspaceRoots = [root];

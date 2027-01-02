@@ -17,6 +17,7 @@ import {
   type FakeReply,
   type FakeRequest,
 } from '../../../../../tests/helpers/fake-backend';
+import { officeFrom08 } from '../../../../../tests/helpers/office-08';
 
 const call = (name: string, args: Record<string, unknown>): FakeReply => ({
   text: '',
@@ -100,6 +101,7 @@ describe('a worker with a connection', { timeout: 30_000 }, () => {
         '  allowed: [web_search, web_browse]',
       ].join('\n')
     );
+    officeFrom08(path.join(base, 'office'));
     const config = loadOfficeConfig({
       home: path.join(base, 'office'),
       env: {},

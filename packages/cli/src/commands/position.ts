@@ -53,6 +53,25 @@ async function listPositions(client: ApiClient, project?: string) {
   return { positions, invalid };
 }
 
+/** Where a position's model comes from, for the user to read. */
+function modelSource(
+  position: {
+    backend?: string | undefined;
+    model?: string | undefined;
+    modelKept?: true | undefined;
+  },
+  ceo: { backend: string; model: string }
+): string {
+  const { backend, model, modelKept } = position;
+  if (backend === undefined && model === undefined) {
+    return ceo.backend === ''
+      ? 'as the CEO (no model connected yet)'
+      : `as the CEO (${ceo.model} on ${ceo.backend})`;
+  }
+  const named = `${model ?? ceo.model} on ${backend ?? ceo.backend}`;
+  return modelKept === true ? `${named}, kept from before 0.9.0` : named;
+}
+
 export function registerPositionCommands(program: Command, run: Runner) {
   const position = program
     .command('position')
@@ -69,17 +88,63 @@ export function registerPositionCommands(program: Command, run: Runner) {
           context.client,
           context.options.project
         );
+        const ceo = await context.client.getCeo();
         return {
           data: found,
           text: [
             ...found.positions.map(p => {
               const role = p.role === 'worker' ? '' : `  [${p.role}]`;
-              return `${chalk.cyan(p.id)}  ${p.name}${role}  ${chalk.gray(`${p.level} ${p.version}`)}`;
+              return `${chalk.cyan(p.id)}  ${p.name}${role}  ${chalk.gray(`${p.level} ${p.version}`)}  ${modelSource(p, ceo)}`;
             }),
             ...found.invalid.map(bad =>
               chalk.red(`invalid: ${bad.file}\n  ${bad.error}`)
             ),
           ],
+        };
+      })
+    );
+
+  position
+    .command('follow-ceo')
+    .description(
+      "Let the positions that come with the office follow the CEO's model, in an office from before 0.9.0"
+    )
+    .action(
+      run.action(async (context: CommandContext) => {
+        const { settings } = await context.client.getSettings();
+        const kept = (
+          settings as {
+            kept_models?: {
+              positions?: { backend: string; model: string };
+            };
+          }
+        ).kept_models?.positions;
+        if (kept === undefined) {
+          return {
+            data: { changed: false },
+            text: "The positions follow the CEO's model already, unless they name their own.",
+          };
+        }
+        const ceo = await context.client.getCeo();
+        if (ceo.backend === '') {
+          throw new UsageError(
+            'No model is connected for the CEO: ai-office backend connect <provider> --ceo'
+          );
+        }
+        const { positions } = await listPositions(context.client);
+        const ids = positions.filter(p => p.modelKept === true).map(p => p.id);
+        context.info(
+          `${ids.length === 0 ? 'No position' : `${ids.length} positions (${ids.join(', ')})`} of those that come with the office run${ids.length === 0 ? 's' : ''} ${kept.model} on ${kept.backend}. Following the CEO, new hires run ${ceo.model} on ${ceo.backend}, and so do lessons and summaries for which config.yaml names no model. Your own templates and the workers you have keep theirs. If ${ceo.backend} is a cloud service, this costs money and sends the text of your projects to it.`
+        );
+        if (!(await context.confirm('let the positions follow the CEO'))) {
+          return { data: { changed: false }, text: 'Nothing changed.' };
+        }
+        await context.client.patchSettings({
+          kept_models: { positions: null },
+        });
+        return {
+          data: { changed: true },
+          text: chalk.green('The positions follow the CEO from now on.'),
         };
       })
     );
@@ -93,12 +158,14 @@ export function registerPositionCommands(program: Command, run: Runner) {
         const template = await context.client.getPositionsById(id, {
           project: context.options.project,
         });
+        const ceo = await context.client.getCeo();
         return {
           data: template,
           text: [
             chalk.gray(
               `# ${template.level} ${template.version} ${template.file}`
             ),
+            chalk.gray(`# model: ${modelSource(template, ceo)}`),
             ...template.warnings.map(w => chalk.yellow(`# warning: ${w}`)),
             ...(template.ownNetworkWaits === true
               ? [

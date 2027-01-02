@@ -3,6 +3,11 @@
  * its reviews found wrong becomes at most a few proposals for the user. No
  * agent gets one before the user approves it.
  */
+import {
+  chooseModel,
+  staysLocal,
+  type ModelRef,
+} from '@svanschooten/ai-office-core/config/model-choice';
 import { z } from 'zod';
 import {
   MAX_LESSON_CHARS,
@@ -95,6 +100,7 @@ export interface LessonDrafterDeps extends DraftingDeps {
   database: OfficeDatabase;
   project: (id: ProjectId) => Project | undefined;
   settings: () => GlobalConfig['lessons'];
+  ceo: () => ModelRef;
   lessons: Pick<LessonBook, 'list'>;
   embeddings: Pick<Embedder, 'embed'>;
   events: EventSink;
@@ -275,18 +281,30 @@ export class LessonDrafter {
     projectId: ProjectId
   ): Promise<{ backend: string; model: string } | undefined> {
     const { backend, model } = this.deps.settings();
-    const managers = (await this.deps.database.workers.list())
+    const workers = (await this.deps.database.workers.list())
       .map(w => w.config)
-      .filter(c => c.current_project === projectId && isProjectManager(c));
+      .filter(c => c.current_project === projectId);
+    const managers = workers.filter(isProjectManager);
     const lead =
       managers.filter(c => c.lead !== false).at(-1) ?? managers.at(-1);
     if (lead === undefined && (backend === undefined || model === undefined)) {
       throw new Error(`Project ${projectId} has no manager to draft lessons`);
     }
-    return [
-      { backend: backend ?? lead!.backend, model: model ?? lead!.model },
-      ...(lead === undefined ? [] : [lead]),
-    ].find(m => this.deps.mayUse(projectId, m));
+    // An office from before 0.9.0 keeps drafting them with the lead's
+    const follows =
+      this.deps.followsCeo() || lead === undefined ? this.deps.ceo() : lead;
+    const may = (m: ModelRef) => this.deps.mayUse(projectId, m);
+    const chosen = chooseModel(
+      // What the reviews of a local team said stays on your computers
+      staysLocal(follows, [lead, ...workers], this.deps.isLocal),
+      [{ backend, model }],
+      {
+        mayUse: (b, m) => may({ backend: b, model: m }),
+        spare: lead,
+        asBefore: !this.deps.followsCeo(),
+      }
+    );
+    return chosen.backend !== '' && may(chosen) ? chosen : undefined;
   }
 
   /**

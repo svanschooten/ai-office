@@ -18,6 +18,7 @@ import {
   fakeBackend,
   planFirst,
 } from '../../../../../tests/helpers/fake-backend';
+import { officeFrom08 } from '../../../../../tests/helpers/office-08';
 
 const ANALYSIS = {
   formal_name: 'Site',
@@ -39,6 +40,7 @@ describe('office restarts', { timeout: 20_000 }, () => {
   beforeEach(async () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-restart-'));
     fs.rmSync(home, { recursive: true });
+    officeFrom08(home);
     config = loadOfficeConfig({ home, env: {} });
     // A message a crash held is redelivered at once, not after seconds. Set
     // in the file: the running office reloads it
