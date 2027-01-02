@@ -1983,9 +1983,9 @@ export type Settings = {
       };
     };
     context: {
-      /** A cheaper backend for summarising old conversation; the worker's own when unset. */
+      /** Summarises old conversation; the CEO's when unset (the worker's own in an office from before 0.9.0). A small model is enough, and costs less. */
       summary_backend?: string | undefined;
-      /** The model on it; the worker's when unset. */
+      /** The model on it; the CEO's when unset. */
       summary_model?: string | undefined;
       max_summary_chars: number;
       max_entry_chars: number;

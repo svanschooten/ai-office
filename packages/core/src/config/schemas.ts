@@ -304,17 +304,11 @@ const LessonsConfigSchema = z.object({
   backend: z
     .string()
     .optional()
-    .meta(
-      picksBackend(
-        "What drafts them; the CEO's backend when unset."
-      )
-    ),
+    .meta(picksBackend("What drafts them; the CEO's backend when unset.")),
   model: z
     .string()
     .optional()
-    .meta(
-      picksModel('backend', "The model on it; the CEO's when unset.")
-    ),
+    .meta(picksModel('backend', "The model on it; the CEO's when unset.")),
   /** Most lessons a position gets, the office's and a project's together. */
   max_per_position: z.number().int().min(1).max(50).optional().default(10),
 });
@@ -488,14 +482,14 @@ const ContextConfigSchema = z.object({
     .optional()
     .meta(
       picksBackend(
-        "A cheaper backend for summarising old conversation; the worker's own when unset."
+        "Summarises old conversation; the CEO's when unset (the worker's own in an office from before 0.9.0). A small model is enough, and costs less."
       )
     ),
   summary_model: z
     .string()
     .optional()
     .meta(
-      picksModel('summary_backend', "The model on it; the worker's when unset.")
+      picksModel('summary_backend', "The model on it; the CEO's when unset.")
     ),
   /** A thread summary is cut to this length. */
   max_summary_chars: z.number().int().positive().optional().default(4000),

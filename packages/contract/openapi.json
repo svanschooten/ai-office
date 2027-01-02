@@ -25212,12 +25212,12 @@
                 "type": "object",
                 "properties": {
                   "summary_backend": {
-                    "description": "A cheaper backend for summarising old conversation; the worker's own when unset.",
+                    "description": "Summarises old conversation; the CEO's when unset (the worker's own in an office from before 0.9.0). A small model is enough, and costs less.",
                     "x-pick": "backend",
                     "type": "string"
                   },
                   "summary_model": {
-                    "description": "The model on it; the worker's when unset.",
+                    "description": "The model on it; the CEO's when unset.",
                     "x-pick": "model",
                     "x-backend": "summary_backend",
                     "type": "string"
