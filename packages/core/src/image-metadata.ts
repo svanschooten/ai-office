@@ -25,6 +25,9 @@ export class UnreadableImageError extends Error {
   }
 }
 
+/** More than any real picture has; each part takes memory of its own. */
+const MAX_PARTS = 100_000;
+
 function need(holds: boolean): asserts holds {
   if (!holds) throw new UnreadableImageError();
 }
@@ -128,6 +131,7 @@ function jpeg(bytes: Buffer): CleanImage {
   let scans = 0;
   let at = 2;
   for (;;) {
+    need(parts.length < MAX_PARTS);
     need(bytes.readUInt8(at) === 0xff);
     const marker = bytes.readUInt8(at + 1);
     // Fill bytes may come before a marker
@@ -243,6 +247,7 @@ function png(bytes: Buffer): CleanImage {
   let orientation = 1;
   let data = false;
   for (;;) {
+    need(parts.length < MAX_PARTS);
     const length = bytes.readUInt32BE(at);
     const end = at + 12 + length;
     need(end <= bytes.length);
@@ -259,6 +264,8 @@ function png(bytes: Buffer): CleanImage {
       pixels = body.readUInt32BE(0) * body.readUInt32BE(4);
     } else if (type === 'fcTL') {
       pixels = Math.max(pixels, body.readUInt32BE(4) * body.readUInt32BE(8));
+    } else if (type === 'IEND') {
+      need(length === 0);
     } else if (type === 'IDAT') {
       data = true;
     } else if (type === 'eXIf') {
@@ -289,6 +296,7 @@ function riffChunks(bytes: Buffer): RiffChunk[] {
   const chunks: RiffChunk[] = [];
   let at = 0;
   while (at < bytes.length) {
+    need(chunks.length < MAX_PARTS);
     const type = bytes.toString('latin1', at, at + 4);
     const length = bytes.readUInt32LE(at + 4);
     const end = at + 8 + length;
@@ -406,6 +414,7 @@ function gif(bytes: Buffer): CleanImage {
   let at = afterColours(13, bytes.readUInt8(10));
   const parts = [bytes.subarray(0, at)];
   for (;;) {
+    need(parts.length < MAX_PARTS);
     const start = at;
     const kind = bytes.readUInt8(at);
     if (kind === 0x3b) break;

@@ -25,7 +25,7 @@ They are kept in `.ai-office/attachments/` in the project's folder. Workers read
 
 ## What the models get
 
-- **The CEO** gets at most 5 of the pictures and the start of each text, when it analyses a project and when you write to it.
+- **The CEO** gets at most 5 of the pictures and the start of at most 10 texts, the newest, when it analyses a project and when you write to it.
 - **Workers** get their paths, and look when they need to.
 - **A model that can't see images** is told that there are some. The command warns you before it sends. Which models can see is a setting of the backend: `ai-office backend vision`.
 - **A large photo** is looked at through a copy of at most 2,000 pixels, which the office makes and keeps beside it (`photo.small.jpg`), also of one that lies on its side. Workers can still use your photo itself. Should the office not be able to make the copy, it says so when the photo is too large to be shown.

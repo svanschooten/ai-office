@@ -77,6 +77,21 @@ describe('the place is taken out of a photo', () => {
         png().subarray(33),
       ]),
     ],
+    [
+      'a PNG with something in its end',
+      Buffer.concat([
+        png().subarray(0, png().indexOf('IEND') - 4),
+        chunk('IEND', Buffer.from(PLACE)),
+      ]),
+    ],
+    [
+      'a JPEG of more parts than a picture has',
+      Buffer.concat([
+        jpeg().subarray(0, 2),
+        Buffer.alloc(800_000, Buffer.from([0xff, 0xdb, 0, 2])),
+        jpeg().subarray(2),
+      ]),
+    ],
     ['a WebP cut off', webp().subarray(0, 50)],
     [
       'a WebP with EXIF and no header for it',
@@ -114,6 +129,7 @@ describe('what a file is', () => {
     '﻿  <?xml version="1.0"?>\n<!-- a drawing -->\n<svg></svg>',
     '<!DOCTYPE html><p>hi',
     '<!-- a --><HTML>',
+    `<!DOCTYPE${' '.repeat(60)}html><p>hi`,
     '<script>alert(1)</script>',
     '%PDF-1.7',
   ])('takes no page, drawing or PDF: %s', text => {
