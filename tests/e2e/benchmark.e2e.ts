@@ -126,9 +126,13 @@ describe('ai-office benchmark run', () => {
     fs.mkdirSync(path.join(home, 'positions'));
     for (const file of fs.readdirSync(shipped)) {
       const source = fs.readFileSync(path.join(shipped, file), 'utf8');
+      const [backend, model] =
+        file === 'ceo.yaml'
+          ? ['backend', 'model']
+          : ['default_backend', 'default_model'];
       fs.writeFileSync(
         path.join(home, 'positions', file),
-        source.replace(/^(default_model|model):.*$/m, '$1: fake')
+        `${source}\n${backend}: lmstudio\n${model}: fake\n`
       );
     }
   }
