@@ -19,6 +19,8 @@ describe('LessonDrafter', () => {
   let project: Project;
   let settings: { enabled: boolean; backend?: string; model?: string };
   let existing: Lesson[];
+  /** Whether the office is one where all follow the CEO's model. */
+  let follows = false;
   const emit = vi.fn();
   const embed = vi.fn();
   let answer: object[];
@@ -30,6 +32,8 @@ describe('LessonDrafter', () => {
       database,
       project: id => (id === 'p1' ? project : undefined),
       settings: () => ({ max_per_position: 10, ...settings }),
+      ceo: () => ({ backend: 'fake', model: 'ceo' }),
+      followsCeo: () => follows,
       lessons: { list: () => existing },
       models: backend.models,
       embeddings: { embed },
@@ -131,6 +135,29 @@ describe('LessonDrafter', () => {
     );
     const inbox = await database.getInbox();
     expect(inbox.map(m => m.subject)).toEqual(['A lesson drafted from Shop']);
+  });
+
+  it.each([
+    ["the CEO's", true, 'ceo'],
+    ["the lead manager's, in an office from before 0.9.0", false, 'own'],
+  ])('drafts with %s model when none is chosen', async (_, now, model) => {
+    follows = now;
+    settings = { enabled: true };
+    await database.workers.saveConfig({
+      id: 'worker-pm',
+      name: 'Pat',
+      position: 'project-manager',
+      backend: 'fake',
+      model: 'own',
+      current_project: 'p1',
+      role: 'project_manager',
+    } as never);
+    await task('T1', 'done');
+    await review('T1', 'Sort a copy.');
+    answer = [entry(COPY)];
+    await drafter().draft('p1');
+    expect(backend.requests.map(r => r.model)).toEqual([model]);
+    follows = false;
   });
 
   it('calls no model without work that was mended', async () => {

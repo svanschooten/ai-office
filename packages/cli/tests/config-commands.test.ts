@@ -16,6 +16,7 @@ import { officeHeaders } from '../../../tests/helpers/auth';
 import { stubEmbedder } from '../../../tests/helpers/office';
 import { FakeBackend, fakeBackend } from '../../../tests/helpers/fake-backend';
 import { CliRun, runCli } from '../../../tests/helpers/cli';
+import { officeFrom08 } from '../../../tests/helpers/office-08';
 
 let home: string;
 
@@ -219,6 +220,7 @@ describe('the search service', () => {
         ? Response.json({ results: [{ url: 'https://a.example/' }] })
         : Response.json({}, { status: 401 });
     });
+    officeFrom08(home);
     const config = loadOfficeConfig({ home, env: {} });
     config.server.port = 0;
     app = createOffice(config, {
@@ -339,6 +341,7 @@ describe('positions, playbooks and models, from the daemon', () => {
   let config: ReturnType<typeof loadOfficeConfig>;
 
   beforeEach(async () => {
+    officeFrom08(home);
     config = loadOfficeConfig({ home, env: {} });
     config.server.port = 0;
     backend = await fakeBackend();

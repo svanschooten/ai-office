@@ -18,6 +18,7 @@ import {
   fakeBackend,
   planFirst,
 } from '../../../../../tests/helpers/fake-backend';
+import { officeFrom08 } from '../../../../../tests/helpers/office-08';
 
 const ANALYSIS = {
   formal_name: 'Site',
@@ -38,6 +39,7 @@ describe("moving a project's folder", { timeout: 30_000 }, () => {
   beforeEach(async () => {
     base = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-move-'));
     home = path.join(base, 'office');
+    officeFrom08(home);
     config = loadOfficeConfig({ home, env: {} });
     config.server.port = 0;
     backend = await fakeBackend();

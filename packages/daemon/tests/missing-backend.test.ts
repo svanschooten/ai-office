@@ -13,6 +13,7 @@ import { diagnose } from '../src/doctor';
 import { OfficeDatabase } from '../src/store/office-database';
 import { ExecutionService } from '../src/runtime/execution/service';
 import { stubEmbedder } from '../../../tests/helpers/office';
+import { officeFrom08 } from '../../../tests/helpers/office-08';
 
 describe('missing backend at start', () => {
   let home: string;
@@ -21,6 +22,7 @@ describe('missing backend at start', () => {
   beforeEach(() => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-missing-'));
     fs.rmSync(home, { recursive: true });
+    officeFrom08(home);
     config = loadOfficeConfig({ home, env: {} });
     config.server.port = 0;
   });
@@ -95,7 +97,6 @@ describe('missing backend at start', () => {
 
   it('warns, and still starts, for settings that only fail when used', async () => {
     const warned = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
-    config.global.default_backend = 'gone';
     config.global.context.summary_backend = 'gone';
     config.global.lessons.backend = 'gone';
     config.global.memory.backend = 'gone';
@@ -109,11 +110,11 @@ describe('missing backend at start', () => {
     }
     const said = warned.mock.calls.map(call => String(call[0]));
     expect(said.filter(line => line.includes('"gone"'))).toEqual([
-      `The backend "gone" isn't set up, so what uses it will fail. It is named by default_backend in config.yaml, context.summary_backend in config.yaml, lessons.backend in config.yaml, memory.backend in config.yaml. Add it with 'ai-office backend add gone --type <type>', or name another one there.`,
+      `The backend "gone" isn't set up, so what uses it will fail. It is named by context.summary_backend in config.yaml, lessons.backend in config.yaml, memory.backend in config.yaml. Add it with 'ai-office backend add gone --type <type>', or name another one there.`,
     ]);
   });
 
-  it('lets the doctor name default_backend, not a position', async () => {
+  it('lets the doctor name the settings, not each position', async () => {
     config.backends.add('ollama', { type: 'ollama' });
     config.backends.remove('lmstudio');
 
@@ -121,7 +122,7 @@ describe('missing backend at start', () => {
     const backend = checks.find(c => c.name === 'backend lmstudio');
 
     expect(backend?.status).toBe('warn');
-    expect(backend?.message).toContain('default_backend in config.yaml');
+    expect(backend?.message).toContain('context.summary_backend in');
     expect(backend?.message).toContain('backend in ceo.yaml');
   });
 });

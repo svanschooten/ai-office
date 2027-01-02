@@ -24,6 +24,7 @@ import { PROJECT_MACHINE } from '@svanschooten/ai-office-core/lifecycle';
 import { Database } from '../../../src/store/database';
 import { MIGRATIONS } from '../../../src/store/migrations';
 import { OfficeDatabase } from '../../../src/store/office-database';
+import { officeFrom08 } from '../../../../../tests/helpers/office-08';
 
 const AT = '2026-12-30T21:45:00.000Z';
 const URL = 'https://mcp.example.com/mcp';
@@ -79,6 +80,7 @@ beforeEach(async () => {
   work = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-restore-test-'));
   const folder = path.join(work, 'backups');
   fs.mkdirSync(folder);
+  officeFrom08(path.join(work, 'home'));
   config = loadOfficeConfig({ home: path.join(work, 'home'), env: {} });
   deps = {
     paths: config.paths,
@@ -454,6 +456,7 @@ embedding_model: some/model`
       harmless: [
         'name_collision_strategy',
         'default_backend',
+        'kept_models',
         'default_position_variables',
         'max_concurrent_teams',
         'max_workers_per_team',

@@ -20,6 +20,7 @@ import {
   FakeBackend,
   fakeBackend,
 } from '../../../../../tests/helpers/fake-backend';
+import { officeFrom08 } from '../../../../../tests/helpers/office-08';
 
 const ANALYSIS = {
   formal_name: 'Site',
@@ -53,6 +54,7 @@ describe('team proposals', { timeout: 20_000 }, () => {
   beforeEach(async () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-proposal-'));
     fs.rmSync(home, { recursive: true });
+    officeFrom08(home);
     const config = loadOfficeConfig({ home, env: {} });
     config.server.port = 0;
     // A lean manager of the user's own

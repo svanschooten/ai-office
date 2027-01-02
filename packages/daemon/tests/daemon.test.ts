@@ -474,7 +474,9 @@ describe('Daemon', () => {
         vi.mocked(createOffice)
           .mockReturnValueOnce(failing as any)
           .mockReturnValueOnce(next as any);
-        const text = 'server: { port: 80 }\nmax_total_workers: 7\n';
+        // As an office writes it once: without it, loading adds it
+        const text =
+          'server: { port: 80 }\nmax_total_workers: 7\nkept_models: {}\n';
         saveConfig(text);
 
         daemon.restart('now');

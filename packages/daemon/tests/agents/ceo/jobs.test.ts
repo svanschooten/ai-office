@@ -19,6 +19,7 @@ import {
   FakeRequest,
   fakeBackend,
 } from '../../../../../tests/helpers/fake-backend';
+import { officeFrom08 } from '../../../../../tests/helpers/office-08';
 
 const ANALYSIS = {
   formal_name: 'Site',
@@ -101,6 +102,7 @@ describe('a small job', { timeout: 30_000 }, () => {
     base = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-job-'));
     root = path.join(base, 'notes');
     fs.mkdirSync(root);
+    officeFrom08(path.join(base, 'office'));
     config = loadOfficeConfig({ home: path.join(base, 'office'), env: {} });
     config.server.port = 0;
     backend = await fakeBackend();

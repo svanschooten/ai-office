@@ -19,6 +19,7 @@ import { OfficeDatabase } from '../src/store/office-database';
 import { ExecutionService } from '../src/runtime/execution/service';
 import { testAuth } from '../../../tests/helpers/auth';
 import { stubEmbedder } from '../../../tests/helpers/office';
+import { officeFrom08 } from '../../../tests/helpers/office-08';
 
 describe('createOffice', () => {
   let home: string;
@@ -27,6 +28,7 @@ describe('createOffice', () => {
   beforeEach(() => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-compose-'));
     fs.rmSync(home, { recursive: true });
+    officeFrom08(home);
     config = loadOfficeConfig({ home, env: {} });
     // Any free port; the config itself only accepts 1-65535
     config.server.port = 0;

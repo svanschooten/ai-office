@@ -21,6 +21,7 @@ import {
   fakeBackend,
   planFirst,
 } from '../../../../../tests/helpers/fake-backend';
+import { officeFrom08 } from '../../../../../tests/helpers/office-08';
 
 const tool = (name: string, args: unknown): FakeReply => ({
   text: '',
@@ -54,6 +55,7 @@ describe('a team led by a project manager', { timeout: 20_000 }, () => {
   beforeEach(async () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-pm-'));
     fs.rmSync(home, { recursive: true });
+    officeFrom08(home);
     const config = loadOfficeConfig({ home, env: {} });
     backend = await fakeBackend();
     script = [];

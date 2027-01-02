@@ -19,6 +19,7 @@ import {
   type FakeBackend,
   type FakeReply,
 } from '../../../../../tests/helpers/fake-backend';
+import { officeFrom08 } from '../../../../../tests/helpers/office-08';
 
 const FACT = 'I write British English';
 const ANALYSIS = {
@@ -84,6 +85,7 @@ describe('what the office remembers of the user', { timeout: 30_000 }, () => {
 
   beforeEach(async () => {
     base = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-memory-'));
+    officeFrom08(path.join(base, 'office'));
     config = loadOfficeConfig({ home: path.join(base, 'office'), env: {} });
     config.server.port = 0;
     backend = await fakeBackend();

@@ -23,6 +23,7 @@ import { stubEmbedder } from '../../../tests/helpers/office';
 import { eventually } from '../../../tests/helpers/eventually';
 import { FakeBackend, fakeBackend } from '../../../tests/helpers/fake-backend';
 import { CliRun, runCli } from '../../../tests/helpers/cli';
+import { officeFrom08 } from '../../../tests/helpers/office-08';
 
 describe('the command set', () => {
   const { program } = buildCli();
@@ -148,7 +149,14 @@ describe('the command set', () => {
         'merge',
         'remove',
       ],
-      position: ['list', 'show', 'new', 'allow-network', 'validate'],
+      position: [
+        'list',
+        'follow-ceo',
+        'show',
+        'new',
+        'allow-network',
+        'validate',
+      ],
       'web-search': ['show', 'connect', 'disconnect'],
       connection: [
         'add',
@@ -286,6 +294,7 @@ describe('working with a project', () => {
     opened = [];
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-commands-'));
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'ai-office-site-'));
+    officeFrom08(home);
     const config = loadOfficeConfig({ home, env: {} });
     config.server.port = 0;
     config.server.workspaceRoots = [root];
