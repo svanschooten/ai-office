@@ -3,13 +3,14 @@ import { readManifest } from '@svanschooten/ai-office-core/project-document';
 import { listFolder, makeFolder } from '../../runtime/folders';
 import { Route, route } from '../route';
 import { FolderResource } from '../schemas/resources';
+import { FolderPath } from './common';
 import type { ApiDeps } from './deps';
 
-const FolderQuery = z.strictObject({ path: z.string().min(1).optional() });
+const FolderQuery = z.strictObject({ path: FolderPath.optional() });
 
 const FolderBody = z.strictObject({
   /** The new folder, in one that exists. */
-  path: z.string().min(1).max(4096),
+  path: FolderPath.max(4096),
   /** Make it a git repository. */
   git: z.boolean().optional(),
 });
