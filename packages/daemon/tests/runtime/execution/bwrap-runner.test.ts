@@ -88,7 +88,7 @@ describe('BwrapRunner arguments', () => {
       'network of its own'
     );
     const args = await runner.buildArgs(egress, [], '/net', true);
-    expect(args.join(' ')).toContain('--cap-drop ALL --seccomp 5');
+    expect(args.join(' ')).toContain('--cap-drop ALL --seccomp 6');
     expect(args.join(' ')).toContain('/net/resolv.conf /etc/resolv.conf');
   });
 
@@ -668,6 +668,41 @@ exec bwrap "$@"
     expect(alive(mine.inner)).toBe(false);
     expect(alive(other.inner)).toBe(true);
     expect(await endLeftovers(`${id}-other`)).toEqual({ ended: 1, left: [] });
+  });
+
+  it('runs nothing on when the office itself is killed', async () => {
+    const id = `killed-${process.pid}`;
+    const tag = `121.${process.pid}`;
+    const runs = () =>
+      fs
+        .readdirSync('/proc')
+        .filter(pid => /^\d+$/.test(pid))
+        .filter(pid => read(`/proc/${pid}/cmdline`) === `sleep\0${tag}\0`);
+    try {
+      // From before there is a sandbox until after the command runs
+      await Promise.all(
+        Array.from({ length: 12 }, async (_, i) => {
+          const office = spawn(
+            process.execPath,
+            [
+              ...['--import', 'tsx', path.join(__dirname, 'office-to-kill.ts')],
+              ...[id, dir, `exec sleep ${tag}`],
+            ],
+            { stdio: ['ignore', 'pipe', 'inherit'] }
+          );
+          await once(office.stdout, 'data');
+          await delay(i * 60);
+          const gone = once(office, 'exit');
+          office.kill('SIGKILL');
+          await gone;
+        })
+      );
+      // Time for what was starting to get to its command
+      await delay(5000);
+      expect(runs()).toEqual([]);
+    } finally {
+      expect((await endLeftovers(id)).left).toEqual([]);
+    }
   });
 
   it('waits for the sandbox to be reported before it stops bwrap', async () => {

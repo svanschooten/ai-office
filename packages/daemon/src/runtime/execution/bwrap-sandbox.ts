@@ -10,6 +10,18 @@ import type { ProcessGuard } from './process';
 export const GUARD_ARGS = ['--info-fd', '3', '--block-fd', '4'];
 
 /**
+ * Put before the command: it says on fd 5 that it is there, and goes on once
+ * it is told to. By then the sandbox dies with bwrap, and bwrap with the
+ * office. If either went before that, nobody answers, and nothing runs.
+ */
+export const WHEN_TOLD = [
+  'sh',
+  '-c',
+  'echo >&5 && read -r go <&5 && exec "$@" 5>&-',
+  'sh',
+];
+
+/**
  * Names the office and the run in bwrap's own arguments, where the process
  * inside has them too from its very start. To bwrap it means nothing: it
  * takes away a variable that isn't there.
@@ -54,6 +66,12 @@ export function guardSandbox(
   const hold = bwrap.stdio?.[4] as Duplex | undefined;
   info?.on('error', () => undefined);
   hold?.on('error', () => undefined);
+  const command = (bwrap.stdio as unknown[] | undefined)?.[5] as
+    Duplex | undefined;
+  command?.on('error', () => undefined);
+  command?.once('data', () => {
+    if (!stopped) command.write('go\n');
+  });
   let text = '';
   info?.on('data', (chunk: Buffer) => {
     if (inside !== undefined) return;

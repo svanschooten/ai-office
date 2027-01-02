@@ -5,6 +5,7 @@ import * as path from 'node:path';
 import { Logger } from '@svanschooten/ai-office-core/logger';
 import {
   GUARD_ARGS,
+  WHEN_TOLD,
   endLeftovers,
   guardSandbox,
   markOf,
@@ -102,8 +103,10 @@ export class BwrapRunner implements ExecutionRunner {
     found?: ProtectedPath[],
     /** With `egress`: the files of the network it is started in. */
     netFiles?: string,
-    /** Whether it gets a filter for its sockets, on fd 5. */
-    filtered = false
+    /** Whether it gets a filter for its sockets, on fd 6. */
+    filtered = false,
+    /** Whether the command waits until the guard tells it to go on. */
+    held = false
   ): Promise<string[]> {
     const workspace = resolveWorkspace(request.workspace);
     const network = request.network ?? this.config.network;
@@ -141,7 +144,7 @@ export class BwrapRunner implements ExecutionRunner {
         : []),
       // As root, also of a user namespace, it would keep them
       ...['--cap-drop', 'ALL'],
-      ...(filtered ? ['--seccomp', '5'] : []),
+      ...(filtered ? ['--seccomp', '6'] : []),
       '--clearenv',
     ];
     for (const [key, value] of Object.entries(env)) {
@@ -191,6 +194,7 @@ export class BwrapRunner implements ExecutionRunner {
       '--chdir',
       sandboxCwd(request.cwd),
       '--',
+      ...(held ? WHEN_TOLD : []),
       request.cmd,
       ...(request.args ?? [])
     );
@@ -217,7 +221,8 @@ export class BwrapRunner implements ExecutionRunner {
               request,
               paths,
               net?.files,
-              filter !== undefined
+              filter !== undefined,
+              true
             );
             const { enter } = await this.limits.find();
             limited = enter.length > 0;
